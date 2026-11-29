@@ -9,6 +9,7 @@ Three NestJS apps on one MySQL and one Redis: `staff-app` (port 3000), `customer
    2. [Run locally](#run-locally)
    3. [Migrations](#migrations)
    4. [Tests](#tests)
+   5. [Scripts](#scripts)
 2. [Run in production](#run-in-production)
 3. [Architecture](#architecture)
    1. [Apps](#apps)
@@ -42,6 +43,7 @@ Three NestJS apps on one MySQL and one Redis: `staff-app` (port 3000), `customer
 2. [Run locally](#run-locally)
 3. [Migrations](#migrations)
 4. [Tests](#tests)
+5. [Scripts](#scripts)
 
 ### What you need
 
@@ -231,6 +233,94 @@ yarn test:e2e:staff
 The suites are `test:e2e:staff`, `test:e2e:customer`, `test:e2e:processor`, and the system suites `test:e2e:system:staff` and `test:e2e:system:customer`, which start an API app together with `processor-app`. Each has a `:run` variant, such as `test:e2e:staff:run`, that skips the reset.
 
 A local run and the e2e suites share the database, so both `yarn test:e2e` and the reset before a suite wipe whatever a local run wrote.
+
+### Scripts
+
+[↑ Getting started](#getting-started)
+
+Running, migrations and tests are covered above. Here are the rest of the `package.json` scripts, the git hooks and CI.
+
+1. [Code checks](#code-checks)
+2. [Build](#build)
+3. [Test data](#test-data)
+4. [Git hooks](#git-hooks)
+5. [CI](#ci)
+6. [The `scripts/` folder](#the-scripts-folder)
+
+#### Code checks
+
+[↑ Scripts](#scripts)
+
+| Script | What it does |
+| --- | --- |
+| `yarn format` | prettier rewrites every file |
+| `yarn format:check` | prettier only checks, like in CI |
+| `yarn lint:all` | ESLint over the whole repository, architecture lint included; any warning is an error |
+| `yarn lint:fix` | ESLint with autofix: the order of imports, exports, class members and so on |
+| `yarn typecheck` | TypeScript over the apps, core and libs, plus `migrations`, `scripts`, `test/infra` and `test/system` |
+| `yarn lint` | what the pre-commit hook runs ([Git hooks](#git-hooks)); you usually don't need it by hand |
+
+#### Build
+
+[↑ Scripts](#scripts)
+
+Build all three apps:
+
+```bash
+yarn build
+```
+
+One at a time: `yarn build:staff-app`, `yarn build:customer-app` and `yarn build:processor-app`. rspack does the build: each app becomes one minified file, `dist/apps/<app>/main.js`, with no source maps (they're on only in `start:debug:*`). The build checks TypeScript against the app's `tsconfig.app.json`, so a type error fails the build.
+
+`yarn start:prod:<app>` runs the build output; it's just `node dist/apps/<app>/main.js`, with no `--env-file` flag. `ConfigSetupModule` still reads the settings from `env/apps/<app>/.env`, but the tracer starts before Nest and sees only the process environment: without `OTEL_SDK_DISABLED=false` in the environment, there are no traces. The Docker image from the `Dockerfile` runs `node --env-file-if-exists=env/apps/<app>/.env`, so it doesn't have this problem ([Run in production](#run-in-production)).
+
+#### Test data
+
+[↑ Scripts](#scripts)
+
+| Script | What it does |
+| --- | --- |
+| `yarn test:e2e:infra:reseed` | recreates the database, flushes all of Redis, runs the migrations and the seed — without restarting the containers |
+| `yarn test:e2e:infra:seed` | the seed only: the SQL files in `test/infra/seed/data`, one per table |
+| `yarn test:e2e:infra:reload` | `down` and `up`: fresh containers with an empty database |
+
+The seed is the e2e fixtures: staff users with roles, customers, products, stock, orders, notes and tags. It's also handy for filling the database for a local run. Keep in mind that local runs and e2e share the database and Redis: `reseed` wipes everything a local run wrote.
+
+#### Git hooks
+
+[↑ Scripts](#scripts)
+
+husky installs the hooks on `yarn install`.
+
+- **Before a commit** — `yarn lint`: prettier rewrites the staged files, and ESLint with autofix goes over the staged `.ts` files. If the commit changes `eslint.config.mjs`, files in `lint/`, `tsconfig.json` or `package.json`, `yarn lint:all` also runs over the whole repository: a rule change can break files that aren't in the commit.
+- **Before a push** — `yarn typecheck`.
+
+#### CI
+
+[↑ Scripts](#scripts)
+
+`.github/workflows/ci.yml` runs on every push, on Node 26. The steps run one after another, each waiting for the one before:
+
+1. `yarn lint:all` and `yarn format:check`;
+2. `yarn typecheck`;
+3. `yarn build`;
+4. `yarn test:unit:coverage` — with the 100% coverage threshold;
+5. `yarn test:e2e` — brings up the test infrastructure right in the runner.
+
+It's worth running the same locally before a push: if CI fails at step three, it never gets to the tests.
+
+#### The `scripts/` folder
+
+[↑ Scripts](#scripts)
+
+| File | What it is |
+| --- | --- |
+| `scripts/bash/start-dev.sh` | `yarn start:dev` and `yarn start:debug`: starts the three apps together and stops them all if one falls over |
+| `scripts/node/e2e-run.ts` | `yarn test:e2e:run`: runs the suites one by one and prints one results table |
+| `scripts/node/migration-create.ts` | `yarn migration:create <Name>`: an empty migration with `up` and `down` in `migrations/snapshots` |
+| `scripts/node/admin-create.ts` | creates the first admin ([Run in production](#run-in-production)) |
+
+The TypeScript scripts run straight through `node`, with no build: Node 26 strips the types on its own.
 
 ## Run in production
 
