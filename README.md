@@ -12,12 +12,13 @@ and `processor-app` (port 3002).
    4. [Tests](#tests)
 2. [Run in production](#run-in-production)
 3. [How it works](#how-it-works)
-   1. [Authorization](#authorization)
-   2. [Database and transactions](#database-and-transactions)
-   3. [Idempotency](#idempotency)
-   4. [Caching](#caching)
-   5. [Queues](#queues)
-   6. [Observability](#observability)
+   1. [HTTP](#http)
+   2. [Authorization](#authorization)
+   3. [Database and transactions](#database-and-transactions)
+   4. [Idempotency](#idempotency)
+   5. [Caching](#caching)
+   6. [Queues](#queues)
+   7. [Observability](#observability)
 
 ## Getting started
 
@@ -422,21 +423,241 @@ docker run --rm --volume "$PWD/env/apps/staff-app/.env:/app/env/apps/staff-app/.
 
 [↑ Contents](#contents)
 
-A request to `staff-app` or `customer-app` goes through these parts in order. A guard checks the
-token and the permissions ([Authorization](#authorization)). The case opens a transaction, and all
-its database queries run in it ([Database and transactions](#database-and-transactions)). If the
-route has an idempotency key, the case claims it before the transaction and stores the response
-inside it ([Idempotency](#idempotency)). The catalog is read through the cache, and product edits
-drop it after the commit ([Caching](#caching)). Also after the commit, jobs go to the queues, and
+A request to `staff-app` or `customer-app` goes through these parts in order. First comes the common
+HTTP layer: headers, CORS and the rate limit, and then input validation and the common error format
+([HTTP](#http)). A guard checks the token and the permissions ([Authorization](#authorization)). The
+case opens a transaction, and all its database queries run in it
+([Database and transactions](#database-and-transactions)). If the route has an idempotency key, the
+case claims it before the transaction and stores the response inside it
+([Idempotency](#idempotency)). The catalog is read through the cache, and product edits drop it
+after the commit ([Caching](#caching)). Also after the commit, jobs go to the queues, and
 `processor-app` runs them ([Queues](#queues)). All along, the apps write logs and traces with one
 correlation id ([Observability](#observability)).
 
-1. [Authorization](#authorization)
-2. [Database and transactions](#database-and-transactions)
-3. [Idempotency](#idempotency)
-4. [Caching](#caching)
-5. [Queues](#queues)
-6. [Observability](#observability)
+1. [HTTP](#http)
+2. [Authorization](#authorization)
+3. [Database and transactions](#database-and-transactions)
+4. [Idempotency](#idempotency)
+5. [Caching](#caching)
+6. [Queues](#queues)
+7. [Observability](#observability)
+
+### HTTP
+
+[↑ How it works](#how-it-works)
+
+Everything that's the same for every route in all three apps: security headers, CORS, the rate
+limit, input validation, the error format, and pagination. The code lives in `libs/http` and gets
+plugged in through `AppSetupBaseModule` from `libs/app`.
+
+1. [HTTP at startup](#http-at-startup)
+2. [HTTP on a request](#http-on-a-request)
+3. [Rate limit](#rate-limit)
+4. [CORS and security headers](#cors-and-security-headers)
+5. [Input validation](#input-validation)
+6. [Error format](#error-format)
+7. [Pagination](#pagination)
+8. [HTTP settings](#http-settings)
+9. [How to return your own error](#how-to-return-your-own-error)
+10. [How to check HTTP](#how-to-check-http)
+
+#### HTTP at startup
+
+[↑ HTTP](#http)
+
+- `AppSetupBaseModule` plugs into every app the security headers and CORS, the rate limit, the
+  global `HttpExceptionFilter` and the global `StrictValidationPipe`.
+- `AppBootstrap` puts the `API_PREFIX` prefix (`api` in the examples) on every route, plugs in the
+  API reference and starts listening on `PORT`.
+- Express gets `trust proxy` from `HTTP_TRUST_PROXY_HOPS`: that's how it finds the client's real IP.
+- The rate limit counters get their own Redis connection, with the same settings as the cache: if
+  Redis is down, commands fail right away instead of waiting.
+
+#### HTTP on a request
+
+[↑ HTTP](#http)
+
+A request goes through the Nest layers in order:
+
+1. Middleware: security headers, CORS, correlation id ([Observability](#observability)).
+2. Guards: the rate limit and [authorization](#authorization).
+3. Pipe: validating and converting path params, query and body.
+4. The route handler.
+
+If an exception is thrown at any step, the module's filter (if there is one) sees it first and turns
+a domain error into an HTTP status, and then the global filter logs it and answers in the common
+format.
+
+#### Rate limit
+
+[↑ HTTP](#http)
+
+- Every route is limited to `THROTTLE_LIMIT` requests per `THROTTLE_TTL_MS` (300 a minute in the
+  examples). Login and sign-up get their own, stricter `THROTTLE_AUTH_*` limit on top of that
+  ([Login](#login)).
+- There's one counter per "route + client IP" pair. 300 a minute is per route, not for the whole
+  API.
+- The window is fixed: the first request opens it for `THROTTLE_TTL_MS`, and when it's over, the
+  counter starts again.
+- The app finds the client's IP using `HTTP_TRUST_PROXY_HOPS` — how to set it is in
+  [Production env files](#production-env-files).
+- The counters live in Redis under `throttle:<hash>` keys, so all copies of the app count together.
+- Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and the
+  login routes also get the same ones with an `-auth` suffix.
+- Over the limit, you get 429 `TOO_MANY_REQUESTS` and a `Retry-After` header (`Retry-After-auth` for
+  the login limit): how many seconds until the window ends.
+- If Redis is down, requests go through with no limit, and a warning goes to the log. The API
+  shouldn't fail because of a counter.
+
+#### CORS and security headers
+
+[↑ HTTP](#http)
+
+helmet sets the headers. This is an API, not pages, so the policy is strict:
+
+| Header                      | Value                                        | Why                                |
+| --------------------------- | -------------------------------------------- | ---------------------------------- |
+| `Content-Security-Policy`   | `default-src 'none'; frame-ancestors 'none'` | a response can't run as a page     |
+| `X-Frame-Options`           | `DENY`                                       | a response can't be put in a frame |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`        | the browser only uses HTTPS        |
+| `X-Content-Type-Options`    | `nosniff`                                    | the browser doesn't guess the type |
+| `X-Powered-By`              | removed                                      | don't tell what the server runs on |
+
+CORS allows only the origins in `HTTP_CORS_ORIGINS`. With an empty value there are no CORS headers
+at all, and a browser on another origin gets refused (how to set it up is in
+[Production env files](#production-env-files)). The browser can read the `x-correlation-id`,
+`Retry-After` and `Retry-After-auth` response headers. Cookies and credentials aren't needed: the
+token goes in the `Authorization` header.
+
+#### Input validation
+
+[↑ HTTP](#http)
+
+Path params, query and body are described by DTOs with `class-validator` decorators, and the global
+`StrictValidationPipe` checks them:
+
+- A field that isn't in the DTO is an error, not a value quietly dropped (`whitelist` +
+  `forbidNonWhitelisted`).
+- The data becomes a DTO instance, and query strings become numbers where there's
+  `@Type(() => Number)`.
+- Ids in the API are strings of digits, like `"12"`: in the database they're `BIGINT`, which doesn't
+  fit in a JavaScript number. `@IsEntityId()` checks them: a positive integer of up to 20 digits.
+
+A validation error is 400 `VALIDATION_FAILED`, and `details.fields` lists the fields and what's
+wrong with each; the path to a nested field uses dots. For example, an order with
+`"productIds": ["abc"]`:
+
+```json
+{
+  "statusCode": 400,
+  "code": "VALIDATION_FAILED",
+  "message": "The request is not valid",
+  "details": {
+    "fields": [
+      { "field": "productIds", "messages": ["each value in productIds must be a positive integer"] }
+    ]
+  }
+}
+```
+
+#### Error format
+
+[↑ HTTP](#http)
+
+All errors from all apps come in one shape: `statusCode`, `code`, `message` and `details` (an object
+or `null`). `code` is:
+
+- the code of the module that refused, like `PRODUCT_NOT_FOUND` or `AUTH_INVALID_CREDENTIALS`;
+- `VALIDATION_FAILED` from input validation;
+- the code of a refused header: `IF_MATCH_INVALID`, `IDEMPOTENCY_KEY_REQUIRED`,
+  `IDEMPOTENCY_KEY_INVALID`;
+- otherwise, the name of the HTTP status: `NOT_FOUND`, `TOO_MANY_REQUESTS`, `INTERNAL_SERVER_ERROR`.
+
+The module puts in `details` whatever helps the client: the current version on a 412, the missing
+ids, and so on.
+
+What doesn't get out:
+
+- Any unexpected exception: a bug in the code, a database that's down, a timeout. The client gets
+  500 and the same body, whatever happened:
+
+  ```json
+  {
+    "statusCode": 500,
+    "code": "INTERNAL_SERVER_ERROR",
+    "message": "Internal Server Error",
+    "details": null
+  }
+  ```
+
+  The exception text, the stack and the SQL go only to the log. To find this error there, the client
+  has the `x-correlation-id` response header.
+
+- A MySQL unique key violation the code didn't catch itself is 409 `CONFLICT` with the text
+  `Resource already exists`.
+
+The global filter logs every error response: method, URL, status, request body, response body and
+the original exception. 4xx are warnings, 5xx are errors. The `password` and `email` fields in the
+request body are replaced with `[REDACTED]` at any depth.
+
+#### Pagination
+
+[↑ HTTP](#http)
+
+Lists take `page` and `limit` in the query (`PageQueryDto`) and answer like this:
+
+```json
+{ "page": 1, "limit": 20, "count": 20, "pageCount": 3, "total": 42, "data": [] }
+```
+
+By default `page=1` and `limit=20`. Values that are too big aren't an error: `limit` is capped at
+100, `page` at 1000. But zero, a negative or a fractional number is 400 `VALIDATION_FAILED`.
+
+#### HTTP settings
+
+[↑ HTTP](#http)
+
+| Variable                | Where    | What it sets                                                   |
+| ----------------------- | -------- | -------------------------------------------------------------- |
+| `PORT`                  | all apps | the port, `3000`, `3001` and `3002` in the examples            |
+| `API_PREFIX`            | all apps | the prefix of every route, `api` in the examples               |
+| `HTTP_TRUST_PROXY_HOPS` | all apps | how many proxies sit in front of the app, `0` in the examples  |
+| `HTTP_CORS_ORIGINS`     | all apps | comma-separated origins allowed by CORS; empty in the examples |
+| `THROTTLE_TTL_MS`       | all apps | the window of the common limit, `60000` in the examples        |
+| `THROTTLE_LIMIT`        | all apps | how many requests to one route from one IP per window, `300`   |
+
+The `THROTTLE_AUTH_*` login limit is in [Auth settings](#auth-settings). In `.env.test`, the limits
+are raised to 10000 and 100 so the e2e tests don't hit them.
+
+#### How to return your own error
+
+[↑ HTTP](#http)
+
+1. In the module's domain, add an exception — a subclass of `DomainException` with a code from the
+   module's code enum. The message is for a human, and `details` is for the client.
+2. In `presentation/filters`, write a filter — a subclass of `DomainHttpExceptionFilter` with
+   `@Catch(<the module's base exception>)` and a `STATUS` table: which code answers with which HTTP
+   status. See `ProductStockHttpExceptionFilter` in `staff-app`.
+3. Put the filter on the controller with `@UseFilters` and describe the responses in OpenAPI with
+   `@ApiErrorResponses({ filterStatus: <filter>.STATUS, codes: [...] })`. For 400, the decorator
+   adds `VALIDATION_FAILED` on its own.
+
+If a code isn't in the filter's table, the exception goes to the global filter and becomes a 500.
+
+#### How to check HTTP
+
+[↑ HTTP](#http)
+
+With the Posting collections in `.http/`:
+
+1. `.http/staff-app/health/live/04-security-headers.posting.yaml` shows the security headers.
+   `05-cors-preflight` and `06-cors-foreign-origin` need
+   `HTTP_CORS_ORIGINS=https://app.example.test` in `env/apps/staff-app/.env`.
+2. `.http/staff-app/auth/login/05-empty-body.posting.yaml` returns 400 `VALIDATION_FAILED` with the
+   `email` and `password` fields.
+3. `.http/staff-app/ledger/get-many/02-malformed-page.posting.yaml` is a 400 on a bad `page`.
+4. Send `.http/staff-app/auth/login/02-wrong-password.posting.yaml` more than `THROTTLE_AUTH_LIMIT`
+   times within `THROTTLE_AUTH_TTL_MS`, and you get a 429 with `Retry-After-auth`.
 
 ### Authorization
 
