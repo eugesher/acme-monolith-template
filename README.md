@@ -34,6 +34,15 @@ Three NestJS apps on one MySQL and one Redis: `staff-app` (port 3000), `customer
    7. [Observability](#observability)
    8. [Configuration](#configuration)
    9. [API](#api)
+5. [Security](#security)
+   1. [Brute-force protection](#brute-force-protection)
+   2. [Login doesn't reveal whether a user exists](#login-doesnt-reveal-whether-a-user-exists)
+   3. [Passwords](#passwords)
+   4. [Rate limit](#rate-limit)
+   5. [CORS and security headers](#cors-and-security-headers)
+   6. [What stays inside](#what-stays-inside)
+   7. [Security in production](#security-in-production)
+   8. [How to check security](#how-to-check-security)
 
 ## Getting started
 
@@ -364,41 +373,7 @@ Change these values in the env files. "Apps" means the three `env/apps/<app>/.en
 
 Without Compose, put the addresses of your MySQL, Redis and collector instead of `mysql`, `redis` and `otel-collector`, with their ports and passwords. Without a collector, set `OTEL_SDK_DISABLED=true`.
 
-`DATABASE_SSL_CA` and `REDIS_TLS_CA` turn on an encrypted connection (TLS) to MySQL and Redis. They hold the path to the certificate authority file the app uses to check that it's talking to the real server; an empty value means a connection without TLS. You need them when the database or Redis is hosted by a cloud provider that only accepts TLS: get the file from the provider, mount it into the containers and put its path here. The migrations connect to the database too, so `DATABASE_SSL_CA` goes into `env/migrations/.env` as well.
-
-For example, with the files mounted at `/app/certs/`:
-
-```dotenv
-DATABASE_SSL_CA=/app/certs/mysql-ca.pem
-REDIS_TLS_CA=/app/certs/redis-ca.pem
-```
-
-With Compose, mount the folder with the files into every app and into `migrations` in `docker-compose.yml`, next to the env file:
-
-```yaml
-volumes:
-  - type: bind
-    source: ./certs
-    target: /app/certs
-    read_only: true
-```
-
-The `acme` user of the compose file has every privilege on `acme_db`. If you'd rather narrow the apps down to `SELECT`, `INSERT`, `UPDATE` and `DELETE`, create a separate user for them, put it in `DATABASE_USER` and `DATABASE_PASSWORD` of the three app files, and keep `acme` in `env/migrations/.env`, since the migrations change the schema:
-
-```sql
-CREATE USER 'acme_app'@'%' IDENTIFIED BY '<password>';
-GRANT SELECT, INSERT, UPDATE, DELETE ON acme_db.* TO 'acme_app'@'%';
-```
-
-`HTTP_TRUST_PROXY_HOPS` tells the app how many of your proxies (a load balancer, nginx and so on) sit in front of it. With that number the app finds the real client IP in the `X-Forwarded-For` header, and the request limits are counted per client IP. Set it lower than the actual number of proxies, and the app takes a proxy for the client, so all users share one limit; set it higher, and the app trusts an address the client could have faked, so the limit can be bypassed. For example:
-
-| Value | Setup                               |
-| ----- | ----------------------------------- |
-| `0`   | the app faces the internet directly |
-| `1`   | one load balancer or nginx in front |
-| `2`   | Cloudflare → nginx → the app        |
-
-For a browser client served from another origin, list that origin in `HTTP_CORS_ORIGINS`, for example `https://app.example.com`, or several separated by commas. Left empty, the browser refuses every request from another origin.
+What else to set up in production for security — TLS to MySQL and Redis, a separate database user for the apps, the number of proxies and CORS — is in [Security in production](#security-in-production).
 
 If you change `AUTH_ARGON2_*` in `env/apps/staff-app/.env`, set the same values in `env/migrations/.env`: they hash the password of the first administrator.
 
@@ -679,18 +654,16 @@ A request to `staff-app` or `customer-app` goes through these parts in order. Fi
 
 [↑ Mechanisms](#mechanisms)
 
-Everything that's the same for every route in all three apps: security headers, CORS, the rate limit, input validation, the error format, and pagination. The code lives in `libs/http` and gets plugged in through `AppSetupBaseModule` from `libs/app`.
+Everything that's the same for every route in all three apps: input validation, the error format, and pagination. Security headers, CORS and the rate limit are plugged in here too, but they're described in [Security](#security). The code lives in `libs/http` and gets plugged in through `AppSetupBaseModule` from `libs/app`.
 
 1. [HTTP at startup](#http-at-startup)
 2. [HTTP on a request](#http-on-a-request)
-3. [Rate limit](#rate-limit)
-4. [CORS and security headers](#cors-and-security-headers)
-5. [Input validation](#input-validation)
-6. [Error format](#error-format)
-7. [Pagination](#pagination)
-8. [HTTP settings](#http-settings)
-9. [How to return your own error](#how-to-return-your-own-error)
-10. [How to check HTTP](#how-to-check-http)
+3. [Input validation](#input-validation)
+4. [Error format](#error-format)
+5. [Pagination](#pagination)
+6. [HTTP settings](#http-settings)
+7. [How to return your own error](#how-to-return-your-own-error)
+8. [How to check HTTP](#how-to-check-http)
 
 #### HTTP at startup
 
@@ -713,35 +686,6 @@ A request goes through the Nest layers in order:
 4. The route handler.
 
 If an exception is thrown at any step, the module's filter (if there is one) sees it first and turns a domain error into an HTTP status, and then the global filter logs it and answers in the common format.
-
-#### Rate limit
-
-[↑ HTTP](#http)
-
-- Every route is limited to `THROTTLE_LIMIT` requests per `THROTTLE_TTL_MS` (300 a minute in the examples). Login and sign-up get their own, stricter `THROTTLE_AUTH_*` limit on top of that ([Login](#login)).
-- There's one counter per "route + client IP" pair. 300 a minute is per route, not for the whole API.
-- The window is fixed: the first request opens it for `THROTTLE_TTL_MS`, and when it's over, the counter starts again.
-- The app finds the client's IP using `HTTP_TRUST_PROXY_HOPS` — how to set it is in [Production env files](#production-env-files).
-- The counters live in Redis under `throttle:<hash>` keys, so all copies of the app count together.
-- Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and the login routes also get the same ones with an `-auth` suffix.
-- Over the limit, you get 429 `TOO_MANY_REQUESTS` and a `Retry-After` header (`Retry-After-auth` for the login limit): how many seconds until the window ends.
-- If Redis is down, requests go through with no limit, and a warning goes to the log. The API shouldn't fail because of a counter.
-
-#### CORS and security headers
-
-[↑ HTTP](#http)
-
-helmet sets the headers. This is an API, not pages, so the policy is strict:
-
-| Header | Value | Why |
-| --- | --- | --- |
-| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` | a response can't run as a page |
-| `X-Frame-Options` | `DENY` | a response can't be put in a frame |
-| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | the browser only uses HTTPS |
-| `X-Content-Type-Options` | `nosniff` | the browser doesn't guess the type |
-| `X-Powered-By` | removed | don't tell what the server runs on |
-
-CORS allows only the origins in `HTTP_CORS_ORIGINS`. With an empty value there are no CORS headers at all, and a browser on another origin gets refused (how to set it up is in [Production env files](#production-env-files)). The browser can read the `x-correlation-id`, `Retry-After` and `Retry-After-auth` response headers. Cookies and credentials aren't needed: the token goes in the `Authorization` header.
 
 #### Input validation
 
@@ -781,24 +725,7 @@ All errors from all apps come in one shape: `statusCode`, `code`, `message` and 
 
 The module puts in `details` whatever helps the client: the current version on a 412, the missing ids, and so on.
 
-What doesn't get out:
-
-- Any unexpected exception: a bug in the code, a database that's down, a timeout. The client gets 500 and the same body, whatever happened:
-
-  ```json
-  {
-    "statusCode": 500,
-    "code": "INTERNAL_SERVER_ERROR",
-    "message": "Internal Server Error",
-    "details": null
-  }
-  ```
-
-  The exception text, the stack and the SQL go only to the log. To find this error there, the client has the `x-correlation-id` response header.
-
-- A MySQL unique key violation the code didn't catch itself is 409 `CONFLICT` with the text `Resource already exists`.
-
-The global filter logs every error response: method, URL, status, request body, response body and the original exception. 4xx are warnings, 5xx are errors. The `password` and `email` fields in the request body are replaced with `[REDACTED]` at any depth.
+What from errors doesn't reach the client and what gets masked in the log is in [What stays inside](#what-stays-inside).
 
 #### Pagination
 
@@ -843,10 +770,8 @@ If a code isn't in the filter's table, the exception goes to the global filter a
 
 With the Posting collections in `.http/`:
 
-1. `.http/staff-app/health/live/04-security-headers.posting.yaml` shows the security headers. `05-cors-preflight` and `06-cors-foreign-origin` need `HTTP_CORS_ORIGINS=https://app.example.test` in `env/apps/staff-app/.env`.
-2. `.http/staff-app/auth/login/05-empty-body.posting.yaml` returns 400 `VALIDATION_FAILED` with the `email` and `password` fields.
-3. `.http/staff-app/ledger/get-many/02-malformed-page.posting.yaml` is a 400 on a bad `page`.
-4. Send `.http/staff-app/auth/login/02-wrong-password.posting.yaml` more than `THROTTLE_AUTH_LIMIT` times within `THROTTLE_AUTH_TTL_MS`, and you get a 429 with `Retry-After-auth`.
+1. `.http/staff-app/auth/login/05-empty-body.posting.yaml` returns 400 `VALIDATION_FAILED` with the `email` and `password` fields.
+2. `.http/staff-app/ledger/get-many/02-malformed-page.posting.yaml` is a 400 on a bad `page`.
 
 ### Authorization
 
@@ -859,12 +784,10 @@ With the Posting collections in `.http/`:
 3. [Authorization on a request](#authorization-on-a-request)
 4. [Staff permissions](#staff-permissions)
 5. [Login](#login)
-6. [Login doesn't reveal whether a user exists](#login-doesnt-reveal-whether-a-user-exists)
-7. [Customer sign-up](#customer-sign-up)
-8. [Passwords](#passwords)
-9. [Auth settings](#auth-settings)
-10. [How to protect a route](#how-to-protect-a-route)
-11. [How to check authorization](#how-to-check-authorization)
+6. [Customer sign-up](#customer-sign-up)
+7. [Auth settings](#auth-settings)
+8. [How to protect a route](#how-to-protect-a-route)
+9. [How to check authorization](#how-to-check-authorization)
 
 #### Users and tokens
 
@@ -955,31 +878,13 @@ The first administrator, who has `access:manage`, is created by the `admin-creat
 
 `POST /api/auth/login` with `{ email, password }` exists in both apps. It's open (`@Public()`) and answers `{ accessToken }`.
 
-- An unknown email and a wrong password give the same 401 `AUTH_INVALID_CREDENTIALS`, and you can't tell them apart by response time either (how that's done is in the next subsection).
+- An unknown email and a wrong password give the same 401 `AUTH_INVALID_CREDENTIALS`, and you can't tell them apart by response time either (how that's done is in [Login doesn't reveal whether a user exists](#login-doesnt-reveal-whether-a-user-exists)).
 - A disabled user with the right password gets 403 `AUTH_USER_INACTIVE`.
 - Every failure is logged as a warning, a successful login at `info`.
 
-Login and sign-up have their own rate limit, separate from the other routes: at most `THROTTLE_AUTH_LIMIT` requests per `THROTTLE_AUTH_TTL_MS` from one IP (10 a minute in the examples). Over the limit: 429. That's protection against password guessing.
+Login and sign-up have a stricter rate limit than the other routes, and passwords are checked with slow argon2 — that's protection against brute force ([Brute-force protection](#brute-force-protection)).
 
 `GET /api/auth/me` returns the current user by the token.
-
-#### Login doesn't reveal whether a user exists
-
-[↑ Authorization](#authorization)
-
-The same response code isn't enough. An argon2 password check is slow on purpose, tens to hundreds of milliseconds. If the server answered 401 right away for an unknown email without touching argon2, the answer for a stranger's email would come back noticeably faster than for an existing one with a wrong password. From that difference you could go through a list of addresses and find out who's registered.
-
-So login always checks the password, even when there's no user:
-
-1. The login case looks the user up by email. Not found: there's no password hash (`null`).
-2. Before any "does the user exist" check, the case calls the password check and passes it that hash or `null`.
-3. `CredentialsPasswordHasherAdapter` in `libs/credentials` takes a dummy hash (`dummyHash`) instead of `null` and honestly checks the sent password against it. The dummy hash is argon2 of a fixed string, computed once at startup with the same `AUTH_ARGON2_*` settings, so checking against it costs as much as checking against a real one.
-4. The result for the dummy hash is always `false`, even if the password happened to match that string: the adapter only says "valid" if the hash was a real one.
-5. Only then does the case look at whether the user was found and the password is right, and in both cases it throws the same error.
-
-In the end both cases go through the same steps: a database query, one argon2 check through the same semaphore and the same 401 response. Only the log lines differ (`Login failed: unknown email` and `Login failed: wrong password`), and only the server sees them.
-
-A disabled user gets 403 instead of 401, but only with the right password. So only someone who already knows the password learns that.
 
 #### Customer sign-up
 
@@ -993,14 +898,6 @@ A disabled user gets 403 instead of 401, but only with the right password. So on
 4. The response is 201 `{ id, email }` without a token: the customer then logs in with the regular `login`. A `customer-registered` entry goes to the ledger.
 
 Staff users don't sign up this way: only an administrator creates them through `POST /api/access/users`.
-
-#### Passwords
-
-[↑ Authorization](#authorization)
-
-Passwords are hashed with argon2id using the `AUTH_ARGON2_*` settings. Hashing is slow and memory-hungry on purpose, so there are at most `AUTH_ARGON2_MAX_CONCURRENCY` hashes at once, and the rest wait in a queue. Whoever waits longer than `AUTH_ARGON2_QUEUE_TIMEOUT_MS` gets 503 "Too many password checks at once, retry later". That way a burst of logins doesn't eat all of the process's memory and CPU.
-
-If you change `AUTH_ARGON2_*` in `staff-app`, set the same ones in `env/migrations/.env`: the first administrator's password is hashed with them.
 
 #### Auth settings
 
@@ -1641,7 +1538,7 @@ It's a UUID for one action: the request, the jobs it added, and how they ran in 
 - pino writes the logs through `nestjs-pino`. Locally it's one colored line per event (`[staff-app] [Context] message`); in production (`NODE_ENV=production`) it's JSON to stdout, and collecting it is the environment's job.
 - Every line gets `app`, `correlationId` and, when the tracer is on, the `traceId` and `spanId` of the current span. With the `traceId` from a log line, you can find the trace in Jaeger.
 - Every HTTP request gets one line like `GET /api/products 200 12ms`: responses below 400 are `info`, 4xx are `warn`, 5xx and exceptions are `error`.
-- The `Authorization`, `Cookie` and `Set-Cookie` headers are cut from the log entirely.
+- What gets cut and masked in the logs is in [What stays inside](#what-stays-inside).
 - `LOG_LEVEL` sets the level.
 
 #### Traces
@@ -1856,7 +1753,7 @@ Each app has its own API under the `/api` prefix. The description of every route
 - `API_USE_API_REFERENCE=true` turns it on. In production, the config schema allows only `false`, so the API description won't get out.
 - In `staff-app` and `customer-app`, the document has bearer auth: take the `accessToken` from the login response and paste it into Scalar, and requests from the page go with the token.
 - Every route's default response is an error in the common format ([Error format](#error-format)), and the route's own codes are listed next to their statuses.
-- CSP (Content Security Policy) is the `Content-Security-Policy` response header, where the server tells the browser where the page may load scripts, styles, fonts and images from. The browser blocks everything else, so a foreign script injected into the page won't run. Regular API responses forbid everything ([CORS and security headers](#cors-and-security-headers)), but the reference is a page and needs more. So it has its own policy: the Scalar script may load from `cdn.jsdelivr.net`, fonts from `fonts.scalar.com`, and the inline script with the document runs only if it carries the nonce — a random string the server makes fresh for each response. Without internet in the browser, the page won't open.
+- The page has its own CSP policy ([CORS and security headers](#cors-and-security-headers)): the Scalar script and fonts load from a CDN, so without internet in the browser the page won't open.
 
 #### The `.http/` collections
 
@@ -1898,3 +1795,188 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 1. Open <http://localhost:3000/api/reference>: all the `staff-app` routes are there, grouped by tag.
 2. Send a staff login from the reference, paste the `accessToken` into Scalar's auth and send `GET /api/auth/me` — you get the current staff user.
 3. The same through the collection: `.http/staff-app/auth/login/01-success.posting.yaml`.
+
+## Security
+
+[↑ Contents](#contents)
+
+Everything that protects the apps and the data: protecting login from brute force, how many requests can be sent, what the browser may do with responses, what reaches neither the client nor the logs, and what to set up in production.
+
+1. [Brute-force protection](#brute-force-protection)
+2. [Login doesn't reveal whether a user exists](#login-doesnt-reveal-whether-a-user-exists)
+3. [Passwords](#passwords)
+4. [Rate limit](#rate-limit)
+5. [CORS and security headers](#cors-and-security-headers)
+6. [What stays inside](#what-stays-inside)
+7. [Security in production](#security-in-production)
+8. [How to check security](#how-to-check-security)
+
+### Brute-force protection
+
+[↑ Security](#security)
+
+Login is the main brute-force target: people guess the password for a known email or look for which emails are registered. Several measures work against that at once:
+
+- **A strict limit on login and sign-up.** At most `THROTTLE_AUTH_LIMIT` requests per `THROTTLE_AUTH_TTL_MS` from one IP (10 a minute in the examples); over that, 429 with `Retry-After-auth`. This limit counts on top of the common one ([Rate limit](#rate-limit)).
+- **A slow hash.** Passwords are stored as argon2id hashes ([Passwords](#passwords)). Guessing through the API is held back mainly by the limit: the time of one check, tens to hundreds of milliseconds, barely slows an attacker down. The hash is there in case the database itself leaks: then passwords get guessed offline, on GPUs, at billions of attempts a second. Argon2id needs `AUTH_ARGON2_MEMORY_COST` of memory for every attempt (about 19 MiB in the examples), and a GPU has thousands of cores but little memory for each, so it can compute only a few such hashes in parallel.
+- **The same answer.** An unknown email and a wrong password give the same 401 in the same time ([Login doesn't reveal whether a user exists](#login-doesnt-reveal-whether-a-user-exists)).
+- **A long password.** On customer sign-up, a password shorter than 12 characters isn't accepted ([Customer sign-up](#customer-sign-up)), and the same goes for the first administrator.
+- **A bounded hash queue.** A flood of logins won't eat the memory and CPU: at most `AUTH_ARGON2_MAX_CONCURRENCY` hashes are computed at once, and the rest wait or get 503.
+
+### Login doesn't reveal whether a user exists
+
+[↑ Security](#security)
+
+The same response code for an unknown email and a wrong password (401 `AUTH_INVALID_CREDENTIALS`) isn't enough. An argon2 password check is slow on purpose, tens to hundreds of milliseconds. If the server answered 401 right away for an unknown email without touching argon2, the answer for a stranger's email would come back noticeably faster than for an existing one with a wrong password. From that difference you could go through a list of addresses and find out who's registered.
+
+So login always checks the password, even when there's no user:
+
+1. The login case looks the user up by email. Not found: there's no password hash (`null`).
+2. Before any "does the user exist" check, the case calls the password check and passes it that hash or `null`.
+3. `CredentialsPasswordHasherAdapter` in `libs/credentials` takes a dummy hash (`dummyHash`) instead of `null` and honestly checks the sent password against it. The dummy hash is argon2 of a fixed string, computed once at startup with the same `AUTH_ARGON2_*` settings, so checking against it costs as much as checking against a real one.
+4. The result for the dummy hash is always `false`, even if the password happened to match that string: the adapter only says "valid" if the hash was a real one.
+5. Only then does the case look at whether the user was found and the password is right, and in both cases it throws the same error.
+
+In the end both cases go through the same steps: a database query, one argon2 check through the same semaphore and the same 401 response. Only the log lines differ (`Login failed: unknown email` and `Login failed: wrong password`), and only the server sees them.
+
+A disabled user gets 403 instead of 401, but only with the right password. So only someone who already knows the password learns that.
+
+### Passwords
+
+[↑ Security](#security)
+
+Passwords are hashed with argon2id using the `AUTH_ARGON2_*` settings. Hashing is slow and memory-hungry on purpose, so there are at most `AUTH_ARGON2_MAX_CONCURRENCY` hashes at once, and the rest wait in a queue. Whoever waits longer than `AUTH_ARGON2_QUEUE_TIMEOUT_MS` gets 503 "Too many password checks at once, retry later". That way a burst of logins doesn't eat all of the process's memory and CPU.
+
+If you change `AUTH_ARGON2_*` in `staff-app`, set the same ones in `env/migrations/.env`: the first administrator's password is hashed with them.
+
+### Rate limit
+
+[↑ Security](#security)
+
+- Every route is limited to `THROTTLE_LIMIT` requests per `THROTTLE_TTL_MS` (300 a minute in the examples). Login and sign-up get their own, stricter `THROTTLE_AUTH_*` limit on top of that ([Login](#login)).
+- There's one counter per "route + client IP" pair. 300 a minute is per route, not for the whole API.
+- The window is fixed: the first request opens it for `THROTTLE_TTL_MS`, and when it's over, the counter starts again.
+- The app finds the client's IP using `HTTP_TRUST_PROXY_HOPS` — how to set it is in [Security in production](#security-in-production).
+- The counters live in Redis under `throttle:<hash>` keys, so all copies of the app count together.
+- Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and the login routes also get the same ones with an `-auth` suffix.
+- Over the limit, you get 429 `TOO_MANY_REQUESTS` and a `Retry-After` header (`Retry-After-auth` for the login limit): how many seconds until the window ends.
+- If Redis is down, requests go through with no limit, and a warning goes to the log. The API shouldn't fail because of a counter.
+
+### CORS and security headers
+
+[↑ Security](#security)
+
+We protect against attacks through the user's browser: a foreign site, open in the same tab or the next one, reads our API's responses; an API response gets opened or embedded as a page to run a script slipped into it or to trick the user into clicking a button; an unencrypted request gets intercepted on the way and the response swapped.
+
+The browser itself provides the protection here: it limits what a page may load, embed and read. CORS and the security headers are settings for that protection: the server puts them in the response, and the browser uses them to decide what to loosen and what to forbid harder. That's why they do nothing for `curl`, Postman or another server — there's nobody there to protect.
+
+**Origin** is the scheme, host and port of a page's address: `https://app.example.com`. If even one of them differs, it's another origin: `http://app.example.com`, `https://admin.example.com` and `https://app.example.com:8443` are three different ones.
+
+**CORS** (Cross-Origin Resource Sharing). A page in the browser is HTML plus the JavaScript running on it; that JavaScript can send HTTP requests itself with `fetch`. By default the browser doesn't let it read responses from another origin: otherwise the code of any site you opened could go to our API through your browser and read the responses. For example, to a `staff-app` that's open only inside the company network: it can't be reached from outside, but the browser of an employee who opened a foreign site is inside.
+
+- The browser sends the request with an `Origin` header — where the page is from. For requests with `Authorization`, a JSON body or methods like `PUT`, it first asks for permission with a separate `OPTIONS` request (preflight).
+- If the origin is in `HTTP_CORS_ORIGINS`, the app answers with `Access-Control-Allow-Origin` for that origin and the list of allowed methods, and the browser lets the request through and hands the response to the script.
+- If the origin isn't on the list or the list is empty, there are no CORS headers in the response at all. The server may still answer, but the browser won't hand the response to the page's script.
+- Besides the body, a script from another origin sees only the basic response headers. The template opens three more: `x-correlation-id`, `Retry-After` and `Retry-After-auth`, so a browser client can show the error id and knows how long to wait after a 429.
+- Cookies and credentials aren't allowed and aren't needed: the token goes in the `Authorization` header, and the client puts it there itself. So a foreign site can't send a request "on behalf of" the user just by opening a link, the way it can with cookies.
+
+How to set `HTTP_CORS_ORIGINS` is in [Security in production](#security-in-production).
+
+**helmet** is an Express middleware package that sets a bunch of security headers. In the template it's on for every route, and the CSP policy and the frame ban are our own, stricter than the defaults. This is an API, not pages, so as little as possible is allowed:
+
+| Header | Value | What the browser does |
+| --- | --- | --- |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` | if the response does get opened as a page, it won't load or run any script, style or image in it, and won't let it be embedded in someone else's page |
+| `X-Frame-Options` | `DENY` | the same about frames for older browsers: the response can't be shown inside someone else's page, which is what clickjacking is built on |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | once it gets this header over HTTPS, for a year it goes to the domain and its subdomains only over HTTPS, even if you type `http://`. Intercepting the first unencrypted request and swapping the response no longer works |
+| `X-Content-Type-Options` | `nosniff` | trusts `Content-Type` and doesn't guess the type from the content: JSON with a piece of HTML in it won't become a page or a script |
+| `X-Powered-By` | removed | Express puts `Express` there by default; without it, nobody outside sees what the server runs on, and it's harder to pick a known vulnerability |
+
+helmet sets the other headers with its own defaults.
+
+CSP (Content Security Policy) is exactly that list of where a page may load scripts, styles, fonts and images from. The browser blocks everything not on it, so a foreign script injected into the page won't run. The API reference page has its own policy: unlike API responses, it needs more. The Scalar script may load from `cdn.jsdelivr.net`, fonts from `fonts.scalar.com`, and the inline script with the document runs only if it carries the nonce — a random string the server makes fresh for each response. In production the reference is off entirely ([Security in production](#security-in-production)).
+
+### What stays inside
+
+[↑ Security](#security)
+
+From the client:
+
+- Any unexpected exception: a bug in the code, a database that's down, a timeout. The client gets 500 and the same body, whatever happened:
+
+  ```json
+  {
+    "statusCode": 500,
+    "code": "INTERNAL_SERVER_ERROR",
+    "message": "Internal Server Error",
+    "details": null
+  }
+  ```
+
+  The exception text, the stack and the SQL go only to the log. To find this error there, the client has the `x-correlation-id` response header.
+
+- A MySQL unique key violation the code didn't catch itself is 409 `CONFLICT` with the text `Resource already exists`.
+
+From the logs:
+
+- The `Authorization`, `Cookie` and `Set-Cookie` headers are cut from the request log entirely ([Logs](#logs)).
+- The global filter logs every error response: method, URL, status, request body, response body and the original exception. 4xx are warnings, 5xx are errors. The `password` and `email` fields in the request body are replaced with `[REDACTED]` at any depth.
+- If a client sends something that isn't a UUID in `x-correlation-id`, the app makes its own id and writes only the length of what came in to the warning, not the value itself ([Correlation id](#correlation-id)).
+
+### Security in production
+
+[↑ Security](#security)
+
+The production variables themselves are listed in [Production env files](#production-env-files). Here's what affects security:
+
+- `NODE_ENV=production` and `API_USE_API_REFERENCE=false`: the config schema won't let you turn the API reference on in production.
+- `JWT_SECRET` of at least 32 characters, different in `staff-app` and `customer-app`: a token of one app won't work in the other.
+- The app and migration containers run as the `node` user, not root. Env files are mounted into them read-only.
+- In Compose, MySQL, Redis and Jaeger are published only on `127.0.0.1`.
+- After creating the first administrator, remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `env/migrations/.env`.
+
+`DATABASE_SSL_CA` and `REDIS_TLS_CA` turn on an encrypted connection (TLS) to MySQL and Redis. They hold the path to the certificate authority file the app uses to check that it's talking to the real server; an empty value means a connection without TLS. You need them when the database or Redis is hosted by a cloud provider that only accepts TLS: get the file from the provider, mount it into the containers and put its path here. The migrations connect to the database too, so `DATABASE_SSL_CA` goes into `env/migrations/.env` as well.
+
+For example, with the files mounted at `/app/certs/`:
+
+```dotenv
+DATABASE_SSL_CA=/app/certs/mysql-ca.pem
+REDIS_TLS_CA=/app/certs/redis-ca.pem
+```
+
+With Compose, mount the folder with the files into every app and into `migrations` in `docker-compose.yml`, next to the env file:
+
+```yaml
+volumes:
+  - type: bind
+    source: ./certs
+    target: /app/certs
+    read_only: true
+```
+
+The `acme` user of the compose file has every privilege on `acme_db`. If you'd rather narrow the apps down to `SELECT`, `INSERT`, `UPDATE` and `DELETE`, create a separate user for them, put it in `DATABASE_USER` and `DATABASE_PASSWORD` of the three app files, and keep `acme` in `env/migrations/.env`, since the migrations change the schema:
+
+```sql
+CREATE USER 'acme_app'@'%' IDENTIFIED BY '<password>';
+GRANT SELECT, INSERT, UPDATE, DELETE ON acme_db.* TO 'acme_app'@'%';
+```
+
+`HTTP_TRUST_PROXY_HOPS` tells the app how many of your proxies (a load balancer, nginx and so on) sit in front of it. With that number the app finds the real client IP in the `X-Forwarded-For` header, and the request limits are counted per client IP. Set it lower than the actual number of proxies, and the app takes a proxy for the client, so all users share one limit; set it higher, and the app trusts an address the client could have faked, so the limit can be bypassed. For example:
+
+| Value | Setup                               |
+| ----- | ----------------------------------- |
+| `0`   | the app faces the internet directly |
+| `1`   | one load balancer or nginx in front |
+| `2`   | Cloudflare → nginx → the app        |
+
+For a browser client served from another origin, list that origin in `HTTP_CORS_ORIGINS`, for example `https://app.example.com`, or several separated by commas. Left empty, the browser refuses every request from another origin.
+
+### How to check security
+
+[↑ Security](#security)
+
+With the Posting collections in `.http/`:
+
+1. `.http/staff-app/health/live/04-security-headers.posting.yaml` shows the security headers. `05-cors-preflight` and `06-cors-foreign-origin` need `HTTP_CORS_ORIGINS=https://app.example.test` in `env/apps/staff-app/.env`.
+2. Send `.http/staff-app/auth/login/02-wrong-password.posting.yaml` more than `THROTTLE_AUTH_LIMIT` times within `THROTTLE_AUTH_TTL_MS`, and you get a 429 with `Retry-After-auth`.
+3. Token and permission checks are in [How to check authorization](#how-to-check-authorization).
