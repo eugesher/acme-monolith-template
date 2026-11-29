@@ -19,6 +19,7 @@ Three NestJS apps on one MySQL and one Redis: `staff-app` (port 3000), `customer
    6. [Queues](#queues)
    7. [Observability](#observability)
    8. [Configuration](#configuration)
+   9. [API](#api)
 
 ## Getting started
 
@@ -372,6 +373,7 @@ A request to `staff-app` or `customer-app` goes through these parts in order. Fi
 6. [Queues](#queues)
 7. [Observability](#observability)
 8. [Configuration](#configuration)
+9. [API](#api)
 
 ### HTTP
 
@@ -1500,3 +1502,99 @@ If the variable didn't make it into the schema of every app that mounts the modu
 1. Comment out any required variable in `env/apps/staff-app/.env` and run `yarn start:dev:staff-app`: startup fails with `Config validation error:` and the variable's name.
 2. Set `PORT=abc` and `JWT_SECRET=short` at the same time: the error lists both.
 3. Start with a variable from the environment on top of the file, like `LOG_LEVEL=debug yarn start:dev:staff-app`: `debug` lines show up in the log.
+
+### API
+
+[↑ How it works](#how-it-works)
+
+Each app has its own API under the `/api` prefix. The description of every route, with request bodies, responses and error codes, is in the app's own API reference, and to hit the routes by hand, the Posting collections in `.http/` come in handy.
+
+1. [Which routes there are](#which-routes-there-are)
+2. [API reference](#api-reference)
+3. [The `.http/` collections](#the-http-collections)
+4. [Route table in e2e](#route-table-in-e2e)
+5. [How to add a route](#how-to-add-a-route)
+6. [How to check the API](#how-to-check-the-api)
+
+#### Which routes there are
+
+[↑ API](#api)
+
+`staff-app` is the staff API. Which permission each route needs is in [Staff permissions](#staff-permissions).
+
+| Prefix                    | What's there                                      |
+| ------------------------- | ------------------------------------------------- |
+| `auth`                    | login and the current staff user                  |
+| `access/permissions`      | the list of permission codes                      |
+| `access/roles`            | roles and their permissions                       |
+| `access/users`            | creating a staff user and their roles             |
+| `catalog/products`        | products: create, edit, publish, archive, tags    |
+| `sales/orders`            | the orders of all customers and their tags        |
+| `warehouse/product-stock` | restocking a product                              |
+| `ledger`                  | the ledger                                        |
+| `queues`                  | queues, failed jobs, retrying and deleting them   |
+| `tools/notes`             | staff notes on any subject and their edit history |
+| `tools/tags`              | tags                                              |
+| `health`                  | liveness and readiness                            |
+
+`customer-app` is the customer API. Only sign-up, login and health are open without a token; the catalog needs a login too:
+
+| Prefix | What's there |
+| --- | --- |
+| `auth` | sign-up, login and the current customer |
+| `products` | published products |
+| `orders` | placing an order with an idempotency key, your orders, and one order with its products |
+| `health` | liveness and readiness |
+
+`processor-app` exposes only `GET /api/health` and `GET /api/health/ready`.
+
+#### API reference
+
+[↑ API](#api)
+
+- The page is `/api/reference` in each app, like <http://localhost:3000/api/reference>. Scalar renders it from the OpenAPI document that `@nestjs/swagger` builds from the controller and DTO decorators at startup.
+- `API_USE_API_REFERENCE=true` turns it on. In production, the config schema allows only `false`, so the API description won't get out.
+- In `staff-app` and `customer-app`, the document has bearer auth: take the `accessToken` from the login response and paste it into Scalar, and requests from the page go with the token.
+- Every route's default response is an error in the common format ([Error format](#error-format)), and the route's own codes are listed next to their statuses.
+- CSP (Content Security Policy) is the `Content-Security-Policy` response header, where the server tells the browser where the page may load scripts, styles, fonts and images from. The browser blocks everything else, so a foreign script injected into the page won't run. Regular API responses forbid everything ([CORS and security headers](#cors-and-security-headers)), but the reference is a page and needs more. So it has its own policy: the Scalar script may load from `cdn.jsdelivr.net`, fonts from `fonts.scalar.com`, and the inline script with the document runs only if it carries the nonce — a random string the server makes fresh for each response. Without internet in the browser, the page won't open.
+
+#### The `.http/` collections
+
+[↑ API](#api)
+
+`.http/` has three [Posting](https://posting.sh) collections, one per app, and `.http/dev.env` with the app addresses. Run them like this:
+
+```bash
+posting --collection .http/staff-app --env .http/dev.env
+```
+
+A folder is a route, and a file is one request with a description of what it checks and what should come back. No need to log in by hand: a setup script from the collection's `scripts.py` gets the request its token. How the collections are laid out is in `.http/README.md`.
+
+#### Route table in e2e
+
+[↑ API](#api)
+
+The first e2e suite of each app (`apps/<app>/test/app/app.e2e-spec.ts`) reads the controllers of the running app and checks:
+
+- the list of all routes and the access to each: `public`, `authenticated` or a permission code;
+- which DTOs validate each route's path params, query and body.
+
+A new route, a dropped permission or a forgotten DTO breaks this suite until the table in it is fixed by hand. That way any change to the API surface shows up in the diff.
+
+#### How to add a route
+
+[↑ API](#api)
+
+1. In the module's controller (`shell/<module>.controller.ts`), add a method with `@Get`, `@Post` and so on. The controller already has `@ApiTags`, which puts the route in the right group of the reference.
+2. Lock it down: `@RequiresPermission(<code>)` in `staff-app`, nothing in `customer-app` (a token is needed by default), or `@Public()` ([How to protect a route](#how-to-protect-a-route)).
+3. Describe the input with DTOs in `presentation/dto` using `class-validator` and `@ApiProperty` ([Input validation](#input-validation)), and the response with a DTO using `@ApiResponseProperty`.
+4. Describe the route for the reference: `@ApiOperation({ summary })`, `@ApiOkResponse` or `@ApiCreatedResponse` with the response type, and `@ApiErrorResponses` with the module's codes ([How to return your own error](#how-to-return-your-own-error)). If the route reads `If-Match` or `Idempotency-Key`, add `@ApiIfMatchHeader()` or `@ApiIdempotencyKeyHeader()`.
+5. Fix the route table in `app.e2e-spec.ts`, write the route's e2e and a request in `.http/`.
+
+#### How to check the API
+
+[↑ API](#api)
+
+1. Open <http://localhost:3000/api/reference>: all the `staff-app` routes are there, grouped by tag.
+2. Send a staff login from the reference, paste the `accessToken` into Scalar's auth and send `GET /api/auth/me` — you get the current staff user.
+3. The same through the collection: `.http/staff-app/auth/login/01-success.posting.yaml`.
