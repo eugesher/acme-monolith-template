@@ -65,13 +65,15 @@ Besides this file, the repo has `.http/README.md` — how to run the request col
    3. [Where code lives](#where-code-lives)
    4. [What's inside an app](#whats-inside-an-app)
    5. [Module layers](#module-layers)
-   6. [How modules call each other](#how-modules-call-each-other)
-   7. [Shared libs](#shared-libs)
-   8. [Names](#names)
-   9. [Architecture lint](#architecture-lint)
-   10. [Structure specs](#structure-specs)
-   11. [How to add a feature](#how-to-add-a-feature)
-   12. [How to check the architecture](#how-to-check-the-architecture)
+   6. [Domain model](#domain-model)
+   7. [How modules call each other](#how-modules-call-each-other)
+   8. [Product feature walkthrough](#product-feature-walkthrough)
+   9. [Shared libs](#shared-libs)
+   10. [Names](#names)
+   11. [Architecture lint](#architecture-lint)
+   12. [Structure specs](#structure-specs)
+   13. [How to add a feature](#how-to-add-a-feature)
+   14. [How to check the architecture](#how-to-check-the-architecture)
 5. [Mechanisms](#mechanisms)
    1. [HTTP](#http)
    2. [Authorization](#authorization)
@@ -845,13 +847,15 @@ The code is split into three areas, a module is split into layers, and the lint 
 3. [Where code lives](#where-code-lives)
 4. [What's inside an app](#whats-inside-an-app)
 5. [Module layers](#module-layers)
-6. [How modules call each other](#how-modules-call-each-other)
-7. [Shared libs](#shared-libs)
-8. [Names](#names)
-9. [Architecture lint](#architecture-lint)
-10. [Structure specs](#structure-specs)
-11. [How to add a feature](#how-to-add-a-feature)
-12. [How to check the architecture](#how-to-check-the-architecture)
+6. [Domain model](#domain-model)
+7. [How modules call each other](#how-modules-call-each-other)
+8. [Product feature walkthrough](#product-feature-walkthrough)
+9. [Shared libs](#shared-libs)
+10. [Names](#names)
+11. [Architecture lint](#architecture-lint)
+12. [Structure specs](#structure-specs)
+13. [How to add a feature](#how-to-add-a-feature)
+14. [How to check the architecture](#how-to-check-the-architecture)
 
 ### Apps
 
@@ -862,6 +866,15 @@ The code is split into three areas, a module is split into layers, and the lint 
 | `staff-app` | 3000 | the staff API: users, roles and permissions, the product catalog, orders, the warehouse, the ledger, queues, notes and tags |
 | `customer-app` | 3001 | the customer API: sign-up and login, the catalog, your own orders |
 | `processor-app` | 3002 | background work: writes the ledger, archives products that ran out, purges idempotency keys; exposes only health |
+
+```mermaid
+flowchart LR
+    S["staff-app<br/>:3000"] -- adds jobs --> Q[("Redis<br/>queues")]
+    C["customer-app<br/>:3001"] -- adds jobs --> Q
+    Q -- runs --> P["processor-app<br/>:3002"]
+    S & C & P --> DB[("MySQL")]
+    S & C & P --> R[("Redis<br/>cache and limits")]
+```
 
 All three work with one MySQL and one Redis, and they talk to each other only through queues: `staff-app` and `customer-app` add jobs, and `processor-app` runs them ([Queues](#queues)). They're built from one repository but run and scale separately.
 
@@ -874,6 +887,17 @@ All three work with one MySQL and one Redis, and they talk to each other only th
 | `apps` | three apps, each with its own features | `@acme-staff/*`, `@acme-customer/*`, `@acme-processor/*` |
 | `core` | what two or more apps need: modules, entities, contracts | `@acme-core/*` |
 | `libs` | tech with no business logic: HTTP, cache, queues, auth, logs | `@acme-libs/*` |
+
+An arrow shows who may import whom:
+
+```mermaid
+flowchart TD
+    A["apps<br/>three apps"] --> CO["core<br/>shared modules,<br/>entities, contracts"]
+    A --> L["libs<br/>tech with no business logic"]
+    CO --> L
+```
+
+There are no arrows back: `core` doesn't know about the apps, and `libs` knows about neither the apps nor `core`. The apps don't import each other either.
 
 Inside `core`:
 
@@ -929,9 +953,54 @@ Features, processors, global, common and core modules are all built the same way
 | `presentation` | request and response DTOs, the module's error filter. Features only |
 | `shell` | the Nest module that wires it all together, and the entry point: a feature's controller, a processor, a common or core module's facade |
 
-Dependencies point inward: `application` knows `domain` and `outbound` but not what implements a port; `infrastructure` implements the ports from `outbound`; `shell` puts it all together. A layer a module doesn't need just isn't there: core modules have no `presentation`, and the core ledger has no `domain`.
+Who imports whom inside a feature is set by the architecture lint ([Architecture lint](#architecture-lint)):
+
+```mermaid
+flowchart TD
+    MOD["shell: module"] --> CTRL["shell: controller"]
+    MOD --> AP["application"]
+    MOD --> IN["infrastructure"]
+    CTRL --> AP
+    CTRL --> PR["presentation"]
+    CTRL --> DO["domain"]
+    PR --> DO
+    AP --> DO
+    AP --> OU["outbound"]
+    IN --> OU
+```
+
+Dependencies point inward: `application` knows `domain` and `outbound` but not what implements a port; `infrastructure` implements the ports from `outbound` and knows neither the domain nor the cases; `domain` and `outbound` depend on nothing inside the module; `shell` puts it all together. A layer a module doesn't need just isn't there: core modules have no `presentation`, and the core ledger has no `domain`.
 
 A module exposes only the Nest module from its `index.ts`. Common and core modules also expose a facade under the port token described in `contracts`.
+
+### Domain model
+
+[↑ Architecture](#architecture)
+
+A module's rules live in its `domain` layer, in classes built on `libs/domain`:
+
+| Class | What it gives |
+| --- | --- |
+| `Entity` | `id` |
+| `VersionedEntity` | `id` and `version`: `isExpectedVersion` checks the version from `If-Match`, `bumpVersion` raises it after a change ([Row version](#row-version)) |
+| `ValueObject` | a value with no id, its `props` frozen |
+| `DomainException` | a domain error with `code`, `message` and `details` |
+
+**Aggregate and case models.** What all product scenarios share lives in `ProductAggregate extends VersionedEntity`: the fields and the checks of the `sku` (pattern `^[A-Z0-9][A-Z0-9-]{2,63}$`), the name (spaces at the edges are trimmed, 1 to 255 characters remain) and the version. The checks run in the constructor, so a model with bad data can't exist, even if that data came from the database: a bad version in a row is `PRODUCT_VERSION_INVALID` and a 500. Each case gets its own subclass model with methods for its scenario only: `ProductPublishModel` has `publish()`, `ProductUpdateModel` has `update()`. The model stays small, and a case can't call another scenario.
+
+**Where a model comes from.** `reconstitute(record)` builds the model from the record a repository read. A new product isn't in the database yet, so `ProductCreateModel.initCandidate` returns a candidate — checked fields for the insert — and the product becomes a model after the insert, once it has an id and a creation time.
+
+**What a model gives out.** A model's fields are closed, and only its methods can change them. It gives out plain objects: `toSnapshot()` for the response, `toUpdatePayload()` for the repository, `toLedgerPayload()` for the ledger, `toLoggerPayload()` for the log. Their types live in `domain/types/snapshots`, and what a model is built from lives in `domain/types/data`.
+
+**Value object.** A value several apps need lives in `core/domain`. Right now that's `EmailValue`: it lowercases the address, trims spaces at the edges and checks its format in `isValid()`.
+
+**Errors.** A module has one base exception (`ProductBaseException extends DomainException`), an enum of codes (`ProductExceptionCodeEnum`) and a class per error: `ProductAlreadyArchivedException`, `ProductSkuTakenException` and others. An error gets to HTTP like this:
+
+1. The domain or a case throws an exception with a code, for example `PRODUCT_ALREADY_ARCHIVED`.
+2. The module filter `ProductHttpExceptionFilter`, a subclass of `DomainHttpExceptionFilter`, finds the code in its `STATUS` table and turns the exception into an HTTP response: 409 with `code`, `message` and `details`.
+3. The global filter writes the response in the common format ([Error format](#error-format)). If the code isn't in the table, the exception reaches the global filter as is and becomes a 500.
+
+How to add your own error is in [How to return your own error](#how-to-return-your-own-error).
 
 ### How modules call each other
 
@@ -944,9 +1013,53 @@ A feature doesn't import another feature. Everything it needs from outside it ge
 3. An adapter in `infrastructure/core-adapters` implements the port and turns the call into a core module command: `ProductLedgerCoreAdapter` calls `LEDGER_CORE_PORT.appendEnqueue` from `@acme-core/contracts`.
 4. The feature's `shell` module imports `LedgerCoreModule`, which provides the facade under the `LEDGER_CORE_PORT` token.
 
+```mermaid
+flowchart TD
+    subgraph F["product feature, staff-app"]
+        CASE["ProductCreateCase"] -- "appendCreated" --> PORT["feature port<br/>IProductLedgerPort"]
+        PORT -- "implemented by" --> AD["ProductLedgerCoreAdapter"]
+    end
+    subgraph L["ledger core module"]
+        FA["facade<br/>LEDGER_CORE_PORT"]
+    end
+    AD -- "appendEnqueue" --> FA
+    FA --> Q[("ledger-append<br/>queue")]
+```
+
 Common modules are reached the same way, through `common-adapters`, and libs through `lib-adapters`. Work that doesn't need to happen in the request goes to a queue, and a `processor-app` processor runs it ([Queues](#queues)).
 
 So a feature has one spot where it depends on someone else's API: its adapter. If a core module changes a command, the breakage stops at the adapter and doesn't spread into the feature's cases and domain — there's one place to fix. And a case's unit spec mocks its own narrow port, not the whole ledger API.
+
+### Product feature walkthrough
+
+[↑ Architecture](#architecture)
+
+The product feature in `staff-app` is `apps/staff-app/src/features/catalog/modules/product`. Here are the files that work on publishing, `POST /api/catalog/products/:productId/publish` — the module that wires them first, then in request order:
+
+| Layer | File | What it does |
+| --- | --- | --- |
+| `shell` | `product.module.ts` | the feature's assembly and the only thing it exposes through `index.ts`; the group module `CatalogModule` imports it. It registers the controller, cases and services, puts implementations under port tokens (`ProductWriteRepository.PROVIDER` — the repository under `PRODUCT_WRITE_REPOSITORY_PORT`) and imports `LedgerCoreModule`, `ProductCoreModule` and `TagCommonModule`, whose facades the adapters need |
+| `shell` | `product.controller.ts` | the `publish` route: the `product:write` permission, `If-Match` into `expectedVersion`, the case call |
+| `presentation` | `dto/params/product-id.param.dto.ts`, `dto/responses/product.response.dto.ts` | `productId` validation, the response shape |
+| `presentation` | `filters/product-http-exception.filter.ts` | the module's error codes → HTTP statuses |
+| `application` | `cases/product-publish.case.ts` | the scenario: write, clear the catalog cache, send an entry to the ledger |
+| `application` | `services/product-write.service.ts` | the write shared by editing and publishing: read, version check, `UPDATE` with OCC and retries |
+| `domain` | `models/product-publish.model.ts` built on `aggregates/product.aggregate.ts` | the rule: an active product stays as it is, others become `active`, the version goes up |
+| `outbound` | `ports/product-write-repository.port.ts`, `product-catalog-cache.port.ts`, `product-ledger.port.ts` | what the case needs from outside, in its own terms |
+| `infrastructure` | `persistence/repositories/product-write.repository.ts` | `UPDATE product ... WHERE id = ? AND version = ?` |
+| `infrastructure` | `cache/product-catalog-cache.adapter.ts` | clearing the catalog keys through `CACHE_PORT` from `libs/cache` |
+| `infrastructure` | `core-adapters/product-ledger-core.adapter.ts` | the operation key and the `LEDGER_CORE_PORT.appendEnqueue` command |
+
+How the request goes:
+
+1. Guards check the token and the `product:write` permission, the pipe checks `productId` ([HTTP on a request](#http-on-a-request)).
+2. The controller reads `If-Match` and calls `ProductPublishCase` with `productId` and `expectedVersion`.
+3. The case hands `ProductWriteService` two functions: how to build the model (`ProductPublishModel.reconstitute`) and what to do with it (`product.publish()`). The service reads the product, checks the version, applies the change and writes it through the repository port with a version check ([Row version](#row-version)).
+4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no ledger entry.
+5. The case clears the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and, if the status changed, sends `ProductPublished` through `PRODUCT_LEDGER_PORT`.
+6. The controller returns the model's `toSnapshot()` as `ProductResponseDto`. If a module exception is thrown along the way, `ProductHttpExceptionFilter` turns it into a status: 404, 409 or 412.
+
+Neither the case nor the model knows there's TypeORM, Redis and a queue behind the ports: you only see that in `infrastructure` and in the `shell` module.
 
 ### Shared libs
 
