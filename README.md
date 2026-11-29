@@ -1502,7 +1502,14 @@ Completed jobs are removed from Redis.
 2. In the module that adds jobs, write an adapter in `infrastructure/queue`: it injects the queue
    with `@InjectQueue` and adds the job with a time limit. Register the queue in the module root,
    next to the adapter.
-3. Add the job after the commit and retry it with `ReplayRetryHelper`, the way the ledger does.
+3. Add the job after the commit through `ReplayRetryHelper.run` from `@acme-libs/toolkit`, the way
+   the ledger does. The helper calls the add up to `ENQUEUE_RETRY_ATTEMPTS` times in a row, with no
+   pause between attempts. Every failed attempt except the last one logs a `warn`, and after the
+   last one it logs an `error` with the correlation id, the context, and your `replayMessage` — what
+   got lost and what to replay by hand. The helper doesn't throw: the data is already committed, so
+   the request still answers with success. The adapter caps how long one attempt takes, not the
+   helper. The response waits for all attempts, so in the worst case the request gets longer by
+   `ENQUEUE_RETRY_ATTEMPTS × REDIS_COMMAND_TIMEOUT_MS`.
 4. In `processor-app`, add a processor: a class extending `WorkerHost` with
    `@Processor(<queue name>)` that opens a context with the job's correlation id and calls the case.
    For failed attempts, use `@OnWorkerEvent('failed')`.
