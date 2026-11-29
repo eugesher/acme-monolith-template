@@ -18,6 +18,7 @@ Three NestJS apps on one MySQL and one Redis: `staff-app` (port 3000), `customer
    5. [Caching](#caching)
    6. [Queues](#queues)
    7. [Observability](#observability)
+   8. [Configuration](#configuration)
 
 ## Getting started
 
@@ -370,6 +371,7 @@ A request to `staff-app` or `customer-app` goes through these parts in order. Fi
 5. [Caching](#caching)
 6. [Queues](#queues)
 7. [Observability](#observability)
+8. [Configuration](#configuration)
 
 ### HTTP
 
@@ -1398,3 +1400,103 @@ You need the apps and the test infrastructure running. With the Posting collecti
 2. `.http/staff-app/health/ready/01-success.posting.yaml` returns 200 with the MySQL and Redis statuses.
 3. Send an order, `.http/customer-app/order/place/01-success.posting.yaml`, and take `x-correlation-id` from the response. With that id, you'll find lines in the `customer-app` and `processor-app` logs and an entry in the ledger (`.http/staff-app/ledger/get-many/03-correlation-filter.posting.yaml`).
 4. Take the `traceId` from any log line of that request in `customer-app` and open it in Jaeger: <http://localhost:16687>. Inside are the spans of the route, the MySQL queries and the Redis commands.
+
+### Configuration
+
+[↑ How it works](#how-it-works)
+
+All settings come from environment variables, and none of them has a default: if a variable is missing or its value is off, the app won't start. That way production can't quietly start with a local password or a disabled limit. The code lives in `libs/config` and in each app's `app/setup/config`.
+
+1. [Configuration at startup](#configuration-at-startup)
+2. [Where the values come from](#where-the-values-come-from)
+3. [Config schema](#config-schema)
+4. [How code reads the values](#how-code-reads-the-values)
+5. [Migrations and scripts config](#migrations-and-scripts-config)
+6. [How to add a variable](#how-to-add-a-variable)
+7. [How to check the configuration](#how-to-check-the-configuration)
+
+#### Configuration at startup
+
+[↑ Configuration](#configuration)
+
+1. Node reads `env/apps/<app>/.env` with the `--env-file` flag before any app code runs, so the tracer and the logger, which start before Nest, already see their variables ([Observability at startup](#observability-at-startup)).
+2. The app's `ConfigSetupModule` reads the same file again (`.env.test` when `NODE_ENV=test`) and checks every variable with a Joi schema.
+3. If the check fails, startup fails with `Config validation error:` and a list of all the errors at once, not just the first one. `BootstrapLogger` writes the error, and the process exits with code 1.
+4. The values that pass are already converted to their types: `PORT` is a number, `DATABASE_LOGGING` is `true` or `false`. The global `ConfigService` hands them out.
+
+Variables that aren't in the schema don't get in the way: the check lets them through.
+
+#### Where the values come from
+
+[↑ Configuration](#configuration)
+
+Each app has its own files in `env/apps/<app>/`:
+
+| File           | When it's read                     | In git |
+| -------------- | ---------------------------------- | ------ |
+| `.env.example` | never, it's a template for `.env`  | yes    |
+| `.env`         | local runs, Compose and production | no     |
+| `.env.test`    | e2e (`NODE_ENV=test`)              | yes    |
+
+If a variable is set both in the process environment and in the file, the environment wins. So a value from the orchestrator or `docker run --env` overrides the file without touching it.
+
+#### Config schema
+
+[↑ Configuration](#configuration)
+
+Shared variables are grouped into `ConfigSchema` fragments (`libs/config/src/schema/config.schema.ts`), and each app builds its schema from them and adds its own variables:
+
+| Fragment | What's in it | `staff-app` | `customer-app` | `processor-app` |
+| --- | --- | --- | --- | --- |
+| `APP` | `NODE_ENV`, `PORT`, `API_PREFIX`, `API_USE_API_REFERENCE` | yes | yes | yes |
+| `DATABASE` | `DATABASE_*` | yes | yes | yes |
+| `REDIS` | `REDIS_*` | yes | yes | yes |
+| `QUEUE` | `QUEUE_PREFIX`, `ENQUEUE_RETRY_ATTEMPTS` | yes | yes | yes |
+| `CREDENTIALS` | `JWT_*`, `AUTH_ARGON2_*` | yes | yes | no |
+| `HTTP` | `HTTP_*`, `THROTTLE_*` | yes | yes | yes |
+| `OBSERVABILITY` | `LOG_LEVEL`, `OTEL_*` | yes | yes | yes |
+| its own |  | `OCC_RETRY_ATTEMPTS` | `CACHE_TTL_MS_DEFAULT`, `OCC_RETRY_ATTEMPTS` | `IDEMPOTENCY_KEY_TTL_HOURS`, `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` |
+
+What each variable does is in the settings of its section: [Authorization](#auth-settings), [Database](#database-settings), [Cache](#cache-settings), [Queues](#queue-settings), [Observability](#observability-settings), [HTTP](#http-settings).
+
+Besides the format, the schema also checks how variables relate:
+
+- `API_USE_API_REFERENCE` can only be `false` when `NODE_ENV=production`.
+- `AUTH_ARGON2_MEMORY_COST` has to be at least `AUTH_ARGON2_PARALLELISM × 8`.
+
+There's one optional variable — `OTEL_DIAG_LOG_LEVEL`. An empty string is a value, not a missing one: `HTTP_CORS_ORIGINS`, `DATABASE_SSL_CA` and `REDIS_TLS_CA` are required but can be empty.
+
+#### How code reads the values
+
+[↑ Configuration](#configuration)
+
+- Shared libs (`libs/database`, `libs/cache`, `libs/http` and others) take their variables from `ConfigService` with `getOrThrow`.
+- App modules and core modules don't see `ConfigService`, and the architecture lint forbids it. A module declares its own token in `outbound/tokens` (like `LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN`), and `infrastructure/config/<module>-config.provider.ts` binds it to the variable with `ConfigValueProvider.provide`.
+- The case injects the token and passes the value in the port's command: `ttlMs` for a cache read, `timeoutMs` for adding a job. So the case's spec shows which value reached the port, and no part of the module except the provider knows the variable's name.
+- `ConfigValueProvider` only takes variables from `IConfigValueProperties` (`libs/config`), which lists each one with its type. A typo in the name won't pass `typecheck`.
+
+#### Migrations and scripts config
+
+[↑ Configuration](#configuration)
+
+Migrations and `scripts/node/admin-create.ts` run without Nest. They read `env/migrations/.env` (`.env.test` for migrations when `NODE_ENV=test`) and check their own Joi schema at the top of the file: migrations need only `DATABASE_*`, and the admin script also needs `AUTH_ARGON2_*`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Here the check stops at the first error.
+
+#### How to add a variable
+
+[↑ Configuration](#configuration)
+
+1. Add it to the schema: to a `ConfigSchema` fragment if every app needs it, or to the `ConfigSetupModule` of the apps that read it. With `.required()` and no default.
+2. Put it in those apps' `.env.example` and `.env.test`, and in your own `.env`.
+3. If an app module or a core module reads it, add it with its type to `IConfigValueProperties`, declare a token in the module's `outbound/tokens` and a provider in `infrastructure/config`, and list the provider in the module root.
+4. If a shared lib reads it, take it with `ConfigService.getOrThrow`.
+5. Add it to the settings table of the README section it belongs to.
+
+If the variable didn't make it into the schema of every app that mounts the module, e2e will catch it: each suite builds the whole `AppModule`, and the provider fails on `getOrThrow`.
+
+#### How to check the configuration
+
+[↑ Configuration](#configuration)
+
+1. Comment out any required variable in `env/apps/staff-app/.env` and run `yarn start:dev:staff-app`: startup fails with `Config validation error:` and the variable's name.
+2. Set `PORT=abc` and `JWT_SECRET=short` at the same time: the error lists both.
+3. Start with a variable from the environment on top of the file, like `LOG_LEVEL=debug yarn start:dev:staff-app`: `debug` lines show up in the log.
