@@ -78,5 +78,6 @@ export class ConfigSchema {
     OTEL_RESOURCE_ATTRIBUTES: Joi.string()
       .pattern(/^[^=,\s]+=[^=,\s]+(,[^=,\s]+=[^=,\s]+)*$/)
       .required(),
+    OTEL_DIAG_LOG_LEVEL: Joi.string().valid('none', 'debug').optional(),
   };
 }

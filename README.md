@@ -17,6 +17,7 @@ and `processor-app` (port 3002).
    3. [Idempotency](#idempotency)
    4. [Caching](#caching)
    5. [Queues](#queues)
+   6. [Observability](#observability)
 
 ## Getting started
 
@@ -427,13 +428,15 @@ its database queries run in it ([Database and transactions](#database-and-transa
 route has an idempotency key, the case claims it before the transaction and stores the response
 inside it ([Idempotency](#idempotency)). The catalog is read through the cache, and product edits
 drop it after the commit ([Caching](#caching)). Also after the commit, jobs go to the queues, and
-`processor-app` runs them ([Queues](#queues)).
+`processor-app` runs them ([Queues](#queues)). All along, the apps write logs and traces with one
+correlation id ([Observability](#observability)).
 
 1. [Authorization](#authorization)
 2. [Database and transactions](#database-and-transactions)
 3. [Idempotency](#idempotency)
 4. [Caching](#caching)
 5. [Queues](#queues)
+6. [Observability](#observability)
 
 ### Authorization
 
@@ -1532,3 +1535,154 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the Posti
 3. `.http/staff-app/queue/get-many/01-success.posting.yaml` shows the job counts. Stop
    `processor-app` and send another order, and you'll see jobs in `waiting`; once `processor-app`
    starts, they run.
+
+### Observability
+
+[↑ How it works](#how-it-works)
+
+You can see what an app is doing in three ways: pino logs, OpenTelemetry traces in Jaeger, and the
+health routes. A correlation id ties one user action together: the request's logs, the queue jobs,
+and everything `processor-app` does for them all carry it. The code lives in `libs/observability`
+and `libs/health`.
+
+1. [Observability at startup](#observability-at-startup)
+2. [Correlation id](#correlation-id)
+3. [Logs](#logs)
+4. [Traces](#traces)
+5. [Health](#health)
+6. [Observability settings](#observability-settings)
+7. [How to log and trace your own code](#how-to-log-and-trace-your-own-code)
+8. [How to check observability](#how-to-check-observability)
+
+#### Observability at startup
+
+[↑ Observability](#observability)
+
+- The first line of `main.ts` is `import '@acme-libs/observability/tracer'`. The tracer has to start
+  before Nest, `mysql2` and ioredis load, otherwise auto-instrumentation can't hook into them. The
+  env file is already read by then: Node loads it with the `--env-file` flag before any app code
+  runs.
+- The tracer starts only when `OTEL_SDK_DISABLED=false`. It's off in `.env.test`.
+- While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the
+  app plugs it in. If startup fails before that, `BootstrapLogger` writes the error with the same
+  settings, and the process exits with code 1.
+- The observability variables are required by the config schema: without `LOG_LEVEL` or any of the
+  `OTEL_*` ones except `OTEL_DIAG_LOG_LEVEL`, the app won't start.
+- On shutdown, the app waits for the tracer to send the spans it has collected.
+
+#### Correlation id
+
+[↑ Observability](#observability)
+
+It's a UUID for one action: the request, the jobs it added, and how they ran in `processor-app`.
+
+- An incoming request can bring its own id in the `x-correlation-id` header. Only a UUID is taken:
+  with no header, a new id is made, and with something that isn't a UUID, a new one is made too, and
+  a warning goes to the log with the length of what came in (the value itself isn't logged).
+- The id goes back to the client in the same response header and lives in the request context
+  (`nestjs-cls`), where the logger and the cases pick it up.
+- Every queue job carries the correlation id, and `processor-app` runs the job in a context with it.
+  The idempotency key purge has no request behind it, so each run gets a new id.
+- The id is saved in the database too: in the `ledger_entry` ledger table and in note revisions. The
+  ledger in `staff-app` can filter by it.
+- If code calls `CorrelationContextHelper.current()` outside a context, the helper makes a new id
+  and logs a warning: that means the entry point didn't open a context.
+
+#### Logs
+
+[↑ Observability](#observability)
+
+- pino writes the logs through `nestjs-pino`. Locally it's one colored line per event
+  (`[staff-app] [Context] message`); in production (`NODE_ENV=production`) it's JSON to stdout, and
+  collecting it is the environment's job.
+- Every line gets `app`, `correlationId` and, when the tracer is on, the `traceId` and `spanId` of
+  the current span. With the `traceId` from a log line, you can find the trace in Jaeger.
+- Every HTTP request gets one line like `GET /api/products 200 12ms`: responses below 400 are
+  `info`, 4xx are `warn`, 5xx and exceptions are `error`.
+- The `Authorization`, `Cookie` and `Set-Cookie` headers are cut from the log entirely.
+- `LOG_LEVEL` sets the level.
+
+#### Traces
+
+[↑ Observability](#observability)
+
+- The tracer is the OpenTelemetry SDK with Node auto-instrumentation. On its own, it writes spans
+  for HTTP requests, routes, MySQL queries and Redis commands. Only the cache has its own spans
+  ([Cache traces](#cache-traces)).
+- Spans go over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. The OpenTelemetry Collector
+  (`otel-collector.config.yaml`) takes them there, batches them once a second and sends them to
+  Jaeger.
+- In Jaeger, the service is named after `OTEL_SERVICE_NAME`, and the environment comes from
+  `OTEL_RESOURCE_ATTRIBUTES`.
+- A trace doesn't continue through a queue: the job holds only the correlation id, not the trace
+  context. So what `processor-app` does won't show up inside the request's trace. You can tie them
+  together by `correlationId` in the logs.
+
+#### Health
+
+[↑ Observability](#observability)
+
+Each app has two routes that need no authorization:
+
+| Route                   | What it checks                        | Response                                               |
+| ----------------------- | ------------------------------------- | ------------------------------------------------------ |
+| `GET /api/health`       | that the process is alive, no deps    | 200, `status: ok`, the app name and `uptimeSeconds`    |
+| `GET /api/health/ready` | that MySQL and Redis answer right now | 200 `ready` or 503 `not-ready`, the status of each one |
+
+Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Redis, in parallel.
+Each check gets 1 second — that's a constant in `HealthLibDependencyProbeAdapter`. In the response,
+each dependency has a `status` (`ok` or `error`) and `latencyMs`, and on a failure a warning with
+the list of failed ones goes to the log.
+
+The Docker image checks `GET /api/health` every 10 seconds. Liveness doesn't touch the database on
+purpose: if MySQL is down, restarting the app won't help. That's what readiness is for — it says
+it's too early to send traffic.
+
+#### Observability settings
+
+[↑ Observability](#observability)
+
+| Variable                      | Where    | What it sets                                                                 |
+| ----------------------------- | -------- | ---------------------------------------------------------------------------- |
+| `LOG_LEVEL`                   | all apps | log level, `info` in the examples                                            |
+| `OTEL_SDK_DISABLED`           | all apps | `false` turns the tracer on, `true` off; `true` in `.env.test`               |
+| `OTEL_SERVICE_NAME`           | all apps | service name in Jaeger, the app name in the examples                         |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | all apps | where to send spans, the test infra collector in the examples                |
+| `OTEL_RESOURCE_ATTRIBUTES`    | all apps | attributes on every span, `deployment.environment=local` in the examples     |
+| `OTEL_DIAG_LOG_LEVEL`         | all apps | optional; `debug` turns on the SDK's own diagnostics, `none` in the examples |
+
+If traces don't arrive, set `OTEL_DIAG_LOG_LEVEL=debug`: the SDK starts printing what it's doing to
+the console.
+
+#### How to log and trace your own code
+
+[↑ Observability](#observability)
+
+- A log: inject `PinoLogger` with `@InjectPinoLogger(<class>.name)` and write
+  `logger.info({ ...fields }, 'message')`. `correlationId` and `traceId` get added on their own.
+- A new entry point without HTTP (a processor, a schedule): wrap the work in
+  `CorrelationContextHelper.run(<incoming id>, ...)`, the way the `processor-app` processors do. If
+  there's no incoming id, pass `undefined` and a new one gets made.
+- A span of your own: `trace.getTracer(<name>).startActiveSpan(...)` from `@opentelemetry/api`, like
+  in `CacheTracerAdapter` (`libs/cache`).
+- A new dependency in readiness: add a check to `HealthLibDependencyProbeAdapter.probeAll` and a
+  field to `IHealthLibDependenciesView`.
+
+#### How to check observability
+
+[↑ Observability](#observability)
+
+You need the apps and the test infrastructure running. With the Posting collections in `.http/`:
+
+1. `.http/staff-app/health/live/01-mint-correlation-id.posting.yaml`, `02-echo-…` and
+   `03-replace-invalid-…` show the three `x-correlation-id` cases: no header, a UUID, and some other
+   value. In the third, a warning shows up in the `staff-app` log.
+2. `.http/staff-app/health/ready/01-success.posting.yaml` returns 200 with the MySQL and Redis
+   statuses.
+3. Send an order, `.http/customer-app/order/place/01-success.posting.yaml`, and take
+   `x-correlation-id` from the response. With that id, you'll find lines in the `customer-app` and
+   `processor-app` logs and an entry in the ledger
+   (`.http/staff-app/ledger/get-many/03-correlation-filter.posting.yaml`).
+4. Take the `traceId` from any log line of that request in `customer-app` and open it in Jaeger:
+   <http://localhost:16687>. Inside are the spans of the route, the MySQL queries and the Redis
+   commands.
