@@ -33,7 +33,7 @@ A NestJS monolith backend template: three apps on one MySQL and one Redis — `s
 - [Configuration](#configuration): every variable is checked against a schema, and the app won't start with bad ones.
 - [API](#api): API reference and request collections for checking by hand.
 - [Security](#security): brute-force protection, rate limit, CORS and security headers, masking in responses and logs.
-- [Tests](#tests) and [scripts](#scripts): unit tests with 100% coverage of every file, e2e for every route, git hooks and CI.
+- [Tests](#tests) and [scripts](#scripts): unit tests with a coverage threshold per file, e2e for every route, git hooks and CI.
 - [Run in production](#run-in-production): with compose or as separate images.
 
 The mechanisms are shown on a [reference domain](#reference-domain) — a small shop: products and stock, customer orders, an activity ledger, staff with roles and permissions, notes and tags.
@@ -246,6 +246,12 @@ yarn migration:create AddProductSku
 
 1. [Unit tests](#unit-tests)
 2. [E2E tests](#e2e-tests)
+3. [How unit tests are built](#how-unit-tests-are-built)
+4. [How an e2e suite is built](#how-an-e2e-suite-is-built)
+5. [System suites](#system-suites)
+6. [Test helpers](#test-helpers)
+7. [How to add a route test](#how-to-add-a-route-test)
+8. [How to check the tests](#how-to-check-the-tests)
 
 #### Unit tests
 
@@ -257,7 +263,7 @@ The unit tests don't need any infrastructure. Run them all:
 yarn test:unit
 ```
 
-With coverage, like CI: the threshold is 100% for every file of `apps`, `core` and `libs`, and the report goes to `coverage/unit`:
+With coverage, like CI: the threshold is checked for every file of `apps`, `core` and `libs` ([How unit tests are built](#how-unit-tests-are-built)), and the report goes to `coverage/unit`:
 
 ```bash
 yarn test:unit:coverage
@@ -290,6 +296,133 @@ yarn test:e2e:staff
 The suites are `test:e2e:staff`, `test:e2e:customer`, `test:e2e:processor`, and the system suites `test:e2e:system:staff` and `test:e2e:system:customer`, which start an API app together with `processor-app`. Each has a `:run` variant, such as `test:e2e:staff:run`, that skips the reset.
 
 A local run and the e2e suites share the database, so both `yarn test:e2e` and the reset before a suite wipe whatever a local run wrote.
+
+#### How unit tests are built
+
+[↑ Tests](#tests)
+
+A spec lives in a `spec/` folder next to its file and is named after it: `application/cases/product-create.case.ts` → `application/cases/spec/product-create.case.spec.ts`. Jest picks up every `*.spec.ts` from `apps`, `core`, `libs` and the root `spec/`.
+
+A case is built with `new`, without Nest: each port is an object of `jest.fn()` with that port's methods, and the logger is `makePinoLoggerMock()` from `@acme-libs/testing`. A case's port is narrow ([How modules call each other](#how-modules-call-each-other)), so a mock is two or three methods, not the whole API of another module:
+
+```ts
+repository = { insert: jest.fn(), findInserted: jest.fn() };
+ledger = { appendCreated: jest.fn(), appendPublished: jest.fn() };
+logger = makePinoLoggerMock();
+createCase = new ProductCreateCase(repository, ledger, logger);
+```
+
+A spec checks what the case passed to its ports and what it returned, the call order where it matters (write first, then the ledger), and every error branch. The config turns on `restoreMocks`, so mocks reset before each test. Unit tests run in the UTC time zone.
+
+The coverage threshold applies to each file on its own, not on average: a file that falls short of it fails `yarn test:unit:coverage` and CI. The threshold lives in `coverageThreshold` in `jest/jest-unit.config.js` — four numbers for lines, branches, functions and statements, all 100 out of the box. To loosen or tighten the requirement, change them there. Coverage leaves out what has no logic or what e2e checks:
+
+- ports, tokens, enums, entities, DTOs, types, interfaces, constants, commands, queries, records and `index.ts`;
+- Nest modules and queue definitions;
+- repositories and persistence hosts — they work against a real MySQL, and e2e checks them;
+- controllers and facades — e2e checks them too;
+- `main.ts`, the API reference setup, `libs/testing` and the e2e tests in `apps/*/test`.
+
+Which specs are required regardless of coverage (library Nest modules, DTOs with validation) is in [Structure specs](#structure-specs).
+
+#### How an e2e suite is built
+
+[↑ Tests](#tests)
+
+Each app has one suite — `apps/<app>/test/app/app.e2e-spec.ts` — and all of the app's e2e cases run from it:
+
+```mermaid
+flowchart TD
+    CFG["jest-e2e.config.js<br/>the app's .env.test"] --> SPEC["app.e2e-spec.ts"]
+    SPEC --> CTX["AppE2EContext<br/>app, database,<br/>Redis, tokens"]
+    SPEC --> APP["checks of the whole<br/>app: schema,<br/>routes, DTOs"]
+    SPEC --> G["CatalogE2E, AuthE2E, …<br/>group and feature classes"]
+    G --> M["ProductE2E<br/>a method per route"]
+    M --> CASES["the route's describe<br/>and its it cases"]
+    CTX -.-> M
+```
+
+1. The app's `jest-e2e.config.js` takes the shared config `jest/jest-common.e2e.config.js`: variables from `env/apps/<app>/.env.test` and the `America/New_York` time zone. Unit tests run in UTC, so code that quietly relies on the local zone gives itself away in one of the runs.
+2. `app.e2e-spec.ts` creates the app context, and in `beforeAll` it brings up the real app: the whole `AppModule` with the test infrastructure's MySQL and Redis.
+3. First the suite checks the app as a whole: the migrations give the same schema the entities describe, and the route tables with access and DTOs match the running controllers ([Route table in e2e](#route-table-in-e2e)).
+4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's cases.
+5. After each case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a correlation id outside a context or a request brings a non-UUID one — meaning the case hit something that shouldn't happen.
+
+The context `apps/<app>/test/context/app-e2e.context.ts` gives the cases everything they need:
+
+- `app` for `supertest`, `dataSource` for SQL queries to the database, and a Redis client for cache keys;
+- tokens of seed users, signed directly with `JwtService`, no login: in `staff-app` — `adminToken`, `editorToken` and `viewerToken` (staff 1, 2 and 3), in `customer-app` — `annToken`, `bobToken` and `carolToken` (customers 101, 102 and 103);
+- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `takeLedgerRecords()` or `takePostSubtractJobs()` take them and drain the queue. The suite of `processor-app` itself works the other way around: a case puts a job in and waits for the processor to run it.
+
+A case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys:
+
+```ts
+expect({
+  response: { body: response.body },
+  db: { product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103') },
+  ledger_append_queue: records,
+  cache: { keys: await this.ctx.redis.keys('acme:catalog:*') },
+}).toMatchSnapshot({
+  response: { body: { updatedAt: expect.any(String) } },
+  db: { product: [{ updated_at: expect.any(Date) }] },
+  ledger_append_queue: [{ occurredAt: expect.any(String) }],
+});
+```
+
+Fields that change from run to run (times, generated ids) go into the second argument as `expect.any(...)`, and the rest is matched exactly. Snapshots live in `apps/<app>/test/app/__snapshots__/` next to the suite.
+
+The e2e scripts run Jest with `--ci`, so a new snapshot won't be written on its own, and a case without a snapshot fails. Snapshots are written and updated explicitly with the `-u` flag, after resetting the data:
+
+```bash
+yarn test:e2e:infra:reseed
+yarn test:e2e:staff:run -u
+```
+
+Review a changed snapshot in the diff as carefully as code: it is the route's changed behavior.
+
+Before a suite, the database is recreated and filled with the seed ([Test data](#test-data)): one SQL file per table in `test/infra/seed/data`. The database isn't cleaned between cases. Cases use different seed rows (archiving — product 103, publishing — 101) so they don't get in each other's way, and where one case relies on another's result, the call order in the suite matters. A new case usually needs its own seed row.
+
+#### System suites
+
+[↑ Tests](#tests)
+
+System suites live in `test/system/apps/<app>/`, for `staff-app` and `customer-app`. They're built the same way, but the context also brings up `processor-app` in the same process, so queue jobs really run. That way a case checks the whole path: request → commit → queue → processor → ledger rows and product archiving.
+
+The processor's result doesn't show up right away, and a case waits for it with `pollUntil`: it rereads the database every 500 ms, up to 30 times. There are few cases, one per path through a queue: creating, publishing and archiving a product, restocking, an order that archives a sold-out product, customer sign-up and retrying a failed job.
+
+#### Test helpers
+
+[↑ Tests](#tests)
+
+What tests of all apps share lives in `libs/testing`:
+
+| What | What for |
+| --- | --- |
+| `E2EContext` | brings up the app and exposes `app`, `moduleFixture` and `dataSource`, catches root logger warnings, reads routes and their DTOs |
+| `AuthE2EContext` | adds the app's `JwtService` and the route table with access; the `staff-app` and `customer-app` contexts extend it |
+| `HealthE2E` | `/api/health` and `/api/health/ready` cases shared by the three apps |
+| `makePinoLoggerMock` | a logger mock for unit specs |
+| `CACHE_REDIS_CLIENT_TOKEN` | the token of the cache Redis client, so e2e can read and write keys |
+
+#### How to add a route test
+
+[↑ Tests](#tests)
+
+1. Write unit specs for the case, the models and DTOs with validation — in `spec/` next to each file, up to the coverage threshold.
+2. Put the e2e class at the controller's path. A feature controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a group feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>.e2e.ts`.
+3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` cases.
+4. Call the method from the group class or from `app.e2e-spec.ts`.
+5. If the case needs its own data, add rows to the seed SQL.
+6. Update the route tables in `app.e2e-spec.ts`, run the suite with `-u` and review the new snapshots in the diff.
+
+You can't skip steps 2–4: a structure spec checks that every handler has a method with a case in the e2e class and that the suite calls that method ([Structure specs](#structure-specs)).
+
+#### How to check the tests
+
+[↑ Tests](#tests)
+
+1. Change the `Product created` log text in `ProductCreateCase` and run `yarn test:unit apps/staff-app/src/features/catalog`: the case's spec fails.
+2. Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
+3. Remove a field from the product response DTO and run `yarn test:e2e:staff`: the snapshots of that route's cases show the diff.
 
 ### Scripts
 
@@ -361,7 +494,7 @@ husky installs the hooks on `yarn install`.
 1. `yarn lint:all` and `yarn format:check`;
 2. `yarn typecheck`;
 3. `yarn build`;
-4. `yarn test:unit:coverage` — with the 100% coverage threshold;
+4. `yarn test:unit:coverage` — with the coverage threshold;
 5. `yarn test:e2e` — brings up the test infrastructure right in the runner.
 
 It's worth running the same locally before a push: if CI fails at step three, it never gets to the tests.
