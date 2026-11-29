@@ -1,6 +1,28 @@
 # Acme Monolith Template
 
-Three NestJS apps on one MySQL and one Redis: `staff-app` (port 3000), `customer-app` (port 3001) and `processor-app` (port 3002).
+A NestJS monolith backend template: three apps on one MySQL and one Redis — `staff-app` (port 3000), `customer-app` (port 3001) and `processor-app` (port 3002). It's for anyone starting a Node service who doesn't want to figure out all over again how to lay out the code, how a request and a transaction flow, and how caching, queues, logs and traces work. Those decisions are already made here, covered by tests and described below.
+
+**Stack:** Node 26, TypeScript 6, NestJS 12, TypeORM 1 and MySQL 9, Redis 8, BullMQ 6, pino, OpenTelemetry and Jaeger, Joi, class-validator, argon2, Scalar, Jest 30, rspack, ESLint 10.
+
+**What you get:**
+
+- [Architecture](#architecture): three code areas, the same layers in every module, modules call each other through ports; the lint checks import rules, and specs check the rest of the structure.
+- [HTTP](#http): input validation, one error format, pagination.
+- [Authorization](#authorization): JWT, staff roles and permissions, customer sign-up and login.
+- [Database](#database-and-transactions): transactions, after-commit hooks, row locks, row version.
+- [Idempotency](#idempotency): a retry with the same `Idempotency-Key` gets the first response, and the operation runs once.
+- [Caching](#caching): cache-aside on Redis, cleared after writes.
+- [Queues](#queues): background jobs on BullMQ with retries and a way to sort out failed ones.
+- [Observability](#observability): logs, traces, a correlation id across a request and its jobs, health.
+- [Configuration](#configuration): every variable is checked against a schema, and the app won't start with bad ones.
+- [API](#api): API reference and request collections for checking by hand.
+- [Security](#security): brute-force protection, rate limit, CORS and security headers, masking in responses and logs.
+- [Tests](#tests) and [scripts](#scripts): unit tests with 100% coverage of every file, e2e for every route, git hooks and CI.
+- [Run in production](#run-in-production): with compose or as separate images.
+
+The mechanisms are shown on a reference domain — a small shop: products and stock, customer orders, an activity ledger, staff with roles and permissions, notes and tags.
+
+Besides this file, the repo has `.http/README.md` — how to run the request collections — and `LICENSE`: the template is MIT-licensed.
 
 ## Contents
 
