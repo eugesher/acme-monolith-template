@@ -42,6 +42,7 @@ words = [
     "khz",
     "kubernetes",
     "libatomic",
+    "lifecycle",
     "lintstagedrc",
     "liveness",
     "lnbm",

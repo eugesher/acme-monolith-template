@@ -36,7 +36,7 @@ A NestJS monolith backend template: three apps on one MySQL and one Redis — `s
 - [Tests](#tests) and [scripts](#scripts): unit tests with 100% coverage of every file, e2e for every route, git hooks and CI.
 - [Run in production](#run-in-production): with compose or as separate images.
 
-The mechanisms are shown on a reference domain — a small shop: products and stock, customer orders, an activity ledger, staff with roles and permissions, notes and tags.
+The mechanisms are shown on a [reference domain](#reference-domain) — a small shop: products and stock, customer orders, an activity ledger, staff with roles and permissions, notes and tags.
 
 Besides this file, the repo has `.http/README.md` — how to run the request collections — and `LICENSE`: the template is MIT-licensed.
 
@@ -49,7 +49,17 @@ Besides this file, the repo has `.http/README.md` — how to run the request col
    4. [Tests](#tests)
    5. [Scripts](#scripts)
 2. [Run in production](#run-in-production)
-3. [Architecture](#architecture)
+3. [Reference domain](#reference-domain)
+   1. [Domain entities](#domain-entities)
+   2. [Who writes what](#who-writes-what)
+   3. [Product lifecycle](#product-lifecycle)
+   4. [Customer order](#customer-order)
+   5. [Restocking](#restocking)
+   6. [Ledger entries](#ledger-entries)
+   7. [Notes and tags](#notes-and-tags)
+   8. [Where the domain lives in the code](#where-the-domain-lives-in-the-code)
+   9. [How to walk through the domain by hand](#how-to-walk-through-the-domain-by-hand)
+4. [Architecture](#architecture)
    1. [Apps](#apps)
    2. [Areas](#areas)
    3. [Where code lives](#where-code-lives)
@@ -62,7 +72,7 @@ Besides this file, the repo has `.http/README.md` — how to run the request col
    10. [Structure specs](#structure-specs)
    11. [How to add a feature](#how-to-add-a-feature)
    12. [How to check the architecture](#how-to-check-the-architecture)
-4. [Mechanisms](#mechanisms)
+5. [Mechanisms](#mechanisms)
    1. [HTTP](#http)
    2. [Authorization](#authorization)
    3. [Database and transactions](#database-and-transactions)
@@ -72,7 +82,7 @@ Besides this file, the repo has `.http/README.md` — how to run the request col
    7. [Observability](#observability)
    8. [Configuration](#configuration)
    9. [API](#api)
-5. [Security](#security)
+6. [Security](#security)
    1. [Brute-force protection](#brute-force-protection)
    2. [Login doesn't reveal whether a user exists](#login-doesnt-reveal-whether-a-user-exists)
    3. [Passwords](#passwords)
@@ -474,6 +484,222 @@ Then start the apps, each with its own env file and port:
 ```bash
 docker run --rm --volume "$PWD/env/apps/staff-app/.env:/app/env/apps/staff-app/.env:ro" --publish 3000:3000 acme-staff-app
 ```
+
+## Reference domain
+
+[↑ Contents](#contents)
+
+Every mechanism of the template is shown on a small shop. Staff run the catalog and the warehouse, customers place orders, and the background app writes the ledger and pulls sold-out products from sale. The domain is small, but it has everything that puts the mechanisms to work: two orders grab the last item at the same time, a client retries a request after the network drops, work goes to background jobs, and one app reads the cache while others clear it.
+
+1. [Domain entities](#domain-entities)
+2. [Who writes what](#who-writes-what)
+3. [Product lifecycle](#product-lifecycle)
+4. [Customer order](#customer-order)
+5. [Restocking](#restocking)
+6. [Ledger entries](#ledger-entries)
+7. [Notes and tags](#notes-and-tags)
+8. [Where the domain lives in the code](#where-the-domain-lives-in-the-code)
+9. [How to walk through the domain by hand](#how-to-walk-through-the-domain-by-hand)
+
+### Domain entities
+
+[↑ Reference domain](#reference-domain)
+
+The shop tables live in `core/entities`: several apps use them. A solid line in the diagram is a foreign key, a dashed one is a reference by the `subject_type` and `subject_id` pair with no foreign key.
+
+```mermaid
+erDiagram
+    customer ||--o{ order : "places"
+    order ||--|{ order_product : "line per unit"
+    product ||--o{ order_product : "in orders"
+    product ||--o{ product_stock : "movements"
+    order_product ||--o| product_stock : "withdrawal"
+    customer ||..o{ ledger_entry : "subject"
+    order ||..o{ ledger_entry : "subject"
+    product ||..o{ ledger_entry : "subject"
+```
+
+- `product` — a product: a unique `sku`, a name, the status `draft`, `active` or `archived`, and the row version ([Row version](#row-version)). Customers see and order only `active` ones.
+- `product_stock` — stock movements: each row is `+n` for a restock or `-1` per unit in an order. Stock on hand isn't stored anywhere, it's the sum of the product's movements ([Row locks](#row-locks)).
+- `customer` — a customer: email, password hash and the status `active` or `disabled`.
+- `order` — a customer's order, `order_product` — its lines. A line has no quantity: two units of a product are two lines. Each line has exactly one `-1` movement in `product_stock`, which a unique index on `order_product_id` keeps that way.
+- `ledger_entry` — the ledger: what was done to a product, an order or a customer ([Ledger entries](#ledger-entries)). There's no foreign key to the subject, so one table covers objects of any type.
+- `idempotency_key` — idempotency keys of orders and restocks ([Idempotency](#idempotency)). It isn't tied to the shop rows, so it's not in the diagram.
+
+Tables only `staff-app` needs live in `apps/staff-app/src/common/entities`:
+
+```mermaid
+erDiagram
+    staff_user ||--o{ staff_user_roles : "roles"
+    staff_role ||--o{ staff_user_roles : "held by"
+    staff_role ||--o{ staff_role_permissions : "permission codes"
+    note ||--o{ note_revision : "edits"
+    tag ||--o{ tag_subject : "attached to"
+```
+
+- `staff_user`, `staff_role`, `staff_user_roles` and `staff_role_permissions` — staff, roles and the roles' permission codes ([Staff permissions](#staff-permissions)).
+- `note` — a staff note about any object, also through `subject_type` and `subject_id`, `note_revision` — the history of its edits.
+- `tag` — tags, `tag_subject` — which product or order a tag is attached to.
+
+Each app lists only its own tables ([Where things live](#where-things-live)): `customer-app` doesn't know about the ledger and the staff tables, `processor-app` doesn't know about the staff tables.
+
+### Who writes what
+
+[↑ Reference domain](#reference-domain)
+
+| Table | `staff-app` | `customer-app` | `processor-app` |
+| --- | --- | --- | --- |
+| `product` | creates, edits, publishes, archives | reads active ones | archives sold-out ones |
+| `product_stock` | restock, `+n` | order, `-1` per unit | sums stock |
+| `order`, `order_product` | reads all orders | creates and reads its own | — |
+| `customer` | — | sign-up and login | — |
+| `ledger_entry` | reads | — | writes |
+| `idempotency_key` | restock keys | order keys | purges old and stuck ones |
+| staff tables, notes, tags | everything | — | — |
+
+Only `processor-app` writes the ledger: `staff-app` and `customer-app` put an entry into a queue, and it inserts the entry into the table ([Queues](#queues)).
+
+### Product lifecycle
+
+[↑ Reference domain](#reference-domain)
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft: create
+    draft --> active: publish
+    draft --> archived: archive
+    active --> archived: archive or stock ≤ 0
+    archived --> active: publish
+```
+
+A staff member creates a product: `POST /api/catalog/products` with a `sku` and a name. A new product is a `draft`, and customers don't see it. A taken `sku` — 409.
+
+- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too — it becomes active again. An already active product stays as it is: no new version and no ledger entry.
+- **Editing** `PATCH /api/catalog/products/:productId` changes the name in any status.
+- **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale, archiving it again — 409. The same product core module archives it from `processor-app` when an order brings the stock down to zero ([Customer order](#customer-order)).
+
+Every status or name change bumps the row version. Editing, publishing and archiving accept `If-Match` with the version, and if someone already changed the product — 412 ([Row version](#row-version)). After them the customer catalog cache is cleared ([Dropping after a write](#dropping-after-a-write)), while creating doesn't touch the cache: a draft isn't in the catalog. Creating, publishing and archiving write `ProductCreated`, `ProductPublished` and `ProductArchived` to the ledger, editing doesn't.
+
+### Customer order
+
+[↑ Reference domain](#reference-domain)
+
+A customer sends `POST /api/orders` to `customer-app` with an `Idempotency-Key` header and a `productIds` list, one id per unit: `["100", "100"]` is two units of product 100.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as customer-app
+    participant DB as MySQL
+    participant Q as Redis, queues
+    C->>A: POST /api/orders, Idempotency-Key
+    A->>DB: INSERT idempotency_key, in_flight, own commit
+    alt key already there
+        A-->>C: stored response, 409 or 422
+    end
+    A->>DB: BEGIN
+    A->>DB: FOR UPDATE on product rows, stock on hand
+    A->>DB: INSERT order, order_product
+    A->>DB: INSERT product_stock, -1 per unit
+    A->>DB: UPDATE idempotency_key, completed and response
+    A->>DB: COMMIT
+    A->>Q: product-stock-post-subtract, order products
+    A->>Q: ledger-append, OrderPlaced
+    A-->>C: 201, order
+```
+
+1. **Key.** The case claims the idempotency key with a separate insert and its own commit. If the key was already there, it answers right away with the stored response, 409 or 422 ([What retries get back](#what-retries-get-back)).
+2. **Locks.** Inside a transaction, the stock core module takes `FOR UPDATE` on the rows of the order's products in ascending id order and sums their stock. A second order with any of these products waits here ([Row locks](#row-locks)).
+3. **Checks.** Every product must be active, otherwise 422 `ORDER_PRODUCT_NOT_FOUND`: to a customer, drafts and archived products don't exist. There must be enough units of each product, otherwise 409 `ORDER_STOCK_INSUFFICIENT` with how many were asked for and how many there are. An empty list — 400.
+4. **Write.** The order, a line per unit, a `-1` movement per line and the response for the key are written in one transaction and committed together.
+5. **After the commit.** A hook of the stock core module puts the order's products into the `product-stock-post-subtract` queue, and the case, on the next line, puts an `OrderPlaced` entry into `ledger-append` ([How a job gets into a queue](#how-a-job-gets-into-a-queue)). The client gets 201 with the order.
+
+If anything goes wrong in steps 2–4, the whole transaction rolls back and the key is released: the same request with the same key can be sent again.
+
+Then `processor-app` runs the jobs ([How a job runs](#how-a-job-runs)):
+
+```mermaid
+sequenceDiagram
+    participant Q as Redis, queues
+    participant P as processor-app
+    participant DB as MySQL
+    participant K as Redis, cache
+    Q->>P: ledger-append, OrderPlaced
+    P->>DB: INSERT ledger_entry, unless the operation key exists
+    Q->>P: product-stock-post-subtract, order products
+    P->>DB: BEGIN, FOR UPDATE on product rows, stock on hand
+    P->>DB: UPDATE product, archived, if active and stock ≤ 0
+    P->>DB: COMMIT
+    P->>K: clear the catalog cache
+    P->>Q: ledger-append, ProductArchived
+```
+
+- The ledger entry goes into `ledger_entry` unless an entry with that operation key is already there.
+- The stock check, in one transaction, locks the rows of the order's products, sums their stock and, through the product core module, archives those that are still active but have zero or less on hand. After the commit, the catalog cache is cleared and `ProductArchived` goes to the ledger. That way the last product sold drops out of the catalog by itself, with no staff involved.
+
+### Restocking
+
+[↑ Reference domain](#reference-domain)
+
+`POST /api/warehouse/product-stock/:productId/add` in `staff-app` with `quantity` and `Idempotency-Key` works like an order, just with one product:
+
+1. The key is claimed in the staff member's scope, `staff:<id>`; retries get the same answers as for an order.
+2. Inside a transaction, it takes `FOR UPDATE` on the product row and writes the `+quantity` movement and the response for the key.
+3. After the commit, `ProductRestocked` goes to the ledger, and the client gets 200 with the new stock on hand.
+
+`quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product — 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived — only publishing puts it back on sale. The catalog cache isn't cleared: the customer catalog has no stock, just the id, `sku` and name.
+
+### Ledger entries
+
+[↑ Reference domain](#reference-domain)
+
+The ledger answers "what happened to an object, and when". An entry holds the action, the subject (type and id), the action data in `payload`, the time and the correlation id of the request that caused it. Staff read the ledger through `GET /api/ledger` in `staff-app`, filtered by subject and correlation id.
+
+| Action | From | Operation key |
+| --- | --- | --- |
+| `CustomerRegistered` | customer sign-up, `customer-app` | `customer-registered:<id>` |
+| `OrderPlaced` | order, `customer-app` | `order-placed:<id>` |
+| `ProductCreated` | product creation, `staff-app` | `product-created:<id>` |
+| `ProductPublished` | product publishing, `staff-app` | `product-published:<id>:<version>` |
+| `ProductArchived` | archiving: by staff in `staff-app` or by stock in `processor-app` | `product-archived:<id>:<version>` |
+| `ProductRestocked` | restock, `staff-app` | `product-restocked:<movement id>` |
+
+The operation key is unique, so an event won't get into the ledger twice even if its job runs again ([How a job gets into a queue](#how-a-job-gets-into-a-queue)). Publishing and archiving have the product version in the key: a product can be archived and published again, and each such transition is a separate entry.
+
+Name edits, notes, tags and anything done to staff and roles don't go to the ledger.
+
+### Notes and tags
+
+[↑ Reference domain](#reference-domain)
+
+Staff tools in `staff-app`, shared across different objects:
+
+- **Notes**, `tools/notes`. A staff member writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be edited with `If-Match`, marked resolved and deleted. Every edit saves a revision — the title and text before and after, who edited and the correlation id; `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
+- **Tags**, `tools/tags`. A tag list you attach to a product (`PUT /api/catalog/products/:productId/tags`) and to an order (`PUT /api/sales/orders/:orderId/tags`); an object's tag list is replaced as a whole. The product list can be filtered by tag.
+
+### Where the domain lives in the code
+
+[↑ Reference domain](#reference-domain)
+
+| Scenario | Feature | Core modules | `processor-app` processors |
+| --- | --- | --- | --- |
+| Order | `customer-app`: `features/order` | `idempotency`, `product-stock`, `ledger` | `ledger-append`, `product-stock-post-subtract` |
+| Product | `staff-app`: `features/catalog/modules/product` | `product` (archiving), `ledger` | `ledger-append` |
+| Restocking | `staff-app`: `features/warehouse/modules/product-stock` | `idempotency`, `product-stock`, `ledger` | `ledger-append` |
+| Key purge | — | — | `idempotency-purge` |
+| Notes and tags | `staff-app`: `features/tools/modules/{note,tag}`, the `tag` common module | — | — |
+
+### How to walk through the domain by hand
+
+[↑ Reference domain](#reference-domain)
+
+Bring up the infrastructure, load the seed ([Test data](#test-data)) and start all three apps ([Start](#start)). The requests come from the `.http/` collections ([The `.http/` collections](#the-http-collections)):
+
+1. In the `customer-app` collection, send `order/place/01-success`: a customer orders two units of product 100. The request sets the `x-correlation-id` header itself, and the same id comes back in the response.
+2. Send the same request again: the same key gets the same response, and there's no second order.
+3. In the `staff-app` collection, open `ledger/get-many/03-correlation-filter`, put the id from step 1 into `correlationId` and send it: the ledger shows `OrderPlaced`, plus `ProductArchived` if the order took the last units.
+4. Take the `traceId` from the order's log line in `customer-app` and open the trace in Jaeger: inside you'll see `FOR UPDATE`, the inserts, `COMMIT` and the Redis commands that put the jobs into the queue. The work of `processor-app` is a separate trace, found by the same `correlationId` in the logs ([Traces](#traces)).
+5. Walk the product lifecycle with the `catalog/product/create`, `publish` and `archive` requests of the `staff-app` collection, and the customer catalog with `catalog/get-product-list` of the `customer-app` collection.
 
 ## Architecture
 
