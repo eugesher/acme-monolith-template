@@ -48,6 +48,7 @@ Besides this file, the repo has `.http/README.md` — how to run the request col
 4. [Architecture](#architecture)
 5. [Mechanisms](#mechanisms)
 6. [Security](#security)
+7. [Task index](#task-index)
 
 ## Getting started
 
@@ -59,6 +60,7 @@ Besides this file, the repo has `.http/README.md` — how to run the request col
 4. [Tests](#tests)
 5. [Scripts](#scripts)
 6. [When something doesn't work](#when-something-doesnt-work)
+7. [Quick start](#quick-start)
 
 ### What you need
 
@@ -182,7 +184,7 @@ For one app, use `yarn start:debug:staff-app`, `yarn start:debug:customer-app` o
 
 **[:arrow_up: Getting started](#getting-started)**
 
-The migrations live in `migrations/snapshots/`, and their SQL is written by hand: there's no generation from the entities. The commands work with the database of `env/migrations/.env`:
+The migrations live in `migrations/snapshots/`, and their SQL is written by hand: there's no generation from the [entities](#terms). The commands work with the database of `env/migrations/.env`:
 
 | Command | What it does |
 | --- | --- |
@@ -261,7 +263,7 @@ A local run and the e2e suites share the database, so both `yarn test:e2e` and t
 
 A spec lives in a `spec/` folder next to its file and is named after it: `application/cases/product-create.case.ts` → `application/cases/spec/product-create.case.spec.ts`. Jest picks up every `*.spec.ts` from `apps`, `core`, `libs` and the root `spec/`.
 
-A case is built with `new`, without Nest: each port is an object of `jest.fn()` with that port's methods, and the logger is `makePinoLoggerMock()` from `@acme-libs/testing`. A case's port is narrow ([How modules call each other](#how-modules-call-each-other)), so a mock is two or three methods, not the whole API of another module:
+A [case](#terms) is built with `new`, without Nest: each [port](#terms) is an object of `jest.fn()` with that port's methods, and the logger is `makePinoLoggerMock()` from `@acme-libs/testing`. A case's port is narrow ([How modules call each other](#how-modules-call-each-other)), so a mock is two or three methods, not the whole API of another module:
 
 ```ts
 repository = { insert: jest.fn(), findInserted: jest.fn() };
@@ -276,8 +278,8 @@ The coverage threshold applies to each file on its own, not on average: a file t
 
 - ports, tokens, enums, entities, DTOs, types, interfaces, constants, commands, queries, records and `index.ts`;
 - Nest modules and queue definitions;
-- repositories and persistence hosts — they work against a real MySQL, and e2e checks them;
-- controllers and facades — e2e checks them too;
+- [repositories](#terms) and [persistence hosts](#terms) — they work against a real MySQL, and e2e checks them;
+- controllers and [facades](#terms) — e2e checks them too;
 - `main.ts`, the API reference setup, `libs/testing` and the e2e tests in `apps/*/test`.
 
 Which specs are required regardless of coverage (library Nest modules, DTOs with validation) is in [Structure specs](#structure-specs).
@@ -309,7 +311,7 @@ The context `apps/<app>/test/context/app-e2e.context.ts` gives the cases everyth
 
 - `app` for `supertest`, `dataSource` for SQL queries to the database, and a Redis client for cache keys;
 - tokens of seed users, signed directly with `JwtService`, no login: in `staff-app` — `adminToken`, `editorToken` and `viewerToken` (staff 1, 2 and 3), in `customer-app` — `annToken`, `bobToken` and `carolToken` (customers 101, 102 and 103);
-- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `takeLedgerRecords()` or `takePostSubtractJobs()` take them and drain the queue. The suite of `processor-app` itself works the other way around: a case puts a job in and waits for the processor to run it.
+- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `takeLedgerRecords()` or `takePostSubtractJobs()` take them and drain the queue. The suite of `processor-app` itself works the other way around: a case puts a job in and waits for the [processor](#terms) to run it.
 
 A case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys:
 
@@ -365,14 +367,16 @@ What tests of all apps share lives in `libs/testing`:
 
 **[:arrow_up: Tests](#tests)**
 
-1. Write unit specs for the case, the models and DTOs with validation — in `spec/` next to each file, up to the coverage threshold.
-2. Put the e2e class at the controller's path. A feature controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a group feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>.e2e.ts`.
+1. Write unit specs for the case, the [models](#terms) and DTOs with validation — in `spec/` next to each file, up to the coverage threshold.
+2. Put the e2e class at the controller's path. A [feature](#terms) controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a [group](#terms) feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>.e2e.ts`.
 3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` cases.
 4. Call the method from the group class or from `app.e2e-spec.ts`.
 5. If the case needs its own data, add rows to the seed SQL.
 6. Update the route tables in `app.e2e-spec.ts`, run the suite with `-u` and review the new snapshots in the diff.
 
 You can't skip steps 2–4: a structure spec checks that every handler has a method with a case in the e2e class and that the suite calls that method ([Structure specs](#structure-specs)).
+
+**[:grey_question: Task index](#task-index)**
 
 #### How to check the tests
 
@@ -381,6 +385,8 @@ You can't skip steps 2–4: a structure spec checks that every handler has a met
 1. Change the `Product created` log text in `ProductCreateCase` and run `yarn test:unit apps/staff-app/src/features/catalog`: the case's spec fails.
 2. Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
 3. Remove a field from the product response DTO and run `yarn test:e2e:staff`: the snapshots of that route's cases show the diff.
+
+**[:grey_question: Task index](#task-index)**
 
 ### Scripts
 
@@ -512,8 +518,34 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | What you see | Why | What to do | More |
 | --- | --- | --- | --- |
 | an e2e case fails with `New snapshot was not written` | the e2e scripts run with `--ci`, so a new snapshot isn't written on its own | run the suite with `-u` and review the snapshot in the diff | [How an e2e suite is built](#how-an-e2e-suite-is-built) |
-| `yarn lint:all` says a file doesn't fall into any category | the file is in a folder the architecture lint doesn't know | put it in an existing layer or add a category | [Architecture lint](#architecture-lint) |
+| `yarn lint:all` says a file doesn't fall into any category | the file is in a folder the architecture lint doesn't know | put it in an existing [layer](#terms) or add a category | [Architecture lint](#architecture-lint) |
 | `yarn test:unit:coverage` fails on the threshold | some file is covered below the threshold | add specs for the uncovered branches from the `coverage/unit` report | [How unit tests are built](#how-unit-tests-are-built) |
+
+### Quick start
+
+**[:arrow_up: Getting started](#getting-started)**
+
+From a clone to a health response, with Node 26.13 and Docker ([What you need](#what-you-need)):
+
+```bash
+nvm install
+npm install --global corepack && corepack enable
+yarn install
+yarn test:e2e:infra:up
+for app in staff-app customer-app processor-app; do cp env/apps/$app/.env.example env/apps/$app/.env; done
+cp env/migrations/.env.example env/migrations/.env
+yarn migration:run
+yarn test:e2e:infra:seed
+yarn start:dev
+```
+
+Once all three apps have started, in another terminal:
+
+```bash
+curl http://localhost:3000/api/health
+```
+
+You get `200` with `status: ok`. `customer-app` answers on port 3001, `processor-app` on 3002, and the `staff-app` API reference is at <http://localhost:3000/api/reference>. What each command does is in [Run locally](#run-locally).
 
 ## Run in production
 
@@ -807,7 +839,7 @@ A staff member creates a product: `POST /api/catalog/products` with a `sku` and 
 
 - **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too — it becomes active again. An already active product stays as it is: no new version and no ledger entry.
 - **Editing** `PATCH /api/catalog/products/:productId` changes the name in any status.
-- **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale, archiving it again — 409. The same product core module archives it from `processor-app` when an order brings the stock down to zero ([Customer order](#customer-order)).
+- **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale, archiving it again — 409. The same product [core module](#terms) archives it from `processor-app` when an order brings the stock down to zero ([Customer order](#customer-order)).
 
 Every status or name change bumps the row version. Editing, publishing and archiving accept `If-Match` with the version, and if someone already changed the product — 412 ([Row version](#row-version)). After them the customer catalog cache is cleared ([Dropping after a write](#dropping-after-a-write)), while creating doesn't touch the cache: a draft isn't in the catalog. Creating, publishing and archiving write `ProductCreated`, `ProductPublished` and `ProductArchived` to the ledger, editing doesn't.
 
@@ -918,7 +950,7 @@ Staff tools in `staff-app`, shared across different objects:
 | Product | `staff-app`: `features/catalog/modules/product` | `product` (archiving), `ledger` | `ledger-append` |
 | Restocking | `staff-app`: `features/warehouse/modules/product-stock` | `idempotency`, `product-stock`, `ledger` | `ledger-append` |
 | Key purge | — | — | `idempotency-purge` |
-| Notes and tags | `staff-app`: `features/tools/modules/{note,tag}`, the `tag` common module | — | — |
+| Notes and tags | `staff-app`: `features/tools/modules/{note,tag}`, the `tag` [common module](#terms) | — | — |
 
 ### How to walk through the domain by hand
 
@@ -932,26 +964,54 @@ Bring up the infrastructure, load the seed ([Test data](#test-data)) and start a
 4. Take the `traceId` from the order's log line in `customer-app` and open the trace in Jaeger: inside you'll see `FOR UPDATE`, the inserts, `COMMIT` and the Redis commands that put the jobs into the queue. The work of `processor-app` is a separate trace, found by the same `correlationId` in the logs ([Traces](#traces)).
 5. Walk the product lifecycle with the `catalog/product/create`, `publish` and `archive` requests of the `staff-app` collection, and the customer catalog with `catalog/get-product-list` of the `customer-app` collection.
 
+**[:grey_question: Task index](#task-index)**
+
 ## Architecture
 
 **[:arrow_up: Contents](#contents)**
 
 The code is split into three areas, a module is split into layers, and the lint checks who may import whom. That way you can read and change a module without keeping the whole repository in your head.
 
-1. [Apps](#apps)
-2. [Areas](#areas)
-3. [Where code lives](#where-code-lives)
-4. [What's inside an app](#whats-inside-an-app)
-5. [Module layers](#module-layers)
-6. [Domain model](#domain-model)
-7. [How modules call each other](#how-modules-call-each-other)
-8. [Product feature walkthrough](#product-feature-walkthrough)
-9. [Shared libs](#shared-libs)
-10. [Names](#names)
-11. [Architecture lint](#architecture-lint)
-12. [Structure specs](#structure-specs)
-13. [How to add a feature](#how-to-add-a-feature)
-14. [How to check the architecture](#how-to-check-the-architecture)
+1. [Terms](#terms)
+2. [Apps](#apps)
+3. [Areas](#areas)
+4. [Where code lives](#where-code-lives)
+5. [What's inside an app](#whats-inside-an-app)
+6. [Module layers](#module-layers)
+7. [Domain model](#domain-model)
+8. [How modules call each other](#how-modules-call-each-other)
+9. [Product feature walkthrough](#product-feature-walkthrough)
+10. [Shared libs](#shared-libs)
+11. [Names](#names)
+12. [Architecture lint](#architecture-lint)
+13. [Structure specs](#structure-specs)
+14. [How to add a feature](#how-to-add-a-feature)
+15. [How to check the architecture](#how-to-check-the-architecture)
+
+### Terms
+
+**[:arrow_up: Architecture](#architecture)**
+
+| Term | What it is | More |
+| --- | --- | --- |
+| app | `staff-app`, `customer-app` or `processor-app`: a separate process with its own port, built from `apps/<app>` | [Apps](#apps) |
+| feature | an app module with its own routes, `apps/<app>/src/features/<feature>` | [What's inside an app](#whats-inside-an-app) |
+| group | in `staff-app`, a folder that wires features from `modules/` and holds no code of its own; its name is the first route segment | [What's inside an app](#whats-inside-an-app) |
+| processor | a `processor-app` module that runs the jobs of a queue or a schedule | [Queues](#queues) |
+| common module | code several modules of one app need, `apps/<app>/src/common/modules` | [Where code lives](#where-code-lives) |
+| core module | code several apps need, `core/modules` | [Where code lives](#where-code-lives) |
+| lib | tech with no business logic, `libs` | [Shared libs](#shared-libs) |
+| layer | a module folder with one role: `domain`, `outbound`, `application`, `infrastructure`, `presentation`, `shell` | [Module layers](#module-layers) |
+| case | one scenario, one class with `execute` in `application/cases` | [Module layers](#module-layers) |
+| model | a domain class with a scenario's rules; an aggregate is the shared base of one object's models | [Domain model](#domain-model) |
+| port | an interface for what a module needs from outside, and its token, in `outbound` | [How modules call each other](#how-modules-call-each-other) |
+| adapter | a port implementation in `infrastructure` | [How modules call each other](#how-modules-call-each-other) |
+| contract | the ports and types of core modules and libs in `contracts`: their callers depend on them | [Areas](#areas) |
+| facade | a common or core module's entry point under a port token from a contract | [Module layers](#module-layers) |
+| repository | table access for one case, `infrastructure/persistence/repositories`; methods a module shares live in its base repository | [Structure specs](#structure-specs) |
+| persistence host | `<Module>PersistenceHost`: hands a module's repositories the TypeORM tables, in a transaction or outside one | [Database on a request](#database-on-a-request) |
+| entity | a TypeORM class for one table, `core/entities` or `apps/staff-app/src/common/entities`; not to be confused with a domain model | [Where things live](#where-things-live) |
+| value object | a value with no id, like `EmailValue` from `core/domain` | [Domain model](#domain-model) |
 
 ### Apps
 
@@ -1232,6 +1292,8 @@ What the lint can't check, the specs in `spec/` do. They run with the unit tests
 4. If a method is needed by a second app or a second module, move it up into a core or common module.
 5. Add routes following [How to add a route](#how-to-add-a-route).
 
+**[:grey_question: Task index](#task-index)**
+
 ### How to check the architecture
 
 **[:arrow_up: Architecture](#architecture)**
@@ -1239,6 +1301,8 @@ What the lint can't check, the specs in `spec/` do. They run with the unit tests
 1. Import `@nestjs/common` into any feature's domain and run `yarn lint:all`: the lint says the domain can't have it.
 2. Import something from one feature into another feature's case: an error too.
 3. Put a file in a folder the lint doesn't know, like `features/<feature>/helpers/x.ts`, and run `yarn lint:all`: the lint says the file doesn't fall into any category.
+
+**[:grey_question: Task index](#task-index)**
 
 ## Mechanisms
 
@@ -1383,6 +1447,8 @@ The `THROTTLE_AUTH_*` login limit is in [Auth settings](#auth-settings). In `.en
 
 If a code isn't in the filter's table, the exception goes to the global filter and becomes a 500.
 
+**[:grey_question: Task index](#task-index)**
+
 #### How to check HTTP
 
 **[:arrow_up: HTTP](#http)**
@@ -1391,6 +1457,8 @@ With the Posting collections in `.http/`:
 
 1. `.http/staff-app/auth/login/05-empty-body.posting.yaml` returns 400 `VALIDATION_FAILED` with the `email` and `password` fields.
 2. `.http/staff-app/ledger/get-many/02-malformed-page.posting.yaml` is a 400 on a bad `page`.
+
+**[:grey_question: Task index](#task-index)**
 
 ### Authorization
 
@@ -1559,6 +1627,8 @@ Staff users don't sign up this way: only an administrator creates them through `
 - A new permission: add it to `PermissionCodeEnum`, put it on the route and give it to the right roles through `PUT /api/access/roles/:roleId/permissions`.
 - The current user in a controller: `@CurrentUser()`.
 
+**[:grey_question: Task index](#task-index)**
+
 #### How to check authorization
 
 **[:arrow_up: Authorization](#authorization)**
@@ -1569,6 +1639,8 @@ The Posting collections in `.http/` sign the tokens of the seed users themselves
 2. `GET /api/auth/me` with that token returns the editor.
 3. `.http/customer-app/auth/me/04-staff-audience-token.posting.yaml` sends a token with the `staff` audience to `customer-app`: 401.
 4. `.http/customer-app/auth/register/01-success.posting.yaml` signs up a customer: 201 without a token.
+
+**[:grey_question: Task index](#task-index)**
 
 ### Database and transactions
 
@@ -1787,11 +1859,15 @@ When every connection in the pool is busy, new queries wait in a queue. If that'
 
 The `staff-app` e2e compares the schema after the migrations with the entities: forget a column in a migration and the test fails.
 
+**[:grey_question: Task index](#task-index)**
+
 #### How to see the SQL
 
 **[:arrow_up: Database and transactions](#database-and-transactions)**
 
 Set `DATABASE_LOGGING=true` in the app's env file, and TypeORM logs every query. Queries show up in Jaeger too: the `mysql2` auto-instrumentation records each one as a child span of the request, along with the transaction's `START TRANSACTION` and `COMMIT`.
+
+**[:grey_question: Task index](#task-index)**
 
 ### Idempotency
 
@@ -1938,6 +2014,8 @@ The `in_flight` timeout has to be longer than the slowest operation with a key, 
 3. In the case: `claim` before the transaction, `complete` with the response inside it, `release` in a `catch` around it. On `REPLAY` return the stored response; on `IN_FLIGHT` and `MISMATCH` throw your own exceptions and map them to 409 and 422 in the module's filter.
 4. Put into the fingerprint what defines the operation, not the whole body as is: service fields would turn a retry with the same meaning into "a different request".
 
+**[:grey_question: Task index](#task-index)**
+
 #### How to check idempotency
 
 **[:arrow_up: Idempotency](#idempotency)**
@@ -1950,6 +2028,8 @@ With the Posting collections in `.http/`:
 4. Change `Idempotency-Key`: that's a new order now.
 
 For a restock, `.http/staff-app/warehouse/product-stock/add/01-success.posting.yaml` does the same.
+
+**[:grey_question: Task index](#task-index)**
 
 ### Caching
 
@@ -2080,6 +2160,8 @@ The TypeORM query cache is off. If you want to turn it on with `cache: { type: '
 
 This works when there aren't many keys, since every write wipes them all. The catalog, with no filters and capped `page` and `limit`, fits; a list with filters and search doesn't.
 
+**[:grey_question: Task index](#task-index)**
+
 #### How to check the cache
 
 **[:arrow_up: Caching](#caching)**
@@ -2089,6 +2171,8 @@ The easiest way is the Posting collections in `.http/`: they sign the tokens of 
 Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-product-list/01-success.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query, and the second one has `cache.hit=true` and no database query.
 
 If the first request is already a hit, the page was cached recently: wait a minute (the TTL) or rename a product in `staff-app` to drop the cache. The `staff-app` collection has `PATCH /api/catalog/products/102` for that (`.http/staff-app/catalog/product/update/01-success.posting.yaml`): it sends a new product name as an editor with the `product:write` permission. Its `If-Match` header is the product version you expect to see. The request goes through the first time, and the next time it answers 412 because the version has moved on. Then remove the header (it's optional) or set it to the current version from the last response.
+
+**[:grey_question: Task index](#task-index)**
 
 ### Queues
 
@@ -2225,6 +2309,8 @@ The number of attempts (3) and the delays between them aren't variables but a co
 5. Make the processing safe to repeat: the same job can arrive twice.
 6. If failed jobs need handling by hand, register the queue in the `queue` module of `staff-app` and add it to `QueueRegistryAdapter`.
 
+**[:grey_question: Task index](#task-index)**
+
 #### How to check the queues
 
 **[:arrow_up: Queues](#queues)**
@@ -2234,6 +2320,8 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the Posti
 1. Send an order, `.http/customer-app/order/place/01-success.posting.yaml`. Its idempotency key is fixed, so for a second order change `Idempotency-Key`, otherwise you get the first response back.
 2. Look at the ledger: `.http/staff-app/ledger/get-many/03-correlation-filter.posting.yaml` with the order's `correlationId` shows the `order-placed` entry. If it isn't there and `processor-app` is running, check `QUEUE_PREFIX` in all three apps.
 3. `.http/staff-app/queue/get-many/01-success.posting.yaml` shows the job counts. Stop `processor-app` and send another order, and you'll see jobs in `waiting`; once `processor-app` starts, they run.
+
+**[:grey_question: Task index](#task-index)**
 
 ### Observability
 
@@ -2348,6 +2436,8 @@ If traces don't arrive, set `OTEL_DIAG_LOG_LEVEL=debug`: the SDK starts printing
 - A span of your own: `trace.getTracer(<name>).startActiveSpan(...)` from `@opentelemetry/api`, like in `CacheTracerAdapter` (`libs/cache`).
 - A new dependency in readiness: add a check to `HealthLibDependencyProbeAdapter.probeAll` and a field to `IHealthLibDependenciesView`.
 
+**[:grey_question: Task index](#task-index)**
+
 #### How to check observability
 
 **[:arrow_up: Observability](#observability)**
@@ -2358,6 +2448,8 @@ You need the apps and the test infrastructure running. With the Posting collecti
 2. `.http/staff-app/health/ready/01-success.posting.yaml` returns 200 with the MySQL and Redis statuses.
 3. Send an order, `.http/customer-app/order/place/01-success.posting.yaml`, and take `x-correlation-id` from the response. With that id, you'll find lines in the `customer-app` and `processor-app` logs and an entry in the ledger (`.http/staff-app/ledger/get-many/03-correlation-filter.posting.yaml`).
 4. Take the `traceId` from any log line of that request in `customer-app` and open it in Jaeger: <http://localhost:16687>. Inside are the spans of the route, the MySQL queries and the Redis commands.
+
+**[:grey_question: Task index](#task-index)**
 
 ### Configuration
 
@@ -2462,6 +2554,8 @@ Migrations and `scripts/node/admin-create.ts` run without Nest. They read `env/m
 
 If the variable didn't make it into the schema of every app that mounts the module, e2e will catch it: each suite builds the whole `AppModule`, and the provider fails on `getOrThrow`.
 
+**[:grey_question: Task index](#task-index)**
+
 #### How to check the configuration
 
 **[:arrow_up: Configuration](#configuration)**
@@ -2469,6 +2563,8 @@ If the variable didn't make it into the schema of every app that mounts the modu
 1. Comment out any required variable in `env/apps/staff-app/.env` and run `yarn start:dev:staff-app`: startup fails with `Config validation error:` and the variable's name.
 2. Set `PORT=abc` and `JWT_SECRET=short` at the same time: the error lists both.
 3. Start with a variable from the environment on top of the file, like `LOG_LEVEL=debug yarn start:dev:staff-app`: `debug` lines show up in the log.
+
+**[:grey_question: Task index](#task-index)**
 
 ### API
 
@@ -2558,6 +2654,8 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 4. Describe the route for the reference: `@ApiOperation({ summary })`, `@ApiOkResponse` or `@ApiCreatedResponse` with the response type, and `@ApiErrorResponses` with the module's codes ([How to return your own error](#how-to-return-your-own-error)). If the route reads `If-Match` or `Idempotency-Key`, add `@ApiIfMatchHeader()` or `@ApiIdempotencyKeyHeader()`.
 5. Fix the route table in `app.e2e-spec.ts`, write the route's e2e and a request in `.http/`.
 
+**[:grey_question: Task index](#task-index)**
+
 #### How to check the API
 
 **[:arrow_up: API](#api)**
@@ -2565,6 +2663,8 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 1. Open <http://localhost:3000/api/reference>: all the `staff-app` routes are there, grouped by tag.
 2. Send a staff login from the reference, paste the `accessToken` into Scalar's auth and send `GET /api/auth/me` — you get the current staff user.
 3. The same through the collection: `.http/staff-app/auth/login/01-success.posting.yaml`.
+
+**[:grey_question: Task index](#task-index)**
 
 ## Security
 
@@ -2781,3 +2881,40 @@ With the Posting collections in `.http/`:
 1. `.http/staff-app/health/live/04-security-headers.posting.yaml` shows the security headers. `05-cors-preflight` and `06-cors-foreign-origin` need `HTTP_CORS_ORIGINS=https://app.example.test` in `env/apps/staff-app/.env`.
 2. Send `.http/staff-app/auth/login/02-wrong-password.posting.yaml` more than `THROTTLE_AUTH_LIMIT` times within `THROTTLE_AUTH_TTL_MS`, and you get a 429 with `Retry-After-auth`.
 3. Token and permission checks are in [How to check authorization](#how-to-check-authorization).
+
+**[:grey_question: Task index](#task-index)**
+
+## Task index
+
+**[:arrow_up: Contents](#contents)**
+
+The "how to do" and "how to check" recipes spread across the sections, in one list. What to do about common failures is in [When something doesn't work](#when-something-doesnt-work).
+
+| Task | Section |
+| --- | --- |
+| **Do** |  |
+| [Add a route test](#how-to-add-a-route-test) | [Tests](#tests) |
+| [Walk through the domain by hand](#how-to-walk-through-the-domain-by-hand) | [Reference domain](#reference-domain) |
+| [Add a feature](#how-to-add-a-feature) | [Architecture](#architecture) |
+| [Return your own error](#how-to-return-your-own-error) | [HTTP](#http) |
+| [Protect a route](#how-to-protect-a-route) | [Authorization](#authorization) |
+| [Add a table](#how-to-add-a-table) | [Database and transactions](#database-and-transactions) |
+| [See the SQL](#how-to-see-the-sql) | [Database and transactions](#database-and-transactions) |
+| [Add idempotency to a route](#how-to-add-idempotency-to-a-route) | [Idempotency](#idempotency) |
+| [Add your own cache](#how-to-add-your-own-cache) | [Caching](#caching) |
+| [Add a queue of your own](#how-to-add-a-queue-of-your-own) | [Queues](#queues) |
+| [Log and trace your own code](#how-to-log-and-trace-your-own-code) | [Observability](#observability) |
+| [Add a variable](#how-to-add-a-variable) | [Configuration](#configuration) |
+| [Add a route](#how-to-add-a-route) | [API](#api) |
+| **Check** |  |
+| [Check the tests](#how-to-check-the-tests) | [Tests](#tests) |
+| [Check the architecture](#how-to-check-the-architecture) | [Architecture](#architecture) |
+| [Check HTTP](#how-to-check-http) | [HTTP](#http) |
+| [Check authorization](#how-to-check-authorization) | [Authorization](#authorization) |
+| [Check idempotency](#how-to-check-idempotency) | [Idempotency](#idempotency) |
+| [Check the cache](#how-to-check-the-cache) | [Caching](#caching) |
+| [Check the queues](#how-to-check-the-queues) | [Queues](#queues) |
+| [Check observability](#how-to-check-observability) | [Observability](#observability) |
+| [Check the configuration](#how-to-check-the-configuration) | [Configuration](#configuration) |
+| [Check the API](#how-to-check-the-api) | [API](#api) |
+| [Check security](#how-to-check-security) | [Security](#security) |
