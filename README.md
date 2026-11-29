@@ -300,7 +300,7 @@ flowchart TD
 
 1. The app's `jest-e2e.config.js` takes the shared config `jest/jest-common.e2e.config.js`: variables from `env/apps/<app>/.env.test` and the `America/New_York` time zone. Unit tests run in UTC, so code that quietly relies on the local zone gives itself away in one of the runs.
 2. `app.e2e-spec.ts` creates the app context, and in `beforeAll` it brings up the real app: the whole `AppModule` with the test infrastructure's MySQL and Redis.
-3. First the suite checks the app as a whole: the migrations give the same schema the entities describe, and the route tables with access and DTOs match the running controllers ([Route table in e2e](#route-table-in-e2e)).
+3. First the suite checks the app as a whole: the route tables with access and DTOs match the running controllers ([Route table in e2e](#route-table-in-e2e)). The `staff-app` suite, which knows every entity (`core/entities` and its own), also checks that the migrations give the same schema the entities describe.
 4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's cases.
 5. After each case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a correlation id outside a context or a request brings a non-UUID one — meaning the case hit something that shouldn't happen.
 
@@ -478,6 +478,10 @@ There are two ways. If everything lives on one machine, the root `docker-compose
 1. [Production env files](#production-env-files)
 2. [With Compose](#with-compose)
 3. [Without Compose](#without-compose)
+4. [Stopping an app](#stopping-an-app)
+5. [Several copies](#several-copies)
+6. [Orchestrator probes](#orchestrator-probes)
+7. [Rolling out a new version](#rolling-out-a-new-version)
 
 ### Production env files
 
@@ -531,7 +535,30 @@ Build and start everything. Every `docker compose` command of this stack takes t
 docker compose --env-file env/compose/.env up --build --detach
 ```
 
-The apps start once the `migrations` container has exited with code 0. Each one answers on `GET /api/health` at port 3000 (`staff-app`), 3001 (`customer-app`) or 3002 (`processor-app`). MySQL and Redis are published only on `127.0.0.1`, like Jaeger, whose traces are at <http://127.0.0.1:16686>.
+The services start in this order:
+
+```mermaid
+flowchart TD
+    MY[("mysql")] -- "healthy" --> MIG["migrations<br/>migrates and exits"]
+    MIG -- "code 0" --> APPS["staff-app, customer-app,<br/>processor-app"]
+    MY -- "healthy" --> APPS
+    RE[("redis")] -- "healthy" --> APPS
+    JA["jaeger"] --> COL["otel-collector"]
+```
+
+An arrow means "starts after": MySQL and Redis must pass their healthcheck, and the `migrations` container must exit with code 0. The collector waits only for Jaeger, and the apps don't wait for the collector: spans sent before it starts are lost, while the apps keep working.
+
+All services are on one `backend` network and find each other by service name: `mysql`, `redis`, `otel-collector`. These ports are reachable from outside:
+
+| Service | Port | Where it's published |
+| --- | --- | --- |
+| `staff-app`, `customer-app`, `processor-app` | 3000, 3001, 3002 | on all interfaces of the machine |
+| `mysql` | 3306 | only `127.0.0.1` |
+| `redis` | 6379 | only `127.0.0.1` |
+| `jaeger` | 16686, the trace UI: <http://127.0.0.1:16686> | only `127.0.0.1` |
+| `otel-collector` | 4317, 4318 | only `127.0.0.1` |
+
+Each app answers `GET /api/health` on its port, and Docker checks it every 10 seconds on its own (`HEALTHCHECK` in the `Dockerfile`). The apps have no `restart` policy, so Compose won't restart a container that crashed or went unhealthy.
 
 Create the first administrator once, after the migrations. The command creates the user and the `admin` role with the `access:manage` permission, and fails without changes if the email is taken. Add `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12 characters or more) to `env/migrations/.env` and run the script in a one-off container of the `migrations` service, which already has the code, this env file and access to the database; `--rm` removes the container once the script is done:
 
@@ -573,6 +600,74 @@ Then start the apps, each with its own env file and port:
 
 ```bash
 docker run --rm --volume "$PWD/env/apps/staff-app/.env:/app/env/apps/staff-app/.env:ro" --publish 3000:3000 acme-staff-app
+```
+
+### Stopping an app
+
+**[↑ Run in production](#run-in-production)**
+
+`AppBootstrap` turns on `enableShutdownHooks()`, and on `SIGTERM`, `SIGINT` and the other termination signals the app shuts down in order. In the image, `node` runs through `exec`, so the signal from `docker stop` or the orchestrator reaches it directly.
+
+1. Queue processors stop taking new jobs and wait for the ones already running to finish. Only `processor-app` has processors.
+2. The HTTP server stops accepting new connections and waits for the requests already in progress to get their responses.
+3. The queues, the TypeORM connection to MySQL and the Redis connections of the cache and the rate limit close, and the tracer sends the spans it has buffered.
+4. The process exits with the same signal.
+
+The shutdown has no timeout of its own: a long request or job holds it up. The environment limits it: `docker stop` waits 10 seconds and then kills the process with `SIGKILL`, and an orchestrator has its own deadline.
+
+If the process is killed in the middle of work, nothing is lost for good:
+
+- **A job.** BullMQ holds a lock on a running job and renews it while the processor is alive. When the lock expires without renewal (after 30 seconds by default, the template doesn't change these settings), the job goes back to the queue and runs again on any copy; a job that stalls like this a second time goes to the failed ones ([When a job fails](#when-a-job-fails)). Running it again is safe: the ledger doesn't write an entry with the same operation key twice, and the stock check only archives products that are still active.
+- **A request.** A transaction without a commit rolls back in MySQL. If the request had an idempotency key, the key stays `in_flight`, and retries get 409 until the purge removes it ([Stuck and old keys](#stuck-and-old-keys)).
+
+### Several copies
+
+**[↑ Run in production](#run-in-production)**
+
+Any of the three apps can run in several copies: the shared state lives in MySQL and Redis, not in the process.
+
+| What | Across copies |
+| --- | --- |
+| rate limit | shared: the counters are in Redis |
+| catalog cache | shared, in Redis |
+| idempotency keys | shared, in MySQL |
+| row locks and row version | work across copies: MySQL holds them |
+| queue jobs | each job is taken by one copy of `processor-app` |
+| scheduled key purge | one schedule, each run is done by one copy ([Scheduled jobs](#scheduled-jobs)) |
+| merging identical cache requests | within a copy only: two copies each go to the database once ([Cache on a request](#cache-on-a-request)) |
+| limit on concurrent argon2 hashes | each copy has its own: `AUTH_ARGON2_MAX_CONCURRENCY` is counted in the process |
+
+Each copy of `processor-app` runs the jobs of a queue one at a time — that's BullMQ's default concurrency, and the template doesn't change it. More copies mean more jobs at once. The order jobs run in isn't guaranteed then, and ledger entries may land out of the order the events happened in: the event time is in `occurred_at`, and the write time is in `recorded_at`.
+
+All copies and all apps of one environment must share one `QUEUE_PREFIX` ([Queue settings](#queue-settings)).
+
+### Orchestrator probes
+
+**[↑ Run in production](#run-in-production)**
+
+| Probe | Route | What a failure means |
+| --- | --- | --- |
+| liveness | `GET /api/health` | the process is stuck and needs a restart |
+| readiness | `GET /api/health/ready` | MySQL or Redis didn't answer within a second: don't send traffic to this copy yet, but don't restart it either |
+
+Liveness doesn't touch the database, so a MySQL outage won't restart every copy in a row ([Health](#health)). Both probes go through the shared rate limit: `THROTTLE_LIMIT` requests per `THROTTLE_TTL_MS` from one IP (300 a minute in the examples). If probes come from the same address as other traffic, they share one counter with it.
+
+### Rolling out a new version
+
+**[↑ Run in production](#run-in-production)**
+
+1. Build the app and migrations images of the new version.
+2. Run the migrations with the new version's migrations image and wait for code 0.
+3. Replace the app copies.
+
+With Compose, the same `docker compose --env-file env/compose/.env up --build --detach` does all of it: it rebuilds the images, runs `migrations` again and recreates the apps after it.
+
+Migrations go first because the new code expects the new schema: the `staff-app` e2e suite checks that the schema after migrations matches the entities. While copies are being replaced, the old ones already work with the new schema, so a migration must not break the previous version of the code: for example, a column the old code still reads is dropped in a later release.
+
+The last migration is rolled back by its `down` with the same migrations image:
+
+```bash
+docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" acme-migrations node ./node_modules/typeorm/cli.js -d ./migrations/config/data-source.ts migration:revert
 ```
 
 ## Reference domain
