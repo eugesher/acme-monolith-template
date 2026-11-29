@@ -10,7 +10,20 @@ Three NestJS apps on one MySQL and one Redis: `staff-app` (port 3000), `customer
    3. [Migrations](#migrations)
    4. [Tests](#tests)
 2. [Run in production](#run-in-production)
-3. [How it works](#how-it-works)
+3. [Architecture](#architecture)
+   1. [Apps](#apps)
+   2. [Areas](#areas)
+   3. [Where code lives](#where-code-lives)
+   4. [What's inside an app](#whats-inside-an-app)
+   5. [Module layers](#module-layers)
+   6. [How modules call each other](#how-modules-call-each-other)
+   7. [Shared libs](#shared-libs)
+   8. [Names](#names)
+   9. [Architecture lint](#architecture-lint)
+   10. [Structure specs](#structure-specs)
+   11. [How to add a feature](#how-to-add-a-feature)
+   12. [How to check the architecture](#how-to-check-the-architecture)
+4. [Mechanisms](#mechanisms)
    1. [HTTP](#http)
    2. [Authorization](#authorization)
    3. [Database and transactions](#database-and-transactions)
@@ -359,7 +372,204 @@ Then start the apps, each with its own env file and port:
 docker run --rm --volume "$PWD/env/apps/staff-app/.env:/app/env/apps/staff-app/.env:ro" --publish 3000:3000 acme-staff-app
 ```
 
-## How it works
+## Architecture
+
+[↑ Contents](#contents)
+
+The code is split into three areas, a module is split into layers, and the lint checks who may import whom. That way you can read and change a module without keeping the whole repository in your head.
+
+1. [Apps](#apps)
+2. [Areas](#areas)
+3. [Where code lives](#where-code-lives)
+4. [What's inside an app](#whats-inside-an-app)
+5. [Module layers](#module-layers)
+6. [How modules call each other](#how-modules-call-each-other)
+7. [Shared libs](#shared-libs)
+8. [Names](#names)
+9. [Architecture lint](#architecture-lint)
+10. [Structure specs](#structure-specs)
+11. [How to add a feature](#how-to-add-a-feature)
+12. [How to check the architecture](#how-to-check-the-architecture)
+
+### Apps
+
+[↑ Architecture](#architecture)
+
+| App | Port | What it does |
+| --- | --- | --- |
+| `staff-app` | 3000 | the staff API: users, roles and permissions, the product catalog, orders, the warehouse, the ledger, queues, notes and tags |
+| `customer-app` | 3001 | the customer API: sign-up and login, the catalog, your own orders |
+| `processor-app` | 3002 | background work: writes the ledger, archives products that ran out, purges idempotency keys; exposes only health |
+
+All three work with one MySQL and one Redis, and they talk to each other only through queues: `staff-app` and `customer-app` add jobs, and `processor-app` runs them ([Queues](#queues)). They're built from one repository but run and scale separately.
+
+### Areas
+
+[↑ Architecture](#architecture)
+
+| Area | What's there | Import alias |
+| --- | --- | --- |
+| `apps` | three apps, each with its own features | `@acme-staff/*`, `@acme-customer/*`, `@acme-processor/*` |
+| `core` | what two or more apps need: modules, entities, contracts | `@acme-core/*` |
+| `libs` | tech with no business logic: HTTP, cache, queues, auth, logs | `@acme-libs/*` |
+
+Inside `core`:
+
+- `modules` — core modules: the ledger, idempotency, products, stock;
+- `contracts` — their ports and commands, which the apps use to reach them, and the queue job types;
+- `entities` — TypeORM entities of the tables several apps use;
+- `queues` — the definitions of the shared queues;
+- `domain` — shared value objects, like `EmailValue`.
+
+### Where code lives
+
+[↑ Architecture](#architecture)
+
+Code lives as close as it can to whoever calls it:
+
+| A method is needed by  | Where it lives                                              |
+| ---------------------- | ----------------------------------------------------------- |
+| one module             | in that module                                              |
+| two modules of one app | in the app's common module, `apps/<app>/src/common/modules` |
+| two apps               | in a core module, `core/modules`                            |
+
+What counts is the callers of each method, not of the whole module. Only `processor-app` writes ledger entries, so that code lives in its processor, while the core ledger module holds only the enqueue that all three apps call. When a method gets a second caller, it moves up a level; until then, it stays next to its case and its tests.
+
+Each module has its own model, even over one table: each takes only what it needs. What's shared is tables, the `libs/kernel` enums and the `core/domain` value objects.
+
+### What's inside an app
+
+[↑ Architecture](#architecture)
+
+| Folder | What's there |
+| --- | --- |
+| `app` | `AppModule` and the app setup (`setup/config`) |
+| `features` | features, each with its own routes. In `staff-app` features are grouped (`access`, `catalog`, `tools`…) |
+| `processors` | `processor-app` only: queue and schedule handlers |
+| `global` | global modules, like `global/auth`, which the auth guards use to find the user |
+| `common` | `staff-app` only: common modules (`auth`, `tag`) and the entities only it needs |
+| `contracts` | `staff-app` only: the ports and types of the common modules |
+
+A feature group is a folder with a Nest module that mounts the features in `modules/` and holds no code of its own. The first route segment is the group name: `access/roles`, `catalog/products`. A feature inside a group is built just like a top-level one.
+
+### Module layers
+
+[↑ Architecture](#architecture)
+
+Features, processors, global, common and core modules are all built the same way:
+
+| Layer | What's there |
+| --- | --- |
+| `domain` | the module's models, rules and exceptions, with no Nest and no database |
+| `outbound` | ports (interfaces for what the module needs from outside), their tokens and the command, query and response types |
+| `application` | cases: one scenario, one class with `execute`. It calls the domain and the ports |
+| `infrastructure` | port implementations: `persistence` (TypeORM repositories), `core-adapters`, `common-adapters`, `lib-adapters`, `queue`, `cache`, `config` |
+| `presentation` | request and response DTOs, the module's error filter. Features only |
+| `shell` | the Nest module that wires it all together, and the entry point: a feature's controller, a processor, a common or core module's facade |
+
+Dependencies point inward: `application` knows `domain` and `outbound` but not what implements a port; `infrastructure` implements the ports from `outbound`; `shell` puts it all together. A layer a module doesn't need just isn't there: core modules have no `presentation`, and the core ledger has no `domain`.
+
+A module exposes only the Nest module from its `index.ts`. Common and core modules also expose a facade under the port token described in `contracts`.
+
+### How modules call each other
+
+[↑ Architecture](#architecture)
+
+A feature doesn't import another feature. Everything it needs from outside it gets through its own port:
+
+1. The feature declares a port in `outbound` in its own terms, like `PRODUCT_LEDGER_PORT` with `appendCreated` and `appendPublished`.
+2. The feature's case calls that port.
+3. An adapter in `infrastructure/core-adapters` implements the port and turns the call into a core module command: `ProductLedgerCoreAdapter` calls `LEDGER_CORE_PORT.appendEnqueue` from `@acme-core/contracts`.
+4. The feature's `shell` module imports `LedgerCoreModule`, which provides the facade under the `LEDGER_CORE_PORT` token.
+
+Common modules are reached the same way, through `common-adapters`, and libs through `lib-adapters`. Work that doesn't need to happen in the request goes to a queue, and a `processor-app` processor runs it ([Queues](#queues)).
+
+So a feature has one spot where it depends on someone else's API: its adapter. If a core module changes a command, the breakage stops at the adapter and doesn't spread into the feature's cases and domain — there's one place to fix. And a case's unit spec mocks its own narrow port, not the whole ledger API.
+
+### Shared libs
+
+[↑ Architecture](#architecture)
+
+| Lib | What's in it |
+| --- | --- |
+| `app` | `AppSetupBaseModule` and `AppBootstrap`: the common startup of all three apps |
+| `auth` | token and permission guards, the `@Public()`, `@RequiresPermission()` and `@CurrentUser()` decorators |
+| `cache` | cache-aside on Redis behind `CACHE_PORT` ([Caching](#caching)) |
+| `config` | Joi schema fragments, `ConfigValueProvider`, Redis and TLS settings ([Configuration](#configuration)) |
+| `contracts` | the libs' ports and types: a module depends on the contract, not the implementation |
+| `credentials` | argon2 password hashing and JWT tokens |
+| `database` | the TypeORM connection, snake_case column names, the base repository |
+| `domain` | base domain classes: `Entity`, `VersionedEntity`, `ValueObject`, `DomainException` |
+| `health` | liveness and readiness ([Health](#health)) |
+| `http` | everything HTTP ([HTTP](#http)): the error filter, input validation, limits, CORS, `If-Match`, `Idempotency-Key`, pagination |
+| `kernel` | the shared vocabulary: enums for apps, permissions, statuses, ledger actions, queue names |
+| `local-storage` | the request context on `nestjs-cls`: correlation id and transaction |
+| `observability` | logs, traces, correlation id ([Observability](#observability)) |
+| `openapi` | the API reference ([API reference](#api-reference)) |
+| `queue` | the BullMQ connection |
+| `testing` | e2e and spec helpers |
+| `toolkit` | small tech for every layer: semaphore, deadline, retries, OCC, pagination, utility types |
+
+Libs know nothing about the apps or core: they may import only other libs.
+
+### Names
+
+[↑ Architecture](#architecture)
+
+- Common module symbols carry `Common`, core module symbols carry `Core`: `TagCommonModule`, `TAG_COMMON_PORT`, `LedgerCoreModule`, `LEDGER_CORE_PORT`. Features have no infix. So a feature and a core module can share a name (`product`), and the name tells you where it lives.
+- A feature inside a group is named without the group: `RoleModule`, not `AccessRoleModule`.
+- A file is named after its module and role: `product-ledger-core.adapter.ts`, `ledger-core-append-enqueue.case.ts`.
+
+### Architecture lint
+
+[↑ Architecture](#architecture)
+
+`eslint-plugin-boundaries` checks the import rules in `yarn lint:all`. Each file category is its own file in `lint/boundaries/layers/{apps,core,libs,repo,root}`, and its path mirrors the category: `layers/apps/features/unit/domain.mjs` describes a feature's domain. A category holds a path pattern and an `allow` list: what the category's files may import. Anything not on the list is forbidden.
+
+For example, a feature's domain may import only `@acme-libs/domain`, `@acme-libs/kernel`, `@acme-libs/toolkit`, `@acme-core/domain` and its own domain — no Nest, no TypeORM. And an adapter in `core-adapters` may import `@acme-core/contracts` and its feature's `outbound`, but not the feature's other layers.
+
+The `allow` list is closed: a new dependency, like TypeORM in a domain, won't slip in on its own. It has to be written into the category file explicitly, and that shows up in review.
+
+A few more structural lint rules:
+
+- Every file in `apps`, `core` and `libs` falls into exactly one category. A file in a folder the lint doesn't know is an error: a new folder means deciding what it may do. An import that doesn't belong to any category is an error too.
+- A lib is imported by its root: `@acme-libs/cache`, not `@acme-libs/cache/shell/...`. The only deeper imports allowed are the contracts (`@acme-libs/contracts/<lib>`) and `@acme-libs/observability/tracer`. `@acme-core/domain`, `@acme-core/entities`, `@acme-core/queues` and an app's entities `@acme-<app>/common/entities` are also imported by their root. Specs and e2e may go deeper.
+- Inside a module, an import from another layer goes through that layer's `index.ts`: `../outbound`, not `../outbound/ports/product-ledger.port`. The `types/` and `errors/` folders are imported through their `index.ts` too.
+
+### Structure specs
+
+[↑ Architecture](#architecture)
+
+What the lint can't check, the specs in `spec/` do. They run with the unit tests (`yarn test:unit`):
+
+- an app with a route that has `@RequiresPermission()` mounts `AuthPermissionModule`: without it, nobody checks the permission;
+- every route handler has a case in its module's e2e class, and the suite runs that case;
+- every lib Nest module and every request, query and param DTO with validation has its own spec next to it — code coverage won't ask for that. Controllers and facades have no specs: the e2e suites run them;
+- a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `findOne` in `ProductBaseRepository`. The base repository extends `<Module>PersistenceHost` ([Database on a request](#database-on-a-request)), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
+- jest finds exactly the specs git holds: none drops out of the run because of the config;
+- `nest-cli.json` has a project per import alias, and its folders, entry file and `tsconfig` exist;
+- a temporary exception from the rules is recorded in `spec/transition-windows.spec.ts` with an owner and a review date, and a window past its date fails the specs. There are no open windows right now;
+- the lint rules themselves catch violations and let the allowed through — `spec/architecture/*.spec.ts`.
+
+### How to add a feature
+
+[↑ Architecture](#architecture)
+
+1. Create `apps/<app>/src/features/<feature>` (in `staff-app`, inside a group: `features/<group>/modules/<feature>`) with the layers you need, and an `index.ts` that exports only the Nest module.
+2. Add the module to `features/index.ts` (or to the group's `modules/index.ts`), and the group to `AppModule`.
+3. For everything the feature takes from outside, declare a port in `outbound` and an adapter in `infrastructure`. If the method already exists in a core or common module, import that module into the feature's `shell` module.
+4. If a method is needed by a second app or a second module, move it up into a core or common module.
+5. Add routes following [How to add a route](#how-to-add-a-route).
+
+### How to check the architecture
+
+[↑ Architecture](#architecture)
+
+1. Import `@nestjs/common` into any feature's domain and run `yarn lint:all`: the lint says the domain can't have it.
+2. Import something from one feature into another feature's case: an error too.
+3. Put a file in a folder the lint doesn't know, like `features/<feature>/helpers/x.ts`, and run `yarn lint:all`: the lint says the file doesn't fall into any category.
+
+## Mechanisms
 
 [↑ Contents](#contents)
 
@@ -377,7 +587,7 @@ A request to `staff-app` or `customer-app` goes through these parts in order. Fi
 
 ### HTTP
 
-[↑ How it works](#how-it-works)
+[↑ Mechanisms](#mechanisms)
 
 Everything that's the same for every route in all three apps: security headers, CORS, the rate limit, input validation, the error format, and pagination. The code lives in `libs/http` and gets plugged in through `AppSetupBaseModule` from `libs/app`.
 
@@ -550,7 +760,7 @@ With the Posting collections in `.http/`:
 
 ### Authorization
 
-[↑ How it works](#how-it-works)
+[↑ Mechanisms](#mechanisms)
 
 `staff-app` and `customer-app` have their own users and their own tokens: staff log in to `staff-app`, customers to `customer-app`. The client gets a JWT on login and sends it with every request in the `Authorization: Bearer <token>` header. Global guards check it, so every route that isn't explicitly open is closed. `processor-app` has no authorization: all it exposes is health.
 
@@ -741,7 +951,7 @@ The Posting collections in `.http/` sign the tokens of the seed users themselves
 
 ### Database and transactions
 
-[↑ How it works](#how-it-works)
+[↑ Mechanisms](#mechanisms)
 
 The database is MySQL, one for all three apps. We talk to it through TypeORM, and `nestjs-cls` keeps track of transactions: a repository joins the current transaction on its own, so you don't pass it around by hand.
 
@@ -914,7 +1124,7 @@ Set `DATABASE_LOGGING=true` in the app's env file, and TypeORM logs every query.
 
 ### Idempotency
 
-[↑ How it works](#how-it-works)
+[↑ Mechanisms](#mechanisms)
 
 A client sent an order and the response never arrived: the network dropped or a timeout hit. The client doesn't know whether the order was created, so it sends it again. Without protection that would make two orders. Idempotency solves it like this: the client puts a key in the request, every retry with the same key gets the response of the first request, and the operation itself runs once.
 
@@ -1042,7 +1252,7 @@ For a restock, `.http/staff-app/warehouse/product-stock/add/01-success.posting.y
 
 ### Caching
 
-[↑ How it works](#how-it-works)
+[↑ Mechanisms](#mechanisms)
 
 The cache lives in Redis, and all three apps share one Redis. The scheme is simple (cache-aside): look for the value in Redis, and if it isn't there, compute it and store it with a TTL. When a write makes the value stale, it just gets deleted. Right now one thing is cached: the product catalog, `GET /api/products` in `customer-app`. `staff-app` and `processor-app` drop it when they change products.
 
@@ -1168,7 +1378,7 @@ If the first request is already a hit, the page was cached recently: wait a minu
 
 ### Queues
 
-[↑ How it works](#how-it-works)
+[↑ Mechanisms](#mechanisms)
 
 Queues are BullMQ on top of the same Redis as the cache. The apps use them to hand off work that doesn't have to happen inside the request: writing to the ledger and checking whether a product ran out after an order. All three apps add jobs, and only `processor-app` runs them.
 
@@ -1299,7 +1509,7 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the Posti
 
 ### Observability
 
-[↑ How it works](#how-it-works)
+[↑ Mechanisms](#mechanisms)
 
 You can see what an app is doing in three ways: pino logs, OpenTelemetry traces in Jaeger, and the health routes. A correlation id ties one user action together: the request's logs, the queue jobs, and everything `processor-app` does for them all carry it. The code lives in `libs/observability` and `libs/health`.
 
@@ -1405,7 +1615,7 @@ You need the apps and the test infrastructure running. With the Posting collecti
 
 ### Configuration
 
-[↑ How it works](#how-it-works)
+[↑ Mechanisms](#mechanisms)
 
 All settings come from environment variables, and none of them has a default: if a variable is missing or its value is off, the app won't start. That way production can't quietly start with a local password or a disabled limit. The code lives in `libs/config` and in each app's `app/setup/config`.
 
@@ -1505,7 +1715,7 @@ If the variable didn't make it into the schema of every app that mounts the modu
 
 ### API
 
-[↑ How it works](#how-it-works)
+[↑ Mechanisms](#mechanisms)
 
 Each app has its own API under the `/api` prefix. The description of every route, with request bodies, responses and error codes, is in the app's own API reference, and to hit the routes by hand, the Posting collections in `.http/` come in handy.
 
