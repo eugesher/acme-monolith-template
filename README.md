@@ -58,6 +58,7 @@ Besides this file, the repo has `.http/README.md` — how to run the request col
 3. [Migrations](#migrations)
 4. [Tests](#tests)
 5. [Scripts](#scripts)
+6. [When something doesn't work](#when-something-doesnt-work)
 
 ### What you need
 
@@ -468,6 +469,51 @@ It's worth running the same locally before a push: if CI fails at step three, it
 | `scripts/node/admin-create.ts` | creates the first admin ([Run in production](#run-in-production)) |
 
 The TypeScript scripts run straight through `node`, with no build: Node 26 strips the types on its own.
+
+### When something doesn't work
+
+**[:arrow_up: Getting started](#getting-started)**
+
+Common failures: what you see, why, and what to do. The details are behind the link in the last column.
+
+**Startup**
+
+| What you see | Why | What to do | More |
+| --- | --- | --- | --- |
+| Node won't start on a minimal Linux | `libatomic1` is missing | `sudo apt-get install libatomic1` | [What you need](#what-you-need) |
+| startup fails with `Config validation error:` | a variable is missing or its value fails the schema, like a `JWT_SECRET` shorter than 32 characters | compare the env file with `.env.example`; the error lists all the variables at once | [Configuration at startup](#configuration-at-startup) |
+| the local run's data is gone after e2e | the local run and e2e share the database, and the reset before a suite recreates it with the seed, and the cases write on top | get a clean seed back: `yarn test:e2e:infra:reseed` | [E2E tests](#e2e-tests) |
+| local traces aren't in Jaeger | you're looking at the wrong Jaeger: the test infrastructure's is on port 16687 | open <http://localhost:16687> | [Start](#start) |
+| no traces after `yarn start:prod:<app>` | `start:prod` runs without `--env-file`, so the tracer doesn't see `OTEL_*` from the file | pass `OTEL_*` through the process environment or run the Docker image | [Build](#build) |
+| `GET /api/health/ready` answers 503 | MySQL or Redis didn't answer within a second | check that they're running and the addresses in the env file are right | [Health](#health) |
+
+**Queues and data**
+
+| What you see | Why | What to do | More |
+| --- | --- | --- | --- |
+| ledger entries don't show up, jobs pile up in `waiting` | `processor-app` isn't running, or the apps have different `QUEUE_PREFIX` values | start `processor-app`, make `QUEUE_PREFIX` the same | [Queue settings](#queue-settings) |
+| `/api/queues/:queueName/...` answers 404 `QUEUE_NOT_FOUND` | the queue name came with the prefix | write `ledger-append`, not `acme:queue:ledger-append` | [When a job fails](#when-a-job-fails) |
+| the customer catalog shows old data | the page was read right before a write, or Redis didn't let it be dropped | wait for the catalog TTL: that's the most it can lag | [Dropping after a write](#dropping-after-a-write) |
+
+**API responses**
+
+| What you see | Why | What to do | More |
+| --- | --- | --- | --- |
+| 401 on requests with a token | the token expired, was issued by another app (`aud`), or the user is disabled | log in again in the right app | [Authorization on a request](#authorization-on-a-request) |
+| 403 `Insufficient permissions` | the staff user's roles don't have the route's permission | give them a role with that permission through `/api/access` | [Staff permissions](#staff-permissions) |
+| 412 `..._VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
+| 409 `..._IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
+| 422 `..._IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation | a new action needs a new key | [What retries get back](#what-retries-get-back) |
+| 429 `TOO_MANY_REQUESTS` | the rate limit from this IP is exceeded | wait as many seconds as `Retry-After` says (`Retry-After-auth` for login) | [Rate limit](#rate-limit) |
+| the browser reports a CORS error | the page's origin isn't in `HTTP_CORS_ORIGINS` | add the origin to `HTTP_CORS_ORIGINS` | [CORS and security headers](#cors-and-security-headers) |
+
+**Tests and code checks**
+
+| What you see | Why | What to do | More |
+| --- | --- | --- | --- |
+| an e2e case fails with `New snapshot was not written` | the e2e scripts run with `--ci`, so a new snapshot isn't written on its own | run the suite with `-u` and review the snapshot in the diff | [How an e2e suite is built](#how-an-e2e-suite-is-built) |
+| `yarn lint:all` says a file doesn't fall into any category | the file is in a folder the architecture lint doesn't know | put it in an existing layer or add a category | [Architecture lint](#architecture-lint) |
+| `yarn test:unit:coverage` fails on the threshold | some file is covered below the threshold | add specs for the uncovered branches from the `coverage/unit` report | [How unit tests are built](#how-unit-tests-are-built) |
 
 ## Run in production
 
