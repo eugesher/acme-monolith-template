@@ -2,7 +2,23 @@
 
 A NestJS monolith backend template: three apps on one MySQL and one Redis — `staff-app` (port 3000), `customer-app` (port 3001) and `processor-app` (port 3002). It's for anyone starting a Node service who doesn't want to figure out all over again how to lay out the code, how a request and a transaction flow, and how caching, queues, logs and traces work. Those decisions are already made here, covered by tests and described below.
 
-**Stack:** Node 26, TypeScript 6, NestJS 12, TypeORM 1 and MySQL 9, Redis 8, BullMQ 6, pino, OpenTelemetry and Jaeger, Joi, class-validator, argon2, Scalar, Jest 30, rspack, ESLint 10.
+**Stack:**
+
+- Language: TypeScript 6
+- Runtime: Node 26
+- Framework: NestJS 12
+- Database: MySQL 9, TypeORM 1
+- Cache: Redis 8
+- Queues: BullMQ 6 on the same Redis
+- Input validation: class-validator
+- Configuration: Joi 18
+- Auth: JWT, argon2
+- Logs: pino 10
+- Traces: OpenTelemetry, Jaeger 2
+- API reference: Scalar
+- Tests: Jest 30
+- Build: rspack 2
+- Code checks: ESLint 10, Prettier 3
 
 **What you get:**
 
