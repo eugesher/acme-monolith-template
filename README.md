@@ -1245,7 +1245,20 @@ A request goes through the Nest layers in order:
 3. Pipe: validating and converting path params, query and body.
 4. The route handler.
 
-If an exception is thrown at any step, the module's filter (if there is one) sees it first and turns a domain error into an HTTP status, and then the global filter logs it and answers in the common format.
+```mermaid
+flowchart TD
+    REQ["request"] --> MW["middleware<br/>headers, CORS,<br/>correlation id"]
+    MW --> GU["guards<br/>rate limit,<br/>authorization"]
+    GU --> PI["pipe<br/>input validation"]
+    PI --> H["route handler"]
+    H --> OK["response"]
+    GU & PI & H -. "exception" .-> MF["module filter<br/>domain code → status"]
+    MF -.-> GF["global filter<br/>log and common format"]
+    MW -. "exception" .-> GF
+    GF -.-> ERR["error response"]
+```
+
+An exception from the guards, the pipe or the handler is seen first by the module's filter, if one is on the controller, and it turns a domain error into an HTTP status. Then the global filter logs it and answers in the common format. An exception from middleware never reaches the controller and goes straight to the global filter.
 
 #### Input validation
 
@@ -1374,6 +1387,21 @@ If `JWT_SECRET` is missing or shorter than 32 characters, the app doesn't start.
 #### Authorization on a request
 
 **[↑ Authorization](#authorization)**
+
+```mermaid
+flowchart TD
+    A["request"] --> P{"route @Public()?"}
+    P -- yes --> GO["handler"]
+    P -- no --> B{"Authorization: Bearer?"}
+    B -- no --> E401["401"]
+    B -- yes --> T{"token valid?"}
+    T -- no --> E401
+    T -- yes --> U{"user found<br/>and active?"}
+    U -- no --> E401
+    U -- yes --> S{"staff-app: has the<br/>@RequiresPermission<br/>permission?"}
+    S -- no --> E403["403"]
+    S -- "yes, or none needed" --> GO
+```
 
 1. `AuthJwtGuard` checks whether the route is marked `@Public()`. If it is, it lets the request through without a token.
 2. Otherwise it takes the token from `Authorization: Bearer ...`. No header or a scheme other than `Bearer`: 401.
@@ -1562,6 +1590,29 @@ A core module may also skip `run` and rely on the caller's transaction. That's h
 - A failed hook logs an error and doesn't fail the request: the write is already committed.
 - `afterCommit` outside `run` throws, which guards against a hook that would never run.
 
+Here's how it looks in the stock check of `processor-app`, where the product core module archives inside someone else's transaction:
+
+```mermaid
+sequenceDiagram
+    participant C as processor-app case
+    participant P as Product core module
+    participant T as TRANSACTION_PORT
+    participant DB as MySQL
+    C->>T: run
+    T->>DB: BEGIN
+    C->>P: archive the product
+    P->>T: run, joins the open one
+    P->>DB: FOR UPDATE, UPDATE product
+    P->>T: afterCommit: clear cache, ledger
+    alt all went well
+        T->>DB: COMMIT of the outer transaction
+        T->>T: hooks one by one
+    else error
+        T->>DB: ROLLBACK
+        Note over T: hooks don't run
+    end
+```
+
 If the case opens the transaction itself, it doesn't need a hook: the line after `await transaction.run(...)` already runs after the commit.
 
 #### Row locks
@@ -1592,9 +1643,36 @@ In the code the lock is set by a builder: `setLock('pessimistic_write')` gives `
 3. A check that there's enough of everything. If not, an error and a rollback, and the locks are released.
 4. A `-1` movement inserted for every unit, and the commit.
 
+```mermaid
+sequenceDiagram
+    participant A as Order A
+    participant DB as MySQL
+    participant B as Order B
+    A->>DB: FOR UPDATE on product 103
+    B->>DB: FOR UPDATE on product 103
+    Note over B,DB: waits until A is done
+    A->>DB: stock 1, movement -1, COMMIT
+    DB-->>B: lock taken
+    B->>DB: stock 0
+    B->>DB: ROLLBACK, 409 ORDER_STOCK_INSUFFICIENT
+```
+
 The second order waits for the first one to commit and counts the stock with its movements already in. A restock in `staff-app` and the stock check in `processor-app` take the same locks in the same order, so all three see each other.
 
 **Lock order.** Products are locked in one query, in ascending id order. If one order took product 3 and then 5, and another took 5 and then 3, each would hold one row and wait for the other: that's a deadlock. With one shared order both start with 3, and the second one just waits for the first.
+
+```mermaid
+sequenceDiagram
+    participant A as Transaction A
+    participant DB as MySQL
+    participant B as Transaction B
+    A->>DB: FOR UPDATE on product 3
+    B->>DB: FOR UPDATE on product 5
+    A->>DB: FOR UPDATE on product 5
+    Note over A,DB: A waits for B
+    B->>DB: FOR UPDATE on product 3
+    Note over DB: B waits for A: deadlock, MySQL rolls one back
+```
 
 **Archiving.** The product core module takes `FOR UPDATE` on the product row, checks the version and the status and updates the row. Until the archive commits, an order for that product waits on its own `FOR UPDATE`, and then sees that the product is no longer active.
 
@@ -1726,6 +1804,25 @@ Take an order:
 
 After the commit, as usual, an `order-placed` entry goes to the ledger.
 
+Here's how the first request and a retry with the same key part ways, when the retry comes while the first is still running and after it:
+
+```mermaid
+sequenceDiagram
+    participant R1 as First request
+    participant DB as MySQL
+    participant R2 as Retry
+    R1->>DB: INSERT the key, in_flight, COMMIT
+    R2->>DB: INSERT the key
+    DB-->>R2: duplicate on the unique index
+    R2->>DB: SELECT the key row
+    DB-->>R2: in_flight
+    Note over R2: 409 ..._IDEMPOTENT_REQUEST_IN_FLIGHT
+    R1->>DB: BEGIN, order, key to completed with response, COMMIT
+    R2->>DB: INSERT again, duplicate, SELECT
+    DB-->>R2: completed, the first response
+    Note over R2: same response, no second order
+```
+
 #### What retries get back
 
 **[↑ Idempotency](#idempotency)**
@@ -1765,6 +1862,17 @@ If the operation throws (not enough stock, the product isn't active, the databas
 #### Stuck and old keys
 
 **[↑ Idempotency](#idempotency)**
+
+The whole life of a key row:
+
+```mermaid
+stateDiagram-v2
+    [*] --> in_flight: key claimed
+    in_flight --> completed: operation commits<br/>with the response
+    in_flight --> [*]: operation failed,<br/>the case deleted the row
+    in_flight --> [*]: purge: stuck<br/>past the timeout
+    completed --> [*]: purge: older than<br/>the key lifetime
+```
 
 If the process dies between claiming the key and the commit, the row stays `in_flight`, and every retry would get 409. `processor-app` purges such keys every 5 minutes (see the Queues section):
 
@@ -1848,6 +1956,19 @@ What happens on `GET /api/products?page=1&limit=2` in `customer-app`:
 Since `page` and `limit` get fixed up before the key is built, `limit=500` and `limit=100` land on the same key, `...:limit:100`.
 
 If several requests hit the same key at once and the cache is empty, the database is read once and the other requests wait for the result. Here's how: `wrap` keeps an in-memory `Map` from a key to the promise that's computing its value right now. The first request doesn't find the key there, starts the Redis read and `compute`, and puts its promise in the `Map`. The next requests with the same key find that promise and just wait for it. Once the promise settles (resolved or rejected), the key is removed from the `Map`, and the next request goes to Redis again. Since the `Map` lives in process memory, this only works within one replica: two replicas each hit the database once.
+
+```mermaid
+flowchart TD
+    W["wrap: key and compute"] --> M{"key already being<br/>computed in this process?"}
+    M -- yes --> WAIT["waits for the same promise"]
+    M -- no --> R{"key in Redis?"}
+    R -- yes --> HIT["returns from the cache"]
+    R -- no --> C["compute: database read"]
+    C --> E{"result empty?"}
+    E -- no --> SET["stores in Redis with the TTL"]
+    SET --> RET["returns the result"]
+    E -- yes --> RET
+```
 
 Values are stored as JSON, so anything JSON can't handle comes back from the cache differently: a `Date` comes back as a string, a `Map` as an empty object.
 
@@ -1996,6 +2117,20 @@ Jobs aren't validated: the template's own apps add them, typed by the contract. 
 
 If the case throws, BullMQ retries the job: 3 attempts in total, the second one after a second, the third after two. Every failed attempt is logged: as a warning while attempts are left, as an error after the last one. A job that ran out of attempts stays in Redis among the failed ones.
 
+```mermaid
+stateDiagram-v2
+    [*] --> waiting: added after the commit
+    waiting --> active: processor-app took it
+    active --> completed: the case finished
+    active --> delayed: error, attempts left
+    delayed --> waiting: after 1 or 2 seconds
+    active --> failed: the third attempt failed
+    failed --> waiting: retry through /api/queues
+    failed --> [*]: DELETE through<br/>/api/queues
+```
+
+The whole path of a job from an order to `processor-app`, with a diagram, is in [Customer order](#customer-order).
+
 Failed jobs are looked at and handled through `/api/queues` in `staff-app`:
 
 | Route | Permission | What it does |
@@ -2059,6 +2194,24 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the Posti
 **[↑ Mechanisms](#mechanisms)**
 
 You can see what an app is doing in three ways: pino logs, OpenTelemetry traces in Jaeger, and the health routes. A correlation id ties one user action together: the request's logs, the queue jobs, and everything `processor-app` does for them all carry it. The code lives in `libs/observability` and `libs/health`.
+
+```mermaid
+flowchart TD
+    subgraph REQ["request in customer-app"]
+        L1["pino logs<br/>correlationId and traceId"]
+        S1["spans of the request trace"]
+    end
+    subgraph JOB["job in processor-app"]
+        L2["pino logs<br/>same correlationId"]
+        S2["spans of another trace"]
+    end
+    REQ -- "job with the correlation id,<br/>no trace context" --> JOB
+    L1 & L2 --> OUT["stdout"]
+    S1 & S2 -- "OTLP/HTTP" --> COL["OpenTelemetry Collector"]
+    COL --> JA["Jaeger"]
+```
+
+Logs and traces take different paths: logs go to stdout, where the environment collects them, and spans go through the collector to Jaeger. Only the correlation id carries over through a queue; the trace breaks there ([Traces](#traces)).
 
 1. [Observability at startup](#observability-at-startup)
 2. [Correlation id](#correlation-id)
@@ -2198,6 +2351,17 @@ Each app has its own files in `env/apps/<app>/`:
 | `.env.test`    | e2e (`NODE_ENV=test`)              | yes    |
 
 If a variable is set both in the process environment and in the file, the environment wins. So a value from the orchestrator or `docker run --env` overrides the file without touching it.
+
+```mermaid
+flowchart TD
+    F["the app's .env"] -- "node --env-file:<br/>only what's not<br/>in the environment" --> PE["process environment"]
+    O["orchestrator,<br/>docker run --env"] --> PE
+    PE --> TR["tracer and logger<br/>start before Nest"]
+    F -- "ConfigSetupModule<br/>reads it again" --> J["Joi schema"]
+    PE -- "the environment<br/>wins over the file" --> J
+    J -- "errors" --> X["Config validation error,<br/>exit with code 1"]
+    J -- "typed values" --> CS["ConfigService"]
+```
 
 #### Config schema
 
@@ -2397,6 +2561,19 @@ So login always checks the password, even when there's no user:
 4. The result for the dummy hash is always `false`, even if the password happened to match that string: the adapter only says "valid" if the hash was a real one.
 5. Only then does the case look at whether the user was found and the password is right, and in both cases it throws the same error.
 
+```mermaid
+flowchart TD
+    R["POST /api/auth/login"] --> TH{"login limit<br/>not exceeded?"}
+    TH -- no --> E429["429"]
+    TH -- yes --> F["look up the user<br/>by email"]
+    F --> V["argon2: the user's hash<br/>or dummyHash"]
+    V --> D{"user found and<br/>password right?"}
+    D -- no --> E401["401, one response<br/>for both cases"]
+    D -- yes --> A{"user active?"}
+    A -- no --> E403["403"]
+    A -- yes --> TOK["token"]
+```
+
 In the end both cases go through the same steps: a database query, one argon2 check through the same semaphore and the same 401 response. Only the log lines differ (`Login failed: unknown email` and `Login failed: wrong password`), and only the server sees them.
 
 A disabled user gets 403 instead of 401, but only with the right password. So only someone who already knows the password learns that.
@@ -2439,6 +2616,24 @@ The browser itself provides the protection here: it limits what a page may load,
 - If the origin isn't on the list or the list is empty, there are no CORS headers in the response at all. The server may still answer, but the browser won't hand the response to the page's script.
 - Besides the body, a script from another origin sees only the basic response headers. The template opens three more: `x-correlation-id`, `Retry-After` and `Retry-After-auth`, so a browser client can show the error id and knows how long to wait after a 429.
 - Cookies and credentials aren't allowed and aren't needed: the token goes in the `Authorization` header, and the client puts it there itself. So a foreign site can't send a request "on behalf of" the user just by opening a link, the way it can with cookies.
+
+```mermaid
+sequenceDiagram
+    participant P as Page app.example.com
+    participant B as Browser
+    participant A as staff-app
+    P->>B: fetch PUT with Authorization
+    B->>A: OPTIONS, Origin app.example.com
+    alt origin is in HTTP_CORS_ORIGINS
+        A-->>B: Access-Control-Allow-Origin and methods
+        B->>A: PUT with Authorization
+        A-->>B: response with Access-Control-Allow-Origin
+        B-->>P: response
+    else origin isn't in the list
+        A-->>B: response without CORS headers
+        B-->>P: CORS error, the script doesn't get the response
+    end
+```
 
 How to set `HTTP_CORS_ORIGINS` is in [Security in production](#security-in-production).
 
