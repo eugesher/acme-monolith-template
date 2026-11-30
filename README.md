@@ -162,10 +162,9 @@ Every `.env.example` in `env/apps/` and `env/migrations/` already has everything
 Make the copies:
 
 ```bash
-cp env/apps/staff-app/.env.example env/apps/staff-app/.env
-cp env/apps/customer-app/.env.example env/apps/customer-app/.env
-cp env/apps/processor-app/.env.example env/apps/processor-app/.env
-cp env/migrations/.env.example env/migrations/.env
+for dir in apps/staff-app apps/customer-app apps/processor-app migrations; do
+  cp env/$dir/.env.example env/$dir/.env
+done
 ```
 
 ---
@@ -612,8 +611,7 @@ nvm install
 npm install --global corepack && corepack enable
 yarn install
 yarn test:e2e:infra:up
-for app in staff-app customer-app processor-app; do cp env/apps/$app/.env.example env/apps/$app/.env; done
-cp env/migrations/.env.example env/migrations/.env
+for dir in apps/staff-app apps/customer-app apps/processor-app migrations; do cp env/$dir/.env.example env/$dir/.env; done
 yarn migration:run
 yarn test:e2e:infra:seed
 yarn start:dev
@@ -658,10 +656,9 @@ There are two ways. If everything lives on one machine, the root `docker-compose
 The apps and the migrations read the `.env` files of `env/`, mounted read-only into their containers. These are the same files a local run uses, so on a developer machine the production values replace the local ones. Create them from the examples:
 
 ```bash
-cp env/apps/staff-app/.env.example env/apps/staff-app/.env
-cp env/apps/customer-app/.env.example env/apps/customer-app/.env
-cp env/apps/processor-app/.env.example env/apps/processor-app/.env
-cp env/migrations/.env.example env/migrations/.env
+for dir in apps/staff-app apps/customer-app apps/processor-app migrations; do
+  cp env/$dir/.env.example env/$dir/.env
+done
 ```
 
 Change these values in the env files. "Apps" means the three `env/apps/<app>/.env` files, "migrations" means `env/migrations/.env`:
