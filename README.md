@@ -60,6 +60,8 @@ Besides this file, the repo has `.http/README.md` — how to run the request col
 
 **[:arrow_up: Contents](#contents)**
 
+Everything you need to get the project running on your machine: what to install, how to run the three apps on top of local infrastructure, how to work with migrations and tests, which scripts there are, and what to do when something doesn't work. If you just want to see the project alive, [Quick start](#quick-start) at the end has the same steps as one list of commands.
+
 1. [What you need](#what-you-need)
 2. [Run locally](#run-locally)
 3. [Migrations](#migrations)
@@ -112,6 +114,8 @@ yarn install
 ### Run locally
 
 **[:arrow_up: Getting started](#getting-started)**
+
+Locally the apps run on the same Docker infrastructure as the e2e tests. You bring it up, make copies of the env files, run the migrations, load the seed once, and start the three apps in watch mode. For debugging there are the same scripts, just under the inspector.
 
 1. [Test infrastructure](#test-infrastructure)
 2. [Env files](#env-files)
@@ -233,6 +237,8 @@ yarn migration:create AddProductSku
 ### Tests
 
 **[:arrow_up: Getting started](#getting-started)**
+
+There are three kinds of tests. Unit tests check cases and the rest of the code with logic, without infrastructure: ports are replaced with mocks, and the coverage threshold is checked for every file. Each app has its own e2e suite: it brings up the real app with MySQL and Redis from the test infrastructure, and a case snapshots everything the request changed. System suites run an API app together with `processor-app` and check the whole path through the queue. First come the commands to run them, then how each kind of test is built, the helpers, and the recipes.
 
 1. [Unit tests](#unit-tests)
 2. [E2E tests](#e2e-tests)
