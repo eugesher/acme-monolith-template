@@ -68,6 +68,10 @@ Besides this file, the repo has `.http/README.md` — how to run the request col
 6. [When something doesn't work](#when-something-doesnt-work)
 7. [Quick start](#quick-start)
 
+---
+
+---
+
 ### What you need
 
 **[:arrow_up: Getting started](#getting-started)**
@@ -113,6 +117,8 @@ yarn install
 2. [Env files](#env-files)
 3. [Start](#start)
 4. [Debug](#debug)
+
+---
 
 #### Test infrastructure
 
@@ -236,6 +242,8 @@ yarn migration:create AddProductSku
 6. [Test helpers](#test-helpers)
 7. [How to add a route test](#how-to-add-a-route-test)
 8. [How to check the tests](#how-to-check-the-tests)
+
+---
 
 #### Unit tests
 
@@ -443,6 +451,8 @@ Running, migrations and tests are covered above. Here are the rest of the `packa
 5. [CI](#ci)
 6. [The `scripts/` folder](#the-scripts-folder)
 
+---
+
 #### Code checks
 
 **[:arrow_up: Scripts](#scripts)**
@@ -626,6 +636,10 @@ There are two ways. If everything lives on one machine, the root `docker-compose
 5. [Several copies](#several-copies)
 6. [Orchestrator probes](#orchestrator-probes)
 7. [Rolling out a new version](#rolling-out-a-new-version)
+
+---
+
+---
 
 ### Production env files
 
@@ -859,6 +873,10 @@ Every mechanism of the template is shown on a small shop. Staff run the catalog 
 7. [Notes and tags](#notes-and-tags)
 8. [Where the domain lives in the code](#where-the-domain-lives-in-the-code)
 9. [How to walk through the domain by hand](#how-to-walk-through-the-domain-by-hand)
+
+---
+
+---
 
 ### Domain entities
 
@@ -1121,6 +1139,10 @@ The code is split into three areas, a module is split into layers, and the lint 
 13. [Structure specs](#structure-specs)
 14. [How to add a feature](#how-to-add-a-feature)
 15. [How to check the architecture](#how-to-check-the-architecture)
+
+---
+
+---
 
 ### Terms
 
@@ -1516,6 +1538,10 @@ A request to `staff-app` or `customer-app` goes through these parts in order. Fi
 8. [Configuration](#configuration)
 9. [API](#api)
 
+---
+
+---
+
 ### HTTP
 
 **[:arrow_up: Mechanisms](#mechanisms)**
@@ -1530,6 +1556,8 @@ Everything that's the same for every route in all three apps: input validation, 
 6. [HTTP settings](#http-settings)
 7. [How to return your own error](#how-to-return-your-own-error)
 8. [How to check HTTP](#how-to-check-http)
+
+---
 
 #### HTTP at startup
 
@@ -1689,6 +1717,8 @@ With the Posting collections in `.http/`:
 7. [Auth settings](#auth-settings)
 8. [How to protect a route](#how-to-protect-a-route)
 9. [How to check authorization](#how-to-check-authorization)
+
+---
 
 #### Users and tokens
 
@@ -1892,6 +1922,8 @@ The database is MySQL, one for all three apps. We talk to it through TypeORM, an
 8. [Database settings](#database-settings)
 9. [How to add a table](#how-to-add-a-table)
 10. [How to see the SQL](#how-to-see-the-sql)
+
+---
 
 #### Where things live
 
@@ -2146,6 +2178,8 @@ So the key lives at the level of the user's intent, not the network call. A comm
 7. [How to add idempotency to a route](#how-to-add-idempotency-to-a-route)
 8. [How to check idempotency](#how-to-check-idempotency)
 
+---
+
 #### Where it's on
 
 **[:arrow_up: Idempotency](#idempotency)**
@@ -2321,6 +2355,8 @@ The cache lives in Redis, and all three apps share one Redis. The scheme is simp
 8. [How to add your own cache](#how-to-add-your-own-cache)
 9. [How to check the cache](#how-to-check-the-cache)
 
+---
+
 #### What the cache is made of
 
 **[:arrow_up: Caching](#caching)**
@@ -2483,6 +2519,8 @@ Queues are BullMQ on top of the same Redis as the cache. The apps use them to ha
 7. [Queue settings](#queue-settings)
 8. [How to add a queue of your own](#how-to-add-a-queue-of-your-own)
 9. [How to check the queues](#how-to-check-the-queues)
+
+---
 
 #### Which queues there are
 
@@ -2670,6 +2708,8 @@ Logs and traces take different paths: logs go to stdout, where the environment c
 7. [How to log and trace your own code](#how-to-log-and-trace-your-own-code)
 8. [How to check observability](#how-to-check-observability)
 
+---
+
 #### Observability at startup
 
 **[:arrow_up: Observability](#observability)**
@@ -2796,6 +2836,8 @@ All settings come from environment variables, and none of them has a default: if
 5. [Migrations and scripts config](#migrations-and-scripts-config)
 6. [How to add a variable](#how-to-add-a-variable)
 7. [How to check the configuration](#how-to-check-the-configuration)
+
+---
 
 #### Configuration at startup
 
@@ -2927,6 +2969,8 @@ Each app has its own API under the `/api` prefix. The description of every route
 5. [How to add a route](#how-to-add-a-route)
 6. [How to check the API](#how-to-check-the-api)
 
+---
+
 #### Which routes there are
 
 **[:arrow_up: API](#api)**
@@ -3044,6 +3088,10 @@ Everything that protects the apps and the data: protecting login from brute forc
 6. [What stays inside](#what-stays-inside)
 7. [Security in production](#security-in-production)
 8. [How to check security](#how-to-check-security)
+
+---
+
+---
 
 ### Brute-force protection
 
