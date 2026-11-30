@@ -404,15 +404,33 @@ The processor's result doesn't show up right away, and a test case waits for it 
 
 **[:arrow_up: Tests](#tests)**
 
-What tests of all apps share lives in `libs/testing`:
+What tests of all apps share lives in `libs/testing`. An app's context, `apps/<app>/test/context/app-e2e.context.ts`, extends one of the two base contexts and adds its own: tokens for seed users, a Redis client, queues ([How an e2e suite is built](#how-an-e2e-suite-is-built)).
 
 | What | What for |
 | --- | --- |
-| `E2EContext` | brings up the app and exposes `app`, `moduleFixture` and `dataSource`, catches root logger warnings, reads routes and their DTOs |
-| `AuthE2EContext` | adds the app's `JwtService` and the route table with access; the `staff-app` and `customer-app` contexts extend it |
+| `E2EContext` | the base e2e context: brings up the app and gives access to it, watches root logger warnings, reads the running app's routes |
+| `AuthE2EContext` | extends `E2EContext` for `staff-app` and `customer-app`: signs tokens and reads each route's access |
 | `HealthE2E` | `/api/health` and `/api/health/ready` test cases shared by the three apps |
-| `makePinoLoggerMock` | a logger mock for unit specs |
-| `CACHE_REDIS_CLIENT_TOKEN` | the token of the cache Redis client, so e2e can read and write keys |
+| `makePinoLoggerMock` | a `PinoLogger` mock for unit specs: a `jest.fn()` for each logger method |
+| `CACHE_REDIS_CLIENT_TOKEN` | the token the app keeps the cache Redis client under |
+
+**What `E2EContext` gives you.** `init()` builds `AppModule` with `Test.createTestingModule` and starts it with the same `AppBootstrap` as `main.ts`. After that, the context has three fields:
+
+- `app` — the running Nest app. `supertest` sends requests to its HTTP server: `request(ctx.app.getHttpServer())`.
+- `moduleFixture` — the built module (`TestingModule`), where you get any of the app's providers by class or token: `ConfigService`, a queue, the Redis client. For example, the login limit test case gets `THROTTLE_AUTH_LIMIT` through `moduleFixture.get(ConfigService)`.
+- `dataSource` — the app's TypeORM `DataSource`, the same MySQL connection. Test cases use it to read rows to compare against the snapshot: `ctx.dataSource.query('SELECT …')`.
+
+You can't read the fields before `init()`: the context throws. `init()` runs in `beforeAll`, and Jest runs a `describe` body earlier, while it's only collecting test cases. So the fields are read only inside `it()` and Jest hooks — `beforeAll`, `beforeEach`, `afterEach`, `afterAll` — not right in a `describe` body or in an e2e class method outside `it()`.
+
+**Root logger warnings.** The root logger (`PinoLogger.root`) writes a warning in two cases: code calls `CorrelationContextHelper.current()` outside a context, or a request brings something that isn't a UUID in `x-correlation-id` ([Correlation ID](#correlation-id)). The first means the entry point didn't open a context, and test cases don't do the second, except one that checks it on purpose. `init()` puts a `jest.spyOn` spy on `PinoLogger.root.warn`, and `takeRootWarnings()` returns the collected calls and clears them. Pino child loggers inherit the root's `warn`, so the spy sees their calls too, but `takeRootWarnings()` keeps only the ones the root logger made itself. Every app's `app.e2e-spec.ts` and both system suites expect an empty list in `afterEach`, so a test case that leaves a warning behind fails. That one test case (a non-UUID `x-correlation-id` in `HealthE2E`) takes its own warning with `takeRootWarnings()` and checks it.
+
+**Routes and their DTOs.** `E2EContext` walks the running app's controllers and builds a `METHOD /path` string for each handler, with the `API_PREFIX` prefix. `mountedRoutes()` returns the list of routes, `routeDtos()` returns each route with the DTO classes of its path params, query and body. `AuthE2EContext.routeAccess()` adds each route's access: `public` for `@Public()`, the permission code from `@RequiresPermission(...)`, otherwise `authenticated`. The first test cases of `app.e2e-spec.ts` compare the result with the route table: it's written right in that spec as `[route, access]` and `[route, ...DTOs]` arrays ([Route table in e2e](#route-table-in-e2e)). `processor-app` has no auth, so its suite checks only `mountedRoutes()`: the two health routes.
+
+This isn't coverage: a structure spec checks that every handler has its own test case ([Structure specs](#structure-specs)). The table catches mistakes in the API surface that route test cases easily miss, since they send requests as the role the route is written for. A forgotten `@RequiresPermission(...)` in `staff-app` lets any staff member with a token into the route, and the table shows `authenticated` instead of a permission code. A forgotten `@Public()` locks a route that should be open. A param declared as a primitive (`@Param('id') id: string`) instead of a DTO isn't checked by `StrictValidationPipe`, and the table shows `String` where the DTO should be ([Input validation](#input-validation)). The table also shows a route added or removed by accident. Any of these changes the table, so the test case fails until someone fixes the table by hand, and every such change shows up in the review diff.
+
+**Tokens.** After `init()`, `AuthE2EContext` creates a `JwtService` with the app's `JWT_SECRET`, the `HS256` algorithm and the app's audience: `staff` or `customer`. The app contexts use it to sign tokens for seed users without a login request.
+
+**Redis client.** Cache test cases need to read keys in the same Redis the app writes to. The context doesn't create its own client, it takes the app's: `moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN)`. It has the same address, password and TLS from the app's `.env.test`, and it closes together with the app in `ctx.close()`. A client of your own would need its own setup from the same variables and its own close, or the open connection would keep Jest from exiting.
 
 ---
 
