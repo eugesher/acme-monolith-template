@@ -33,7 +33,7 @@ A NestJS monolith backend template: three apps on one MySQL and one Redis — `s
 | [Idempotency](#idempotency) | a retry with the same `Idempotency-Key` gets the first response, and the operation runs once |
 | [Caching](#caching) | cache-aside on Redis, cleared after writes |
 | [Queues](#queues) | background jobs on BullMQ with retries and a way to sort out failed ones |
-| [Observability](#observability) | logs, traces, a correlation id across a request and its jobs, health |
+| [Observability](#observability) | logs, traces, a [`correlationId`](#correlation-id) across a request and its jobs, health |
 | [Configuration](#configuration) | every variable is checked against a schema, and the app won't start with bad ones |
 | [API](#api) | API reference and request collections for checking by hand |
 | [Security](#security) | brute-force protection, rate limit, CORS and security headers, masking in responses and logs |
@@ -241,7 +241,7 @@ yarn migration:create AddProductSku
 
 **[:arrow_up: Getting started](#getting-started)**
 
-There are three kinds of tests. Unit tests check cases and the rest of the code with logic, without infrastructure: ports are replaced with mocks, and the coverage threshold is checked for every file. Each app has its own e2e suite: it brings up the real app with MySQL and Redis from the test infrastructure, and a case snapshots everything the request changed. System suites run an API app together with `processor-app` and check the whole path through the queue. First come the commands to run them, then how each kind of test is built, the helpers, and the recipes.
+There are three kinds of tests. Unit tests check cases and the rest of the code with logic, without infrastructure: ports are replaced with mocks, and the coverage threshold is checked for every file. Each app has its own e2e suite: it brings up the real app with MySQL and Redis from the test infrastructure, and a case snapshots everything the request changed. System suites run an API app together with `processor-app` and check the request's path end to end: from the API to what the [processor](#terms) did with the job from the queue. First come the commands to run them, then how each kind of test is built, the helpers, and the recipes.
 
 1. [Unit tests](#unit-tests)
 2. [E2E tests](#e2e-tests)
@@ -284,7 +284,7 @@ The specs run one at a time: the architecture specs of `spec/` create and remove
 
 **[:arrow_up: Tests](#tests)**
 
-Recreate the test infrastructure and run every suite one after another, with one report at the end. CI runs the same thing:
+Recreate the test infrastructure and run every suite one after another, [system suites](#system-suites) included, with one report at the end. CI runs the same thing:
 
 ```bash
 yarn test:e2e
@@ -352,13 +352,13 @@ flowchart TD
 2. `app.e2e-spec.ts` creates the app context, and in `beforeAll` it brings up the real app: the whole `AppModule` with the test infrastructure's MySQL and Redis.
 3. First the suite checks the app as a whole: the route tables with access and DTOs match the running controllers ([Route table in e2e](#route-table-in-e2e)). The `staff-app` suite, which knows every entity (`core/entities` and its own), also checks that the migrations give the same schema the entities describe.
 4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's cases.
-5. After each case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a correlation id outside a context or a request brings a non-UUID one — meaning the case hit something that shouldn't happen.
+5. After each case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a [`correlationId`](#correlation-id) outside a context or a request brings a non-UUID one — meaning the case hit something that shouldn't happen.
 
 The context `apps/<app>/test/context/app-e2e.context.ts` gives the cases everything they need:
 
 - `app` for `supertest`, `dataSource` for SQL queries to the database, and a Redis client for cache keys;
 - tokens of seed users, signed directly with `JwtService`, no login: in `staff-app` — `adminToken`, `editorToken` and `viewerToken` (staff 1, 2 and 3), in `customer-app` — `annToken`, `bobToken` and `carolToken` (customers 101, 102 and 103);
-- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `takeLedgerRecords()` or `takePostSubtractJobs()` take them and drain the queue. The suite of `processor-app` itself works the other way around: a case puts a job in and waits for the [processor](#terms) to run it.
+- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `takeLedgerRecords()` or `takePostSubtractJobs()` take them and drain the queue. The suite of `processor-app` itself works the other way around: a case puts a job in and waits for the processor to run it.
 
 A case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys:
 
@@ -451,7 +451,7 @@ You can't skip steps 2–4: a structure spec checks that every handler has a met
 
 **[:arrow_up: Getting started](#getting-started)**
 
-Running, migrations and tests are covered above. Here are the rest of the `package.json` scripts, the git hooks and CI.
+[Running](#run-locally), [migrations](#migrations) and [tests](#tests) are covered above. Here are the rest of the `package.json` scripts, the git hooks and CI.
 
 1. [Code checks](#code-checks)
 2. [Build](#build)
@@ -763,7 +763,7 @@ First apply the migrations and wait for the container to exit with code 0:
 docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" acme-migrations
 ```
 
-Create the first administrator with the same image, with `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `env/migrations/.env`, as described above:
+Create the first administrator with the same image, with `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `env/migrations/.env`, as described in [With Compose](#with-compose):
 
 ```bash
 docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" acme-migrations node ./scripts/node/admin-create.ts
@@ -1057,7 +1057,7 @@ sequenceDiagram
 
 **[:arrow_up: Reference domain](#reference-domain)**
 
-The ledger answers "what happened to an object, and when". An entry holds the action, the subject (type and id), the action data in `payload`, the time and the correlation id of the request that caused it. Staff read the ledger through `GET /api/ledger` in `staff-app`, filtered by subject and correlation id.
+The ledger answers "what happened to an object, and when". An entry holds the action, the subject (type and id), the action data in `payload`, the time and the [`correlationId`](#correlation-id) of the request that caused it. Staff read the ledger through `GET /api/ledger` in `staff-app`, filtered by subject and `correlationId`.
 
 | Action | From | Operation key |
 | --- | --- | --- |
@@ -1082,7 +1082,7 @@ Name edits, notes, tags and anything done to staff and roles don't go to the led
 
 Staff tools in `staff-app`, shared across different objects:
 
-- **Notes**, `tools/notes`. A staff member writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be edited with `If-Match`, marked resolved and deleted. Every edit saves a revision — the title and text before and after, who edited and the correlation id; `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
+- **Notes**, `tools/notes`. A staff member writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be edited with `If-Match`, marked resolved and deleted. Every edit saves a revision — the title and text before and after, who edited and the [`correlationId`](#correlation-id); `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
 - **Tags**, `tools/tags`. A tag list you attach to a product (`PUT /api/catalog/products/:productId/tags`) and to an order (`PUT /api/sales/orders/:orderId/tags`); an object's tag list is replaced as a whole. The product list can be filtered by tag.
 
 ---
@@ -1111,7 +1111,7 @@ Staff tools in `staff-app`, shared across different objects:
 
 Bring up the infrastructure, load the seed ([Test data](#test-data)) and start all three apps ([Start](#start)). The requests come from the `.http/` collections ([The `.http/` collections](#the-http-collections)):
 
-1. In the `customer-app` collection, send `order/place/01-success`: a customer orders two units of product 100. The request sets the `x-correlation-id` header itself, and the same id comes back in the response.
+1. In the `customer-app` collection, send `order/place/01-success`: a customer orders two units of product 100. The request sets the [`x-correlation-id`](#correlation-id) header itself, and the same id comes back in the response.
 2. Send the same request again: the same key gets the same response, and there's no second order.
 3. In the `staff-app` collection, open `ledger/get-many/03-correlation-filter`, put the id from step 1 into `correlationId` and send it: the ledger shows `OrderPlaced`, plus `ProductArchived` if the order took the last units.
 4. Take the `traceId` from the order's log line in `customer-app` and open the trace in Jaeger: inside you'll see `FOR UPDATE`, the inserts, `COMMIT` and the Redis commands that put the jobs into the queue. The work of `processor-app` is a separate trace, found by the same `correlationId` in the logs ([Traces](#traces)).
@@ -1433,8 +1433,8 @@ Neither the case nor the model knows there's TypeORM, Redis and a queue behind t
 | `health` | liveness and readiness ([Health](#health)) |
 | `http` | everything HTTP ([HTTP](#http)): the error filter, input validation, limits, CORS, `If-Match`, `Idempotency-Key`, pagination |
 | `kernel` | the shared vocabulary: enums for apps, permissions, statuses, ledger actions, queue names |
-| `local-storage` | the request context on `nestjs-cls`: correlation id and transaction |
-| `observability` | logs, traces, correlation id ([Observability](#observability)) |
+| `local-storage` | the request context on `nestjs-cls`: [`correlationId`](#correlation-id) and transaction |
+| `observability` | logs, traces, `correlationId` ([Observability](#observability)) |
 | `openapi` | the API reference ([API reference](#api-reference)) |
 | `queue` | the BullMQ connection |
 | `testing` | e2e and spec helpers |
@@ -1533,7 +1533,7 @@ What the lint can't check, the specs in `spec/` do. They run with the unit tests
 
 **[:arrow_up: Contents](#contents)**
 
-A request to `staff-app` or `customer-app` goes through these parts in order. First comes the common HTTP layer: headers, CORS and the rate limit, and then input validation and the common error format ([HTTP](#http)). A guard checks the token and the permissions ([Authorization](#authorization)). The case opens a transaction, and all its database queries run in it ([Database and transactions](#database-and-transactions)). If the route has an idempotency key, the case claims it before the transaction and stores the response inside it ([Idempotency](#idempotency)). The catalog is read through the cache, and product edits drop it after the commit ([Caching](#caching)). Also after the commit, jobs go to the queues, and `processor-app` runs them ([Queues](#queues)). All along, the apps write logs and traces with one correlation id ([Observability](#observability)).
+A request to `staff-app` or `customer-app` goes through these parts in order. First comes the common HTTP layer: headers, CORS and the rate limit, and then input validation and the common error format ([HTTP](#http)). A guard checks the token and the permissions ([Authorization](#authorization)). The case opens a transaction, and all its database queries run in it ([Database and transactions](#database-and-transactions)). If the route has an idempotency key, the case claims it before the transaction and stores the response inside it ([Idempotency](#idempotency)). The catalog is read through the cache, and product edits drop it after the commit ([Caching](#caching)). Also after the commit, jobs go to the queues, and `processor-app` runs them ([Queues](#queues)). All along, the apps write logs and traces with one `correlationId` ([Observability](#observability)).
 
 1. [HTTP](#http)
 2. [Authorization](#authorization)
@@ -1583,14 +1583,14 @@ Everything that's the same for every route in all three apps: input validation, 
 
 A request goes through the Nest layers in order:
 
-1. Middleware: security headers, CORS, correlation id ([Observability](#observability)).
+1. Middleware: security headers, CORS, `correlationId` ([Correlation ID](#correlation-id)).
 2. Guards: the rate limit and [authorization](#authorization).
 3. Pipe: validating and converting path params, query and body.
 4. The route handler.
 
 ```mermaid
 flowchart TD
-    REQ["request"] --> MW["middleware<br/>headers, CORS,<br/>correlation id"]
+    REQ["request"] --> MW["middleware<br/>headers, CORS,<br/>correlationId"]
     MW --> GU["guards<br/>rate limit,<br/>authorization"]
     GU --> PI["pipe<br/>input validation"]
     PI --> H["route handler"]
@@ -2303,7 +2303,7 @@ stateDiagram-v2
     completed --> [*]: purge: older than<br/>the key lifetime
 ```
 
-If the process dies between claiming the key and the commit, the row stays `in_flight`, and every retry would get 409. `processor-app` purges such keys every 5 minutes (see the Queues section):
+If the process dies between claiming the key and the commit, the row stays `in_flight`, and every retry would get 409. `processor-app` purges such keys every 5 minutes ([Scheduled jobs](#scheduled-jobs)):
 
 - `in_flight` keys older than `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` (5 minutes in the examples): their holder isn't coming back, and a retry after the purge runs again;
 - all keys older than `IDEMPOTENCY_KEY_TTL_HOURS` (24 hours in the examples): a client doesn't retry a request that old.
@@ -2539,7 +2539,7 @@ Queues are BullMQ on top of the same Redis as the cache. The apps use them to ha
 | `acme:queue:product-stock-post-subtract` | `customer-app`, after an order | archives products whose stock dropped to zero |
 | `acme:queue:idempotency-purge` | `processor-app` itself, on a schedule every 5 min | deletes old and stuck idempotency keys |
 
-The ledger gets customer sign-ups, orders, product creation, publishing and archiving, and restocks. Archiving a product that ran out of stock after an order (`processor-app` does it through the product core module) lands in the ledger as a regular `product-archived` with the order's correlation id.
+The ledger gets customer sign-ups, orders, product creation, publishing and archiving, and restocks. Archiving a product that ran out of stock after an order (`processor-app` does it through the product core module) lands in the ledger as a regular `product-archived` with the order's [`correlationId`](#correlation-id).
 
 The shared queues (`acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract`) are defined in `core/queues`, and the shape of their jobs in `@acme-core/contracts`, where every app can see them. A queue that only one processor knows about lives in that processor's `queues/` folder, like `acme:queue:idempotency-purge`.
 
@@ -2549,9 +2549,9 @@ The shared queues (`acme:queue:ledger-append`, `acme:queue:product-stock-post-su
 
 **[:arrow_up: Queues](#queues)**
 
-`AppSetupBaseModule` wires BullMQ into all three apps: the Redis address and password from `REDIS_*`, the key prefix from `QUEUE_PREFIX` and the shared retry settings (more on those below). Each module that adds jobs registers its queue itself, next to its adapter.
+`AppSetupBaseModule` wires BullMQ into all three apps: the Redis address and password from `REDIS_*`, the key prefix from `QUEUE_PREFIX` and the shared retry settings ([When a job fails](#when-a-job-fails)). Each module that adds jobs registers its queue itself, next to its adapter.
 
-Only `processor-app` has workers (`@Processor`), so only it takes jobs. `customer-app` only adds jobs, and `staff-app` also reads the queues through `/api/queues` (more on that below), but neither runs jobs. If `processor-app` isn't running, jobs just pile up in Redis and run once it's back.
+Only `processor-app` has workers (`@Processor`), so only it takes jobs. `customer-app` only adds jobs, and `staff-app` also reads the queues through `/api/queues` ([When a job fails](#when-a-job-fails)), but neither runs jobs. If `processor-app` isn't running, jobs just pile up in Redis and run once it's back.
 
 At startup `processor-app` also registers the schedule of the idempotency key purge. If that fails, the app doesn't start.
 
@@ -2565,11 +2565,11 @@ Take an order, `POST /api/orders` in `customer-app`:
 
 1. The order, its lines and the stock movements are written in one transaction.
 2. After the commit, an `order-placed` entry goes to `acme:queue:ledger-append`, and the order's products go to `acme:queue:product-stock-post-subtract` to have their stock checked.
-3. The job carries the request's correlation id, so everything `processor-app` does with it later shows up in the logs under the same id.
+3. The job carries the request's [`correlationId`](#correlation-id), so everything `processor-app` does with it later shows up in the logs under the same id.
 
 A job is added only after the commit: if the transaction rolls back, no job ends up in the queue for a write that never happened. Where the feature opens the transaction itself, the job is added on the next line after it; where a core module writes inside someone else's transaction, it goes through `afterCommit`.
 
-Unlike the cache, the queue client waits for Redis while it's down. So that the request doesn't hang, each add is capped at `REDIS_COMMAND_TIMEOUT_MS` and retried up to `ENQUEUE_RETRY_ATTEMPTS` times. If that doesn't work, the write stays in the database, and an error goes to the log with the correlation id and what you need to add the job again by hand: the subject and the operation key for the ledger, the products for the stock check.
+Unlike the cache, the queue client waits for Redis while it's down. So that the request doesn't hang, each add is capped at `REDIS_COMMAND_TIMEOUT_MS` and retried up to `ENQUEUE_RETRY_ATTEMPTS` times. If that doesn't work, the write stays in the database, and an error goes to the log with the `correlationId` and what you need to add the job again by hand: the subject and the operation key for the ledger, the products for the stock check.
 
 A ledger job is deduplicated by its operation key (for example, `order-placed:<id>`): while a job with that key is waiting or running, a second identical one doesn't get into the queue. And if one does get in later, the ledger won't write the entry twice.
 
@@ -2579,7 +2579,7 @@ A ledger job is deduplicated by its operation key (for example, `order-placed:<i
 
 **[:arrow_up: Queues](#queues)**
 
-`processor-app` takes a job, opens a context with its correlation id and calls its case:
+`processor-app` takes a job, opens a context with its [`correlationId`](#correlation-id) and calls its case:
 
 - a job from `acme:queue:ledger-append`: the processor writes an entry to the `ledger_entry` table in MySQL. If an entry with that operation key already exists, it writes nothing and logs that the entry was already there;
 - a job from `acme:queue:product-stock-post-subtract`: in one transaction, the processor locks the stock of the job's products and archives the ones that are still active but have zero or less in stock. Archiving goes through the product core module, so it also drops the catalog cache and sends `product-archived` to the ledger.
@@ -2619,7 +2619,7 @@ Failed jobs are looked at and handled through `/api/queues` in `staff-app`:
 
 In `:queueName` the queue goes without the prefix: `ledger-append`, not `acme:queue:ledger-append`. With the prefix the route answers 404 `QUEUE_NOT_FOUND`.
 
-Returning a job gives it one more attempt, not three new ones: if it fails again, it's back among the failed ones. Deleting logs the job's data: for a ledger entry, that's the last place it can be restored from. `acme:queue:idempotency-purge` isn't on the list: its failures don't fail the job, more on that below.
+Returning a job gives it one more attempt, not three new ones: if it fails again, it's back among the failed ones. Deleting logs the job's data: for a ledger entry, that's the last place it can be restored from. `acme:queue:idempotency-purge` isn't on the list: its failures don't fail the job, more on that in [Scheduled jobs](#scheduled-jobs).
 
 ---
 
@@ -2657,8 +2657,8 @@ The number of attempts (3) and the delays between them aren't variables but a co
 
 1. If the queue is shared, add its class to `core/queues/src/definitions` (the name and `register()`) and the job type to `@acme-core/contracts`; if it's only needed in `processor-app`, put it in its processor's `queues/`.
 2. In the module that adds jobs, write an adapter in `infrastructure/queue`: it injects the queue with `@InjectQueue` and adds the job with a time limit. Register the queue in the module root, next to the adapter.
-3. Add the job after the commit through `ReplayRetryHelper.run` from `@acme-libs/toolkit`, the way the ledger does. The helper calls the add up to `ENQUEUE_RETRY_ATTEMPTS` times in a row, with no pause between attempts. Every failed attempt except the last one logs a `warn`, and after the last one it logs an `error` with the correlation id, the context, and your `replayMessage` — what got lost and what to replay by hand. The helper doesn't throw: the data is already committed, so the request still answers with success. The adapter caps how long one attempt takes, not the helper. The response waits for all attempts, so in the worst case the request gets longer by `ENQUEUE_RETRY_ATTEMPTS × REDIS_COMMAND_TIMEOUT_MS`.
-4. In `processor-app`, add a processor: a class extending `WorkerHost` with `@Processor(<queue name>)` that opens a context with the job's correlation id and calls the case. For failed attempts, use `@OnWorkerEvent('failed')`.
+3. Add the job after the commit through `ReplayRetryHelper.run` from `@acme-libs/toolkit`, the way the ledger does. The helper calls the add up to `ENQUEUE_RETRY_ATTEMPTS` times in a row, with no pause between attempts. Every failed attempt except the last one logs a `warn`, and after the last one it logs an `error` with the [`correlationId`](#correlation-id), the context, and your `replayMessage` — what got lost and what to replay by hand. The helper doesn't throw: the data is already committed, so the request still answers with success. The adapter caps how long one attempt takes, not the helper. The response waits for all attempts, so in the worst case the request gets longer by `ENQUEUE_RETRY_ATTEMPTS × REDIS_COMMAND_TIMEOUT_MS`.
+4. In `processor-app`, add a processor: a class extending `WorkerHost` with `@Processor(<queue name>)` that opens a context with the job's `correlationId` and calls the case. For failed attempts, use `@OnWorkerEvent('failed')`.
 5. Make the processing safe to repeat: the same job can arrive twice.
 6. If failed jobs need handling by hand, register the queue in the `queue` module of `staff-app` and add it to `QueueRegistryAdapter`.
 
@@ -2686,7 +2686,7 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the Posti
 
 **[:arrow_up: Mechanisms](#mechanisms)**
 
-You can see what an app is doing in three ways: pino logs, OpenTelemetry traces in Jaeger, and the health routes. A correlation id ties one user action together: the request's logs, the queue jobs, and everything `processor-app` does for them all carry it. The code lives in `libs/observability` and `libs/health`.
+You can see what an app is doing in three ways: pino logs, OpenTelemetry traces in Jaeger, and the health routes. A [`correlationId`](#correlation-id) ties one user action together: the request's logs, the queue jobs, and everything `processor-app` does for them all carry it. The code lives in `libs/observability` and `libs/health`.
 
 ```mermaid
 flowchart TD
@@ -2698,16 +2698,16 @@ flowchart TD
         L2["pino logs<br/>same correlationId"]
         S2["spans of another trace"]
     end
-    REQ -- "job with the correlation id,<br/>no trace context" --> JOB
+    REQ -- "job with the correlationId,<br/>no trace context" --> JOB
     L1 & L2 --> OUT["stdout"]
     S1 & S2 -- "OTLP/HTTP" --> COL["OpenTelemetry Collector"]
     COL --> JA["Jaeger"]
 ```
 
-Logs and traces take different paths: logs go to stdout, where the environment collects them, and spans go through the collector to Jaeger. Only the correlation id carries over through a queue; the trace breaks there ([Traces](#traces)).
+Logs and traces take different paths: logs go to stdout, where the environment collects them, and spans go through the collector to Jaeger. Only the `correlationId` carries over through a queue; the trace breaks there ([Traces](#traces)).
 
 1. [Observability at startup](#observability-at-startup)
-2. [Correlation id](#correlation-id)
+2. [Correlation ID](#correlation-id)
 3. [Logs](#logs)
 4. [Traces](#traces)
 5. [Health](#health)
@@ -2729,7 +2729,7 @@ Logs and traces take different paths: logs go to stdout, where the environment c
 
 ---
 
-#### Correlation id
+#### Correlation ID
 
 **[:arrow_up: Observability](#observability)**
 
@@ -2737,7 +2737,7 @@ It's a UUID for one action: the request, the jobs it added, and how they ran in 
 
 - An incoming request can bring its own id in the `x-correlation-id` header. Only a UUID is taken: with no header, a new id is made, and with something that isn't a UUID, a new one is made too, and a warning goes to the log with the length of what came in (the value itself isn't logged).
 - The id goes back to the client in the same response header and lives in the request context (`nestjs-cls`), where the logger and the cases pick it up.
-- Every queue job carries the correlation id, and `processor-app` runs the job in a context with it. The idempotency key purge has no request behind it, so each run gets a new id.
+- Every queue job carries the `correlationId`, and `processor-app` runs the job in a context with it. The idempotency key purge has no request behind it, so each run gets a new id.
 - The id is saved in the database too: in the `ledger_entry` ledger table and in note revisions. The ledger in `staff-app` can filter by it.
 - If code calls `CorrelationContextHelper.current()` outside a context, the helper makes a new id and logs a warning: that means the entry point didn't open a context.
 
@@ -2762,7 +2762,7 @@ It's a UUID for one action: the request, the jobs it added, and how they ran in 
 - The tracer is the OpenTelemetry SDK with Node auto-instrumentation. On its own, it writes spans for HTTP requests, routes, MySQL queries and Redis commands. Only the cache has its own spans ([Cache traces](#cache-traces)).
 - Spans go over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. The OpenTelemetry Collector (`otel-collector.config.yaml`) takes them there, batches them once a second and sends them to Jaeger.
 - In Jaeger, the service is named after `OTEL_SERVICE_NAME`, and the environment comes from `OTEL_RESOURCE_ATTRIBUTES`.
-- A trace doesn't continue through a queue: the job holds only the correlation id, not the trace context. So what `processor-app` does won't show up inside the request's trace. You can tie them together by `correlationId` in the logs.
+- A trace doesn't continue through a queue: the job holds only the [`correlationId`](#correlation-id), not the trace context. So what `processor-app` does won't show up inside the request's trace. You can tie them together by `correlationId` in the logs.
 
 ---
 
@@ -3195,7 +3195,7 @@ The browser itself provides the protection here: it limits what a page may load,
 - The browser sends the request with an `Origin` header — where the page is from. For requests with `Authorization`, a JSON body or methods like `PUT`, it first asks for permission with a separate `OPTIONS` request (preflight).
 - If the origin is in `HTTP_CORS_ORIGINS`, the app answers with `Access-Control-Allow-Origin` for that origin and the list of allowed methods, and the browser lets the request through and hands the response to the script.
 - If the origin isn't on the list or the list is empty, there are no CORS headers in the response at all. The server may still answer, but the browser won't hand the response to the page's script.
-- Besides the body, a script from another origin sees only the basic response headers. The template opens three more: `x-correlation-id`, `Retry-After` and `Retry-After-auth`, so a browser client can show the error id and knows how long to wait after a 429.
+- Besides the body, a script from another origin sees only the basic response headers. The template opens three more: [`x-correlation-id`](#correlation-id), `Retry-After` and `Retry-After-auth`, so a browser client can show the error id and knows how long to wait after a 429.
 - Cookies and credentials aren't allowed and aren't needed: the token goes in the `Authorization` header, and the client puts it there itself. So a foreign site can't send a request "on behalf of" the user just by opening a link, the way it can with cookies.
 
 ```mermaid
@@ -3261,7 +3261,7 @@ From the logs:
 
 - The `Authorization`, `Cookie` and `Set-Cookie` headers are cut from the request log entirely ([Logs](#logs)).
 - The global filter logs every error response: method, URL, status, request body, response body and the original exception. 4xx are warnings, 5xx are errors. The `password` and `email` fields in the request body are replaced with `[REDACTED]` at any depth.
-- If a client sends something that isn't a UUID in `x-correlation-id`, the app makes its own id and writes only the length of what came in to the warning, not the value itself ([Correlation id](#correlation-id)).
+- If a client sends something that isn't a UUID in `x-correlation-id`, the app makes its own id and writes only the length of what came in to the warning, not the value itself ([Correlation ID](#correlation-id)).
 
 ---
 
