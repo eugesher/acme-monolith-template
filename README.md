@@ -241,7 +241,7 @@ yarn migration:create AddProductSku
 
 **[:arrow_up: Getting started](#getting-started)**
 
-There are three kinds of tests. Unit tests check cases and the rest of the code with logic, without infrastructure: ports are replaced with mocks, and the coverage threshold is checked for every file. Each app has its own e2e suite: it brings up the real app with MySQL and Redis from the test infrastructure, and a case snapshots everything the request changed. System suites run an API app together with `processor-app` and check the request's path end to end: from the API to what the [processor](#terms) did with the job from the queue. First come the commands to run them, then how each kind of test is built, the helpers, and the recipes.
+There are three kinds of tests. Unit tests check [cases](#terms) and the rest of the code with logic, without infrastructure: ports are replaced with mocks, and the coverage threshold is checked for every file. Each app has its own e2e suite: it brings up the real app, connected to MySQL and Redis from the test infrastructure, and a test case snapshots everything the request changed. System suites run an API app together with `processor-app` and check the request's path end to end: from the API to what the [processor](#terms) did with the job from the queue. First come the commands to run them, then how each kind of test is built, the helpers, and the recipes.
 
 1. [Unit tests](#unit-tests)
 2. [E2E tests](#e2e-tests)
@@ -308,7 +308,7 @@ A local run and the e2e suites share the database, so both `yarn test:e2e` and t
 
 A spec lives in a `spec/` folder next to its file and is named after it: `application/cases/product-create.case.ts` → `application/cases/spec/product-create.case.spec.ts`. Jest picks up every `*.spec.ts` from `apps`, `core`, `libs` and the root `spec/`.
 
-A [case](#terms) is built with `new`, without Nest: each [port](#terms) is an object of `jest.fn()` with that port's methods, and the logger is `makePinoLoggerMock()` from `@acme-libs/testing`. A case's port is narrow ([How modules call each other](#how-modules-call-each-other)), so a mock is two or three methods, not the whole API of another module:
+A case is built with `new`, without Nest: each [port](#terms) is an object of `jest.fn()` with that port's methods, and the logger is `makePinoLoggerMock()` from `@acme-libs/testing`. A case's port is narrow ([How modules call each other](#how-modules-call-each-other)), so a mock is two or three methods, not the whole API of another module:
 
 ```ts
 repository = { insert: jest.fn(), findInserted: jest.fn() };
@@ -344,23 +344,23 @@ flowchart TD
     SPEC --> APP["checks of the whole<br/>app: schema,<br/>routes, DTOs"]
     SPEC --> G["CatalogE2E, AuthE2E, …<br/>group and feature classes"]
     G --> M["ProductE2E<br/>a method per route"]
-    M --> CASES["the route's describe<br/>and its it cases"]
+    M --> CASES["the route's describe<br/>and its it test cases"]
     CTX -.-> M
 ```
 
 1. The app's `jest-e2e.config.js` takes the shared config `jest/jest-common.e2e.config.js`: variables from `env/apps/<app>/.env.test` and the `America/New_York` time zone. Unit tests run in UTC, so code that quietly relies on the local zone gives itself away in one of the runs.
-2. `app.e2e-spec.ts` creates the app context, and in `beforeAll` it brings up the real app: the whole `AppModule` with the test infrastructure's MySQL and Redis.
+2. `app.e2e-spec.ts` creates the app context, and in `beforeAll` it brings up the real app: it builds the whole `AppModule` and starts it with the same `AppBootstrap` as `main.ts`. The app connects to MySQL and Redis from the test infrastructure, which are already running by then.
 3. First the suite checks the app as a whole: the route tables with access and DTOs match the running controllers ([Route table in e2e](#route-table-in-e2e)). The `staff-app` suite, which knows every entity (`core/entities` and its own), also checks that the migrations give the same schema the entities describe.
-4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's cases.
-5. After each case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a [`correlationId`](#correlation-id) outside a context or a request brings a non-UUID one — meaning the case hit something that shouldn't happen.
+4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's test cases.
+5. After each test case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a [`correlationId`](#correlation-id) outside a context or a request brings a non-UUID one — meaning the test case hit something that shouldn't happen.
 
-The context `apps/<app>/test/context/app-e2e.context.ts` gives the cases everything they need:
+The context `apps/<app>/test/context/app-e2e.context.ts` gives the test cases everything they need:
 
 - `app` for `supertest`, `dataSource` for SQL queries to the database, and a Redis client for cache keys;
 - tokens of seed users, signed directly with `JwtService`, no login: in `staff-app` — `adminToken`, `editorToken` and `viewerToken` (staff 1, 2 and 3), in `customer-app` — `annToken`, `bobToken` and `carolToken` (customers 101, 102 and 103);
-- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `takeLedgerRecords()` or `takePostSubtractJobs()` take them and drain the queue. The suite of `processor-app` itself works the other way around: a case puts a job in and waits for the processor to run it.
+- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `takeLedgerRecords()` or `takePostSubtractJobs()` take them and drain the queue. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
 
-A case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys:
+A test case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys:
 
 ```ts
 expect({
@@ -377,7 +377,7 @@ expect({
 
 Fields that change from run to run (times, generated ids) go into the second argument as `expect.any(...)`, and the rest is matched exactly. Snapshots live in `apps/<app>/test/app/__snapshots__/` next to the suite.
 
-The e2e scripts run Jest with `--ci`, so a new snapshot won't be written on its own, and a case without a snapshot fails. Snapshots are written and updated explicitly with the `-u` flag, after resetting the data:
+The e2e scripts run Jest with `--ci`, so a new snapshot won't be written on its own, and a test case without a snapshot fails. Snapshots are written and updated explicitly with the `-u` flag, after resetting the data:
 
 ```bash
 yarn test:e2e:infra:reseed
@@ -386,7 +386,7 @@ yarn test:e2e:staff:run -u
 
 Review a changed snapshot in the diff as carefully as code: it is the route's changed behavior.
 
-Before a suite, the database is recreated and filled with the seed ([Test data](#test-data)): one SQL file per table in `test/infra/seed/data`. The database isn't cleaned between cases. Cases use different seed rows (archiving — product 103, publishing — 101) so they don't get in each other's way, and where one case relies on another's result, the call order in the suite matters. A new case usually needs its own seed row.
+Before a suite, the database is recreated and filled with the seed ([Test data](#test-data)): one SQL file per table in `test/infra/seed/data`. The database isn't cleaned between test cases. Test cases use different seed rows (archiving — product 103, publishing — 101) so they don't get in each other's way, and where one test case relies on another's result, the call order in the suite matters. A new test case usually needs its own seed row.
 
 ---
 
@@ -394,9 +394,9 @@ Before a suite, the database is recreated and filled with the seed ([Test data](
 
 **[:arrow_up: Tests](#tests)**
 
-System suites live in `test/system/apps/<app>/`, for `staff-app` and `customer-app`. They're built the same way, but the context also brings up `processor-app` in the same process, so queue jobs really run. That way a case checks the whole path: request → commit → queue → processor → ledger rows and product archiving.
+System suites live in `test/system/apps/<app>/`, for `staff-app` and `customer-app`. They're built the same way, but the context also brings up `processor-app` in the same process, so queue jobs really run. That way a test case checks the whole path: request → commit → queue → processor → ledger rows and product archiving.
 
-The processor's result doesn't show up right away, and a case waits for it with `pollUntil`: it rereads the database every 500 ms, up to 30 times. There are few cases, one per path through a queue: creating, publishing and archiving a product, restocking, an order that archives a sold-out product, customer sign-up and retrying a failed job.
+The processor's result doesn't show up right away, and a test case waits for it with `pollUntil`: it rereads the database every 500 ms, up to 30 times. There are few test cases, one per path through a queue: creating, publishing and archiving a product, restocking, an order that archives a sold-out product, customer sign-up and retrying a failed job.
 
 ---
 
@@ -410,7 +410,7 @@ What tests of all apps share lives in `libs/testing`:
 | --- | --- |
 | `E2EContext` | brings up the app and exposes `app`, `moduleFixture` and `dataSource`, catches root logger warnings, reads routes and their DTOs |
 | `AuthE2EContext` | adds the app's `JwtService` and the route table with access; the `staff-app` and `customer-app` contexts extend it |
-| `HealthE2E` | `/api/health` and `/api/health/ready` cases shared by the three apps |
+| `HealthE2E` | `/api/health` and `/api/health/ready` test cases shared by the three apps |
 | `makePinoLoggerMock` | a logger mock for unit specs |
 | `CACHE_REDIS_CLIENT_TOKEN` | the token of the cache Redis client, so e2e can read and write keys |
 
@@ -422,12 +422,12 @@ What tests of all apps share lives in `libs/testing`:
 
 1. Write unit specs for the case, the [models](#terms) and DTOs with validation — in `spec/` next to each file, up to the coverage threshold.
 2. Put the e2e class at the controller's path. A [feature](#terms) controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a [group](#terms) feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>.e2e.ts`.
-3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` cases.
+3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` test cases.
 4. Call the method from the group class or from `app.e2e-spec.ts`.
-5. If the case needs its own data, add rows to the seed SQL.
+5. If the test case needs its own data, add rows to the seed SQL.
 6. Update the route tables in `app.e2e-spec.ts`, run the suite with `-u` and review the new snapshots in the diff.
 
-You can't skip steps 2–4: a structure spec checks that every handler has a method with a case in the e2e class and that the suite calls that method ([Structure specs](#structure-specs)).
+You can't skip steps 2–4: a structure spec checks that every handler has a method with a test case in the e2e class and that the suite calls that method ([Structure specs](#structure-specs)).
 
 **[:grey_question: Task index](#task-index)**
 
@@ -439,7 +439,7 @@ You can't skip steps 2–4: a structure spec checks that every handler has a met
 
 1. Change the `Product created` log text in `ProductCreateCase` and run `yarn test:unit apps/staff-app/src/features/catalog`: the case's spec fails.
 2. Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
-3. Remove a field from the product response DTO and run `yarn test:e2e:staff`: the snapshots of that route's cases show the diff.
+3. Remove a field from the product response DTO and run `yarn test:e2e:staff`: the snapshots of that route's test cases show the diff.
 
 **[:grey_question: Task index](#task-index)**
 
@@ -563,7 +563,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | --- | --- | --- | --- |
 | Node won't start on a minimal Linux | `libatomic1` is missing | `sudo apt-get install libatomic1` | [What you need](#what-you-need) |
 | startup fails with `Config validation error:` | a variable is missing or its value fails the schema, like a `JWT_SECRET` shorter than 32 characters | compare the env file with `.env.example`; the error lists all the variables at once | [Configuration at startup](#configuration-at-startup) |
-| the local run's data is gone after e2e | the local run and e2e share the database, and the reset before a suite recreates it with the seed, and the cases write on top | get a clean seed back: `yarn test:e2e:infra:reseed` | [E2E tests](#e2e-tests) |
+| the local run's data is gone after e2e | the local run and e2e share the database, and the reset before a suite recreates it with the seed, and the test cases write on top | get a clean seed back: `yarn test:e2e:infra:reseed` | [E2E tests](#e2e-tests) |
 | local traces aren't in Jaeger | you're looking at the wrong Jaeger: the test infrastructure's is on port 16687 | open <http://localhost:16687> | [Start](#start) |
 | no traces after `yarn start:prod:<app>` | `start:prod` runs without `--env-file`, so the tracer doesn't see `OTEL_*` from the file | pass `OTEL_*` through the process environment or run the Docker image | [Build](#build) |
 | `GET /api/health/ready` answers 503 | MySQL or Redis didn't answer within a second | check that they're running and the addresses in the env file are right | [Health](#health) |
@@ -1485,7 +1485,7 @@ A few more structural lint rules:
 What the lint can't check, the specs in `spec/` do. They run with the unit tests (`yarn test:unit`):
 
 - an app with a route that has `@RequiresPermission()` mounts `AuthPermissionModule`: without it, nobody checks the permission;
-- every route handler has a case in its module's e2e class, and the suite runs that case;
+- every route handler has a test case in its module's e2e class, and the suite runs that test case;
 - every lib Nest module and every request, query and param DTO with validation has its own spec next to it — code coverage won't ask for that. Controllers and facades have no specs: the e2e suites run them;
 - a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `findOne` in `ProductBaseRepository`. The base repository extends `<Module>PersistenceHost` ([Database on a request](#database-on-a-request)), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
 - jest finds exactly the specs git holds: none drops out of the run because of the config;
