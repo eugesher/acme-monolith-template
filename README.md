@@ -561,7 +561,7 @@ It's worth running the same locally before a push: if CI fails at step three, it
 | `scripts/bash/start-dev.sh` | `yarn start:dev` and `yarn start:debug`: starts the three apps together and stops them all if one falls over |
 | `scripts/node/e2e-run.ts` | `yarn test:e2e:run`: runs the suites one by one and prints one results table |
 | `scripts/node/migration-create.ts` | `yarn migration:create <Name>`: an empty migration with `up` and `down` in `migrations/snapshots` |
-| `scripts/node/admin-create.ts` | creates the [first admin](#run-in-production) |
+| `scripts/node/admin-create.ts` | creates the [first admin](#first-administrator) |
 
 The TypeScript scripts run straight through `node`, with no build: Node 26 strips the types on its own.
 
@@ -658,10 +658,11 @@ There are two ways. If everything lives on one machine, the root `docker-compose
 1. [Production env files](#production-env-files)
 2. [With Compose](#with-compose)
 3. [Without Compose](#without-compose)
-4. [Stopping an app](#stopping-an-app)
-5. [Several copies](#several-copies)
-6. [Orchestrator probes](#orchestrator-probes)
-7. [Rolling out a new version](#rolling-out-a-new-version)
+4. [First administrator](#first-administrator)
+5. [Stopping an app](#stopping-an-app)
+6. [Several copies](#several-copies)
+7. [Orchestrator probes](#orchestrator-probes)
+8. [Rolling out a new version](#rolling-out-a-new-version)
 
 ---
 
@@ -755,13 +756,7 @@ A volume doesn't protect you from losing the disk, so dump the database off the 
 docker compose --env-file env/compose/.env exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --set-gtid-purged=OFF acme_db' > acme_db.sql
 ```
 
-Create the first administrator once, after the migrations. The command creates the user and the `admin` role with the `access:manage` permission, and fails without changes if the email is taken. Add `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12 characters or more) to `env/migrations/.env` and run the script in a one-off container of the `migrations` service, which already has the code, this env file and access to the database; `--rm` removes the container once the script is done:
-
-```bash
-docker compose --env-file env/compose/.env run --rm migrations node ./scripts/node/admin-create.ts
-```
-
-Then remove both variables from the file. The administrator creates the other roles and users through `/api/access` of `staff-app`.
+When the stack is up, create the [first administrator](#first-administrator); you do it only once.
 
 ---
 
@@ -789,17 +784,54 @@ First apply the migrations and wait for the container to exit with code 0:
 docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" acme-migrations
 ```
 
-Create the first administrator with the same image, with `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `env/migrations/.env`, as described in [With Compose](#with-compose):
-
-```bash
-docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" acme-migrations node ./scripts/node/admin-create.ts
-```
+Create the [first administrator](#first-administrator); you do it only once.
 
 Then start the apps, each with its own env file and port:
 
 ```bash
 docker run --rm --volume "$PWD/env/apps/staff-app/.env:/app/env/apps/staff-app/.env:ro" --publish 3000:3000 acme-staff-app
 ```
+
+---
+
+---
+
+### First administrator
+
+**[:arrow_up: Run in production](#run-in-production)**
+
+Staff, roles and permissions in `staff-app` are set up through `/api/access`, and that takes the `access:manage` permission. There's nowhere to get the first staff member with it from, so a separate script, `scripts/node/admin-create.ts`, creates them. It lives in the migrations image and runs without Nest: it reads `env/migrations/.env`, checks it against a schema and writes straight to the database. Run it after the migrations, once the tables exist.
+
+In one transaction, the script:
+
+1. Hashes the password with argon2id using `AUTH_ARGON2_*` from the same file and inserts the staff member into `staff_user`.
+2. Creates the `admin` role or takes the existing one with that name.
+3. Grants the role the `access:manage` permission and assigns it to the staff member.
+
+If a staff member with that email already exists, the insert fails on the unique index, the transaction rolls back and nothing changes in the database. The role is reused, so the script can also create another administrator with a different email, for example if the first one's password is lost.
+
+The script needs two variables in `env/migrations/.env`:
+
+| Variable         | What it sets                                                |
+| ---------------- | ----------------------------------------------------------- |
+| `ADMIN_EMAIL`    | the administrator's email; lowercased, up to 255 characters |
+| `ADMIN_PASSWORD` | the password, 12 characters or more                         |
+
+`AUTH_ARGON2_*` in this file must match `env/apps/staff-app/.env`. The administrator can log in with other values too: the parameters are stored in the hash itself. But their password ends up protected weaker or stronger than everyone else's, and checking it takes a different time than checking an unknown email, so the [same login answer](#login-doesnt-reveal-whether-a-user-exists) no longer hides that this staff member exists.
+
+With Compose, the script runs in a one-off container of the `migrations` service: it already has the code, this env file and access to the database, and `--rm` removes the container once the script is done:
+
+```bash
+docker compose --env-file env/compose/.env run --rm migrations node ./scripts/node/admin-create.ts
+```
+
+Without Compose, use the same migrations image:
+
+```bash
+docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" acme-migrations node ./scripts/node/admin-create.ts
+```
+
+If it worked, the script prints `Created admin <email>`; if not, it prints `Admin creation failed: <reason>` and exits with code 1. Then remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the file: the administrator's password shouldn't sit on disk. To check, log in to `staff-app` (`POST /api/auth/login`) with that email and password. The administrator creates the other staff members and [roles](#staff-permissions) through `/api/access`.
 
 ---
 
@@ -1855,7 +1887,7 @@ Permissions are given to roles, and roles to staff users: a staff user has every
 | `POST /api/access/users`                    | creates a staff user                     |
 | `PUT /api/access/users/:userId/roles`       | replaces a staff user's roles as a whole |
 
-The first administrator, who has `access:manage`, is created by the `admin-create` script (see [Run in production](#run-in-production)), and the rest by that administrator through `/api/access`.
+The first administrator, who has `access:manage`, is created by the [`admin-create` script](#first-administrator), and the rest by that administrator through `/api/access`.
 
 ---
 
