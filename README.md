@@ -600,9 +600,9 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | --- | --- | --- | --- |
 | 401 on requests with a token | the token expired, was issued by another app (`aud`), or the user is disabled | log in again in the right app | [Authorization on a request](#authorization-on-a-request) |
 | 403 `Insufficient permissions` | the staff user's roles don't have the route's permission | give them a role with that permission through `/api/access` | [Staff permissions](#staff-permissions) |
-| 412 `..._VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
-| 409 `..._IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
-| 422 `..._IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation | a new action needs a new key | [What retries get back](#what-retries-get-back) |
+| 412 `VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
+| 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
+| 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation | a new action needs a new key | [What retries get back](#what-retries-get-back) |
 | 429 `TOO_MANY_REQUESTS` | the rate limit from this IP is exceeded | wait as many seconds as `Retry-After` says (`Retry-After-auth` for login) | [Rate limit](#rate-limit) |
 | the browser reports a CORS error | the page's origin isn't in `HTTP_CORS_ORIGINS` | add the origin to `HTTP_CORS_ORIGINS` | [CORS and security headers](#cors-and-security-headers) |
 
@@ -1173,13 +1173,35 @@ Staff tools in `staff-app`, shared across different objects:
 
 **[:arrow_up: Reference domain](#reference-domain)**
 
-Bring up the infrastructure, load the [seed](#test-data) and [start all three apps](#start). The requests come from the [`.http/` collections](#the-http-collections):
+Bring up the infrastructure, load the [seed](#test-data) and [start all three apps](#start). The requests come from the [`.http/` collections](#the-http-collections), and next to each step is the same with [curl](#requests-with-curl):
 
 1. In the `customer-app` collection, send `order/place/01-success`: a customer orders two units of product 100. The request sets the [`x-correlation-id`](#correlation-id) header itself, and the same id comes back in the response.
+
+   ```bash
+   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: domain-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100","100"]}'
+   ```
+
 2. Send the same request again: the same key gets the same response, and there's no second order.
+
+   ```bash
+   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: domain-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100","100"]}'
+   ```
+
 3. In the `staff-app` collection, open `ledger/get-many/03-correlation-filter`, put the id from step 1 into `correlationId` and send it: the ledger shows `OrderPlaced`, plus `ProductArchived` if the order took the last units.
+
+   ```bash
+   curl -s "$ACME_STAFF/ledger?correlationId=<x-correlation-id from step 1>" -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
+   ```
+
 4. Take the `traceId` from the order's log line in `customer-app` and open the trace in Jaeger: inside you'll see `FOR UPDATE`, the inserts, `COMMIT` and the Redis commands that put the jobs into the queue. The work of `processor-app` is a [separate trace](#traces), found by the same `correlationId` in the logs.
 5. Walk the product lifecycle with the `catalog/product/create`, `publish` and `archive` requests of the `staff-app` collection, and the customer catalog with `catalog/get-product-list` of the `customer-app` collection.
+
+   ```bash
+   ACME_PRODUCT_ID=$(curl -s -X POST "$ACME_STAFF/catalog/products" -H "Authorization: Bearer $ACME_EDITOR_TOKEN" -H 'Content-Type: application/json' -d '{"sku":"README-0001","name":"Readme product"}' | jq -r .id)
+   curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/publish" -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
+   curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
+   curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/archive" -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
+   ```
 
 **[:grey_question: Task index](#task-index)**
 
@@ -1748,7 +1770,7 @@ The `THROTTLE_AUTH_*` login limit is in [Auth settings](#auth-settings). In `.en
 
 **[:arrow_up: HTTP](#http)**
 
-1. In the module's domain, add an exception — a subclass of `DomainException` with a code from the module's code enum. The message is for a human, and `details` is for the client.
+1. In the module's domain, add an exception — a subclass of `DomainException` with a code from the module's code enum. The client gets the enum member's value in `code`, not its name: `ORDER_IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED'` answers with the code `IDEMPOTENCY_KEY_REUSED`. The message is for a human, and `details` is for the client.
 2. In `presentation/filters`, write a filter — a subclass of `DomainHttpExceptionFilter` with `@Catch(<the module's base exception>)` and a `STATUS` table: which code answers with which HTTP status. See `ProductStockHttpExceptionFilter` in `staff-app`.
 3. Put the filter on the controller with `@UseFilters` and describe the responses in OpenAPI with `@ApiErrorResponses({ filterStatus: <filter>.STATUS, codes: [...] })`. For 400, the decorator adds `VALIDATION_FAILED` on its own.
 
@@ -1762,10 +1784,19 @@ If a code isn't in the filter's table, the exception goes to the global filter a
 
 **[:arrow_up: HTTP](#http)**
 
-With the Posting collections in `.http/`:
+With the Posting collections in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
 1. `.http/staff-app/auth/login/05-empty-body.posting.yaml` returns 400 `VALIDATION_FAILED` with the `email` and `password` fields.
+
+   ```bash
+   curl -s -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{}'
+   ```
+
 2. `.http/staff-app/ledger/get-many/02-malformed-page.posting.yaml` is a 400 on a bad `page`.
+
+   ```bash
+   curl -s "$ACME_STAFF/ledger?page=first" -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
+   ```
 
 **[:grey_question: Task index](#task-index)**
 
@@ -1964,12 +1995,31 @@ Staff users don't sign up this way: only an administrator creates them through `
 
 **[:arrow_up: Authorization](#authorization)**
 
-The Posting collections in `.http/` sign the tokens of the seed users themselves (`scripts.py`), so you don't need to log in. To go through a real login:
+The Posting collections in `.http/` sign the tokens of the seed users themselves (`scripts.py`), so you don't need to log in. To go through a real login, with the collections or curl (variables from [Requests with curl](#requests-with-curl)):
 
 1. `.http/staff-app/auth/login/01-success.posting.yaml` logs in the editor and saves the token to the `access_token` variable.
+
+   ```bash
+   curl -s -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{"email":"editor@example.com","password":"editor-password-please-change"}'
+   ```
+
 2. `GET /api/auth/me` with that token returns the editor.
+
+   ```bash
+   curl -s "$ACME_STAFF/auth/me" -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
+   ```
+
 3. `.http/customer-app/auth/me/04-staff-audience-token.posting.yaml` sends a token with the `staff` audience to `customer-app`: 401.
+
+   ```bash
+   curl -s "$ACME_CUSTOMER/auth/me" -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
+   ```
+
 4. `.http/customer-app/auth/register/01-success.posting.yaml` signs up a customer: 201 without a token.
+
+   ```bash
+   curl -s -X POST "$ACME_CUSTOMER/auth/register" -H 'Content-Type: application/json' -d '{"email":"eve@example.com","password":"eve-password-please-change"}'
+   ```
 
 **[:grey_question: Task index](#task-index)**
 
@@ -2163,15 +2213,15 @@ In the controller the `@IfMatch()` decorator of `libs/http` reads the header and
 How an edit of a product, `PATCH /api/catalog/products/:productId` in `staff-app`, goes:
 
 1. `ProductWriteService` reads the product and remembers its version.
-2. If `If-Match` came, the version is compared with it. If it doesn't match, you get 412 `PRODUCT_VERSION_MISMATCH` right away with the current version in the response, and nothing is written to the database.
+2. If `If-Match` came, the version is compared with it. If it doesn't match, you get 412 `VERSION_MISMATCH` right away with the current version in the response, and nothing is written to the database.
 3. The model applies the edit. If nothing changed (the same name, already published), the version doesn't grow and the `UPDATE` doesn't run.
 4. `UPDATE product SET ..., version = <read + 1> WHERE id = ? AND version = <read>`. It's one atomic query: if someone changed the row between the read and the `UPDATE`, the `WHERE` doesn't find it and zero rows get updated.
 5. One row updated: the service rereads the product and returns it with the new version.
 
 Zero rows means a conflict: another request changed the row first. What happens next depends on `If-Match`:
 
-- **Without `If-Match`** the client doesn't care which version it writes over, so the service starts again from step 1: it rereads the product and applies the edit to the fresh version. Up to `OCC_RETRY_ATTEMPTS` times (5 in the examples). Every retry is logged at `info`, and once the attempts run out, a `warn` and 409 `PRODUCT_VERSION_CONFLICT`.
-- **With `If-Match`** the client said it's editing a specific version, and quietly applying the edit to someone else's isn't OK. No retry: 412 `PRODUCT_VERSION_MISMATCH` right away with the current version.
+- **Without `If-Match`** the client doesn't care which version it writes over, so the service starts again from step 1: it rereads the product and applies the edit to the fresh version. Up to `OCC_RETRY_ATTEMPTS` times (5 in the examples). Every retry is logged at `info`, and once the attempts run out, a `warn` and 409 `VERSION_CONFLICT`.
+- **With `If-Match`** the client said it's editing a specific version, and quietly applying the edit to someone else's isn't OK. No retry: 412 `VERSION_MISMATCH` right away with the current version.
 
 `If-Match` takes the number as is or in quotes (`3` or `"3"`). An empty header counts as missing, and anything else, weak ETags like `W/"3"` included, gets 400 `IF_MATCH_INVALID`.
 
@@ -2301,7 +2351,7 @@ sequenceDiagram
     DB-->>R2: duplicate on the unique index
     R2->>DB: SELECT the key row
     DB-->>R2: in_flight
-    Note over R2: 409 ..._IDEMPOTENT_REQUEST_IN_FLIGHT
+    Note over R2: 409 IDEMPOTENT_REQUEST_IN_FLIGHT
     R1->>DB: BEGIN, order, key to completed with response, COMMIT
     R2->>DB: INSERT again, duplicate, SELECT
     DB-->>R2: completed, the first response
@@ -2319,8 +2369,8 @@ If the key already existed, the answer depends on its row in `idempotency_key`: 
 | `status` | Fingerprint | Answer | What it means |
 | --- | --- | --- | --- |
 | `completed` | matches | the first request's stored response, the same code | a retry: the operation already ran |
-| `in_flight` | matches | 409 `..._IDEMPOTENT_REQUEST_IN_FLIGHT` | the first request is still running, retry later |
-| any | doesn't match | 422 `..._IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation |
+| `in_flight` | matches | 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` | the first request is still running, retry later |
+| any | doesn't match | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation |
 
 The case compares the fingerprints first and only then looks at `status`, so 422 comes back both while the first request is still running and after it's done. In practice that happens when:
 
@@ -2395,14 +2445,37 @@ The `in_flight` timeout has to be longer than the slowest operation with a key, 
 
 **[:arrow_up: Idempotency](#idempotency)**
 
-With the Posting collections in `.http/`:
+With the Posting collections in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
 1. Send `.http/customer-app/order/place/01-success.posting.yaml`: the order is created, 201.
+
+   ```bash
+   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: idem-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100","100"]}'
+   ```
+
 2. Send it again unchanged: the same response, the same order id, no second order.
-3. Change `productIds` in the body but keep `Idempotency-Key`: 422 `ORDER_IDEMPOTENCY_KEY_REUSED`.
+
+   ```bash
+   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: idem-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100","100"]}'
+   ```
+
+3. Change `productIds` in the body but keep `Idempotency-Key`: 422 `IDEMPOTENCY_KEY_REUSED`.
+
+   ```bash
+   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: idem-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100"]}'
+   ```
+
 4. Change `Idempotency-Key`: that's a new order now.
 
-For a restock, `.http/staff-app/warehouse/product-stock/add/01-success.posting.yaml` does the same.
+   ```bash
+   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: idem-order-2' -H 'Content-Type: application/json' -d '{"productIds":["100"]}'
+   ```
+
+For a restock, `.http/staff-app/warehouse/product-stock/add/01-success.posting.yaml` or curl does the same:
+
+```bash
+curl -s -X POST "$ACME_STAFF/warehouse/product-stock/106/add" -H "Authorization: Bearer $ACME_EDITOR_TOKEN" -H 'Idempotency-Key: idem-restock-1' -H 'Content-Type: application/json' -d '{"quantity":5}'
+```
 
 **[:grey_question: Task index](#task-index)**
 
@@ -2567,7 +2640,15 @@ The easiest way is the Posting collections in `.http/`: they sign the tokens of 
 
 Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-product-list/01-success.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query, and the second one has `cache.hit=true` and no database query.
 
+```bash
+curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
+```
+
 If the first request is already a hit, the page was cached recently: wait a minute (the TTL) or rename a product in `staff-app` to drop the cache. The `staff-app` collection has `PATCH /api/catalog/products/102` for that (`.http/staff-app/catalog/product/update/01-success.posting.yaml`): it sends a new product name as an editor with the `product:write` permission. Its `If-Match` header is the product version you expect to see. The request goes through the first time, and the next time it answers 412 because the version has moved on. Then remove the header (it's optional) or set it to the current version from the last response.
+
+```bash
+curl -s -X PATCH "$ACME_STAFF/catalog/products/102" -H "Authorization: Bearer $ACME_EDITOR_TOKEN" -H 'If-Match: 1' -H 'Content-Type: application/json' -d '{"name":"Renamed product"}'
+```
 
 **[:grey_question: Task index](#task-index)**
 
@@ -2734,11 +2815,25 @@ The number of attempts (3) and the delays between them aren't variables but a co
 
 **[:arrow_up: Queues](#queues)**
 
-You need `customer-app`, `staff-app` and `processor-app` running. With the Posting collections in `.http/`:
+You need `customer-app`, `staff-app` and `processor-app` running. With the Posting collections in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
 1. Send an order, `.http/customer-app/order/place/01-success.posting.yaml`. Its idempotency key is fixed, so for a second order change `Idempotency-Key`, otherwise you get the first response back.
+
+   ```bash
+   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: queue-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100"]}'
+   ```
+
 2. Look at the ledger: `.http/staff-app/ledger/get-many/03-correlation-filter.posting.yaml` with the order's `correlationId` shows the `order-placed` entry. If it isn't there and `processor-app` is running, check `QUEUE_PREFIX` in all three apps.
+
+   ```bash
+   curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
+   ```
+
 3. `.http/staff-app/queue/get-many/01-success.posting.yaml` shows the job counts. Stop `processor-app` and send another order, and you'll see jobs in `waiting`; once `processor-app` starts, they run.
+
+   ```bash
+   curl -s "$ACME_STAFF/queues" -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
+   ```
 
 **[:grey_question: Task index](#task-index)**
 
@@ -2881,11 +2976,29 @@ If traces don't arrive, set `OTEL_DIAG_LOG_LEVEL=debug`: the SDK starts printing
 
 **[:arrow_up: Observability](#observability)**
 
-You need the apps and the test infrastructure running. With the Posting collections in `.http/`:
+You need the apps and the test infrastructure running. With the Posting collections in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
 1. `.http/staff-app/health/live/01-mint-correlation-id.posting.yaml`, `02-echo-…` and `03-replace-invalid-…` show the three `x-correlation-id` cases: no header, a UUID, and some other value. In the third, a warning shows up in the `staff-app` log.
+
+   ```bash
+   curl -s -D - -o /dev/null "$ACME_STAFF/health"
+   curl -s -D - -o /dev/null "$ACME_STAFF/health" -H 'x-correlation-id: e2e00000-0000-4000-8000-000000000001'
+   curl -s -D - -o /dev/null "$ACME_STAFF/health" -H 'x-correlation-id: not-a-uuid'
+   ```
+
 2. `.http/staff-app/health/ready/01-success.posting.yaml` returns 200 with the MySQL and Redis statuses.
+
+   ```bash
+   curl -s "$ACME_STAFF/health/ready"
+   ```
+
 3. Send an order, `.http/customer-app/order/place/01-success.posting.yaml`, and take `x-correlation-id` from the response. With that id, you'll find lines in the `customer-app` and `processor-app` logs and an entry in the ledger (`.http/staff-app/ledger/get-many/03-correlation-filter.posting.yaml`).
+
+   ```bash
+   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: obs-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100"]}'
+   curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
+   ```
+
 4. Take the `traceId` from any log line of that request in `customer-app` and open it in Jaeger: <http://localhost:16687>. Inside are the spans of the route, the MySQL queries and the Redis commands.
 
 **[:grey_question: Task index](#task-index)**
@@ -3036,9 +3149,10 @@ Each app has its own API under the `/api` prefix. The description of every route
 1. [Which routes there are](#which-routes-there-are)
 2. [API reference](#api-reference)
 3. [The `.http/` collections](#the-http-collections)
-4. [Route table in e2e](#route-table-in-e2e)
-5. [How to add a route](#how-to-add-a-route)
-6. [How to check the API](#how-to-check-the-api)
+4. [Requests with curl](#requests-with-curl)
+5. [Route table in e2e](#route-table-in-e2e)
+6. [How to add a route](#how-to-add-a-route)
+7. [How to check the API](#how-to-check-the-api)
 
 ---
 
@@ -3102,6 +3216,24 @@ A folder is a route, and a file is one request with a description of what it che
 
 ---
 
+#### Requests with curl
+
+**[:arrow_up: API](#api)**
+
+You can send the same requests with curl. Here the tokens come from a real login of seed users, so the passwords below only work with the test data. `jq` pulls `accessToken` out of the response. Login is limited to `THROTTLE_AUTH_LIMIT` requests per `THROTTLE_AUTH_TTL_MS` from one IP (10 a minute in the examples), so it's better to get the tokens once and keep them in shell variables:
+
+```bash
+ACME_STAFF=http://localhost:3000/api
+ACME_CUSTOMER=http://localhost:3001/api
+ACME_EDITOR_TOKEN=$(curl -s -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{"email":"editor@example.com","password":"editor-password-please-change"}' | jq -r .accessToken)
+ACME_VIEWER_TOKEN=$(curl -s -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{"email":"viewer@example.com","password":"viewer-password-please-change"}' | jq -r .accessToken)
+ACME_ANN_TOKEN=$(curl -s -X POST "$ACME_CUSTOMER/auth/login" -H 'Content-Type: application/json' -d '{"email":"ann@example.com","password":"ann-password-please-change"}' | jq -r .accessToken)
+```
+
+`editor@example.com` can edit products, restock and read the ledger, `viewer@example.com` only reads, queues included, and `ann@example.com` is a customer. A staff token lives 12 hours, a customer token 7 days (in the examples). The curl commands in the "How to check …" sections use these variables.
+
+---
+
 #### Route table in e2e
 
 **[:arrow_up: API](#api)**
@@ -3135,7 +3267,12 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 
 1. Open <http://localhost:3000/api/reference>: all the `staff-app` routes are there, grouped by tag.
 2. Send a staff login from the reference, paste the `accessToken` into Scalar's auth and send `GET /api/auth/me` — you get the current staff user.
-3. The same through the collection: `.http/staff-app/auth/login/01-success.posting.yaml`.
+3. The same through the collection `.http/staff-app/auth/login/01-success.posting.yaml` or curl:
+
+   ```bash
+   curl -s -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{"email":"editor@example.com","password":"editor-password-please-change"}'
+   curl -s "$ACME_STAFF/auth/me" -H "Authorization: Bearer <accessToken from the response>"
+   ```
 
 **[:grey_question: Task index](#task-index)**
 
@@ -3387,10 +3524,22 @@ For a browser client served from another origin, list that origin in `HTTP_CORS_
 
 **[:arrow_up: Security](#security)**
 
-With the Posting collections in `.http/`:
+With the Posting collections in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
 1. `.http/staff-app/health/live/04-security-headers.posting.yaml` shows the security headers. `05-cors-preflight` and `06-cors-foreign-origin` need `HTTP_CORS_ORIGINS=https://app.example.test` in `env/apps/staff-app/.env`.
+
+   ```bash
+   curl -s -D - -o /dev/null "$ACME_STAFF/health"
+   curl -s -D - -o /dev/null -X OPTIONS "$ACME_STAFF/health" -H 'Origin: https://app.example.test' -H 'Access-Control-Request-Method: GET'
+   curl -s -D - -o /dev/null "$ACME_STAFF/health" -H 'Origin: https://evil.example.test'
+   ```
+
 2. Send `.http/staff-app/auth/login/02-wrong-password.posting.yaml` more than `THROTTLE_AUTH_LIMIT` times within `THROTTLE_AUTH_TTL_MS`, and you get a 429 with `Retry-After-auth`.
+
+   ```bash
+   for i in $(seq 1 11); do curl -s -o /dev/null -w '%{http_code}\n' -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{"email":"editor@example.com","password":"wrong-password-123"}'; done
+   ```
+
 3. Token and permission checks are in [How to check authorization](#how-to-check-authorization).
 
 **[:grey_question: Task index](#task-index)**
