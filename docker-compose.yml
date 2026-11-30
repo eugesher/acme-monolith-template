@@ -22,11 +22,13 @@ services:
 
   redis:
     image: redis:8.10.3-alpine
-    command: ['sh', '-c', 'exec redis-server --requirepass "$$REDISCLI_AUTH"']
+    command: ['sh', '-c', 'exec redis-server --requirepass "$$REDISCLI_AUTH" --appendonly yes']
     environment:
       REDISCLI_AUTH: ${REDIS_SERVER_PASSWORD:?set REDIS_SERVER_PASSWORD}
     ports:
       - '127.0.0.1:6379:6379'
+    volumes:
+      - redis-data:/data
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
@@ -151,3 +153,4 @@ networks:
 
 volumes:
   mysql-data:
+  redis-data:

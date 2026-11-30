@@ -490,8 +490,8 @@ You can't skip steps 2–4: a [structure spec](#structure-specs) checks that eve
 | `yarn format:check` | prettier only checks, like in CI |
 | `yarn lint:fix` | ESLint with autofix: the order of imports, exports, class members and so on |
 | `yarn typecheck` | TypeScript over the apps, core and libs, plus `migrations`, `scripts`, `test/infra` and `test/system`. The pre-push [git hook](#git-hooks) runs it too |
-| `yarn lint` | what the pre-commit [git hook](#git-hooks) runs; you usually don't need it by hand |
-| `yarn lint:all` | ESLint over the whole repository, architecture lint included; any warning is an error. The pre-commit [git hook](#git-hooks) runs it too when the commit changes `eslint.config.mjs`, files in `lint/`, `tsconfig.json` or `package.json` |
+| `yarn lint` | what the pre-commit git hook runs; you usually don't need it by hand |
+| `yarn lint:all` | ESLint over the whole repository, architecture lint included; any warning is an error. The pre-commit git hook runs it too when the commit changes `eslint.config.mjs`, files in `lint/`, `tsconfig.json` or `package.json` |
 
 ---
 
@@ -529,7 +529,7 @@ The seed is the e2e fixtures: staff users with roles, customers, products, stock
 
 **[:arrow_up: Scripts](#scripts)**
 
-husky installs the hooks on `yarn install`.
+The hooks get set up on their own on `yarn install`: the `postinstall` script in `package.json` runs `husky`, which sets `core.hooksPath=.husky/_` in the repository's git config. From then on, git calls `.husky/pre-commit` and `.husky/pre-push` before a commit and a push. The script is written as `husky || true`, so the install doesn't fail where there's no git repository, for example while building the Docker image: `.git` isn't copied into it.
 
 - **Before a commit** — `yarn lint`: prettier rewrites the staged files, and ESLint with autofix goes over the staged `.ts` files. If the commit changes `eslint.config.mjs`, files in `lint/`, `tsconfig.json` or `package.json`, `yarn lint:all` also runs over the whole repository: a rule change can break files that aren't in the commit.
 - **Before a push** — `yarn typecheck`.
@@ -746,6 +746,14 @@ All services are on one `backend` network and find each other by service name: `
 | `otel-collector` | 4317, 4318 | only `127.0.0.1` |
 
 Each app answers `GET /api/health` on its port, and Docker checks it every 10 seconds on its own (`HEALTHCHECK` in the `Dockerfile`). The apps have no `restart` policy, so Compose won't restart a container that crashed or went unhealthy.
+
+MySQL and Redis keep their data not in the containers but in the named Docker volumes `acme_mysql-data` and `acme_redis-data`. The volumes survive `restart`, `down` and `up --build`, and `docker volume inspect acme_mysql-data` shows where one lives on disk. `docker compose down -v` removes them, and so do `docker volume rm` and `docker volume prune`, taking the database and the queues with them. Redis isn't just a cache here: it holds the [queue jobs](#queues) `processor-app` hasn't run yet and the failed ones. That's why Redis runs with `--appendonly yes`. Without that flag, Redis keeps data in memory and only now and then saves a snapshot to disk: by default once an hour if anything changed, and more often if a lot changed. Everything after the last snapshot is lost on a crash. With the flag, Redis appends every write command to a log file in `/data/appendonlydir` and flushes it to disk once a second, and on startup it restores the data by replaying the log. So a crash loses at most the last second of writes.
+
+A volume doesn't protect you from losing the disk, so dump the database off the machine regularly:
+
+```bash
+docker compose --env-file env/compose/.env exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --set-gtid-purged=OFF acme_db' > acme_db.sql
+```
 
 Create the first administrator once, after the migrations. The command creates the user and the `admin` role with the `access:manage` permission, and fails without changes if the email is taken. Add `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12 characters or more) to `env/migrations/.env` and run the script in a one-off container of the `migrations` service, which already has the code, this env file and access to the database; `--rm` removes the container once the script is done:
 
