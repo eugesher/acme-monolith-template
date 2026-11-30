@@ -1415,7 +1415,7 @@ A module's rules live in its `domain` layer, in classes built on `libs/domain`:
 | `ValueObject` | a value with no id, its `props` frozen |
 | `DomainException` | a domain error with `code`, `message` and `details` |
 
-**Aggregate and case models.** What all product scenarios share lives in `ProductAggregate extends VersionedEntity`: the fields and the checks of the `sku` (pattern `^[A-Z0-9][A-Z0-9-]{2,63}$`), the name (spaces at the edges are trimmed, 1 to 255 characters remain) and the version. The checks run in the constructor, so a model with bad data can't exist, even if that data came from the database: a bad version in a row is `PRODUCT_VERSION_INVALID` and a 500. Each case gets its own subclass model with methods for its scenario only: `ProductPublishModel` has `publish()`, `ProductUpdateModel` has `update()`. The model stays small, and a case can't call another scenario.
+**Aggregate and case models.** What all product scenarios share lives in `ProductAggregate extends VersionedEntity`: the fields and the checks of the `sku` (the regular expression `^[A-Z0-9][A-Z0-9-]{2,63}$`), the name (spaces at the edges are trimmed, 1 to 255 characters remain) and the version. The checks run in the constructor, so a model with bad data can't exist, even if that data came from the database: a bad version in a row is `PRODUCT_VERSION_INVALID` and a 500. Each case gets its own subclass model with methods for its scenario only: `ProductPublishModel` has `publish()`, `ProductUpdateModel` has `update()`. The model stays small, and a case can't call another scenario.
 
 **Where a model comes from.** `reconstitute(record)` builds the model from the record a repository read. A new product isn't in the database yet, so `ProductCreateModel.initCandidate` returns a candidate — checked fields for the insert — and the product becomes a model after the insert, once it has an id and a creation time.
 
@@ -1548,7 +1548,7 @@ Libs know nothing about the apps or core: they may import only other libs.
 
 **[:arrow_up: Architecture](#architecture)**
 
-`eslint-plugin-boundaries` checks the import rules. It's wired into the shared `eslint.config.mjs`, so it works on any ESLint run: `yarn lint` in the pre-commit git hook checks the staged `.ts` files, `yarn lint:fix` and `yarn lint:all` check the whole repository. CI runs `yarn lint:all`. Each file category is its own file in `lint/boundaries/layers/{apps,core,libs,repo,root}`, and its path mirrors the category: `layers/apps/features/unit/domain.mjs` describes a feature's domain. A category holds a path pattern and an `allow` list: what the category's files may import. Anything not on the list is forbidden.
+`eslint-plugin-boundaries` checks the import rules. It's wired into the shared `eslint.config.mjs`, so it works on any ESLint run: `yarn lint` in the pre-commit git hook checks the staged `.ts` files, `yarn lint:fix` and `yarn lint:all` check the whole repository. CI runs `yarn lint:all`. Each file category is its own file in `lint/boundaries/layers/{apps,core,libs,repo,root}`, and its path mirrors the category: `layers/apps/features/unit/domain.mjs` describes a feature's domain. A category holds a path glob (`pattern`) and an `allow` list: what the category's files may import. Anything not on the list is forbidden.
 
 For example, a feature's domain may import only `@acme-libs/domain`, `@acme-libs/kernel`, `@acme-libs/toolkit`, `@acme-core/domain` and its own domain — no Nest, no TypeORM. And an adapter in `core-adapters` may import `@acme-core/contracts` and its feature's `outbound`, but not the feature's other layers.
 
@@ -2215,25 +2215,31 @@ So with any new lock:
 
 A lock makes others wait. For edits that rarely cross, it's cheaper not to wait and to check in the `UPDATE` itself that nobody changed the row. That's optimistic concurrency (OCC): products and notes have a `version` column, and every successful edit bumps it by one.
 
-The client passes the version in the `If-Match` HTTP request header. Where it gets it from: every response with a product or a note (`GET`, create, the last edit) has a `version` field, and the client sends it back with the next edit. The template doesn't send a separate `ETag` header, the version is in the response body. The header is optional, and in `staff-app` it's accepted by:
+The client passes the version in the `If-Match` HTTP request header. Where it gets it from: every response with a product or a note (`GET`, create, the last edit) has a `version` field, and the client sends it back with the next edit. In standard HTTP the pair works differently: the server sends a version tag in the `ETag` response header, and the client sends it back in `If-Match`. Here the version doesn't travel through `ETag`. Express puts a weak `ETag` into responses on its own — a hash of the response body — but the app doesn't check it: in `If-Match` it expects the number from the `version` field, optionally in quotes, like `"2"`.
+
+The version lives in the body, not in `ETag`, for three reasons. First, there's one `ETag` per response, and the product list returns many objects, each of which needs its version. The `version` field works the same for one object and for a list. Second, the version is part of the domain: `VersionedEntity` checks and raises it, and the repository writes with a condition on it. A plain number goes along that path without conversions, while an `ETag` would have to be parsed out of a quoted string, with weak and strong tags to keep track of. Third, creation and every edit return the object with its new version in the body, so the next edit can go out right away without rereading the object. The cost is a departure from the standard: a generic HTTP client won't fill `If-Match` with the version on its own. The clients here are your own apps, and the header format is described in the API reference. The header is optional, and in `staff-app` it's accepted by:
 
 - for a product: `PATCH /api/catalog/products/:productId`, `POST .../publish` and `POST .../archive`;
 - for a note: `PATCH /api/tools/notes/:noteId` and `POST .../resolve`.
 
 In the controller the `@IfMatch()` decorator of `libs/http` reads the header and passes it to the case as `expectedVersion`: a number if the header came, `undefined` if it didn't.
 
-How an edit of a product, `PATCH /api/catalog/products/:productId` in `staff-app`, goes:
+An edit of a product, `PATCH /api/catalog/products/:productId` in `staff-app`, goes differently depending on whether `If-Match` came. `ProductWriteService` runs it.
 
-1. `ProductWriteService` reads the product and remembers its version.
-2. If `If-Match` came, the version is compared with it. If it doesn't match, you get 412 `VERSION_MISMATCH` right away with the current version in the response, and nothing is written to the database.
-3. The model applies the edit. If nothing changed (the same name, already published), the version doesn't grow and the `UPDATE` doesn't run.
-4. `UPDATE product SET ..., version = <read + 1> WHERE id = ? AND version = <read>`. It's one atomic query: if someone changed the row between the read and the `UPDATE`, the `WHERE` doesn't find it and zero rows get updated.
-5. One row updated: the service rereads the product and returns it with the new version.
+**With `If-Match`** the client says it's editing a specific version, so its edit can't be applied on top of someone else's version:
 
-Zero rows means a conflict: another request changed the row first. What happens next depends on `If-Match`:
+1. The service reads the product and compares its version with `If-Match`. If it doesn't match, you get 412 `VERSION_MISMATCH` with the current version in the response, and nothing is written to the database.
+2. The model applies the edit. If nothing changed (the same name, already published), the version doesn't grow, the `UPDATE` doesn't run, and the product is returned as is.
+3. `UPDATE product SET ..., version = <read + 1> WHERE id = ? AND version = <read>`. It's one atomic query: if someone changed the row between the read and the `UPDATE`, the `WHERE` doesn't find it and zero rows get updated.
+4. One row updated: the service rereads the product and returns it with the new version. Zero rows: another request changed the row first; no retry, 412 `VERSION_MISMATCH` right away with the current version.
 
-- **Without `If-Match`** the client doesn't care which version it writes over, so the service starts again from step 1: it rereads the product and applies the edit to the fresh version. Up to `OCC_RETRY_ATTEMPTS` times (5 in the examples). Every retry is logged at `info`, and once the attempts run out, a `warn` and 409 `VERSION_CONFLICT`.
-- **With `If-Match`** the client said it's editing a specific version, and quietly applying the edit to someone else's isn't OK. No retry: 412 `VERSION_MISMATCH` right away with the current version.
+**Without `If-Match`** the client doesn't care which version it writes over, so the service resolves the conflict itself:
+
+1. The service reads the product and remembers its version.
+2. The model applies the edit. If nothing changed, it goes as above: no `UPDATE`.
+3. The same `UPDATE ... WHERE id = ? AND version = <read>`.
+4. One row updated: the service rereads the product and returns it with the new version.
+5. Zero rows: the service starts again from step 1, rereading the product and applying the edit to the fresh version. Up to `OCC_RETRY_ATTEMPTS` attempts in total (5 in the examples). Every retry is logged at `info`, and once the attempts run out, a `warn` and 409 `VERSION_CONFLICT`.
 
 `If-Match` takes the number as is or in quotes (`3` or `"3"`). An empty header counts as missing, and anything else, weak ETags like `W/"3"` included, gets 400 `IF_MATCH_INVALID`.
 
