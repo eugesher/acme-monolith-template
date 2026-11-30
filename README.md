@@ -843,10 +843,14 @@ If it worked, the script prints `Created admin <email>`; if not, it prints `Admi
 
 `AppBootstrap` turns on `enableShutdownHooks()`, and on `SIGTERM`, `SIGINT` and the other termination signals the app shuts down in order. In the image, `node` runs through `exec`, so the signal from `docker stop` or the orchestrator reaches it directly.
 
-1. Queue processors stop taking new jobs and wait for the ones already running to finish. Only `processor-app` has processors.
-2. The HTTP server stops accepting new connections and waits for the requests already in progress to get their responses.
-3. The queues, the TypeORM connection to MySQL and the Redis connections of the cache and the rate limit close, and the tracer sends the spans it has buffered.
-4. The process exits with the same signal.
+Nest itself sets the order, not the template's code: on a signal it goes through the lifecycle phases one after another, and each phase closes its own part:
+
+1. **The `onModuleDestroy` phase.** Queue processors stop taking new jobs and wait for the ones already running to finish. The BullMQ module for Nest does this. Only `processor-app` has processors.
+2. **The HTTP server.** Nest stops accepting new connections and waits for the requests already in progress to get their responses.
+3. **The `onApplicationShutdown` phase.** The BullMQ and TypeORM modules for Nest close the queues and the MySQL connection. The template's code closes the Redis connections of the cache (`CacheStoreAdapter`) and the rate limit (`ThrottleRedisStorage`), and `TracerSetupModule` stops the tracer, which sends the spans it has buffered.
+4. **Exit.** The process exits with the same signal.
+
+Jobs and requests still in progress get to finish while the database, Redis and the tracer are open: only the last phase closes them. So if you add a resource of your own with a connection, close it in `onApplicationShutdown`, the way `CacheStoreAdapter` in `libs/cache` does.
 
 The shutdown has no timeout of its own: a long request or job holds it up. The environment limits it: `docker stop` waits 10 seconds and then kills the process with `SIGKILL`, and an orchestrator has its own deadline.
 
@@ -892,6 +896,8 @@ All copies and all apps of one environment must share one [`QUEUE_PREFIX`](#queu
 | --- | --- | --- |
 | liveness | `GET /api/health` | the process is stuck and needs a restart |
 | readiness | `GET /api/health/ready` | MySQL or Redis didn't answer within a second: don't send traffic to this copy yet, but don't restart it either |
+
+A readiness failure means this copy can't serve a request right now: MySQL or Redis didn't answer it within a second. The process itself is fine, a dependency broke, so a restart won't help: a new process would connect to the same unreachable database. The orchestrator only takes the copy out of load balancing and keeps polling the probe. The connections to MySQL and Redis recover on their own, and as soon as the probe answers 200 again, traffic comes back to the copy. A liveness failure means something else: the process doesn't answer even a route that doesn't need the database, so it's stuck, and the only thing left is to restart it.
 
 [Liveness](#health) doesn't touch the database, so a MySQL outage won't restart every copy in a row. Both probes go through the shared rate limit: `THROTTLE_LIMIT` requests per `THROTTLE_TTL_MS` from one IP (300 a minute in the examples). If probes come from the same address as other traffic, they share one counter with it.
 
