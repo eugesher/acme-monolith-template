@@ -1072,7 +1072,7 @@ sequenceDiagram
 2. **Locks.** Inside a transaction, the stock core module takes [`FOR UPDATE`](#row-locks) on the rows of the order's products in ascending id order and sums their stock. A second order with any of these products waits here.
 3. **Checks.** Every product must be active, otherwise 422 `ORDER_PRODUCT_NOT_FOUND`: to a customer, drafts and archived products don't exist. There must be enough units of each product, otherwise 409 `ORDER_STOCK_INSUFFICIENT` with how many were asked for and how many there are. An empty list — 400.
 4. **Write.** The order, a line per unit, a `-1` movement per line and the response for the key are written in one transaction and committed together.
-5. **After the commit.** A hook of the stock core module puts the order's products [into the `product-stock-post-subtract` queue](#how-a-job-gets-into-a-queue), and the case, on the next line, puts an `OrderPlaced` entry into `ledger-append`. The client gets 201 with the order.
+5. **After the commit.** A hook of the stock core module puts the order's products [into the `acme:queue:product-stock-post-subtract` queue](#how-a-job-gets-into-a-queue), and the case, on the next line, puts an `OrderPlaced` entry into `acme:queue:ledger-append`. The client gets 201 with the order.
 
 If anything goes wrong in steps 2–4, the whole transaction rolls back and the key is released: the same request with the same key can be sent again.
 
@@ -1159,10 +1159,10 @@ Staff tools in `staff-app`, shared across different objects:
 
 | Scenario | Feature | Core modules | `processor-app` processors |
 | --- | --- | --- | --- |
-| Order | `customer-app`: `features/order` | `idempotency`, `product-stock`, `ledger` | `ledger-append`, `product-stock-post-subtract` |
-| Product | `staff-app`: `features/catalog/modules/product` | `product` (archiving), `ledger` | `ledger-append` |
-| Restocking | `staff-app`: `features/warehouse/modules/product-stock` | `idempotency`, `product-stock`, `ledger` | `ledger-append` |
-| Key purge | — | — | `idempotency-purge` |
+| Order | `customer-app`: `features/order` | `idempotency`, `product-stock`, `ledger` | `acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract` |
+| Product | `staff-app`: `features/catalog/modules/product` | `product` (archiving), `ledger` | `acme:queue:ledger-append` |
+| Restocking | `staff-app`: `features/warehouse/modules/product-stock` | `idempotency`, `product-stock`, `ledger` | `acme:queue:ledger-append` |
+| Key purge | — | — | `acme:queue:idempotency-purge` |
 | Notes and tags | `staff-app`: `features/tools/modules/{note,tag}`, the `tag` [common module](#terms) | — | — |
 
 ---
@@ -2061,9 +2061,9 @@ The database is MySQL, one for all three apps. We talk to it through TypeORM, an
 
 **[:arrow_up: Database and transactions](#database-and-transactions)**
 
-`AppSetupBaseModule` wires `OrmModule` into every app. At startup TypeORM opens a connection pool to MySQL from `DATABASE_*`, with TLS if `DATABASE_SSL_CA` is set. All dates are written and read in UTC (`timezone: 'Z'`), and the charset is `utf8mb4`. If the database is unreachable, TypeORM tries to connect a few more times (up to 10 attempts, 3 seconds apart), and then the app crashes.
+`AppSetupBaseModule` wires `OrmModule` from `libs/database` into every app. At startup TypeORM opens a connection pool to MySQL from `DATABASE_*`, with TLS if `DATABASE_SSL_CA` is set. All dates are written and read in UTC (`timezone: 'Z'`), and the charset is `utf8mb4`. If the database is unreachable, TypeORM tries to connect a few more times (up to 10 attempts, 3 seconds apart), and then the app crashes.
 
-Along with `OrmModule` comes the `nestjs-cls` transaction plugin: it keeps the current transaction in the request context, so each request sees its own.
+`LocalStorageTransactionalModule` from `libs/local-storage` wires the transaction plugin: `OrmModule` imports it together with the database connection. The module registers the transaction plugin with the TypeORM adapter in `nestjs-cls`, which keeps the current transaction in the request context, so each request sees its own. It also exposes the `TRANSACTION_PORT` port globally, through which cases open [transactions](#transactions) and attach after-commit hooks.
 
 `GET /api/health/ready` checks the database with `SELECT 1` and answers 503 if it didn't respond within a second.
 
@@ -2075,7 +2075,7 @@ Along with `OrmModule` comes the `nestjs-cls` transaction plugin: it keeps the c
 
 A module doesn't grab a TypeORM repository directly. Its repositories extend `<Module>PersistenceHost`, which gets tables through `ORM_PORT.getRepository(Entity)`. That method checks whether a transaction is open right now: if it is, it returns a repository inside it, if not, a regular one. So the same repository works both in a transaction and outside one, and the case doesn't need to pass anything along.
 
-Queries are built by builders (`infrastructure/persistence/builders`), subclasses of `SelectQueryBuilder` with methods like `forLockOne(productId)`. A repository hands out records (`records`), not TypeORM entities, so the domain knows nothing about TypeORM.
+Queries are built by builders (`infrastructure/persistence/builders`), subclasses of `SelectQueryBuilder` with methods like `forLockOne(productId)`. Builders live apart from repositories so they can be covered by unit tests without a database: a builder spec sets up a TypeORM `DataSource` without a connection and checks the SQL and parameters that `getQueryAndParameters()` returns. The repositories that run these queries are left out of coverage; e2e checks them on a real MySQL. A repository hands out records (`records`), not TypeORM entities, so the domain knows nothing about TypeORM.
 
 ---
 
@@ -2085,7 +2085,7 @@ Queries are built by builders (`infrastructure/persistence/builders`), subclasse
 
 A case opens a transaction through its module's port, for example `ORDER_TRANSACTION_PORT.run(...)`, and that port's adapter calls `TRANSACTION_PORT.run`. Everything the repositories do inside `run` is one transaction: throw an error and it all rolls back.
 
-An order, `POST /api/orders` in `customer-app`, writes the order, its lines, the stock movements and the response for the idempotency key in one transaction. If anything goes wrong at any step (a product isn't active, there isn't enough stock), it all rolls back and the idempotency key is released.
+The `POST /api/orders` route in `customer-app` writes the order itself (`order`), its items (`order_product`), the stock movements (`product_stock`) and the response for the idempotency key in one transaction. If anything goes wrong at any step (a product isn't active, there isn't enough stock), it all rolls back and the idempotency key is released.
 
 A nested `run` doesn't open a new transaction, it joins the one already open. For example, the product core module calls `run` when archiving: from `staff-app` that's a transaction of its own, and from `processor-app` the archive joins the transaction of the stock check.
 
@@ -2126,7 +2126,9 @@ sequenceDiagram
     end
 ```
 
-If the case opens the transaction itself, it doesn't need a hook: the line after `await transaction.run(...)` already runs after the commit.
+A hook is needed when the work after the commit is known to code other than the one that opened the transaction. That's how an order in `customer-app` works. The `OrderPlaceCase` feature case opens the transaction, and the stock core module (`ProductStockCoreMoveCase`) writes the stock movements. Only the core module knows that after a withdrawal a stock check job has to go into the `acme:queue:product-stock-post-subtract` queue, and only the case knows when the transaction commits. So the core module registers the job through `afterCommit`, and the case doesn't need to know about that queue or that it has to wait for it.
+
+The case does its own work without a hook: it puts the `OrderPlaced` entry into the ledger on the line after `await transaction.run(...)`, and by then the transaction has already committed.
 
 ---
 
@@ -2151,12 +2153,14 @@ In the code the lock is set by a builder: `setLock('pessimistic_write')` gives `
 | replacing the tags of a product or order | the product or order row | `FOR UPDATE` |
 | the same | the chosen tags | `FOR SHARE` |
 
-**Stock.** Stock isn't stored anywhere: it's the sum of the `product_stock` rows, and every movement is a new row with `+n` or `-n`. So there's no "stock" to lock, and the product row plays the role of the lock. An order in `customer-app` goes like this:
+**Stock.** Stock isn't stored anywhere: it's the sum of the `product_stock` rows, and every movement is a new row with `+n` or `-n`. So there's no "stock" to lock, and the product row in the `product` table plays the role of the lock. An order in `customer-app` goes like this:
 
-1. `FOR UPDATE` on the rows of all the order's products. A second order with any of these products waits here.
-2. `SUM(quantity)` over the movements of these products with `FOR SHARE`.
+1. `FOR UPDATE` on the `product` rows of all the order's products, in ascending id order. A second order with any of these products waits here.
+2. `SUM(quantity)` over the `product_stock` rows of these products with `FOR SHARE`.
 3. A check that there's enough of everything. If not, an error and a rollback, and the locks are released.
 4. A `-1` movement inserted for every unit, and the commit.
+
+Locking the product row doesn't protect the `product_stock` rows themselves: it doesn't stop a new movement from being inserted, and the row a neighboring order will insert doesn't even exist yet. It protects the whole sequence "sum the stock → check → insert movements". While an order holds the product row, another order with this product can't start the same sequence: it waits at step 1 and sums the stock only after the first one commits. Without the lock, both orders would read a stock of 1, both would insert `-1`, and the stock would go negative. This only works as long as everyone who writes a product's movements takes that product's row first.
 
 ```mermaid
 sequenceDiagram
@@ -2174,7 +2178,7 @@ sequenceDiagram
 
 The second order waits for the first one to commit and counts the stock with its movements already in. A restock in `staff-app` and the stock check in `processor-app` take the same locks in the same order, so all three see each other.
 
-**Lock order.** Products are locked in one query, in ascending id order. If one order took product 3 and then 5, and another took 5 and then 3, each would hold one row and wait for the other: that's a deadlock. With one shared order both start with 3, and the second one just waits for the first.
+**Lock order.** This is the most fragile part of working with the database: a mistake in the order doesn't show in tests where requests run one at a time, it only shows up under load. Products are locked in one query, in ascending id order (`forLockMany` in `ProductStockCorePersistenceProductBuilder`). If one order took product 3 and then 5, and another took 5 and then 3, each would hold one row and wait for the other: that's a deadlock. With one shared order both start with 3, and the second one just waits for the first.
 
 ```mermaid
 sequenceDiagram
@@ -2189,11 +2193,19 @@ sequenceDiagram
     Note over DB: B waits for A: deadlock, MySQL rolls one back
 ```
 
+The database itself doesn't freeze because of a deadlock: InnoDB finds the wait cycle right away and rolls back one of the transactions, and its request answers 500. But under load this means some orders fail at random, and every rolled-back transaction held locks and a connection for a while. It's worse when there's no cycle and a transaction just holds a lock for long: the others wait for it up to `innodb_lock_wait_timeout`, each holding its own connection. Once all `DATABASE_POOL_SIZE` [pool connections](#database-settings) are taken, the whole app stops, including requests that don't touch these products.
+
+So with any new lock:
+
+- several rows of one table are taken in one query with `ORDER BY id`, not one by one in a loop;
+- if a transaction locks rows of different tables, the table order is the same everywhere: the product first, then what depends on it, like `product` → `product_stock` here and `product` → tags below;
+- nothing slow happens between the lock and the commit (see the "When the wait is too long" paragraph below).
+
 **Archiving.** The product core module takes `FOR UPDATE` on the product row, checks the version and the status and updates the row. Until the archive commits, an order for that product waits on its own `FOR UPDATE`, and then sees that the product is no longer active.
 
 **Tags.** Replacing a product's tags locks the product itself (`FOR UPDATE`), so two replacements on one product go one after another, and the chosen tags with a shared lock (`FOR SHARE`). Deleting or renaming a tag waits until the replacement commits, while replacements on different products with the same tag don't get in each other's way.
 
-**When the wait is too long.** A lock is held until the end of the transaction, so nothing slow happens inside it: jobs and cache drops go into `afterCommit`. If MySQL still finds a deadlock, it rolls back one of the transactions, and if a wait takes longer than `innodb_lock_wait_timeout` (50 seconds by default), the wait fails. The template doesn't retry in that case: the request answers 500, and the client can send it again.
+**When the wait is too long.** A lock is held until the end of the transaction, so between the lock and the commit there should be nothing that waits on others: network calls to Redis or external services, slow computations. They're usually fast, but if a service is overloaded or unreachable, the wait stretches to its timeout, and a slow computation is always slow, and all that time the locks and the connection are held. Such work goes before the transaction or after the commit. For example, customer sign-up computes the argon2 password hash, which is slow on purpose, before writing to the database. If MySQL still finds a deadlock, it rolls back one of the transactions, and if a wait takes longer than `innodb_lock_wait_timeout` (50 seconds by default), the wait fails. The template doesn't retry in that case: the request answers 500, and the client can send it again.
 
 ---
 
