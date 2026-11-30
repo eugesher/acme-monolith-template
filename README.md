@@ -428,7 +428,7 @@ You can't read the fields before `init()`: the context throws. `init()` runs in 
 
 This isn't coverage: a [structure spec](#structure-specs) checks that every handler has its own test case. The table catches mistakes in the API surface that route test cases easily miss, since they send requests as the role the route is written for. A forgotten `@RequiresPermission(...)` in `staff-app` lets any staff member with a token into the route, and the table shows `authenticated` instead of a permission code. A forgotten `@Public()` locks a route that should be open. A param declared as a primitive (`@Param('id') id: string`) instead of a DTO isn't checked by [`StrictValidationPipe`](#input-validation), and the table shows `String` where the DTO should be. The table also shows a route added or removed by accident. Any of these changes the table, so the test case fails until someone fixes the table by hand, and every such change shows up in the review diff.
 
-**Tokens.** After `init()`, `AuthE2EContext` creates a `JwtService` with the app's `JWT_SECRET`, the `HS256` algorithm and the app's audience: `staff` or `customer`. The app contexts use it to sign tokens for seed users without a login request.
+**Tokens.** After `init()`, `AuthE2EContext` creates a `JwtService` with the app's `JWT_SECRET`, the `HS256` algorithm and the app's [audience](#users-and-tokens): `staff` or `customer`. The app contexts use it to sign tokens for seed users without a login request.
 
 **Redis client.** Cache test cases need to read keys in the same Redis the app writes to. The context doesn't create its own client, it takes the app's: `moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN)`. It has the same address, password and TLS from the app's `.env.test`, and it closes together with the app in `ctx.close()`. A client of your own would need its own setup from the same variables and its own close, or the open connection would keep Jest from exiting.
 
@@ -933,7 +933,7 @@ docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" 
 
 **[:arrow_up: Contents](#contents)**
 
-Every mechanism of the template is shown on a small shop. Staff run the catalog and the warehouse, customers place orders, and the background app writes the ledger and pulls sold-out products from sale. The domain is small, but it has everything that puts the mechanisms to work: two orders grab the last item at the same time, a client retries a request after the network drops, work goes to background jobs, and one app reads the cache while others clear it.
+Every mechanism of the template is shown on a small shop. Staff run the catalog and the warehouse, customers place orders, and the background app writes the ledger and pulls sold-out products from sale. The domain is small, but it has everything that puts the mechanisms to work: two orders compete for the last unit of a product, and only one of them should get it; a client retries a request after the network drops; work goes to background jobs; one app reads the cache while others clear it.
 
 1. [Domain entities](#domain-entities)
 2. [Who writes what](#who-writes-what)
@@ -1526,7 +1526,7 @@ Libs know nothing about the apps or core: they may import only other libs.
 
 **[:arrow_up: Architecture](#architecture)**
 
-`eslint-plugin-boundaries` checks the import rules in `yarn lint:all`. Each file category is its own file in `lint/boundaries/layers/{apps,core,libs,repo,root}`, and its path mirrors the category: `layers/apps/features/unit/domain.mjs` describes a feature's domain. A category holds a path pattern and an `allow` list: what the category's files may import. Anything not on the list is forbidden.
+`eslint-plugin-boundaries` checks the import rules. It's wired into the shared `eslint.config.mjs`, so it works on any ESLint run: `yarn lint` in the pre-commit git hook checks the staged `.ts` files, `yarn lint:fix` and `yarn lint:all` check the whole repository. CI runs `yarn lint:all`. Each file category is its own file in `lint/boundaries/layers/{apps,core,libs,repo,root}`, and its path mirrors the category: `layers/apps/features/unit/domain.mjs` describes a feature's domain. A category holds a path pattern and an `allow` list: what the category's files may import. Anything not on the list is forbidden.
 
 For example, a feature's domain may import only `@acme-libs/domain`, `@acme-libs/kernel`, `@acme-libs/toolkit`, `@acme-core/domain` and its own domain — no Nest, no TypeORM. And an adapter in `core-adapters` may import `@acme-core/contracts` and its feature's `outbound`, but not the feature's other layers.
 
@@ -1803,7 +1803,7 @@ With the Posting collections in `.http/`:
 | permissions | roles and permissions, checked on every route | none: any logged-in customer |
 | where they come from | an administrator creates them through `/api/access` | they sign up themselves |
 
-The token holds only `sub` (the user id), `aud`, `iat` and `exp`: no roles, no permissions, no email. It's signed with HS256 and the app's own `JWT_SECRET`. One app's token doesn't pass in the other: they have different audiences, and in production different secrets too.
+The token holds only `sub` (the user id), `aud`, `iat` and `exp`: no roles, no permissions, no email. `aud` is the token's audience, meaning which app it was issued for: `staff` or `customer`, as in the table above. An app writes its own audience into a token and accepts only tokens with it, so one app's token doesn't pass in the other even if the secrets match. It's signed with HS256 and the app's own `JWT_SECRET`, and in production the apps' secrets differ too.
 
 ---
 
