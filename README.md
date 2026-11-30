@@ -4,37 +4,41 @@ A NestJS monolith backend template: three apps on one MySQL and one Redis — `s
 
 **Stack:**
 
-- Language: TypeScript 6
-- Runtime: Node 26
-- Framework: NestJS 12
-- Database: MySQL 9, TypeORM 1
-- Cache: Redis 8
-- Queues: BullMQ 6 on the same Redis
-- Input validation: class-validator
-- Configuration: Joi 18
-- Auth: JWT, argon2
-- Logs: pino 10
-- Traces: OpenTelemetry, Jaeger 2
-- API reference: Scalar
-- Tests: Jest 30
-- Build: rspack 2
-- Code checks: ESLint 10, Prettier 3
+| What for         | What                       |
+| ---------------- | -------------------------- |
+| Language         | TypeScript 6               |
+| Runtime          | Node 26                    |
+| Framework        | NestJS 12                  |
+| Database         | MySQL 9, TypeORM 1         |
+| Cache            | Redis 8                    |
+| Queues           | BullMQ 6 on the same Redis |
+| Input validation | class-validator            |
+| Configuration    | Joi 18                     |
+| Auth             | JWT, argon2                |
+| Logs             | pino 10                    |
+| Traces           | OpenTelemetry, Jaeger 2    |
+| API reference    | Scalar                     |
+| Tests            | Jest 30                    |
+| Build            | rspack 2                   |
+| Code checks      | ESLint 10, Prettier 3      |
 
 **What you get:**
 
-- [Architecture](#architecture): three code areas, the same layers in every module, modules call each other through ports; the lint checks import rules, and specs check the rest of the structure.
-- [HTTP](#http): input validation, one error format, pagination.
-- [Authorization](#authorization): JWT, staff roles and permissions, customer sign-up and login.
-- [Database](#database-and-transactions): transactions, after-commit hooks, row locks, row version.
-- [Idempotency](#idempotency): a retry with the same `Idempotency-Key` gets the first response, and the operation runs once.
-- [Caching](#caching): cache-aside on Redis, cleared after writes.
-- [Queues](#queues): background jobs on BullMQ with retries and a way to sort out failed ones.
-- [Observability](#observability): logs, traces, a correlation id across a request and its jobs, health.
-- [Configuration](#configuration): every variable is checked against a schema, and the app won't start with bad ones.
-- [API](#api): API reference and request collections for checking by hand.
-- [Security](#security): brute-force protection, rate limit, CORS and security headers, masking in responses and logs.
-- [Tests](#tests) and [scripts](#scripts): unit tests with a coverage threshold per file, e2e for every route, git hooks and CI.
-- [Run in production](#run-in-production): with compose or as separate images.
+| Section | What's inside |
+| --- | --- |
+| [Architecture](#architecture) | three code areas, the same layers in every module, modules call each other through ports; the lint checks import rules, and specs check the rest of the structure |
+| [HTTP](#http) | input validation, one error format, pagination |
+| [Authorization](#authorization) | JWT, staff roles and permissions, customer sign-up and login |
+| [Database](#database-and-transactions) | transactions, after-commit hooks, row locks, row version |
+| [Idempotency](#idempotency) | a retry with the same `Idempotency-Key` gets the first response, and the operation runs once |
+| [Caching](#caching) | cache-aside on Redis, cleared after writes |
+| [Queues](#queues) | background jobs on BullMQ with retries and a way to sort out failed ones |
+| [Observability](#observability) | logs, traces, a correlation id across a request and its jobs, health |
+| [Configuration](#configuration) | every variable is checked against a schema, and the app won't start with bad ones |
+| [API](#api) | API reference and request collections for checking by hand |
+| [Security](#security) | brute-force protection, rate limit, CORS and security headers, masking in responses and logs |
+| [Tests](#tests) and [scripts](#scripts) | unit tests with a coverage threshold per file, e2e for every route, git hooks and CI |
+| [Run in production](#run-in-production) | with compose or as separate images |
 
 The mechanisms are shown on a [reference domain](#reference-domain) — a small shop: products and stock, customer orders, an activity ledger, staff with roles and permissions, notes and tags.
 
