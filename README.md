@@ -2,6 +2,8 @@
 
 A NestJS monolith backend template: three apps on one MySQL and one Redis — `staff-app` (port 3000), `customer-app` (port 3001) and `processor-app` (port 3002). It's for anyone starting a Node service who doesn't want to figure out all over again how to lay out the code, how a request and a transaction flow, and how caching, queues, logs and traces work. Those decisions are already made here, covered by tests and described below.
 
+**[:arrow_down: Contents](#contents)**
+
 **Stack:**
 
 | What for         | What                       |
@@ -734,7 +736,7 @@ flowchart TD
     JA["jaeger"] --> COL["otel-collector"]
 ```
 
-An arrow means "starts after": MySQL and Redis must pass their healthcheck, and the `migrations` container must exit with code 0. The collector waits only for Jaeger, and the apps don't wait for the collector: spans sent before it starts are lost, while the apps keep working.
+An arrow means "starts after": MySQL and Redis must pass their healthcheck, and the `migrations` container must exit with code 0. The collector waits only for Jaeger, and the apps don't wait for the collector: [spans](#traces) sent before it starts are lost, while the apps keep working.
 
 All services are on one `backend` network and find each other by service name: `mysql`, `redis`, `otel-collector`. These ports are reachable from outside:
 
@@ -847,7 +849,7 @@ Nest itself sets the order, not the template's code: on a signal it goes through
 
 1. **The `onModuleDestroy` phase.** Queue processors stop taking new jobs and wait for the ones already running to finish. The BullMQ module for Nest does this. Only `processor-app` has processors.
 2. **The HTTP server.** Nest stops accepting new connections and waits for the requests already in progress to get their responses.
-3. **The `onApplicationShutdown` phase.** The BullMQ and TypeORM modules for Nest close the queues and the MySQL connection. The template's code closes the Redis connections of the cache (`CacheStoreAdapter`) and the rate limit (`ThrottleRedisStorage`), and `TracerSetupModule` stops the tracer, which sends the spans it has buffered.
+3. **The `onApplicationShutdown` phase.** The BullMQ and TypeORM modules for Nest close the queues and the MySQL connection. The template's code closes the Redis connections of the cache (`CacheStoreAdapter`) and the rate limit (`ThrottleRedisStorage`), and `TracerSetupModule` stops the tracer, which sends the [spans](#traces) it has buffered.
 4. **Exit.** The process exits with the same signal.
 
 Jobs and requests still in progress get to finish while the database, Redis and the tracer are open: only the last phase closes them. So if you add a resource of your own with a connection, close it in `onApplicationShutdown`, the way `CacheStoreAdapter` in `libs/cache` does.
@@ -933,7 +935,7 @@ docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" 
 
 **[:arrow_up: Contents](#contents)**
 
-Every mechanism of the template is shown on a small shop. Staff run the catalog and the warehouse, customers place orders, and the background app writes the ledger and pulls sold-out products from sale. The domain is small, but it has everything that puts the mechanisms to work: two orders compete for the last unit of a product, and only one of them should get it; a client retries a request after the network drops; work goes to background jobs; one app reads the cache while others clear it.
+Every mechanism of the template is shown on a small shop. Staff run the catalog and the warehouse, customers place orders, and the background app writes the ledger and pulls sold-out products from sale. The domain is small, but it has everything that puts the mechanisms to work: two orders compete for the last unit of a product, and only one of them should get it; a client app retries a request after the network drops; work goes to background jobs; one app reads the cache while others clear it.
 
 1. [Domain entities](#domain-entities)
 2. [Who writes what](#who-writes-what)
@@ -1048,7 +1050,7 @@ A customer sends `POST /api/orders` to `customer-app` with an `Idempotency-Key` 
 
 ```mermaid
 sequenceDiagram
-    participant C as Client
+    participant C as Client app
     participant A as customer-app
     participant DB as MySQL
     participant Q as Redis, queues
@@ -1072,7 +1074,7 @@ sequenceDiagram
 2. **Locks.** Inside a transaction, the stock core module takes [`FOR UPDATE`](#row-locks) on the rows of the order's products in ascending id order and sums their stock. A second order with any of these products waits here.
 3. **Checks.** Every product must be active, otherwise 422 `ORDER_PRODUCT_NOT_FOUND`: to a customer, drafts and archived products don't exist. There must be enough units of each product, otherwise 409 `ORDER_STOCK_INSUFFICIENT` with how many were asked for and how many there are. An empty list — 400.
 4. **Write.** The order, a line per unit, a `-1` movement per line and the response for the key are written in one transaction and committed together.
-5. **After the commit.** A hook of the stock core module puts the order's products [into the `acme:queue:product-stock-post-subtract` queue](#how-a-job-gets-into-a-queue), and the case, on the next line, puts an `OrderPlaced` entry into `acme:queue:ledger-append`. The client gets 201 with the order.
+5. **After the commit.** A hook of the stock core module puts the order's products [into the `acme:queue:product-stock-post-subtract` queue](#how-a-job-gets-into-a-queue), and the case, on the next line, puts an `OrderPlaced` entry into `acme:queue:ledger-append`. The client app gets 201 with the order.
 
 If anything goes wrong in steps 2–4, the whole transaction rolls back and the key is released: the same request with the same key can be sent again.
 
@@ -1109,7 +1111,7 @@ sequenceDiagram
 
 1. The key is claimed in the staff member's scope, `staff:<id>`; retries get the same answers as for an order.
 2. Inside a transaction, it takes `FOR UPDATE` on the product row and writes the `+quantity` movement and the response for the key.
-3. After the commit, `ProductRestocked` goes to the ledger, and the client gets 200 with the new stock on hand.
+3. After the commit, `ProductRestocked` goes to the ledger, and the client app gets 200 with the new stock on hand.
 
 `quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product — 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived — only publishing puts it back on sale. The catalog cache isn't cleared: the customer catalog has no stock, just the id, `sku` and name.
 
@@ -1729,9 +1731,9 @@ All errors from all apps come in one shape: `statusCode`, `code`, `message` and 
 - the code of a refused header: `IF_MATCH_INVALID`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_INVALID`;
 - otherwise, the name of the HTTP status: `NOT_FOUND`, `TOO_MANY_REQUESTS`, `INTERNAL_SERVER_ERROR`.
 
-The module puts in `details` whatever helps the client: the current version on a 412, the missing ids, and so on.
+The module puts in `details` whatever helps the client app: the current version on a 412, the missing ids, and so on.
 
-What from errors doesn't reach the client and what gets masked in the log is in [What stays inside](#what-stays-inside).
+What from errors doesn't reach the client app and what gets masked in the log is in [What stays inside](#what-stays-inside).
 
 ---
 
@@ -1770,7 +1772,7 @@ The `THROTTLE_AUTH_*` login limit is in [Auth settings](#auth-settings). In `.en
 
 **[:arrow_up: HTTP](#http)**
 
-1. In the module's domain, add an exception — a subclass of `DomainException` with a code from the module's code enum. The client gets the enum member's value in `code`, not its name: `ORDER_IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED'` answers with the code `IDEMPOTENCY_KEY_REUSED`. The message is for a human, and `details` is for the client.
+1. In the module's domain, add an exception — a subclass of `DomainException` with a code from the module's code enum. The client app gets the enum member's value in `code`, not its name: `ORDER_IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED'` answers with the code `IDEMPOTENCY_KEY_REUSED`. The message is for a human, and `details` is for the client app.
 2. In `presentation/filters`, write a filter — a subclass of `DomainHttpExceptionFilter` with `@Catch(<the module's base exception>)` and a `STATUS` table: which code answers with which HTTP status. See `ProductStockHttpExceptionFilter` in `staff-app`.
 3. Put the filter on the controller with `@UseFilters` and describe the responses in OpenAPI with `@ApiErrorResponses({ filterStatus: <filter>.STATUS, codes: [...] })`. For 400, the decorator adds `VALIDATION_FAILED` on its own.
 
@@ -1808,7 +1810,7 @@ With the Posting collections in `.http/` or curl (variables from [Requests with 
 
 **[:arrow_up: Mechanisms](#mechanisms)**
 
-`staff-app` and `customer-app` have their own users and their own tokens: staff log in to `staff-app`, customers to `customer-app`. The client gets a JWT on login and sends it with every request in the `Authorization: Bearer <token>` header. Global guards check it, so every route that isn't explicitly open is closed. `processor-app` has no authorization: all it exposes is health.
+`staff-app` and `customer-app` have their own users and their own tokens: staff log in to `staff-app`, customers to `customer-app`. The client app gets a JWT on login and sends it with every request in the `Authorization: Bearer <token>` header. Global guards check it, so every route that isn't explicitly open is closed. `processor-app` has no authorization: all it exposes is health.
 
 1. [Users and tokens](#users-and-tokens)
 2. [Authorization at startup](#authorization-at-startup)
@@ -2205,7 +2207,7 @@ So with any new lock:
 
 **Tags.** Replacing a product's tags locks the product itself (`FOR UPDATE`), so two replacements on one product go one after another, and the chosen tags with a shared lock (`FOR SHARE`). Deleting or renaming a tag waits until the replacement commits, while replacements on different products with the same tag don't get in each other's way.
 
-**When the wait is too long.** A lock is held until the end of the transaction, so between the lock and the commit there should be nothing that waits on others: network calls to Redis or external services, slow computations. They're usually fast, but if a service is overloaded or unreachable, the wait stretches to its timeout, and a slow computation is always slow, and all that time the locks and the connection are held. Such work goes before the transaction or after the commit. For example, customer sign-up computes the argon2 password hash, which is slow on purpose, before writing to the database. If MySQL still finds a deadlock, it rolls back one of the transactions, and if a wait takes longer than `innodb_lock_wait_timeout` (50 seconds by default), the wait fails. The template doesn't retry in that case: the request answers 500, and the client can send it again.
+**When the wait is too long.** A lock is held until the end of the transaction, so between the lock and the commit there should be nothing that waits on others: network calls to Redis or external services, slow computations. They're usually fast, but if a service is overloaded or unreachable, the wait stretches to its timeout, and a slow computation is always slow, and all that time the locks and the connection are held. Such work goes before the transaction or after the commit. For example, customer sign-up computes the argon2 password hash, which is slow on purpose, before writing to the database. If MySQL still finds a deadlock, it rolls back one of the transactions, and if a wait takes longer than `innodb_lock_wait_timeout` (50 seconds by default), the wait fails. The template doesn't retry in that case: the request answers 500, and the client app can send it again.
 
 ---
 
@@ -2215,9 +2217,9 @@ So with any new lock:
 
 A lock makes others wait. For edits that rarely cross, it's cheaper not to wait and to check in the `UPDATE` itself that nobody changed the row. That's optimistic concurrency (OCC): products and notes have a `version` column, and every successful edit bumps it by one.
 
-The client passes the version in the `If-Match` HTTP request header. Where it gets it from: every response with a product or a note (`GET`, create, the last edit) has a `version` field, and the client sends it back with the next edit. In standard HTTP the pair works differently: the server sends a version tag in the `ETag` response header, and the client sends it back in `If-Match`. Here the version doesn't travel through `ETag`. Express puts a weak `ETag` into responses on its own — a hash of the response body — but the app doesn't check it: in `If-Match` it expects the number from the `version` field, optionally in quotes, like `"2"`.
+The client app passes the version in the `If-Match` HTTP request header. Where it gets it from: every response with a product or a note (`GET`, create, the last edit) has a `version` field, and the client app sends it back with the next edit. In standard HTTP the pair works differently: the server sends a version tag in the `ETag` response header, and the client sends it back in `If-Match`. Here the version doesn't travel through `ETag`. Express puts a weak `ETag` into responses on its own — a hash of the response body — but the app doesn't check it: in `If-Match` it expects the number from the `version` field, optionally in quotes, like `"2"`.
 
-The version lives in the body, not in `ETag`, for three reasons. First, there's one `ETag` per response, and the product list returns many objects, each of which needs its version. The `version` field works the same for one object and for a list. Second, the version is part of the domain: `VersionedEntity` checks and raises it, and the repository writes with a condition on it. A plain number goes along that path without conversions, while an `ETag` would have to be parsed out of a quoted string, with weak and strong tags to keep track of. Third, creation and every edit return the object with its new version in the body, so the next edit can go out right away without rereading the object. The cost is a departure from the standard: a generic HTTP client won't fill `If-Match` with the version on its own. The clients here are your own apps, and the header format is described in the API reference. The header is optional, and in `staff-app` it's accepted by:
+The version lives in the body, not in `ETag`, for three reasons. First, there's one `ETag` per response, and the product list returns many objects, each of which needs its version. The `version` field works the same for one object and for a list. Second, the version is part of the domain: `VersionedEntity` checks and raises it, and the repository writes with a condition on it. A plain number goes along that path without conversions, while an `ETag` would have to be parsed out of a quoted string, with weak and strong tags to keep track of. Third, creation and every edit return the object with its new version in the body, so the next edit can go out right away without rereading the object. The cost is a departure from the standard: a generic HTTP client won't fill `If-Match` with the version on its own. The client apps here are your own, and the header format is described in the API reference. The header is optional, and in `staff-app` it's accepted by:
 
 - for a product: `PATCH /api/catalog/products/:productId`, `POST .../publish` and `POST .../archive`;
 - for a note: `PATCH /api/tools/notes/:noteId` and `POST .../resolve`.
@@ -2226,14 +2228,14 @@ In the controller the `@IfMatch()` decorator of `libs/http` reads the header and
 
 An edit of a product, `PATCH /api/catalog/products/:productId` in `staff-app`, goes differently depending on whether `If-Match` came. `ProductWriteService` runs it.
 
-**With `If-Match`** the client says it's editing a specific version, so its edit can't be applied on top of someone else's version:
+**With `If-Match`** the client app says it's editing a specific version, so its edit can't be applied on top of someone else's version:
 
 1. The service reads the product and compares its version with `If-Match`. If it doesn't match, you get 412 `VERSION_MISMATCH` with the current version in the response, and nothing is written to the database.
 2. The model applies the edit. If nothing changed (the same name, already published), the version doesn't grow, the `UPDATE` doesn't run, and the product is returned as is.
 3. `UPDATE product SET ..., version = <read + 1> WHERE id = ? AND version = <read>`. It's one atomic query: if someone changed the row between the read and the `UPDATE`, the `WHERE` doesn't find it and zero rows get updated.
 4. One row updated: the service rereads the product and returns it with the new version. Zero rows: another request changed the row first; no retry, 412 `VERSION_MISMATCH` right away with the current version.
 
-**Without `If-Match`** the client doesn't care which version it writes over, so the service resolves the conflict itself:
+**Without `If-Match`** the client app doesn't care which version it writes over, so the service resolves the conflict itself:
 
 1. The service reads the product and remembers its version.
 2. The model applies the edit. If nothing changed, it goes as above: no `UPDATE`.
@@ -2288,7 +2290,7 @@ The `staff-app` e2e compares the schema after the migrations with the entities: 
 
 **[:arrow_up: Database and transactions](#database-and-transactions)**
 
-Set `DATABASE_LOGGING=true` in the app's env file, and TypeORM logs every query. Queries show up in Jaeger too: the `mysql2` auto-instrumentation records each one as a child span of the request, along with the transaction's `START TRANSACTION` and `COMMIT`.
+Set `DATABASE_LOGGING=true` in the app's env file, and TypeORM logs every query. Queries show up in Jaeger too: the `mysql2` auto-instrumentation records each one as a child [span](#traces) of the request, along with the transaction's `START TRANSACTION` and `COMMIT`.
 
 **[:grey_question: Task index](#task-index)**
 
@@ -2302,7 +2304,7 @@ Set `DATABASE_LOGGING=true` in the app's env file, and TypeORM logs every query.
 
 A client sent an order and the response never arrived: the network dropped or a timeout hit. The client doesn't know whether the order was created, so it sends it again. Without protection that would make two orders. Idempotency solves it like this: the client puts a key in the request, every retry with the same key gets the response of the first request, and the operation itself runs once.
 
-The client doesn't have to guess whether something is a retry. The key is created once per user action (for example, when they hit "Place order") and kept with that action until a final answer comes back. Every resend of the same action takes the key from there: an HTTP client retry after a timeout or a 5xx, a second click on the button, a send from a mobile app's offline queue after a restart. A new action gets a new key.
+The client doesn't have to guess whether something is a retry. The key is created and kept by the client app — a web frontend, a mobile app or another service that calls the API; the server doesn't issue the key, it only receives it in the `Idempotency-Key` header. The app creates the key once per user action (for example, when they hit "Place order") and keeps it along with that action until a final answer comes back. Every resend of the same action takes the key from there: an HTTP client retry after a timeout or a 5xx, a second click on the button, a send from a mobile app's offline queue after a restart. A new action gets a new key.
 
 The main rule: the key is generated per operation, not per HTTP request. If you create a new key on every send, the server sees the retry as a new operation, and the protection doesn't work. A final answer is anything except a dropped connection, a timeout, a 5xx and 409 "the request is still running"; after it, the key isn't needed anymore.
 
@@ -2330,7 +2332,7 @@ The key is required on two routes that must not run twice:
 | `POST /api/orders` | `customer-app` | the customer's, `customer:<id>` |
 | `POST /api/warehouse/product-stock/:productId/add` | `staff-app` | the staff user's, `staff:<id>` |
 
-The key comes in the `Idempotency-Key` HTTP header: any string up to 128 characters, usually a UUID the client generates for each operation. Without the header you get 400 `IDEMPOTENCY_KEY_REQUIRED`, longer than 128 characters, 400 `IDEMPOTENCY_KEY_INVALID`.
+The key comes in the `Idempotency-Key` HTTP header: any string up to 128 characters, usually a UUID the client app generates for each operation. Without the header you get 400 `IDEMPOTENCY_KEY_REQUIRED`, longer than 128 characters, 400 `IDEMPOTENCY_KEY_INVALID`.
 
 A key lives in the scope of its user: `customer:101` and `customer:102` can send the same key, and those will be two different orders. You can't get someone else's response with your key.
 
@@ -2392,11 +2394,11 @@ If the key already existed, the answer depends on its row in `idempotency_key`: 
 
 The case compares the fingerprints first and only then looks at `status`, so 422 comes back both while the first request is still running and after it's done. In practice that happens when:
 
-- the client creates a key less often than per action, say one per cart or session, and after editing the cart sends a different order with the old key;
+- the client app creates a key less often than per action, say one per cart or session, and after editing the cart sends a different order with the old key;
 - the body changed in the retry: a different `quantity` in a restock, a different product in the URL (`/product-stock/101/add` and `/product-stock/102/add` with one key), a different set of `productIds`;
 - the order of array elements changed in the retry: `["100", "101"]` and `["101", "100"]` give different fingerprints.
 
-You don't get 422 if another user sent the key (they have their own scope), if the first request failed and released the key, or if the purge already deleted the key: then the request runs as a new one.
+You don't get 422 if another user sent the key (they have their own scope), if the first request [failed](#when-the-request-fails) and released the key, or if the [purge](#stuck-and-old-keys) already deleted the key: then the request runs as a new one.
 
 A retry touches neither the database nor the queues: the order isn't created again, no stock is taken, nothing goes to the ledger. The case just returns the stored response and logs that the request was replayed.
 
@@ -2408,7 +2410,7 @@ A retry touches neither the database nor the queues: the order isn't created aga
 
 The key is tied to the content of the request. When claiming, the case computes a SHA-256 of the operation's body (`{ productIds }` for an order, `{ productId, quantity }` for a restock) and puts it in the key's row. Object keys are sorted before hashing, so the order of fields in the JSON doesn't matter, but the order of array elements does.
 
-This protects against a client mistake: if it sends a different order with the same key by mistake, it gets 422, not the response about the first order as if the second one went through.
+This protects against a client app mistake: if it sends a different order with the same key by mistake, it gets 422, not the response about the first order as if the second one went through.
 
 ---
 
@@ -2416,7 +2418,7 @@ This protects against a client mistake: if it sends a different order with the s
 
 **[:arrow_up: Idempotency](#idempotency)**
 
-If the operation throws (not enough stock, the product isn't active, the database is down), the transaction rolls back and the case deletes the key's row while it's still `in_flight`. The key is released, and the client can retry with the same key: it runs again, like the first time. Only successful responses are stored.
+If the operation throws (not enough stock, the product isn't active, the database is down), the transaction rolls back and the case deletes the key's row while it's still `in_flight`. The key is released, and the client app can retry with the same key: it runs again, like the first time. Only successful responses are stored.
 
 ---
 
@@ -2438,7 +2440,7 @@ stateDiagram-v2
 If the process dies between claiming the key and the commit, the row stays `in_flight`, and every retry would get 409. `processor-app` purges such keys [every 5 minutes](#scheduled-jobs):
 
 - `in_flight` keys older than `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` (5 minutes in the examples): their holder isn't coming back, and a retry after the purge runs again;
-- all keys older than `IDEMPOTENCY_KEY_TTL_HOURS` (24 hours in the examples): a client doesn't retry a request that old.
+- all keys older than `IDEMPOTENCY_KEY_TTL_HOURS` (24 hours in the examples): a client app doesn't retry a request that old.
 
 Once deleted, the key can be used again, and a request with it runs as a new one. So the key protects against retries for a day, not forever.
 
@@ -2551,13 +2553,23 @@ On shutdown the app closes its Redis connection.
 
 What happens on `GET /api/products?page=1&limit=2` in `customer-app`:
 
-1. `CatalogGetProductListCase` fixes up `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function that reads the page from the database. The case knows nothing about keys or hits.
+1. `CatalogGetProductListCase` fixes up `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function: it calls the case's private method `listPage`, which reads the page from the database through the repository. The case doesn't call `compute` itself. `CacheWrapCase` from `libs/cache` calls it inside `wrap`, and only on a miss — in the same process, inside the [span](#traces) `cache.wrap` of the request that missed the key first. The case knows nothing about keys or hits.
 2. `CatalogCacheAdapter` builds the key `acme:catalog:v1:page:1:limit:2` and calls `CACHE_PORT.wrap`.
 3. `wrap` looks the key up in Redis. If it's there, it returns it and the database isn't read. If not, it calls `compute` and stores the result with the TTL. An empty result (`null` or `undefined`) doesn't go into the cache.
 
 Since `page` and `limit` get fixed up before the key is built, `limit=500` and `limit=100` land on the same key, `...:limit:100`.
 
-If several requests hit the same key at once and the cache is empty, the database is read once and the other requests wait for the result. Here's how: `wrap` keeps an in-memory `Map` from a key to the promise that's computing its value right now. The first request doesn't find the key there, starts the Redis read and `compute`, and puts its promise in the `Map`. The next requests with the same key find that promise and just wait for it. Once the promise settles (resolved or rejected), the key is removed from the `Map`, and the next request goes to Redis again. Since the `Map` lives in process memory, this only works within one replica: two replicas each hit the database once.
+If several requests hit the same key at once and the cache is empty, the database is read once and the other requests wait for the result. Here's how: `CacheWrapCase` has an `inFlight` field.
+
+```ts
+// libs/cache/src/application/cases/cache-wrap.case.ts
+export class CacheWrapCase {
+  private readonly inFlight = new Map<string, Promise<unknown>>();
+  /*...*/
+}
+```
+
+Under a cache key, `inFlight` holds the promise of the work currently fetching the value: the Redis read, `compute` on a miss, and writing the result to Redis. The first request doesn't find the key in `inFlight`: `wrap` starts that work and puts its promise in `inFlight`. The next requests with the same key find that promise and just wait for it. Once the promise settles (resolved or rejected), `wrap` removes the key from `inFlight`, and the next request goes to Redis again. Since `inFlight` lives in process memory, this only works within one replica: two replicas each hit the database once.
 
 ```mermaid
 flowchart TD
@@ -2590,7 +2602,19 @@ The catalog is read in `customer-app` but changed in other apps, so they're the 
 | archiving a product | the `product` core module (`staff-app`) | after the commit |
 | archiving after a stock write-off | the `product` core module (`processor-app`) | after the commit |
 
-Every page goes at once, not just the changed ones: one write can shift products across all pages and change the `total` of each. Keys are deleted with `SCAN` and `UNLINK`, so Redis doesn't block while it happens. If the write fails, the cache is left alone.
+Every page goes at once, not just the changed ones: one write can shift products across all pages and change the `total` of each. If the write fails, the cache is left alone.
+
+Invalidation runs through the same chain from anywhere. The case calls `invalidate()` on its catalog cache port, the adapter takes the prefix `CACHE_KEYS.catalogPrefix()`, which is `acme:catalog:v1:`, and calls `CACHE_PORT.delByPrefix`. From there `libs/cache` takes over:
+
+1. `CacheDelByPrefixCase` opens a [span](#traces) `cache.delByPrefix` with the `cache.prefix` attribute and passes the prefix to `CacheStoreAdapter.unlinkByPrefix`.
+2. The adapter walks the Redis keys with a cursor-based `SCAN`. The first call goes with cursor `0`, each call passes `MATCH acme:catalog:v1:*` and `COUNT 100` and gets back the next cursor and a batch of matching keys.
+3. The adapter deletes each non-empty batch with a single `UNLINK`.
+4. The walk repeats until Redis returns cursor `0`. The number of deleted keys adds up and goes into the span attribute `cache.keys_unlinked`.
+5. If any command fails, the case logs the warning `Cache invalidation failed, entries expire on TTL`, sets `cache.error=unlink` on the span and returns 0. The request doesn't fail, same as with the other failures covered in [When Redis is down](#when-redis-is-down).
+
+Why not `KEYS acme:catalog:v1:*` and `DEL`. Redis runs commands one at a time, and `KEYS` walks the whole database in one call: while it runs, every other command waits, including the BullMQ queues on the same Redis. `SCAN` does the same walk in short steps, and Redis serves others between them. `COUNT` sets roughly how many keys to look at per step, not how many to return: `MATCH` filters what was already looked at, so a step can return an empty batch, and the whole walk goes over every key in the database, not just the catalog. Unlike `DEL`, `UNLINK` removes the keys right away and frees the values' memory in the background, without holding up other commands.
+
+A key that shows up during the walk may not be returned by `SCAN`. Such a page stays in the cache until its TTL runs out.
 
 A stale page can still slip through: if it was read right before the write, it can land in the cache after the drop. Then it lives until its TTL runs out, so the TTL is the most the catalog can lag behind.
 
@@ -2603,7 +2627,7 @@ A stale page can still slip through: if it was read right before the write, it c
 Requests don't fail because of it:
 
 - the read failed: the value is computed from the database and returned, without being cached;
-- the store failed: the value still goes to the client;
+- the store failed: the value still goes to the client app;
 - the drop failed: the product write goes through, and the old pages live until their TTL.
 
 Each of these gets logged as a warning. While Redis is unreachable, commands fail right away instead of waiting for a reconnect, so a request only gets a few milliseconds slower. `REDIS_COMMAND_TIMEOUT_MS` is for another case: Redis is connected but not answering.
@@ -2614,7 +2638,7 @@ Each of these gets logged as a warning. While Redis is unreachable, commands fai
 
 **[:arrow_up: Caching](#caching)**
 
-Every cache call has a span: `cache.wrap`, `cache.get` or `cache.delByPrefix`. The attributes hold the key or prefix, `cache.hit` (hit or not) and `cache.keys_unlinked` (how many keys got deleted). If Redis let it down and the cache worked around it, `cache.error` says `read`, `write` or `unlink`, but the span itself stays green, since the client got its answer. Redis commands show up inside as child spans. In Jaeger a miss looks like `cache.wrap` with `cache.hit=false` and a MySQL query inside, and a hit has no database query.
+Every cache call has a [span](#traces): `cache.wrap`, `cache.get` or `cache.delByPrefix`. The attributes hold the key or prefix, `cache.hit` (hit or not) and `cache.keys_unlinked` (how many keys got deleted). If Redis let it down and the cache worked around it, `cache.error` says `read`, `write` or `unlink`, but the span itself stays green, since the client app got its answer. Redis commands show up inside as child spans. In Jaeger a miss looks like `cache.wrap` with `cache.hit=false` and a MySQL query inside, and a hit has no database query.
 
 ---
 
@@ -2630,7 +2654,7 @@ Every cache call has a span: `cache.wrap`, `cache.get` or `cache.delByPrefix`. T
 | `REDIS_COMMAND_TIMEOUT_MS` | all apps       | timeout of one command, `500` in the examples |
 | `CACHE_TTL_MS_DEFAULT`     | `customer-app` | TTL of catalog pages, `60000` in the examples |
 
-The TypeORM query cache is off. If you want to turn it on with `cache: { type: 'ioredis' }`, check first which ioredis TypeORM expects: it wants version 5, and the template has version 6. Yarn won't tell you: `.yarnrc.yml` silences that warning (`YN0060`).
+The TypeORM query cache is off. If you want to turn it on with `cache: { type: 'ioredis' }`, check first which ioredis TypeORM expects: the TypeORM version the template ships (1.1.2) wants ioredis version 5 (`^5.0.4` in its `peerDependencies`), and the template has version 6. Yarn won't tell you: `.yarnrc.yml` silences that warning (`YN0060`).
 
 ---
 
@@ -2902,7 +2926,7 @@ Logs and traces take different paths: logs go to stdout, where the environment c
 - The tracer starts only when `OTEL_SDK_DISABLED=false`. It's off in `.env.test`.
 - While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the app plugs it in. If startup fails before that, `BootstrapLogger` writes the error with the same settings, and the process exits with code 1.
 - The observability variables are required by the config schema: without `LOG_LEVEL` or any of the `OTEL_*` ones except `OTEL_DIAG_LOG_LEVEL`, the app won't start.
-- On shutdown, the app waits for the tracer to send the spans it has collected.
+- On shutdown, the app waits for the tracer to send the [spans](#traces) it has collected.
 
 ---
 
@@ -2913,7 +2937,7 @@ Logs and traces take different paths: logs go to stdout, where the environment c
 It's a UUID for one action: the request, the jobs it added, and how they ran in `processor-app`.
 
 - An incoming request can bring its own id in the `x-correlation-id` header. Only a UUID is taken: with no header, a new id is made, and with something that isn't a UUID, a new one is made too, and a warning goes to the log with the length of what came in (the value itself isn't logged).
-- The id goes back to the client in the same response header and lives in the request context (`nestjs-cls`), where the logger and the cases pick it up.
+- The id goes back to the client app in the same response header and lives in the request context (`nestjs-cls`), where the logger and the cases pick it up.
 - Every queue job carries the `correlationId`, and `processor-app` runs the job in a context with it. The idempotency key purge has no request behind it, so each run gets a new id.
 - The id is saved in the database too: in the `ledger_entry` ledger table and in note revisions. The ledger in `staff-app` can filter by it.
 - If code calls `CorrelationContextHelper.current()` outside a context, the helper makes a new id and logs a warning: that means the entry point didn't open a context.
@@ -2925,7 +2949,7 @@ It's a UUID for one action: the request, the jobs it added, and how they ran in 
 **[:arrow_up: Observability](#observability)**
 
 - pino writes the logs through `nestjs-pino`. Locally it's one colored line per event (`[staff-app] [Context] message`); in production (`NODE_ENV=production`) it's JSON to stdout, and collecting it is the environment's job.
-- Every line gets `app`, `correlationId` and, when the tracer is on, the `traceId` and `spanId` of the current span. With the `traceId` from a log line, you can find the trace in Jaeger.
+- Every line gets `app`, `correlationId` and, when the tracer is on, the `traceId` and `spanId` of the current [span](#traces). With the `traceId` from a log line, you can find the trace in Jaeger.
 - Every HTTP request gets one line like `GET /api/products 200 12ms`: responses below 400 are `info`, 4xx are `warn`, 5xx and exceptions are `error`.
 - What gets cut and masked in the logs is in [What stays inside](#what-stays-inside).
 - `LOG_LEVEL` sets the level.
@@ -2936,8 +2960,10 @@ It's a UUID for one action: the request, the jobs it added, and how they ran in 
 
 **[:arrow_up: Observability](#observability)**
 
+A trace is everything one request did, broken down into operations. Each operation is a span: it has a name, a start time and a duration, attributes (key–value pairs such as `cache.hit=true`) and a status, error or not. Spans nest: a MySQL query run inside a route is a child span of the route's span. All spans of one trace share a `traceId`, and each span has its own `spanId`. In Jaeger a trace looks like a staircase of spans on a timeline: you see what ran inside what and how long it took.
+
 - The tracer is the OpenTelemetry SDK with Node auto-instrumentation. On its own, it writes spans for HTTP requests, routes, MySQL queries and Redis commands. Only the [cache](#cache-traces) has its own spans.
-- Spans go over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. The OpenTelemetry Collector (`otel-collector.config.yaml`) takes them there, batches them once a second and sends them to Jaeger.
+- Spans go over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. OTLP (OpenTelemetry Protocol) is OpenTelemetry's standard protocol for sending traces, metrics and logs, and both the collector and Jaeger speak it. It has two transports: HTTP on port 4318, which the apps use via `@opentelemetry/exporter-trace-otlp-http`, and gRPC on port 4317. The OpenTelemetry Collector (`otel-collector.config.yaml`) receives the spans, batches them once a second and forwards them to Jaeger, also over OTLP, but via gRPC.
 - In Jaeger, the service is named after `OTEL_SERVICE_NAME`, and the environment comes from `OTEL_RESOURCE_ATTRIBUTES`.
 - A trace doesn't continue through a queue: the job holds only the [`correlationId`](#correlation-id), not the trace context. So what `processor-app` does won't show up inside the request's trace. You can tie them together by `correlationId` in the logs.
 
@@ -3304,7 +3330,7 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 
 **[:arrow_up: Contents](#contents)**
 
-Everything that protects the apps and the data: protecting login from brute force, how many requests can be sent, what the browser may do with responses, what reaches neither the client nor the logs, and what to set up in production.
+Everything that protects the apps and the data: protecting login from brute force, how many requests can be sent, what the browser may do with responses, what reaches neither the client app nor the logs, and what to set up in production.
 
 1. [Brute-force protection](#brute-force-protection)
 2. [Login doesn't reveal whether a user exists](#login-doesnt-reveal-whether-a-user-exists)
@@ -3414,8 +3440,8 @@ The browser itself provides the protection here: it limits what a page may load,
 - The browser sends the request with an `Origin` header — where the page is from. For requests with `Authorization`, a JSON body or methods like `PUT`, it first asks for permission with a separate `OPTIONS` request (preflight).
 - If the origin is in `HTTP_CORS_ORIGINS`, the app answers with `Access-Control-Allow-Origin` for that origin and the list of allowed methods, and the browser lets the request through and hands the response to the script.
 - If the origin isn't on the list or the list is empty, there are no CORS headers in the response at all. The server may still answer, but the browser won't hand the response to the page's script.
-- Besides the body, a script from another origin sees only the basic response headers. The template opens three more: [`x-correlation-id`](#correlation-id), `Retry-After` and `Retry-After-auth`, so a browser client can show the error id and knows how long to wait after a 429.
-- Cookies and credentials aren't allowed and aren't needed: the token goes in the `Authorization` header, and the client puts it there itself. So a foreign site can't send a request "on behalf of" the user just by opening a link, the way it can with cookies.
+- Besides the body, a script from another origin sees only the basic response headers. The template opens three more: [`x-correlation-id`](#correlation-id), `Retry-After` and `Retry-After-auth`, so a client app in the browser can show the error id and knows how long to wait after a 429.
+- Cookies and credentials aren't allowed and aren't needed: the token goes in the `Authorization` header, and the client app puts it there itself. So a foreign site can't send a request "on behalf of" the user just by opening a link, the way it can with cookies.
 
 ```mermaid
 sequenceDiagram
@@ -3459,9 +3485,9 @@ CSP (Content Security Policy) is exactly that list of where a page may load scri
 
 **[:arrow_up: Security](#security)**
 
-From the client:
+From the client app:
 
-- Any unexpected exception: a bug in the code, a database that's down, a timeout. The client gets 500 and the same body, whatever happened:
+- Any unexpected exception: a bug in the code, a database that's down, a timeout. The client app gets 500 and the same body, whatever happened:
 
   ```json
   {
@@ -3472,7 +3498,7 @@ From the client:
   }
   ```
 
-  The exception text, the stack and the SQL go only to the log. To find this error there, the client has the `x-correlation-id` response header.
+  The exception text, the stack and the SQL go only to the log. To find this error there, the client app has the `x-correlation-id` response header.
 
 - A MySQL unique key violation the code didn't catch itself is 409 `CONFLICT` with the text `Resource already exists`.
 
@@ -3480,7 +3506,7 @@ From the logs:
 
 - The `Authorization`, `Cookie` and `Set-Cookie` headers are cut from the [request log](#logs) entirely.
 - The global filter logs every error response: method, URL, status, request body, response body and the original exception. 4xx are warnings, 5xx are errors. The `password` and `email` fields in the request body are replaced with `[REDACTED]` at any depth.
-- If a client sends something that isn't a UUID in [`x-correlation-id`](#correlation-id), the app makes its own id and writes only the length of what came in to the warning, not the value itself.
+- If a client app sends something that isn't a UUID in [`x-correlation-id`](#correlation-id), the app makes its own id and writes only the length of what came in to the warning, not the value itself.
 
 ---
 
@@ -3532,7 +3558,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON acme_db.* TO 'acme_app'@'%';
 | `1`   | one load balancer or nginx in front |
 | `2`   | Cloudflare → nginx → the app        |
 
-For a browser client served from another origin, list that origin in `HTTP_CORS_ORIGINS`, for example `https://app.example.com`, or several separated by commas. Left empty, the browser refuses every request from another origin.
+For a client app in the browser served from another origin, list that origin in `HTTP_CORS_ORIGINS`, for example `https://app.example.com`, or several separated by commas. Left empty, the browser refuses every request from another origin.
 
 ---
 
