@@ -2724,7 +2724,7 @@ Queues are BullMQ on top of the same Redis as the cache. The apps use them to ha
 | --- | --- | --- |
 | `acme:queue:ledger-append` | all three apps, after a write | writes an entry to the ledger (table `ledger_entry`) |
 | `acme:queue:product-stock-post-subtract` | `customer-app`, after an order | archives products whose stock dropped to zero |
-| `acme:queue:idempotency-purge` | `processor-app` itself, on a schedule every 5 min | deletes old and stuck idempotency keys |
+| `acme:queue:idempotency-purge` | BullMQ, every 5 min on a [schedule](#scheduled-jobs) that `processor-app` registers on startup | deletes old and stuck idempotency keys |
 
 The ledger gets customer sign-ups, orders, product creation, publishing and archiving, and restocks. Archiving a product that ran out of stock after an order (`processor-app` does it through the product core module) lands in the ledger as a regular `product-archived` with the order's [`correlationId`](#correlation-id).
 
@@ -2780,6 +2780,26 @@ Jobs aren't validated: the template's own apps add them, typed by the contract. 
 **[:arrow_up: Queues](#queues)**
 
 If the case throws, BullMQ retries the job: 3 attempts in total, the second one after a second, the third after two. Every failed attempt is logged: as a warning while attempts are left, as an error after the last one. A job that ran out of attempts stays in Redis among the failed ones.
+
+`BullSetupModule` sets the attempts and delays: it wires BullMQ into all three apps and passes these settings as `defaultJobOptions`, the defaults for every job in every queue.
+
+```ts
+// libs/queue/src/bull/bull-setup.module.ts
+export class BullSetupModule {
+  private static readonly DEFAULT_JOB_OPTIONS: BullRootModuleOptions['defaultJobOptions'] = {
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 1000 },
+    removeOnComplete: true,
+  };
+  /*...*/
+}
+```
+
+- `attempts: 3` — three runs in total: the first one and two retries.
+- `backoff: { type: 'exponential', delay: 1000 }` — the pause before a retry doubles with every failure: 1000 ms after the first, 2000 ms after the second. That's where "the second one after a second, the third after two" comes from. With more attempts, the fourth would wait 4 seconds and the fifth 8.
+- `removeOnComplete: true` — a completed job is deleted from Redis right away.
+
+The apps don't change these settings when they add a job, so they're the same for every queue. The only exception is the `staff-app` e2e: the context adds a ledger job with `attempts: 1` so that it lands among the failed ones right away. Why this is a constant and not an environment variable is covered in [Queue settings](#queue-settings).
 
 ```mermaid
 stateDiagram-v2
