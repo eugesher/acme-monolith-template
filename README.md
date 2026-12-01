@@ -340,6 +340,12 @@ Which specs are required regardless of coverage (library Nest modules, DTOs with
 Each app has one suite — `apps/<app>/test/app/app.e2e-spec.ts` — and all of the app's e2e cases run from it:
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     CFG["jest-e2e.config.js<br/>the app's .env.test"] --> SPEC["app.e2e-spec.ts"]
     SPEC --> CTX["AppE2EContext<br/>app, database,<br/>Redis, tokens"]
@@ -728,6 +734,12 @@ docker compose --env-file env/compose/.env up --build --detach
 The services start in this order:
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     MY[("mysql")] -- "healthy" --> MIG["migrations<br/>migrates and exits"]
     MIG -- "code 0" --> APPS["staff-app, customer-app,<br/>processor-app"]
@@ -1279,6 +1291,12 @@ The code is split into three areas, a module is split into layers, and the lint 
 | `processor-app` | 3002 | background work: writes the ledger, archives products that ran out, purges idempotency keys; exposes only health |
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart LR
     S["staff-app<br/>:3000"] -- adds jobs --> Q[("Redis<br/>queues")]
     C["customer-app<br/>:3001"] -- adds jobs --> Q
@@ -1306,6 +1324,12 @@ All three work with one MySQL and one Redis, and they talk to each other only th
 An arrow shows who may import whom:
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     A["apps<br/>three apps"] --> CO["core<br/>shared modules,<br/>entities, contracts"]
     A --> L["libs<br/>tech with no business logic"]
@@ -1383,6 +1407,12 @@ Features, processors, global, common and core modules are all built the same way
 Who imports whom inside a feature is set by the [architecture lint](#architecture-lint):
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     MOD["shell: module"] --> CTRL["shell: controller"]
     MOD --> AP["application"]
@@ -1451,6 +1481,12 @@ A feature doesn't import another feature. Everything it needs from outside it ge
 4. The feature's `shell` module imports `LedgerCoreModule`, which provides the facade under the `LEDGER_CORE_PORT` token.
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     subgraph F["product feature, staff-app"]
         CASE["ProductCreateCase"] -- "appendCreated" --> PORT["feature port<br/>IProductLedgerPort"]
@@ -1679,6 +1715,12 @@ A request goes through the Nest layers in order:
 4. The route handler.
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     REQ["request"] --> MW["middleware<br/>headers, CORS,<br/>correlationId"]
     MW --> GU["guards<br/>rate limit,<br/>authorization"]
@@ -1857,6 +1899,12 @@ If `JWT_SECRET` is missing or shorter than 32 characters, the app doesn't start.
 **[:arrow_up: Authorization](#authorization)**
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     A["request"] --> P{"route @Public()?"}
     P -- yes --> GO["handler"]
@@ -2574,6 +2622,12 @@ export class CacheWrapCase {
 Under a cache key, `inFlight` holds the promise of the work currently fetching the value: the Redis read, `compute` on a miss, and writing the result to Redis. The first request doesn't find the key in `inFlight`: `wrap` starts that work and puts its promise in `inFlight`. The next requests with the same key find that promise and just wait for it. Once the promise settles (resolved or rejected), `wrap` removes the key from `inFlight`, and the next request goes to Redis again. Since `inFlight` lives in process memory, this only works within one replica: two replicas each hit the database once.
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     W["wrap: key and compute"] --> M{"key already being<br/>computed in this process?"}
     M -- yes --> WAIT["waits for the same promise"]
@@ -2912,6 +2966,12 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the Posti
 You can see what an app is doing in three ways: pino logs, OpenTelemetry traces in Jaeger, and the health routes. A [`correlationId`](#correlation-id) ties one user action together: the request's logs, the queue jobs, and everything `processor-app` does for them all carry it. The code lives in `libs/observability` and `libs/health`.
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     subgraph REQ["request in customer-app"]
         L1["pino logs<br/>correlationId and traceId"]
@@ -3119,6 +3179,12 @@ Each app has its own files in `env/apps/<app>/`:
 If a variable is set both in the process environment and in the file, the environment wins. So a value from the orchestrator or `docker run --env` overrides the file without touching it.
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     F["the app's .env"] -- "node --env-file:<br/>only what's not<br/>in the environment" --> PE["process environment"]
     O["orchestrator,<br/>docker run --env"] --> PE
@@ -3400,6 +3466,12 @@ So login always checks the password, even when there's no user:
 5. Only then does the case look at whether the user was found and the password is right, and in both cases it throws the same error.
 
 ```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 220
+    wrappingWidth: 220
+---
 flowchart TD
     R["POST /api/auth/login"] --> TH{"login limit<br/>not exceeded?"}
     TH -- no --> E429["429"]
