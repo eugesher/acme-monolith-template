@@ -1906,15 +1906,11 @@ config:
     wrappingWidth: 220
 ---
 flowchart TD
-    A["request"] --> P{"route @Public()?"}
+    A["request"] --> P{{"route @Public()?"}}
     P -- yes --> GO["handler"]
-    P -- no --> B{"Authorization: Bearer?"}
-    B -- no --> E401["401"]
-    B -- yes --> T{"token valid?"}
-    T -- no --> E401
-    T -- yes --> U{"user found<br/>and active?"}
-    U -- no --> E401
-    U -- yes --> S{"staff-app: has the<br/>@RequiresPermission<br/>permission?"}
+    P -- no --> U{{"Bearer token valid,<br/>user found<br/>and active?"}}
+    U -- no --> E401["401"]
+    U -- yes --> S{{"staff-app: has the<br/>@RequiresPermission<br/>permission?"}}
     S -- no --> E403["403"]
     S -- "yes, or none needed" --> GO
 ```
@@ -2629,12 +2625,12 @@ config:
     wrappingWidth: 220
 ---
 flowchart TD
-    W["wrap: key and compute"] --> M{"key already being<br/>computed in this process?"}
+    W["wrap: key and compute"] --> M{{"key already being<br/>computed in this process?"}}
     M -- yes --> WAIT["waits for the same promise"]
-    M -- no --> R{"key in Redis?"}
+    M -- no --> R{{"key in Redis?"}}
     R -- yes --> HIT["returns from the cache"]
     R -- no --> C["compute: database read"]
-    C --> E{"result empty?"}
+    C --> E{{"result empty?"}}
     E -- no --> SET["stores in Redis with the TTL"]
     SET --> RET["returns the result"]
     E -- yes --> RET
@@ -3473,13 +3469,13 @@ config:
     wrappingWidth: 220
 ---
 flowchart TD
-    R["POST /api/auth/login"] --> TH{"login limit<br/>not exceeded?"}
+    R["POST /api/auth/login"] --> TH{{"login limit<br/>not exceeded?"}}
     TH -- no --> E429["429"]
     TH -- yes --> F["look up the user<br/>by email"]
     F --> V["argon2: the user's hash<br/>or dummyHash"]
-    V --> D{"user found and<br/>password right?"}
+    V --> D{{"user found and<br/>password right?"}}
     D -- no --> E401["401, one response<br/>for both cases"]
-    D -- yes --> A{"user active?"}
+    D -- yes --> A{{"user active?"}}
     A -- no --> E403["403"]
     A -- yes --> TOK["token"]
 ```
