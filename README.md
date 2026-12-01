@@ -1398,6 +1398,8 @@ flowchart TD
 
 Dependencies point inward: `application` knows `domain` and `outbound` but not what implements a port; `infrastructure` implements the ports from `outbound` and knows neither the domain nor the cases; `domain` and `outbound` depend on nothing inside the module; `shell` puts it all together. A layer a module doesn't need just isn't there: core modules have no `presentation`, and the core ledger has no `domain`.
 
+That's why a module sees other people's contracts only in `infrastructure`. Ports in `outbound` are described in the module's own types, and the adapter translates them into a call to the other API and back: `AuthIdentityCommonAdapter` calls `AUTH_COMMON_PORT.findSubject` and builds its own `IAuthIdentitySubjectView` from the response. If the contract of a shared module from `libs`, `core` or `common` breaks, or a dependency's API changes after an upgrade (say, TypeORM in the `persistence` repositories), the errors don't spread past the infrastructure layer: `application` and `domain` never see them, and you only fix the adapter or repository.
+
 A module exposes only the Nest module from its `index.ts`. Common and core modules also expose a facade under the port token described in `contracts`.
 
 ---
