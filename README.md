@@ -90,7 +90,10 @@ Everything you need to get the project running on your machine: what to install,
 If you don't have the right Node version, install it with [nvm](https://github.com/nvm-sh/nvm):
 
 ```bash
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash && source ~/.nvm/nvm.sh # if you don't have nvm yet
+# if you don't have nvm yet
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
+source ~/.nvm/nvm.sh
+
 nvm install # reads the version from .nvmrc
 ```
 
@@ -637,7 +640,9 @@ nvm install
 npm install --global corepack && corepack enable
 yarn install
 yarn test:e2e:infra:up
-for dir in apps/staff-app apps/customer-app apps/processor-app migrations; do cp env/$dir/.env.example env/$dir/.env; done
+for dir in apps/staff-app apps/customer-app apps/processor-app migrations; do
+  cp env/$dir/.env.example env/$dir/.env
+done
 yarn migration:run
 yarn test:e2e:infra:seed
 yarn start:dev
@@ -767,7 +772,10 @@ MySQL and Redis keep their data not in the containers but in the named Docker vo
 A volume doesn't protect you from losing the disk, so dump the database off the machine regularly:
 
 ```bash
-docker compose --env-file env/compose/.env exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --set-gtid-purged=OFF acme_db' > acme_db.sql
+docker compose --env-file env/compose/.env exec -T mysql \
+  sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot \
+    --single-transaction --set-gtid-purged=OFF acme_db' \
+  > acme_db.sql
 ```
 
 When the stack is up, create the [first administrator](#first-administrator); you do it only once.
@@ -795,7 +803,9 @@ docker build --target migrations --tag acme-migrations .
 First apply the migrations and wait for the container to exit with code 0:
 
 ```bash
-docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" acme-migrations
+docker run --rm \
+  --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" \
+  acme-migrations
 ```
 
 Create the [first administrator](#first-administrator); you do it only once.
@@ -803,7 +813,10 @@ Create the [first administrator](#first-administrator); you do it only once.
 Then start the apps, each with its own env file and port:
 
 ```bash
-docker run --rm --volume "$PWD/env/apps/staff-app/.env:/app/env/apps/staff-app/.env:ro" --publish 3000:3000 acme-staff-app
+docker run --rm \
+  --volume "$PWD/env/apps/staff-app/.env:/app/env/apps/staff-app/.env:ro" \
+  --publish 3000:3000 \
+  acme-staff-app
 ```
 
 ---
@@ -836,13 +849,17 @@ The script needs two variables in `env/migrations/.env`:
 With Compose, the script runs in a one-off container of the `migrations` service: it already has the code, this env file and access to the database, and `--rm` removes the container once the script is done:
 
 ```bash
-docker compose --env-file env/compose/.env run --rm migrations node ./scripts/node/admin-create.ts
+docker compose --env-file env/compose/.env run --rm migrations \
+  node ./scripts/node/admin-create.ts
 ```
 
 Without Compose, use the same migrations image:
 
 ```bash
-docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" acme-migrations node ./scripts/node/admin-create.ts
+docker run --rm \
+  --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" \
+  acme-migrations \
+  node ./scripts/node/admin-create.ts
 ```
 
 If it worked, the script prints `Created admin <email>`; if not, it prints `Admin creation failed: <reason>` and exits with code 1. Then remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the file: the administrator's password shouldn't sit on disk. To check, log in to `staff-app` (`POST /api/auth/login`) with that email and password. The administrator creates the other staff members and [roles](#staff-permissions) through `/api/access`.
@@ -934,7 +951,11 @@ Migrations go first because the new code expects the new schema: the `staff-app`
 The last migration is rolled back by its `down` with the same migrations image:
 
 ```bash
-docker run --rm --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" acme-migrations node ./node_modules/typeorm/cli.js -d ./migrations/config/data-source.ts migration:revert
+docker run --rm \
+  --volume "$PWD/env/migrations/.env:/app/env/migrations/.env:ro" \
+  acme-migrations \
+  node ./node_modules/typeorm/cli.js \
+    -d ./migrations/config/data-source.ts migration:revert
 ```
 
 ---
@@ -1192,29 +1213,47 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
 1. In the `customer-app` collection, send `order/place/01-success`: a customer orders two units of product 100. The request sets the [`x-correlation-id`](#correlation-id) header itself, and the same id comes back in the response.
 
    ```bash
-   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: domain-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100","100"]}'
+   curl -si -X POST "$ACME_CUSTOMER/orders" \
+     -H "Authorization: Bearer $ACME_ANN_TOKEN" \
+     -H 'Idempotency-Key: domain-order-1' \
+     -H 'Content-Type: application/json' \
+     -d '{"productIds":["100","100"]}'
    ```
 
 2. Send the same request again: the same key gets the same response, and there's no second order.
 
    ```bash
-   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: domain-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100","100"]}'
+   curl -si -X POST "$ACME_CUSTOMER/orders" \
+     -H "Authorization: Bearer $ACME_ANN_TOKEN" \
+     -H 'Idempotency-Key: domain-order-1' \
+     -H 'Content-Type: application/json' \
+     -d '{"productIds":["100","100"]}'
    ```
 
 3. In the `staff-app` collection, open `ledger/get-many/03-correlation-filter`, put the id from step 1 into `correlationId` and send it: the ledger shows `OrderPlaced`, plus `ProductArchived` if the order took the last units.
 
    ```bash
-   curl -s "$ACME_STAFF/ledger?correlationId=<x-correlation-id from step 1>" -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
+   curl -s "$ACME_STAFF/ledger?correlationId=<x-correlation-id from step 1>" \
+     -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
 4. Take the `traceId` from the order's log line in `customer-app` and open the trace in Jaeger: inside you'll see `FOR UPDATE`, the inserts, `COMMIT` and the Redis commands that put the jobs into the queue. The work of `processor-app` is a [separate trace](#traces), found by the same `correlationId` in the logs.
 5. Walk the product lifecycle with the `catalog/product/create`, `publish` and `archive` requests of the `staff-app` collection, and the customer catalog with `catalog/get-product-list` of the `customer-app` collection.
 
    ```bash
-   ACME_PRODUCT_ID=$(curl -s -X POST "$ACME_STAFF/catalog/products" -H "Authorization: Bearer $ACME_EDITOR_TOKEN" -H 'Content-Type: application/json' -d '{"sku":"README-0001","name":"Readme product"}' | jq -r .id)
-   curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/publish" -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
+   ACME_PRODUCT_ID=$(curl -s -X POST "$ACME_STAFF/catalog/products" \
+     -H "Authorization: Bearer $ACME_EDITOR_TOKEN" \
+     -H 'Content-Type: application/json' \
+     -d '{"sku":"README-0001","name":"Readme product"}' \
+     | jq -r .id)
+
+   curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/publish" \
+     -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
+
    curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
-   curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/archive" -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
+
+   curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/archive" \
+     -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
    ```
 
 **[:grey_question: Task index](#task-index)**
@@ -1835,13 +1874,16 @@ With the Posting collections in `.http/` or curl (variables from [Requests with 
 1. `.http/staff-app/auth/login/05-empty-body.posting.yaml` returns 400 `VALIDATION_FAILED` with the `email` and `password` fields.
 
    ```bash
-   curl -s -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{}'
+   curl -s -X POST "$ACME_STAFF/auth/login" \
+     -H 'Content-Type: application/json' \
+     -d '{}'
    ```
 
 2. `.http/staff-app/ledger/get-many/02-malformed-page.posting.yaml` is a 400 on a bad `page`.
 
    ```bash
-   curl -s "$ACME_STAFF/ledger?page=first" -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
+   curl -s "$ACME_STAFF/ledger?page=first" \
+     -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
 **[:grey_question: Task index](#task-index)**
@@ -2048,7 +2090,9 @@ The Posting collections in `.http/` sign the tokens of the seed users themselves
 1. `.http/staff-app/auth/login/01-success.posting.yaml` logs in the editor and saves the token to the `access_token` variable.
 
    ```bash
-   curl -s -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{"email":"editor@example.com","password":"editor-password-please-change"}'
+   curl -s -X POST "$ACME_STAFF/auth/login" \
+     -H 'Content-Type: application/json' \
+     -d '{"email":"editor@example.com","password":"editor-password-please-change"}'
    ```
 
 2. `GET /api/auth/me` with that token returns the editor.
@@ -2060,13 +2104,16 @@ The Posting collections in `.http/` sign the tokens of the seed users themselves
 3. `.http/customer-app/auth/me/04-staff-audience-token.posting.yaml` sends a token with the `staff` audience to `customer-app`: 401.
 
    ```bash
-   curl -s "$ACME_CUSTOMER/auth/me" -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
+   curl -s "$ACME_CUSTOMER/auth/me" \
+     -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
    ```
 
 4. `.http/customer-app/auth/register/01-success.posting.yaml` signs up a customer: 201 without a token.
 
    ```bash
-   curl -s -X POST "$ACME_CUSTOMER/auth/register" -H 'Content-Type: application/json' -d '{"email":"eve@example.com","password":"eve-password-please-change"}'
+   curl -s -X POST "$ACME_CUSTOMER/auth/register" \
+     -H 'Content-Type: application/json' \
+     -d '{"email":"eve@example.com","password":"eve-password-please-change"}'
    ```
 
 **[:grey_question: Task index](#task-index)**
@@ -2516,31 +2563,51 @@ With the Posting collections in `.http/` or curl (variables from [Requests with 
 1. Send `.http/customer-app/order/place/01-success.posting.yaml`: the order is created, 201.
 
    ```bash
-   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: idem-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100","100"]}'
+   curl -si -X POST "$ACME_CUSTOMER/orders" \
+     -H "Authorization: Bearer $ACME_ANN_TOKEN" \
+     -H 'Idempotency-Key: idem-order-1' \
+     -H 'Content-Type: application/json' \
+     -d '{"productIds":["100","100"]}'
    ```
 
 2. Send it again unchanged: the same response, the same order id, no second order.
 
    ```bash
-   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: idem-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100","100"]}'
+   curl -si -X POST "$ACME_CUSTOMER/orders" \
+     -H "Authorization: Bearer $ACME_ANN_TOKEN" \
+     -H 'Idempotency-Key: idem-order-1' \
+     -H 'Content-Type: application/json' \
+     -d '{"productIds":["100","100"]}'
    ```
 
 3. Change `productIds` in the body but keep `Idempotency-Key`: 422 `IDEMPOTENCY_KEY_REUSED`.
 
    ```bash
-   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: idem-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100"]}'
+   curl -si -X POST "$ACME_CUSTOMER/orders" \
+     -H "Authorization: Bearer $ACME_ANN_TOKEN" \
+     -H 'Idempotency-Key: idem-order-1' \
+     -H 'Content-Type: application/json' \
+     -d '{"productIds":["100"]}'
    ```
 
 4. Change `Idempotency-Key`: that's a new order now.
 
    ```bash
-   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: idem-order-2' -H 'Content-Type: application/json' -d '{"productIds":["100"]}'
+   curl -si -X POST "$ACME_CUSTOMER/orders" \
+     -H "Authorization: Bearer $ACME_ANN_TOKEN" \
+     -H 'Idempotency-Key: idem-order-2' \
+     -H 'Content-Type: application/json' \
+     -d '{"productIds":["100"]}'
    ```
 
 For a restock, `.http/staff-app/warehouse/product-stock/add/01-success.posting.yaml` or curl does the same:
 
 ```bash
-curl -s -X POST "$ACME_STAFF/warehouse/product-stock/106/add" -H "Authorization: Bearer $ACME_EDITOR_TOKEN" -H 'Idempotency-Key: idem-restock-1' -H 'Content-Type: application/json' -d '{"quantity":5}'
+curl -s -X POST "$ACME_STAFF/warehouse/product-stock/106/add" \
+  -H "Authorization: Bearer $ACME_EDITOR_TOKEN" \
+  -H 'Idempotency-Key: idem-restock-1' \
+  -H 'Content-Type: application/json' \
+  -d '{"quantity":5}'
 ```
 
 **[:grey_question: Task index](#task-index)**
@@ -2741,7 +2808,11 @@ curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
 If the first request is already a hit, the page was cached recently: wait a minute (the TTL) or rename a product in `staff-app` to drop the cache. The `staff-app` collection has `PATCH /api/catalog/products/102` for that (`.http/staff-app/catalog/product/update/01-success.posting.yaml`): it sends a new product name as an editor with the `product:write` permission. Its `If-Match` header is the product version you expect to see. The request goes through the first time, and the next time it answers 412 because the version has moved on. Then remove the header (it's optional) or set it to the current version from the last response.
 
 ```bash
-curl -s -X PATCH "$ACME_STAFF/catalog/products/102" -H "Authorization: Bearer $ACME_EDITOR_TOKEN" -H 'If-Match: 1' -H 'Content-Type: application/json' -d '{"name":"Renamed product"}'
+curl -s -X PATCH "$ACME_STAFF/catalog/products/102" \
+  -H "Authorization: Bearer $ACME_EDITOR_TOKEN" \
+  -H 'If-Match: 1' \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Renamed product"}'
 ```
 
 **[:grey_question: Task index](#task-index)**
@@ -2934,13 +3005,18 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the Posti
 1. Send an order, `.http/customer-app/order/place/01-success.posting.yaml`. Its idempotency key is fixed, so for a second order change `Idempotency-Key`, otherwise you get the first response back.
 
    ```bash
-   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: queue-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100"]}'
+   curl -si -X POST "$ACME_CUSTOMER/orders" \
+     -H "Authorization: Bearer $ACME_ANN_TOKEN" \
+     -H 'Idempotency-Key: queue-order-1' \
+     -H 'Content-Type: application/json' \
+     -d '{"productIds":["100"]}'
    ```
 
 2. Look at the ledger: `.http/staff-app/ledger/get-many/03-correlation-filter.posting.yaml` with the order's `correlationId` shows the `order-placed` entry. If it isn't there and `processor-app` is running, check `QUEUE_PREFIX` in all three apps.
 
    ```bash
-   curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
+   curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" \
+     -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
 3. `.http/staff-app/queue/get-many/01-success.posting.yaml` shows the job counts. Stop `processor-app` and send another order, and you'll see jobs in `waiting`; once `processor-app` starts, they run.
@@ -3106,8 +3182,12 @@ You need the apps and the test infrastructure running. With the Posting collecti
 
    ```bash
    curl -s -D - -o /dev/null "$ACME_STAFF/health"
-   curl -s -D - -o /dev/null "$ACME_STAFF/health" -H 'x-correlation-id: e2e00000-0000-4000-8000-000000000001'
-   curl -s -D - -o /dev/null "$ACME_STAFF/health" -H 'x-correlation-id: not-a-uuid'
+
+   curl -s -D - -o /dev/null "$ACME_STAFF/health" \
+     -H 'x-correlation-id: e2e00000-0000-4000-8000-000000000001'
+
+   curl -s -D - -o /dev/null "$ACME_STAFF/health" \
+     -H 'x-correlation-id: not-a-uuid'
    ```
 
 2. `.http/staff-app/health/ready/01-success.posting.yaml` returns 200 with the MySQL and Redis statuses.
@@ -3119,8 +3199,14 @@ You need the apps and the test infrastructure running. With the Posting collecti
 3. Send an order, `.http/customer-app/order/place/01-success.posting.yaml`, and take `x-correlation-id` from the response. With that id, you'll find lines in the `customer-app` and `processor-app` logs and an entry in the ledger (`.http/staff-app/ledger/get-many/03-correlation-filter.posting.yaml`).
 
    ```bash
-   curl -si -X POST "$ACME_CUSTOMER/orders" -H "Authorization: Bearer $ACME_ANN_TOKEN" -H 'Idempotency-Key: obs-order-1' -H 'Content-Type: application/json' -d '{"productIds":["100"]}'
-   curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
+   curl -si -X POST "$ACME_CUSTOMER/orders" \
+     -H "Authorization: Bearer $ACME_ANN_TOKEN" \
+     -H 'Idempotency-Key: obs-order-1' \
+     -H 'Content-Type: application/json' \
+     -d '{"productIds":["100"]}'
+
+   curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" \
+     -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
 4. Take the `traceId` from any log line of that request in `customer-app` and open it in Jaeger: <http://localhost:16687>. Inside are the spans of the route, the MySQL queries and the Redis commands.
@@ -3355,9 +3441,21 @@ You can send the same requests with curl. Here the tokens come from a real login
 ```bash
 ACME_STAFF=http://localhost:3000/api
 ACME_CUSTOMER=http://localhost:3001/api
-ACME_EDITOR_TOKEN=$(curl -s -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{"email":"editor@example.com","password":"editor-password-please-change"}' | jq -r .accessToken)
-ACME_VIEWER_TOKEN=$(curl -s -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{"email":"viewer@example.com","password":"viewer-password-please-change"}' | jq -r .accessToken)
-ACME_ANN_TOKEN=$(curl -s -X POST "$ACME_CUSTOMER/auth/login" -H 'Content-Type: application/json' -d '{"email":"ann@example.com","password":"ann-password-please-change"}' | jq -r .accessToken)
+
+ACME_EDITOR_TOKEN=$(curl -s -X POST "$ACME_STAFF/auth/login" \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"editor@example.com","password":"editor-password-please-change"}' \
+  | jq -r .accessToken)
+
+ACME_VIEWER_TOKEN=$(curl -s -X POST "$ACME_STAFF/auth/login" \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"viewer@example.com","password":"viewer-password-please-change"}' \
+  | jq -r .accessToken)
+
+ACME_ANN_TOKEN=$(curl -s -X POST "$ACME_CUSTOMER/auth/login" \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"ann@example.com","password":"ann-password-please-change"}' \
+  | jq -r .accessToken)
 ```
 
 `editor@example.com` can edit products, restock and read the ledger, `viewer@example.com` only reads, queues included, and `ann@example.com` is a customer. A staff token lives 12 hours, a customer token 7 days (in the examples). The curl commands in the "How to check …" sections use these variables.
@@ -3400,8 +3498,12 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 3. The same through the collection `.http/staff-app/auth/login/01-success.posting.yaml` or curl:
 
    ```bash
-   curl -s -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{"email":"editor@example.com","password":"editor-password-please-change"}'
-   curl -s "$ACME_STAFF/auth/me" -H "Authorization: Bearer <accessToken from the response>"
+   curl -s -X POST "$ACME_STAFF/auth/login" \
+     -H 'Content-Type: application/json' \
+     -d '{"email":"editor@example.com","password":"editor-password-please-change"}'
+
+   curl -s "$ACME_STAFF/auth/me" \
+     -H "Authorization: Bearer <accessToken from the response>"
    ```
 
 **[:grey_question: Task index](#task-index)**
@@ -3666,14 +3768,23 @@ With the Posting collections in `.http/` or curl (variables from [Requests with 
 
    ```bash
    curl -s -D - -o /dev/null "$ACME_STAFF/health"
-   curl -s -D - -o /dev/null -X OPTIONS "$ACME_STAFF/health" -H 'Origin: https://app.example.test' -H 'Access-Control-Request-Method: GET'
-   curl -s -D - -o /dev/null "$ACME_STAFF/health" -H 'Origin: https://evil.example.test'
+
+   curl -s -D - -o /dev/null -X OPTIONS "$ACME_STAFF/health" \
+     -H 'Origin: https://app.example.test' \
+     -H 'Access-Control-Request-Method: GET'
+
+   curl -s -D - -o /dev/null "$ACME_STAFF/health" \
+     -H 'Origin: https://evil.example.test'
    ```
 
 2. Send `.http/staff-app/auth/login/02-wrong-password.posting.yaml` more than `THROTTLE_AUTH_LIMIT` times within `THROTTLE_AUTH_TTL_MS`, and you get a 429 with `Retry-After-auth`.
 
    ```bash
-   for i in $(seq 1 11); do curl -s -o /dev/null -w '%{http_code}\n' -X POST "$ACME_STAFF/auth/login" -H 'Content-Type: application/json' -d '{"email":"editor@example.com","password":"wrong-password-123"}'; done
+   for i in $(seq 1 11); do
+     curl -s -o /dev/null -w '%{http_code}\n' -X POST "$ACME_STAFF/auth/login" \
+       -H 'Content-Type: application/json' \
+       -d '{"email":"editor@example.com","password":"wrong-password-123"}'
+   done
    ```
 
 3. Token and permission checks are in [How to check authorization](#how-to-check-authorization).
