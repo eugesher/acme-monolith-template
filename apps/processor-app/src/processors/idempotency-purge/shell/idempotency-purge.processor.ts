@@ -16,10 +16,10 @@ export class IdempotencyPurgeProcessor extends WorkerHost implements OnApplicati
   }
 
   public async onApplicationBootstrap(): Promise<void> {
-    await CorrelationContextHelper.run(undefined, () => this.scheduleCase.execute());
+    await CorrelationContextHelper.run(() => this.scheduleCase.execute());
   }
 
   public async process(): Promise<void> {
-    await CorrelationContextHelper.run(undefined, () => this.processCase.execute());
+    await CorrelationContextHelper.run(() => this.processCase.execute());
   }
 }

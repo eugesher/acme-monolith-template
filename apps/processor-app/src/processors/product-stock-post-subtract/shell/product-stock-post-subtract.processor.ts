@@ -23,8 +23,9 @@ export class ProductStockPostSubtractProcessor extends WorkerHost {
     const { data } = job;
     const { productIds, correlationId } = data;
 
-    await CorrelationContextHelper.run(correlationId, () =>
-      this.processCase.execute({ productIds }),
+    await CorrelationContextHelper.run(
+      () => this.processCase.execute({ productIds }),
+      correlationId,
     );
   }
 
@@ -37,10 +38,10 @@ export class ProductStockPostSubtractProcessor extends WorkerHost {
     const { productIds, correlationId } = data;
     const { attempts } = opts as Required<Pick<JobsOptions, 'attempts'>>;
 
-    await CorrelationContextHelper.run(correlationId, () => {
+    await CorrelationContextHelper.run(() => {
       this.reportWorkerFailedCase.execute({ productIds, attempt: attemptsMade, attempts, error });
 
       return Promise.resolve();
-    });
+    }, correlationId);
   }
 }

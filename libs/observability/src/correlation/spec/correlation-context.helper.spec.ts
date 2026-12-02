@@ -11,8 +11,8 @@ describe('CorrelationContextHelper', () => {
   describe('run', () => {
     it('binds the inbound id to the context of the callback', async () => {
       const current = await CorrelationContextHelper.run(
-        'c0ffee00-0000-4000-8000-000000000001',
         () => Promise.resolve(CorrelationContextHelper.current('ItemArchiveCase')),
+        'c0ffee00-0000-4000-8000-000000000001',
       );
 
       expect(current).toBe('c0ffee00-0000-4000-8000-000000000001');
@@ -21,8 +21,9 @@ describe('CorrelationContextHelper', () => {
     it.each([undefined, '', 'inbound-id', 'c0ffee00-0000-4000-8000-0000000000011'])(
       'mints an id when the message carries %p',
       async (inbound) => {
-        const current = await CorrelationContextHelper.run(inbound, () =>
-          Promise.resolve(CorrelationContextHelper.current('ItemArchiveCase')),
+        const current = await CorrelationContextHelper.run(
+          () => Promise.resolve(CorrelationContextHelper.current('ItemArchiveCase')),
+          inbound,
         );
 
         expect(current).toMatch(
@@ -38,11 +39,13 @@ describe('CorrelationContextHelper', () => {
         cls.set(CLS_ID, 'c0ffee00-0000-4000-8000-000000000002');
         cls.set('outer-key', 'outer-value');
 
-        return await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000003', () =>
-          Promise.resolve({
-            current: CorrelationContextHelper.current('ItemArchiveCase'),
-            outer: cls.get<string | undefined>('outer-key'),
-          }),
+        return await CorrelationContextHelper.run(
+          () =>
+            Promise.resolve({
+              current: CorrelationContextHelper.current('ItemArchiveCase'),
+              outer: cls.get<string | undefined>('outer-key'),
+            }),
+          'c0ffee00-0000-4000-8000-000000000003',
         );
       });
 
@@ -55,11 +58,11 @@ describe('CorrelationContextHelper', () => {
       const ids = await Promise.all(
         ['c0ffee00-0000-4000-8000-000000000004', 'c0ffee00-0000-4000-8000-000000000005'].map(
           (inbound) =>
-            CorrelationContextHelper.run(inbound, async () => {
+            CorrelationContextHelper.run(async () => {
               await new Promise((resolve) => setImmediate(resolve));
 
               return CorrelationContextHelper.current('ItemArchiveCase');
-            }),
+            }, inbound),
         ),
       );
 

@@ -19,15 +19,17 @@ describe('LedgerCoreAppendEnqueueCase', () => {
 
   describe('execute', () => {
     it('adds the record with the correlation id of the context once and logs it under its subject and operation key', async () => {
-      await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000001', () =>
-        appendEnqueueCase.execute({
-          operationKey: 'product-created:7',
-          subjectType: LedgerSubjectTypeEnum.PRODUCT,
-          subjectId: '7',
-          action: LedgerActionEnum.PRODUCT_CREATED,
-          payload: { name: 'Lamp' },
-          occurredAt: '2026-01-05T08:00:00.000Z',
-        }),
+      await CorrelationContextHelper.run(
+        () =>
+          appendEnqueueCase.execute({
+            operationKey: 'product-created:7',
+            subjectType: LedgerSubjectTypeEnum.PRODUCT,
+            subjectId: '7',
+            action: LedgerActionEnum.PRODUCT_CREATED,
+            payload: { name: 'Lamp' },
+            occurredAt: '2026-01-05T08:00:00.000Z',
+          }),
+        'c0ffee00-0000-4000-8000-000000000001',
       );
 
       expect(queue.add).toHaveBeenCalledTimes(1);
@@ -52,15 +54,17 @@ describe('LedgerCoreAppendEnqueueCase', () => {
     it('retries a failed add and logs each retry', async () => {
       queue.add.mockRejectedValueOnce(new Error('redis is down')).mockResolvedValue(undefined);
 
-      await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000001', () =>
-        appendEnqueueCase.execute({
-          operationKey: 'product-created:7',
-          subjectType: LedgerSubjectTypeEnum.PRODUCT,
-          subjectId: '7',
-          action: LedgerActionEnum.PRODUCT_CREATED,
-          payload: {},
-          occurredAt: '2026-01-05T08:00:00.000Z',
-        }),
+      await CorrelationContextHelper.run(
+        () =>
+          appendEnqueueCase.execute({
+            operationKey: 'product-created:7',
+            subjectType: LedgerSubjectTypeEnum.PRODUCT,
+            subjectId: '7',
+            action: LedgerActionEnum.PRODUCT_CREATED,
+            payload: {},
+            occurredAt: '2026-01-05T08:00:00.000Z',
+          }),
+        'c0ffee00-0000-4000-8000-000000000001',
       );
 
       expect(queue.add).toHaveBeenCalledTimes(2);
@@ -81,15 +85,17 @@ describe('LedgerCoreAppendEnqueueCase', () => {
     it('logs the record for replay after the configured attempts instead of throwing', async () => {
       queue.add.mockRejectedValue(new Error('redis is down'));
 
-      await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000001', () =>
-        appendEnqueueCase.execute({
-          operationKey: 'product-created:7',
-          subjectType: LedgerSubjectTypeEnum.PRODUCT,
-          subjectId: '7',
-          action: LedgerActionEnum.PRODUCT_CREATED,
-          payload: {},
-          occurredAt: '2026-01-05T08:00:00.000Z',
-        }),
+      await CorrelationContextHelper.run(
+        () =>
+          appendEnqueueCase.execute({
+            operationKey: 'product-created:7',
+            subjectType: LedgerSubjectTypeEnum.PRODUCT,
+            subjectId: '7',
+            action: LedgerActionEnum.PRODUCT_CREATED,
+            payload: {},
+            occurredAt: '2026-01-05T08:00:00.000Z',
+          }),
+        'c0ffee00-0000-4000-8000-000000000001',
       );
 
       expect(queue.add).toHaveBeenCalledTimes(2);

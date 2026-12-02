@@ -26,15 +26,17 @@ describe('LedgerAppendProcessCase', () => {
 
   describe('execute', () => {
     it('appends the entry under the correlation id of the context and logs the start and the result', async () => {
-      await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000001', () =>
-        processCase.execute({
-          operationKey: ' product-archived:12:2 ',
-          subjectType: 'product',
-          subjectId: '12',
-          action: 'ProductArchived',
-          payload: { previousStatus: 'active' },
-          occurredAt: '2026-01-01T03:00:00+03:00',
-        }),
+      await CorrelationContextHelper.run(
+        () =>
+          processCase.execute({
+            operationKey: ' product-archived:12:2 ',
+            subjectType: 'product',
+            subjectId: '12',
+            action: 'ProductArchived',
+            payload: { previousStatus: 'active' },
+            occurredAt: '2026-01-01T03:00:00+03:00',
+          }),
+        'c0ffee00-0000-4000-8000-000000000001',
       );
 
       const [candidate] = repository.insert.mock.calls[0] as [ILedgerAppendEntryCandidate];
@@ -62,15 +64,17 @@ describe('LedgerAppendProcessCase', () => {
         outcome: LedgerAppendProcessEntryInsertOutcomeEnum.DUPLICATE,
       });
 
-      await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000002', () =>
-        processCase.execute({
-          operationKey: 'product-archived:12:2',
-          subjectType: 'product',
-          subjectId: '12',
-          action: 'ProductArchived',
-          payload: {},
-          occurredAt: '2026-01-05T08:00:00.000Z',
-        }),
+      await CorrelationContextHelper.run(
+        () =>
+          processCase.execute({
+            operationKey: 'product-archived:12:2',
+            subjectType: 'product',
+            subjectId: '12',
+            action: 'ProductArchived',
+            payload: {},
+            occurredAt: '2026-01-05T08:00:00.000Z',
+          }),
+        'c0ffee00-0000-4000-8000-000000000002',
       );
 
       expect(logger.info).toHaveBeenLastCalledWith(
@@ -80,15 +84,17 @@ describe('LedgerAppendProcessCase', () => {
     });
 
     it('refuses an instant without a zone before touching storage', async () => {
-      const executing = CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000003', () =>
-        processCase.execute({
-          operationKey: 'product-archived:12:2',
-          subjectType: 'product',
-          subjectId: '12',
-          action: 'ProductArchived',
-          payload: {},
-          occurredAt: '2026-01-01T00:00:00',
-        }),
+      const executing = CorrelationContextHelper.run(
+        () =>
+          processCase.execute({
+            operationKey: 'product-archived:12:2',
+            subjectType: 'product',
+            subjectId: '12',
+            action: 'ProductArchived',
+            payload: {},
+            occurredAt: '2026-01-01T00:00:00',
+          }),
+        'c0ffee00-0000-4000-8000-000000000003',
       );
 
       await expect(executing).rejects.toThrow(
@@ -100,15 +106,17 @@ describe('LedgerAppendProcessCase', () => {
     it('passes a failing append through, so Bull retries the job', async () => {
       repository.insert.mockRejectedValue(new Error('deadlock'));
 
-      const executing = CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000004', () =>
-        processCase.execute({
-          operationKey: 'product-created:12',
-          subjectType: 'product',
-          subjectId: '12',
-          action: 'ProductCreated',
-          payload: {},
-          occurredAt: '2026-01-05T08:00:00.000Z',
-        }),
+      const executing = CorrelationContextHelper.run(
+        () =>
+          processCase.execute({
+            operationKey: 'product-created:12',
+            subjectType: 'product',
+            subjectId: '12',
+            action: 'ProductCreated',
+            payload: {},
+            occurredAt: '2026-01-05T08:00:00.000Z',
+          }),
+        'c0ffee00-0000-4000-8000-000000000004',
       );
 
       await expect(executing).rejects.toThrow('deadlock');
