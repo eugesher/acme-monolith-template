@@ -1,6 +1,6 @@
 # Acme Monolith Template
 
-A NestJS monolith backend template: three apps on one MySQL and one Redis — `staff-app` (port 3000), `customer-app` (port 3001) and `processor-app` (port 3002). It's for anyone starting a Node service who doesn't want to figure out all over again how to lay out the code, how a request and a transaction flow, and how caching, queues, logs and traces work. Those decisions are already made here, covered by tests and described below.
+A NestJS monolith backend template: three apps on one MySQL and one Redis: `staff-app` (port 3000), `customer-app` (port 3001) and `processor-app` (port 3002). It's for anyone starting a Node service who doesn't want to figure out all over again how to lay out the code, how a request and a transaction flow, and how caching, queues, logs and traces work. Those decisions are already made here, covered by tests and described below.
 
 **[:arrow_down: Contents](#contents)**
 
@@ -42,9 +42,9 @@ A NestJS monolith backend template: three apps on one MySQL and one Redis — `s
 | [Tests](#tests) and [scripts](#scripts) | unit tests with a coverage threshold per file, e2e for every route, git hooks and CI |
 | [Run in production](#run-in-production) | with compose or as separate images |
 
-The mechanisms are shown on a [reference domain](#reference-domain) — a small shop: products and stock, customer orders, an activity ledger, staff with roles and permissions, notes and tags.
+The mechanisms are shown on a [reference domain](#reference-domain), a small shop with products and stock, customer orders, an activity ledger, staff with roles and permissions, notes and tags.
 
-Besides this file, the repo has `.http/README.md` — how to run the request collections — and `LICENSE`: the template is MIT-licensed.
+Besides this file, the repo has `.http/README.md`, which explains how to run the request collections, and `LICENSE`: the template is MIT-licensed.
 
 ## Contents
 
@@ -337,12 +337,12 @@ describe('ProductCreateCase', () => {
 
 A spec checks what the case passed to its ports and what it returned, the call order where it matters (write first, then the ledger), and every error branch. The config turns on `restoreMocks`, so mocks reset before each test. Unit tests run in the UTC time zone.
 
-The coverage threshold applies to each file on its own, not on average: a file that falls short of it fails `yarn test:unit:coverage` and CI. The threshold lives in `coverageThreshold` in `jest/jest-unit.config.js` — four numbers for lines, branches, functions and statements, all 100 out of the box. To loosen or tighten the requirement, change them there. Coverage leaves out what has no logic or what e2e checks:
+The coverage threshold applies to each file on its own, not on average: a file that falls short of it fails `yarn test:unit:coverage` and CI. The threshold lives in `coverageThreshold` in `jest/jest-unit.config.js`. It's four numbers for lines, branches, functions and statements, all 100 out of the box. To loosen or tighten the requirement, change them there. Coverage leaves out what has no logic or what e2e checks:
 
 - ports, tokens, enums, entities, DTOs, types, interfaces, constants, commands, queries, records and `index.ts`;
 - Nest modules and queue definitions;
-- [repositories](#terms) and [persistence hosts](#terms) — they work against a real MySQL, and e2e checks them;
-- controllers and [facades](#terms) — e2e checks them too;
+- [repositories](#terms) and [persistence hosts](#terms): they work against a real MySQL, and e2e checks them;
+- controllers and [facades](#terms): e2e checks them too;
 - `main.ts`, the API reference setup, `libs/testing` and the e2e tests in `apps/*/test`.
 
 Which specs are required regardless of coverage (library Nest modules, DTOs with validation) is in [Structure specs](#structure-specs).
@@ -353,7 +353,7 @@ Which specs are required regardless of coverage (library Nest modules, DTOs with
 
 **[:arrow_up: Tests](#tests)**
 
-Each app has one suite — `apps/<app>/test/app/app.e2e-spec.ts` — and all of the app's e2e test cases run from it:
+Each app has one suite, `apps/<app>/test/app/app.e2e-spec.ts`, and all of the app's e2e test cases run from it:
 
 ```mermaid
 ---
@@ -376,12 +376,12 @@ flowchart TD
 2. `app.e2e-spec.ts` creates the app context, and in `beforeAll` it brings up the real app: it builds the whole `AppModule` and starts it with the same `AppBootstrap` as `main.ts`. The app connects to MySQL and Redis from the test infrastructure, which are already running by then.
 3. First the suite checks the app as a whole: the [route tables](#route-table-in-e2e) with access and DTOs match the running controllers. The `staff-app` suite, which knows every entity (`core/entities` and its own), also checks that the migrations give the same schema the entities describe.
 4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's test cases.
-5. After each test case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a [`correlationId`](#correlation-id) outside a context or a request brings a non-UUID one — meaning the test case hit something that shouldn't happen.
+5. After each test case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a [`correlationId`](#correlation-id) outside a context or a request brings a non-UUID one. A warning means the test case hit something that shouldn't happen.
 
 The context `apps/<app>/test/context/app-e2e.context.ts` gives the test cases everything they need:
 
 - `app` for `supertest`, `dataSource` for SQL queries to the database, and a Redis client for cache keys;
-- tokens of seed users, signed directly with `JwtService`, no login: in `staff-app` — `adminToken`, `editorToken` and `viewerToken` (staff 1, 2 and 3), in `customer-app` — `annToken`, `bobToken` and `carolToken` (customers 101, 102 and 103);
+- tokens of seed users, signed directly with `JwtService`, no login: `adminToken`, `editorToken` and `viewerToken` in `staff-app` (staff 1, 2 and 3), `annToken`, `bobToken` and `carolToken` in `customer-app` (customers 101, 102 and 103);
 - the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `takeLedgerRecords()` or `takePostSubtractJobs()` take them and drain the queue. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
 
 A test case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
@@ -465,11 +465,11 @@ What tests of all apps share lives in `libs/testing`. [An app's context](#how-an
 
 **What `E2EContext` gives you.** `init()` builds `AppModule` with `Test.createTestingModule` and starts it with the same `AppBootstrap` as `main.ts`. After that, the context has three fields:
 
-- `app` — the running Nest app. `supertest` sends requests to its HTTP server: `request(ctx.app.getHttpServer())`.
-- `moduleFixture` — the built module (`TestingModule`), where you get any of the app's providers by class or token: `ConfigService`, a queue, the Redis client. For example, the auth limit test case gets `THROTTLE_AUTH_LIMIT` through `moduleFixture.get(ConfigService)`.
-- `dataSource` — the app's TypeORM `DataSource`, the same MySQL connection. Test cases use it to read rows to compare against the snapshot: `ctx.dataSource.query('SELECT …')`.
+- `app`: the running Nest app. `supertest` sends requests to its HTTP server: `request(ctx.app.getHttpServer())`.
+- `moduleFixture`: the built module (`TestingModule`), where you get any of the app's providers by class or token: `ConfigService`, a queue, the Redis client. For example, the auth limit test case gets `THROTTLE_AUTH_LIMIT` through `moduleFixture.get(ConfigService)`.
+- `dataSource`: the app's TypeORM `DataSource`, the same MySQL connection. Test cases use it to read rows to compare against the snapshot: `ctx.dataSource.query('SELECT …')`.
 
-You can't read the fields before `init()`: the context throws. `init()` runs in `beforeAll`, and Jest runs a `describe` body earlier, while it's only collecting test cases. So the fields are read only inside `it()` and Jest hooks — `beforeAll`, `beforeEach`, `afterEach`, `afterAll` — not right in a `describe` body or in an e2e class method outside `it()`.
+You can't read the fields before `init()`: the context throws. `init()` runs in `beforeAll`, and Jest runs a `describe` body earlier, while it's only collecting test cases. So the fields are read only inside `it()` and Jest hooks (`beforeAll`, `beforeEach`, `afterEach`, `afterAll`), not right in a `describe` body or in an e2e class method outside `it()`.
 
 ```ts
 // libs/testing/src/e2e/e2e.context.ts
@@ -597,7 +597,7 @@ export class AppE2EContext extends AuthE2EContext {
 
 **[:arrow_up: Tests](#tests)**
 
-1. Write unit specs for the case, the [models](#terms) and DTOs with validation — in `spec/` next to each file, up to the coverage threshold.
+1. Write unit specs for the case, the [models](#terms) and DTOs with validation in `spec/` next to each file, up to the coverage threshold.
 2. Put the e2e class at the controller's path. A [feature](#terms) controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a [group](#terms) feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>.e2e.ts`.
 3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` test cases.
 4. Call the method from the group class or from `app.e2e-spec.ts`.
@@ -676,7 +676,7 @@ One at a time: `yarn build:staff-app`, `yarn build:customer-app` and `yarn build
 
 | Script | What it does |
 | --- | --- |
-| `yarn test:e2e:infra:reseed` | recreates the database, flushes all of Redis, runs the migrations and the seed — without restarting the containers |
+| `yarn test:e2e:infra:reseed` | recreates the database, flushes all of Redis, runs the migrations and the seed, without restarting the containers |
 | `yarn test:e2e:infra:seed` | the seed only: the SQL files in `test/infra/seed/data`, one per table |
 | `yarn test:e2e:infra:reload` | `down` and `up`: fresh containers with an empty database |
 
@@ -690,8 +690,8 @@ The seed is the e2e fixtures: staff users with roles, customers, products, stock
 
 The hooks are set up automatically on `yarn install`: the `postinstall` script in `package.json` runs `husky`, which sets `core.hooksPath=.husky/_` in the repository's git config. From then on, git calls `.husky/pre-commit` and `.husky/pre-push` before a commit and a push. The script is written as `husky || true`, so the install doesn't fail where there's no git repository, for example while building the Docker image: `.git` isn't copied into it.
 
-- **Before a commit** — `yarn lint`: prettier rewrites the staged files, and ESLint with autofix goes over the staged `.ts` files. If the commit changes `eslint.config.mjs`, files in `lint/`, `tsconfig.json` or `package.json`, `yarn lint:all` also runs over the whole repository: a rule change can break files that aren't in the commit.
-- **Before a push** — `yarn typecheck`.
+- **Before a commit:** `yarn lint`. Prettier rewrites the staged files, and ESLint with autofix goes over the staged `.ts` files. If the commit changes `eslint.config.mjs`, files in `lint/`, `tsconfig.json` or `package.json`, `yarn lint:all` also runs over the whole repository: a rule change can break files that aren't in the commit.
+- **Before a push:** `yarn typecheck`.
 
 ---
 
@@ -704,8 +704,8 @@ The hooks are set up automatically on `yarn install`: the `postinstall` script i
 1. `yarn lint:all` and `yarn format:check`;
 2. `yarn typecheck`;
 3. `yarn build`;
-4. `yarn test:unit:coverage` — with the coverage threshold;
-5. `yarn test:e2e` — brings up the test infrastructure right in the runner.
+4. `yarn test:unit:coverage` with the coverage threshold;
+5. `yarn test:e2e`, which brings up the test infrastructure right in the runner.
 
 It's worth running the same locally before a push: if CI fails at step three, it never gets to the tests.
 
@@ -860,7 +860,7 @@ Change these values in the env files. "Apps" means the three `env/apps/<app>/.en
 
 Without Compose, put the addresses of your MySQL, Redis and collector instead of `mysql`, `redis` and `otel-collector`, with their ports and passwords. Without a collector, set `OTEL_SDK_DISABLED=true`.
 
-What else to set up in production for security — TLS to MySQL and Redis, a separate database user for the apps, the number of proxies and CORS — is in [Security in production](#security-in-production).
+[Security in production](#security-in-production) covers what else to set up in production for security: TLS to MySQL and Redis, a separate database user for the apps, the number of proxies and CORS.
 
 If you change `AUTH_ARGON2_*` in `env/apps/staff-app/.env`, set the same values in `env/migrations/.env`: they hash the password of the first administrator.
 
@@ -1116,7 +1116,7 @@ Any of the three apps can run in several copies: the shared state lives in MySQL
 | merging identical cache requests | within a copy only: two copies each go to the database once ([Cache on a request](#cache-on-a-request)) |
 | limit on concurrent argon2 hashes | each copy has its own: `AUTH_ARGON2_MAX_CONCURRENCY` is counted in the process |
 
-Each copy of `processor-app` runs the jobs of a queue one at a time — that's BullMQ's default concurrency, and the template doesn't change it. More copies mean more jobs at once. The order jobs run in isn't guaranteed then, and ledger entries may land out of the order the events happened in: the event time is in `occurred_at`, and the write time is in `recorded_at`.
+Each copy of `processor-app` runs the jobs of a queue one at a time. That's BullMQ's default concurrency, and the template doesn't change it. More copies mean more jobs at once. The order jobs run in isn't guaranteed then, and ledger entries may land out of the order the events happened in: the event time is in `occurred_at`, and the write time is in `recorded_at`.
 
 All copies and all apps of one environment must share one [`QUEUE_PREFIX`](#queue-settings).
 
@@ -1207,12 +1207,12 @@ erDiagram
     product ||..o{ ledger_entry : "subject"
 ```
 
-- `product` — a product: a unique `sku`, a name, the status `draft`, `active` or `archived`, and the [row version](#row-version). Customers see and order only `active` ones.
-- `product_stock` — stock movements: each row is `+n` for a restock or `-1` per unit in an order. Stock on hand isn't stored anywhere, it's the [sum of the product's movements](#row-locks).
-- `customer` — a customer: email, password hash and the status `active` or `disabled`.
-- `order` — a customer's order; `order_product` rows are what's in it, one row per ordered unit. A row has no quantity: two units of a product are two `order_product` rows. Each of them has exactly one `-1` movement in `product_stock`, which a unique index on `order_product_id` keeps that way.
-- `ledger_entry` — the [ledger](#ledger-entries): what was done to a product, an order or a customer. There's no foreign key to the subject, so one table covers objects of any type.
-- `idempotency_key` — [idempotency keys](#idempotency) of orders and restocks. It isn't tied to the shop rows, so it's not in the diagram.
+- `product`: products. Each has a unique `sku`, a name, the status `draft`, `active` or `archived`, and the [row version](#row-version). Customers see and order only `active` ones.
+- `product_stock`: stock movements. Each row is `+n` for a restock or `-1` per unit in an order. Stock on hand isn't stored anywhere, it's the [sum of the product's movements](#row-locks).
+- `customer`: customers with email, password hash and the status `active` or `disabled`.
+- `order`: customer orders; `order_product` rows are what's in them, one row per ordered unit. A row has no quantity: two units of a product are two `order_product` rows. Each of them has exactly one `-1` movement in `product_stock`, which a unique index on `order_product_id` keeps that way.
+- `ledger_entry`: the [ledger](#ledger-entries) of what was done to a product, an order or a customer. There's no foreign key to the subject, so one table covers objects of any type.
+- `idempotency_key`: [idempotency keys](#idempotency) of orders and restocks. It isn't tied to the shop rows, so it's not in the diagram.
 
 Tables only `staff-app` needs live in `apps/staff-app/src/common/entities`:
 
@@ -1225,9 +1225,9 @@ erDiagram
     tag ||--o{ tag_subject : "attached to"
 ```
 
-- `staff_user`, `staff_role`, `staff_user_roles` and `staff_role_permissions` — staff, roles and the roles' [permission codes](#staff-permissions).
-- `note` — a staff note about any object, also through `subject_type` and `subject_id`, `note_revision` — the history of its updates.
-- `tag` — tags, `tag_subject` — which product or order a tag is attached to.
+- `staff_user`, `staff_role`, `staff_user_roles` and `staff_role_permissions`: staff, roles and the roles' [permission codes](#staff-permissions).
+- `note`: staff notes about any object, also through `subject_type` and `subject_id`; `note_revision`: the history of their updates.
+- `tag`: tags; `tag_subject`: which product or order a tag is attached to.
 
 Each app [lists only its own tables](#where-things-live): `customer-app` doesn't know about the ledger and the staff tables, `processor-app` doesn't know about the staff tables.
 
@@ -1243,11 +1243,11 @@ Each app [lists only its own tables](#where-things-live): `customer-app` doesn't
 | --- | --- | --- | --- |
 | `product` | creates, updates, publishes, archives | reads active ones | archives sold-out ones |
 | `product_stock` | restock, `+n` | order, `-1` per unit | sums stock |
-| `order`, `order_product` | reads all orders | creates and reads its own | — |
-| `customer` | — | registration and login | — |
-| `ledger_entry` | reads | — | writes |
+| `order`, `order_product` | reads all orders | creates and reads its own | no access |
+| `customer` | no access | registration and login | no access |
+| `ledger_entry` | reads | no access | writes |
 | `idempotency_key` | restock keys | order keys | purges old and stuck ones |
-| staff tables, notes, tags | everything | — | — |
+| staff tables, notes, tags | everything | no access | no access |
 
 Only `processor-app` writes the ledger: `staff-app` and `customer-app` put an entry [into a queue](#queues), and it inserts the entry into the table.
 
@@ -1270,7 +1270,7 @@ stateDiagram-v2
 
 A staff user creates a product: `POST /api/catalog/products` with a `sku` and a name. A new product is a `draft`, and customers don't see it. If the `sku` is already taken, you get 409.
 
-- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too — it becomes active again. An already active product stays as it is: no new version and no ledger entry.
+- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too, and it becomes active again. An already active product stays as it is: no new version and no ledger entry.
 - **Updating** `PATCH /api/catalog/products/:productId` changes the name in any status.
 - **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale; archiving an archived product gives 409. The same product [core module](#terms) archives it from `processor-app` when an [order](#customer-order) brings the stock down to zero.
 
@@ -1351,7 +1351,7 @@ sequenceDiagram
 2. Inside a transaction, it takes `FOR UPDATE` on the product row and writes the `+quantity` movement and the response for the key.
 3. After the commit, `ProductRestocked` goes to the ledger, and the client app gets 200 with the new stock on hand.
 
-`quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product gives 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived — only publishing puts it back on sale. The catalog cache isn't invalidated: the customer catalog has no stock, just the id, `sku` and name.
+`quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product gives 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived: only publishing puts it back on sale. The catalog cache isn't invalidated: the customer catalog has no stock, just the id, `sku` and name.
 
 ---
 
@@ -1386,7 +1386,7 @@ Name updates, notes, tags and anything done to staff and roles don't go to the l
 
 Staff tools in `staff-app`, shared across different objects:
 
-- **Notes**, `tools/notes`. A staff user writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be updated with `If-Match`, marked resolved and deleted. Every update saves a revision — the title and text before and after, who made it and the [`correlationId`](#correlation-id); `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
+- **Notes**, `tools/notes`. A staff user writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be updated with `If-Match`, marked resolved and deleted. Every update saves a revision with the title and text before and after, who made it and the [`correlationId`](#correlation-id). `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
 - **Tags**, `tools/tags`. A tag list you attach to a product (`PUT /api/catalog/products/:productId/tags`) and to an order (`PUT /api/sales/orders/:orderId/tags`); an object's tag list is replaced as a whole. The product list can be filtered by tag.
 
 ---
@@ -1402,8 +1402,8 @@ Staff tools in `staff-app`, shared across different objects:
 | Order | `customer-app`: `features/order` | `idempotency`, `product-stock`, `ledger` | `acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract` |
 | Product | `staff-app`: `features/catalog/modules/product` | `product` (archiving), `ledger` | `acme:queue:ledger-append` |
 | Restocking | `staff-app`: `features/warehouse/modules/product-stock` | `idempotency`, `product-stock`, `ledger` | `acme:queue:ledger-append` |
-| Key purge | — | — | `acme:queue:idempotency-purge` |
-| Notes and tags | `staff-app`: `features/tools/modules/{note,tag}`, the `tag` [common module](#terms) | — | — |
+| Key purge | none | none | `acme:queue:idempotency-purge` |
+| Notes and tags | `staff-app`: `features/tools/modules/{note,tag}`, the `tag` [common module](#terms) | none | none |
 
 ---
 
@@ -1584,11 +1584,11 @@ There are no arrows back: `core` doesn't know about the apps, and `libs` knows a
 
 Inside `core`:
 
-- `modules` — core modules: the ledger, idempotency, products, stock;
-- `contracts` — their ports and commands, which the apps use to reach them, and the queue job types;
-- `entities` — TypeORM entities of the tables several apps use;
-- `queues` — the definitions of the shared queues;
-- `domain` — shared value objects, like `EmailValue`.
+- `modules`: core modules: the ledger, idempotency, products, stock;
+- `contracts`: their ports and commands, which the apps use to reach them, and the queue job types;
+- `entities`: TypeORM entities of the tables several apps use;
+- `queues`: the definitions of the shared queues;
+- `domain`: shared value objects, like `EmailValue`.
 
 ---
 
@@ -1783,7 +1783,7 @@ export class ProductPublishModel extends ProductAggregate {
 }
 ```
 
-**Where a model comes from.** `reconstitute(record)` builds the model from the record a repository read. A new product isn't in the database yet, so `ProductCreateModel.initCandidate` returns a candidate — checked fields for the insert — and the product becomes a model after the insert, once it has an id and a creation time.
+**Where a model comes from.** `reconstitute(record)` builds the model from the record a repository read. A new product isn't in the database yet, so `ProductCreateModel.initCandidate` returns a candidate (checked fields for the insert), and the product becomes a model after the insert, once it has an id and a creation time.
 
 **What a model gives out.** A model's fields are closed, and only its methods can change them. It gives out plain objects: `toSnapshot()` for the response, `toUpdatePayload()` for the repository, `toLedgerPayload()` for the ledger, `toLoggerPayload()` for the log. Their types live in `domain/types/snapshots`, and what a model is built from lives in `domain/types/data`.
 
@@ -1985,7 +1985,7 @@ export class ProductModule {}
 
 Common modules are reached the same way, through `common-adapters`, and libs through `lib-adapters`. Work that doesn't need to happen in the request goes to a [queue](#queues), and a `processor-app` processor runs it.
 
-So a feature has one spot where it depends on an API it doesn't own: its adapter. If a core module changes a command, the breakage stops at the adapter and doesn't spread into the feature's cases and domain — there's one place to fix. And a case's unit spec mocks its own narrow port, not the whole ledger API.
+So a feature has one spot where it depends on an API it doesn't own: its adapter. If a core module changes a command, the breakage stops at the adapter and doesn't spread into the feature's cases and domain, so there's one place to fix. And a case's unit spec mocks its own narrow port, not the whole ledger API.
 
 ---
 
@@ -1995,11 +1995,11 @@ So a feature has one spot where it depends on an API it doesn't own: its adapter
 
 **[:arrow_up: Architecture](#architecture)**
 
-The product feature in `staff-app` is `apps/staff-app/src/features/catalog/modules/product`. Here are the files that work on publishing, `POST /api/catalog/products/:productId/publish` — the module that wires them first, then in request order:
+The product feature in `staff-app` is `apps/staff-app/src/features/catalog/modules/product`. Here are the files that work on publishing, `POST /api/catalog/products/:productId/publish`. The module that wires them comes first, then the rest in request order:
 
 | Layer | File | What it does |
 | --- | --- | --- |
-| `shell` | `product.module.ts` | the feature's assembly and the only thing it exposes through `index.ts`; the group module `CatalogModule` imports it. It registers the controller, cases and services, puts implementations under port tokens (`ProductWriteRepository.PROVIDER` — the repository under `PRODUCT_WRITE_REPOSITORY_PORT`) and imports `LedgerCoreModule`, `ProductCoreModule` and `TagCommonModule`, whose facades the adapters need |
+| `shell` | `product.module.ts` | the feature's assembly and the only thing it exposes through `index.ts`; the group module `CatalogModule` imports it. It registers the controller, cases and services, puts implementations under port tokens (`ProductWriteRepository.PROVIDER` puts the repository under `PRODUCT_WRITE_REPOSITORY_PORT`) and imports `LedgerCoreModule`, `ProductCoreModule` and `TagCommonModule`, whose facades the adapters need |
 | `shell` | `product.controller.ts` | the `publish` route: the `product:write` permission, `If-Match` into `expectedVersion`, the case call |
 | `presentation` | `dto/params/product-id.param.dto.ts`, `dto/responses/product.response.dto.ts` | `productId` validation, the response shape |
 | `presentation` | `filters/product-http-exception.filter.ts` | the module's error codes → HTTP statuses |
@@ -2152,7 +2152,7 @@ Libs know nothing about the apps or core: they may import only other libs.
 
 `eslint-plugin-boundaries` checks the import rules. It's wired into the shared `eslint.config.mjs`, so it works on any ESLint run: `yarn lint` in the pre-commit git hook checks the staged `.ts` files, `yarn lint:fix` and `yarn lint:all` check the whole repository. CI runs `yarn lint:all`. Each file category is its own file in `lint/boundaries/layers/{apps,core,libs,repo,root}`, and its path mirrors the category: `layers/apps/features/unit/domain.mjs` describes a feature's domain. A category holds a path glob (`pattern`) and an `allow` list: what the category's files may import. Anything not on the list is forbidden.
 
-For example, a feature's domain may import only `@acme-libs/domain`, `@acme-libs/kernel`, `@acme-libs/toolkit`, `@acme-core/domain` and its own domain — no Nest, no TypeORM. And an adapter in `core-adapters` may import `@acme-core/contracts` and its feature's `outbound`, but not the feature's other layers. Here's the category of a feature's domain:
+For example, a feature's domain may import only `@acme-libs/domain`, `@acme-libs/kernel`, `@acme-libs/toolkit`, `@acme-core/domain` and its own domain, with no Nest and no TypeORM. And an adapter in `core-adapters` may import `@acme-core/contracts` and its feature's `outbound`, but not the feature's other layers. Here's the category of a feature's domain:
 
 ```js
 // lint/boundaries/layers/apps/features/unit/domain.mjs
@@ -2191,12 +2191,12 @@ What the lint can't check, the specs in `spec/` do. They run with the unit tests
 
 - an app with a route that has `@RequiresPermission()` mounts `AuthPermissionModule`: without it, nobody checks the permission;
 - every route handler has a test case in its module's e2e class, and the suite runs that test case;
-- every lib Nest module and every request, query and param DTO with validation has its own spec next to it — code coverage won't ask for that. Controllers and facades have no specs: the e2e suites run them;
+- every lib Nest module and every request, query and param DTO with validation has its own spec next to it, even though code coverage won't ask for that. Controllers and facades have no specs: the e2e suites run them;
 - a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `findOne` in `ProductBaseRepository`. The base repository extends [`<Module>PersistenceHost`](#database-on-a-request), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
 - jest finds exactly the specs git holds: none drops out of the run because of the config;
 - `nest-cli.json` has a project per import alias, and its folders, entry file and `tsconfig` exist;
 - a temporary exception from the rules is recorded in `spec/transition-windows.spec.ts` with an owner and a review date, and a window past its date fails the specs. There are no open windows right now;
-- the lint rules themselves catch violations and let the allowed through — `spec/architecture/*.spec.ts`.
+- the lint rules themselves catch violations and let the allowed through, in `spec/architecture/*.spec.ts`.
 
 ---
 
@@ -2565,8 +2565,8 @@ The `THROTTLE_AUTH_*` auth limit is in [Auth settings](#auth-settings). In `.env
 
 **[:arrow_up: HTTP](#http)**
 
-1. In the module's domain, add an exception — a subclass of `DomainException` with a code from the module's code enum. The client app gets the enum member's value in `code`, not its name: `ORDER_IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED'` answers with the code `IDEMPOTENCY_KEY_REUSED`. The message is for a human, and `details` is for the client app.
-2. In `presentation/filters`, write a filter — a subclass of `DomainHttpExceptionFilter` with `@Catch(<the module's base exception>)` and a `STATUS` table: which code answers with which HTTP status. `ProductHttpExceptionFilter` in [Domain model](#domain-model) is an example.
+1. In the module's domain, add an exception: a subclass of `DomainException` with a code from the module's code enum. The client app gets the enum member's value in `code`, not its name: `ORDER_IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED'` answers with the code `IDEMPOTENCY_KEY_REUSED`. The message is for a human, and `details` is for the client app.
+2. In `presentation/filters`, write a filter that extends `DomainHttpExceptionFilter`, with `@Catch(<the module's base exception>)` and a `STATUS` table: which code answers with which HTTP status. `ProductHttpExceptionFilter` in [Domain model](#domain-model) is an example.
 3. Put the filter on the controller with `@UseFilters` and describe the responses in OpenAPI with `@ApiErrorResponses({ filterStatus: <filter>.STATUS, codes: [...] })`. For 400, the decorator adds `VALIDATION_FAILED` on its own.
 
 If a code isn't in the filter's table, the exception goes to the global filter and becomes a 500.
@@ -2851,7 +2851,7 @@ The first administrator, who has `access:manage`, is created by the [`admin-crea
 - A disabled user with the right password gets 403 `AUTH_USER_INACTIVE`.
 - Every failure is logged as a warning, a successful login at `info`.
 
-Login and registration are throttled harder than the other routes, and passwords are checked with slow argon2 — that's [protection against brute force](#brute-force-protection).
+Login and registration are throttled harder than the other routes, and passwords are checked with slow argon2. That's [protection against brute force](#brute-force-protection).
 
 `GET /api/auth/me` returns the current user by the token.
 
@@ -3422,7 +3422,7 @@ So with any new lock:
 
 A lock makes others wait. For updates that rarely clash, it's cheaper not to wait and to check in the `UPDATE` itself that nobody changed the row. That's optimistic concurrency (OCC): products and notes have a `version` column, and every successful update bumps it by one.
 
-The client app passes the version in the `If-Match` HTTP request header. Where it gets it from: every response with a product or a note (`GET`, create, the last update) has a `version` field, and the client app sends it back with the next update. In standard HTTP the pair works differently: the server sends a version tag in the `ETag` response header, and the client sends it back in `If-Match`. Here the version doesn't travel through `ETag`. Express puts a weak `ETag` into responses on its own — a hash of the response body — but the app doesn't check it: in `If-Match` it expects the number from the `version` field, optionally in quotes, like `"2"`.
+The client app passes the version in the `If-Match` HTTP request header. Where it gets it from: every response with a product or a note (`GET`, create, the last update) has a `version` field, and the client app sends it back with the next update. In standard HTTP the pair works differently: the server sends a version tag in the `ETag` response header, and the client sends it back in `If-Match`. Here the version doesn't travel through `ETag`. Express puts a weak `ETag` (a hash of the response body) into responses on its own, but the app doesn't check it: in `If-Match` it expects the number from the `version` field, optionally in quotes, like `"2"`.
 
 The version lives in the body, not in `ETag`, for three reasons. First, there's one `ETag` per response, and the product list returns many objects, each of which needs its version. The `version` field works the same for one object and for a list. Second, the version is part of the domain: `VersionedEntity` checks and raises it, and the repository writes with a condition on it. A plain number goes along that path without conversions, while an `ETag` would have to be parsed out of a quoted string, with weak and strong tags to keep track of. Third, creation and every update return the object with its new version in the body, so the next update can go out right away without rereading the object. The cost is a departure from the standard: a generic HTTP client won't fill `If-Match` with the version on its own. The client apps here are your own, and the header format is described in the API reference. The header is optional, and in `staff-app` it's accepted by:
 
@@ -3599,7 +3599,7 @@ Set `DATABASE_LOGGING=true` in the app's env file, and TypeORM logs every query.
 
 A client sent an order and the response never arrived: the network dropped or a timeout hit. The client doesn't know whether the order was created, so it sends it again. Without protection that would make two orders. Idempotency solves it like this: the client puts a key in the request, every retry with the same key gets the response of the first request, and the operation itself runs once.
 
-The client doesn't have to guess whether something is a retry. The key is created and kept by the client app — a web frontend, a mobile app or another service that calls the API; the server doesn't issue the key, it only receives it in the `Idempotency-Key` header. The app creates the key once per user action (for example, when they hit "Place order") and keeps it along with that action until a final answer comes back. Every resend of the same action takes the key from there: an HTTP client retry after a timeout or a 5xx, a second click on the button, a send from a mobile app's offline queue after a restart. A new action gets a new key.
+The client doesn't have to guess whether something is a retry. The key is created and kept by the client app, such as a web frontend, a mobile app or another service that calls the API. The server doesn't issue the key, it only receives it in the `Idempotency-Key` header. The app creates the key once per user action (for example, when they hit "Place order") and keeps it along with that action until a final answer comes back. Every resend of the same action takes the key from there: an HTTP client retry after a timeout or a 5xx, a second click on the button, a send from a mobile app's offline queue after a restart. A new action gets a new key.
 
 The main rule: the key is generated per operation, not per HTTP request. If you create a new key on every send, the server sees the retry as a new operation, and the protection doesn't work. A final answer is anything except a dropped connection, a timeout, a 5xx and 409 "the request is still running"; after it, the key isn't needed anymore.
 
@@ -3965,7 +3965,7 @@ On shutdown the app [closes its Redis connection](#stopping-an-app).
 
 What happens on `GET /api/products?page=1&limit=2` in `customer-app`:
 
-1. `CatalogGetProductListCase` [fixes up](#pagination) `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function: it calls the case's private method `listPage`, which reads the page from the database through the repository. The case doesn't call `compute` itself. `CacheWrapCase` from `libs/cache` calls it inside `wrap`, and only on a miss — in the same process, inside the [span](#traces) `cache.wrap` of the request that missed the key first. The case knows nothing about keys or hits.
+1. `CatalogGetProductListCase` [fixes up](#pagination) `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function: it calls the case's private method `listPage`, which reads the page from the database through the repository. The case doesn't call `compute` itself. `CacheWrapCase` from `libs/cache` calls it inside `wrap`, and only on a miss: in the same process, inside the [span](#traces) `cache.wrap` of the request that missed the key first. The case knows nothing about keys or hits.
 2. `CatalogCacheAdapter` builds the key `acme:catalog:v1:page:1:limit:2` and calls `CACHE_PORT.wrap`.
 3. `wrap` looks the key up in Redis. If it's there, it returns it and the database isn't read. If not, it calls `compute` and stores the result with the TTL. An empty result (`null` or `undefined`) doesn't go into the cache.
 
@@ -4392,9 +4392,9 @@ export class BullSetupModule {
 }
 ```
 
-- `attempts: 3` — three runs in total: the first one and two retries.
-- `backoff: { type: 'exponential', delay: 1000 }` — the pause before a retry doubles with every failure: 1000 ms after the first, 2000 ms after the second. That's where "the second one after a second, the third after two" comes from. With more attempts, the fourth would wait 4 seconds and the fifth 8.
-- `removeOnComplete: true` — a completed job is deleted from Redis right away.
+- `attempts: 3` means three runs in total: the first one and two retries.
+- `backoff: { type: 'exponential', delay: 1000 }` doubles the pause before a retry with every failure: 1000 ms after the first, 2000 ms after the second. That's where "the second one after a second, the third after two" comes from. With more attempts, the fourth would wait 4 seconds and the fifth 8.
+- `removeOnComplete: true` deletes a completed job from Redis right away.
 
 The apps don't change these settings when they add a job, so they're the same for every queue. The only exception is the `staff-app` e2e: the context adds a ledger job with `attempts: 1` so that it lands among the failed ones right away. Why this is a constant and not an environment variable is covered in [Queue settings](#queue-settings).
 
@@ -4492,7 +4492,7 @@ The number of attempts (3) and the delays between them aren't variables but a co
 
 1. If the queue is shared, add its class to `core/queues/src/definitions` (the name and `register()`) and the job type to `@acme-core/contracts`; if it's only needed in `processor-app`, put it in its processor's `queues/`.
 2. In the module that adds jobs, write an [adapter](#how-a-job-gets-into-a-queue) in `infrastructure/queue`: it injects the queue with `@InjectQueue` and adds the job with a time limit. Register the queue in the module root, next to the adapter.
-3. Add the job after the commit through `ReplayRetryHelper.run` from `@acme-libs/toolkit`, the way the ledger does. The helper calls the add up to `ENQUEUE_RETRY_ATTEMPTS` times in a row, with no pause between attempts. Every failed attempt except the last one logs a `warn`, and after the last one it logs an `error` with the [`correlationId`](#correlation-id), the context, and your `replayMessage` — what got lost and what to replay by hand. The helper doesn't throw: the data is already committed, so the request still answers with success. The adapter caps how long one attempt takes, not the helper. The response waits for all attempts, so in the worst case the request gets longer by `ENQUEUE_RETRY_ATTEMPTS × REDIS_COMMAND_TIMEOUT_MS`.
+3. Add the job after the commit through `ReplayRetryHelper.run` from `@acme-libs/toolkit`, the way the ledger does. The helper calls the add up to `ENQUEUE_RETRY_ATTEMPTS` times in a row, with no pause between attempts. Every failed attempt except the last one logs a `warn`, and after the last one it logs an `error` with the [`correlationId`](#correlation-id), the context, and your `replayMessage`, which says what got lost and what to replay by hand. The helper doesn't throw: the data is already committed, so the request still answers with success. The adapter caps how long one attempt takes, not the helper. The response waits for all attempts, so in the worst case the request gets longer by `ENQUEUE_RETRY_ATTEMPTS × REDIS_COMMAND_TIMEOUT_MS`.
 4. In `processor-app`, add a [processor](#how-a-job-runs): a class extending `WorkerHost` with `@Processor(<queue name>)` that opens a context with the job's `correlationId` and calls the case. For failed attempts, use `@OnWorkerEvent('failed')`.
 5. Make the processing safe to repeat: the same job can arrive twice.
 6. If failed jobs need handling by hand, register the queue in the `queue` module of `staff-app` and add it to `QueueRegistryAdapter`.
@@ -4752,7 +4752,7 @@ export class LoggerSetupConfig implements Params {
 
 A trace is everything one request did, broken down into operations. Each operation is a span: it has a name, a start time and a duration, attributes (key–value pairs such as `cache.hit=true`) and a status, error or not. Spans nest: a MySQL query run inside a route is a child span of the route's span. All spans of one trace share a `traceId`, and each span has its own `spanId`. In Jaeger a trace looks like a staircase of spans on a timeline: you see what ran inside what and how long it took.
 
-Traces rest on two tools with different roles. OpenTelemetry is there to write traces: it's a standard and a set of libraries where the SDK inside the app creates spans, auto-instrumentation wraps HTTP, MySQL and Redis without any code from you, and an exporter sends the spans over OTLP. OpenTelemetry can't store or show traces. Jaeger is there to look at traces: it receives spans, assembles them into traces by `traceId`, stores them and lets you search by service, route, duration or the `traceId` from a log line. Jaeger doesn't create spans itself. That's why they need each other: without OpenTelemetry in the app, Jaeger has nothing to show, and without Jaeger the spans have nowhere to go and nowhere to be seen. The only thing tying them together is the OTLP protocol: the app doesn't know Jaeger is on the other end, so it can be swapped for any other system that accepts OTLP without touching the code — only the `exporters` in the collector config change.
+Traces rest on two tools with different roles. OpenTelemetry is there to write traces: it's a standard and a set of libraries where the SDK inside the app creates spans, auto-instrumentation wraps HTTP, MySQL and Redis without any code from you, and an exporter sends the spans over OTLP. OpenTelemetry can't store or show traces. Jaeger is there to look at traces: it receives spans, assembles them into traces by `traceId`, stores them and lets you search by service, route, duration or the `traceId` from a log line. Jaeger doesn't create spans itself. That's why they need each other: without OpenTelemetry in the app, Jaeger has nothing to show, and without Jaeger the spans have nowhere to go and nowhere to be seen. The only thing tying them together is the OTLP protocol: the app doesn't know Jaeger is on the other end, so it can be swapped for any other system that accepts OTLP without touching the code. Only the `exporters` in the collector config change.
 
 - The tracer is the OpenTelemetry SDK with Node auto-instrumentation. Out of the box, it writes spans for HTTP requests, routes, MySQL queries and Redis commands. Only the [cache](#cache-traces) has its own spans.
 - Spans go over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. OTLP (OpenTelemetry Protocol) is OpenTelemetry's standard protocol for sending traces, metrics and logs, and both the collector and Jaeger speak it. It has two transports: HTTP on port 4318, which the apps use via `@opentelemetry/exporter-trace-otlp-http`, and gRPC on port 4317. The OpenTelemetry Collector (`otel-collector.config.yaml`) receives the spans, batches them once a second and forwards them to Jaeger, also over OTLP, but via gRPC.
@@ -4772,7 +4772,7 @@ Each app has two routes that need no authorization:
 | `GET /api/health` | that the process is alive, no deps | 200, `status: ok`, the app name and `uptimeSeconds` |
 | `GET /api/health/ready` | that MySQL and Redis answer right now | 200 `ready` or 503 `not-ready`, the status of each one |
 
-Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Redis, in parallel. Each check gets 1 second — that's a constant in `HealthLibDependencyProbeAdapter`. In the response, each dependency has a `status` (`ok` or `error`) and `latencyMs`, and on a failure a warning with the list of failed ones goes to the log.
+Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Redis, in parallel. Each check gets 1 second, a constant in `HealthLibDependencyProbeAdapter`. In the response, each dependency has a `status` (`ok` or `error`) and `latencyMs`, and on a failure a warning with the list of failed ones goes to the log.
 
 ```ts
 // libs/health/src/infrastructure/probes/health-lib-dependency-probe.adapter.ts
@@ -4806,7 +4806,7 @@ export class HealthLibDependencyProbeAdapter implements IHealthLibDependencyProb
 }
 ```
 
-The Docker image checks `GET /api/health` every 10 seconds. Liveness doesn't touch the database on purpose: if MySQL is down, restarting the app won't help. That's what readiness is for — it says it's too early to send traffic.
+The Docker image checks `GET /api/health` every 10 seconds. Liveness doesn't touch the database on purpose: if MySQL is down, restarting the app won't help. That's what readiness is for: it says it's too early to send traffic.
 
 ---
 
@@ -5068,7 +5068,7 @@ export class ConfigSchema {
 }
 ```
 
-There's one optional variable — `OTEL_DIAG_LOG_LEVEL`. An empty string is a value, not a missing one: `HTTP_CORS_ORIGINS`, `DATABASE_SSL_CA` and `REDIS_TLS_CA` are required but can be empty.
+There's one optional variable, `OTEL_DIAG_LOG_LEVEL`. An empty string is a value, not a missing one: `HTTP_CORS_ORIGINS`, `DATABASE_SSL_CA` and `REDIS_TLS_CA` are required but can be empty.
 
 ---
 
@@ -5322,7 +5322,7 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 **[:arrow_up: API](#api)**
 
 1. Open <http://localhost:3000/api/reference>: all the `staff-app` routes are there, grouped by tag.
-2. Send a staff login from the reference, paste the `accessToken` into Scalar's auth and send `GET /api/auth/me` — you get the current staff user.
+2. Send a staff login from the reference, paste the `accessToken` into Scalar's auth and send `GET /api/auth/me`. You get the current staff user.
 3. The same through the collection `.http/staff-app/auth/login/01-success.posting.yaml` or curl:
 
    ```bash
@@ -5524,7 +5524,7 @@ If you change `AUTH_ARGON2_*` in `staff-app`, set the same ones in `env/migratio
 - Every route is limited to `THROTTLE_LIMIT` requests per `THROTTLE_TTL_MS` (300 a minute in the examples). [Login](#login) and registration get their own, stricter auth limit, `THROTTLE_AUTH_*`, on top of that.
 - There's one counter per "route + client IP" pair. 300 a minute is per route, not for the whole API.
 - The window is fixed: the first request opens it for `THROTTLE_TTL_MS`, and when it's over, the counter starts again.
-- The app finds the client's IP using `HTTP_TRUST_PROXY_HOPS` — how to set it is in [Security in production](#security-in-production).
+- The app finds the client's IP using `HTTP_TRUST_PROXY_HOPS`. [Security in production](#security-in-production) explains how to set it.
 - The counters live in Redis under `throttle:<hash>` keys, so all copies of the app count together.
 - Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and the login routes also get the same ones with an `-auth` suffix.
 - Over the limit, you get 429 `TOO_MANY_REQUESTS` and a `Retry-After` header (`Retry-After-auth` for the auth limit): how many seconds until the window ends.
@@ -5622,13 +5622,13 @@ export class ThrottleRedisStorage implements ThrottlerStorage, OnApplicationShut
 
 We protect against attacks through the user's browser: another site, open in the same tab or the next one, reads our API's responses; an API response gets opened or embedded as a page to run a script slipped into it or to trick the user into clicking a button; an unencrypted request gets intercepted on the way and the response swapped.
 
-The browser itself provides the protection here: it limits what a page may load, embed and read. CORS and the security headers are settings for that protection: the server puts them in the response, and the browser uses them to decide what to allow and what to block. That's why they do nothing for `curl`, Postman or another server — there's nobody there to protect.
+The browser itself provides the protection here: it limits what a page may load, embed and read. CORS and the security headers are settings for that protection: the server puts them in the response, and the browser uses them to decide what to allow and what to block. That's why they do nothing for `curl`, Postman or another server: there's nobody there to protect.
 
 **Origin** is the scheme, host and port of a page's address: `https://app.example.com`. If even one of them differs, it's another origin: `http://app.example.com`, `https://admin.example.com` and `https://app.example.com:8443` are three different ones.
 
 **CORS** (Cross-Origin Resource Sharing). A page in the browser is HTML plus the JavaScript running on it; that JavaScript can send HTTP requests itself with `fetch`. By default the browser doesn't let it read responses from another origin: otherwise the code of any site you opened could go to our API through your browser and read the responses. For example, to a `staff-app` that's open only inside the company network: it can't be reached from outside, but the browser of an employee who opened some other site is inside.
 
-- The browser sends the request with an `Origin` header — where the page is from. For requests with `Authorization`, a JSON body or methods like `PUT`, it first asks for permission with a separate `OPTIONS` request (preflight).
+- The browser sends the request with an `Origin` header that says where the page is from. For requests with `Authorization`, a JSON body or methods like `PUT`, it first asks for permission with a separate `OPTIONS` request (preflight).
 - If the origin is in `HTTP_CORS_ORIGINS`, the app answers with `Access-Control-Allow-Origin` for that origin and the list of allowed methods, and the browser lets the request through and hands the response to the script.
 - If the origin isn't on the list or the list is empty, there are no CORS headers in the response at all. The server may still answer, but the browser won't hand the response to the page's script.
 - Besides the body, a script from another origin sees only the basic response headers. The template opens three more: [`x-correlation-id`](#correlation-id), `Retry-After` and `Retry-After-auth`, so a client app in the browser can show the error id and knows how long to wait after a 429.
@@ -5709,7 +5709,7 @@ export class HttpSecurityModule implements NestModule {
 }
 ```
 
-CSP (Content Security Policy) is exactly that list of where a page may load scripts, styles, fonts and images from. The browser blocks everything not on it, so a script injected into the page won't run. The API reference page has its own policy: unlike API responses, it needs more. The Scalar script may load from `cdn.jsdelivr.net`, fonts from `fonts.scalar.com`, and the inline script with the document runs only if it carries the nonce — a random string the server makes fresh for each response. [In production](#security-in-production) the reference is off entirely.
+CSP (Content Security Policy) is exactly that list of where a page may load scripts, styles, fonts and images from. The browser blocks everything not on it, so a script injected into the page won't run. The API reference page has its own policy: unlike API responses, it needs more. The Scalar script may load from `cdn.jsdelivr.net`, fonts from `fonts.scalar.com`, and the inline script with the document runs only if it carries the nonce, a random string the server makes fresh for each response. [In production](#security-in-production) the reference is off entirely.
 
 ---
 
