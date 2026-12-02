@@ -109,8 +109,9 @@ describe('LoggerSetupConfig', () => {
   it('adds the correlation id of the context to every log line', async () => {
     const config = new LoggerSetupConfig(AppNameEnum.STAFF_APP);
 
-    const mixin = await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000001', () =>
-      Promise.resolve(config.pinoHttp.mixin?.({}, 30, {} as never)),
+    const mixin = await CorrelationContextHelper.run(
+      () => Promise.resolve(config.pinoHttp.mixin?.({}, 30, {} as never)),
+      'c0ffee00-0000-4000-8000-000000000001',
     );
 
     expect(mixin).toEqual({

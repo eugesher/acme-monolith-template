@@ -21,15 +21,17 @@ export class LedgerAppendProcessor extends WorkerHost {
     const { operationKey, subjectType, subjectId, action, payload, occurredAt, correlationId } =
       data;
 
-    await CorrelationContextHelper.run(correlationId, () =>
-      this.processCase.execute({
-        operationKey,
-        subjectType,
-        subjectId,
-        action,
-        payload,
-        occurredAt,
-      }),
+    await CorrelationContextHelper.run(
+      () =>
+        this.processCase.execute({
+          operationKey,
+          subjectType,
+          subjectId,
+          action,
+          payload,
+          occurredAt,
+        }),
+      correlationId,
     );
   }
 
@@ -42,10 +44,10 @@ export class LedgerAppendProcessor extends WorkerHost {
     const { operationKey, correlationId } = data;
     const { attempts } = opts as Required<Pick<JobsOptions, 'attempts'>>;
 
-    await CorrelationContextHelper.run(correlationId, () => {
+    await CorrelationContextHelper.run(() => {
       this.reportWorkerFailedCase.execute({ operationKey, attempt: attemptsMade, attempts, error });
 
       return Promise.resolve();
-    });
+    }, correlationId);
   }
 }

@@ -108,14 +108,16 @@ describe('ProductStockCoreMoveCase', () => {
     });
 
     it('announces the subtracted products after the commit, under the correlation id of the request', async () => {
-      await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000001', () =>
-        moveCase.execute({
-          kind: ProductStockCoreMovementKindEnum.SUBTRACT,
-          movements: [
-            { productId: '100', quantity: 1, orderProductId: '620' },
-            { productId: '100', quantity: 1, orderProductId: '621' },
-          ],
-        }),
+      await CorrelationContextHelper.run(
+        () =>
+          moveCase.execute({
+            kind: ProductStockCoreMovementKindEnum.SUBTRACT,
+            movements: [
+              { productId: '100', quantity: 1, orderProductId: '620' },
+              { productId: '100', quantity: 1, orderProductId: '621' },
+            ],
+          }),
+        'c0ffee00-0000-4000-8000-000000000001',
       );
 
       const [hook] = transaction.afterCommit.mock.calls[0];
@@ -134,11 +136,13 @@ describe('ProductStockCoreMoveCase', () => {
     it('retries a failed announcement and logs it for a replay once the budget is spent', async () => {
       postSubtract.enqueue.mockRejectedValue(new Error('redis is down'));
 
-      await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000001', () =>
-        moveCase.execute({
-          kind: ProductStockCoreMovementKindEnum.SUBTRACT,
-          movements: [{ productId: '100', quantity: 1, orderProductId: '620' }],
-        }),
+      await CorrelationContextHelper.run(
+        () =>
+          moveCase.execute({
+            kind: ProductStockCoreMovementKindEnum.SUBTRACT,
+            movements: [{ productId: '100', quantity: 1, orderProductId: '620' }],
+          }),
+        'c0ffee00-0000-4000-8000-000000000001',
       );
 
       const [hook] = transaction.afterCommit.mock.calls[0];

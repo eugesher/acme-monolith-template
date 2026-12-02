@@ -4612,15 +4612,17 @@ export class LedgerAppendProcessor extends WorkerHost {
     const { operationKey, subjectType, subjectId, action, payload, occurredAt, correlationId } =
       data;
 
-    await CorrelationContextHelper.run(correlationId, () =>
-      this.processCase.execute({
-        operationKey,
-        subjectType,
-        subjectId,
-        action,
-        payload,
-        occurredAt,
-      }),
+    await CorrelationContextHelper.run(
+      () =>
+        this.processCase.execute({
+          operationKey,
+          subjectType,
+          subjectId,
+          action,
+          payload,
+          occurredAt,
+        }),
+      correlationId,
     );
   }
 
@@ -4633,11 +4635,11 @@ export class LedgerAppendProcessor extends WorkerHost {
     const { operationKey, correlationId } = data;
     const { attempts } = opts as Required<Pick<JobsOptions, 'attempts'>>;
 
-    await CorrelationContextHelper.run(correlationId, () => {
+    await CorrelationContextHelper.run(() => {
       this.reportWorkerFailedCase.execute({ operationKey, attempt: attemptsMade, attempts, error });
 
       return Promise.resolve();
-    });
+    }, correlationId);
   }
 }
 ```
@@ -4958,7 +4960,7 @@ import type { Maybe } from '@acme-libs/toolkit';
 import { CorrelationIdHelper } from './correlation-id.helper';
 
 export class CorrelationContextHelper {
-  public static async run<T>(inbound: Maybe<string>, callback: () => Promise<T>): Promise<T> {
+  public static async run<T>(callback: () => Promise<T>, inbound?: string): Promise<T> {
     const correlationId = CorrelationIdHelper.fromInbound(inbound);
     const cls = ClsServiceManager.getClsService();
 
@@ -5143,7 +5145,7 @@ If traces don't arrive, set `OTEL_DIAG_LOG_LEVEL=debug`: the SDK starts printing
 **[:arrow_up: Observability](#observability)**
 
 - A log: inject `PinoLogger` with `@InjectPinoLogger(<class>.name)` and write `logger.info({ ...fields }, 'message')`. `correlationId` and `traceId` get added on their own.
-- A new entry point without HTTP (a processor, a schedule): wrap the work in [`CorrelationContextHelper.run(<incoming id>, ...)`](#correlation-id), the way the `processor-app` [processors](#how-a-job-runs) do. If there's no incoming id, pass `undefined` and a new one gets made.
+- A new entry point without HTTP (a processor, a schedule): wrap the work in [`CorrelationContextHelper.run(() => <work>, <incoming id>)`](#correlation-id), the way the `processor-app` [processors](#how-a-job-runs) do. If there's no incoming id, leave the second argument out and a new one gets made.
 - A span of your own: `trace.getTracer(<name>).startActiveSpan(...)` from `@opentelemetry/api`, like in `CacheTracerAdapter` (`libs/cache`).
 - A new dependency in readiness: add a check to [`HealthLibDependencyProbeAdapter.probeAll`](#health) and a field to `IHealthLibDependenciesView`.
 

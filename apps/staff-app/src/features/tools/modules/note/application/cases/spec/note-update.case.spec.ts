@@ -89,14 +89,16 @@ describe('NoteUpdateCase', () => {
 
   describe('execute', () => {
     it('reads the note, saves it and appends its revision in one transaction, then answers the note read after the commit', async () => {
-      const view = await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000001', () =>
-        updateCase.execute({
-          noteId: '7',
-          title: undefined,
-          body: ' Supplier confirmed ',
-          editorId: 'admin-1',
-          expectedVersion: undefined,
-        }),
+      const view = await CorrelationContextHelper.run(
+        () =>
+          updateCase.execute({
+            noteId: '7',
+            title: undefined,
+            body: ' Supplier confirmed ',
+            editorId: 'admin-1',
+            expectedVersion: undefined,
+          }),
+        'c0ffee00-0000-4000-8000-000000000001',
       );
       const [command] = repository.update.mock.calls[0];
       const [revision] = repository.appendRevision.mock.calls[0];
@@ -164,14 +166,16 @@ describe('NoteUpdateCase', () => {
       repository.appendRevision.mockRejectedValue(new Error('deadlock'));
 
       await expect(
-        CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000001', () =>
-          updateCase.execute({
-            noteId: '7',
-            title: undefined,
-            body: 'Supplier confirmed',
-            editorId: 'admin-1',
-            expectedVersion: undefined,
-          }),
+        CorrelationContextHelper.run(
+          () =>
+            updateCase.execute({
+              noteId: '7',
+              title: undefined,
+              body: 'Supplier confirmed',
+              editorId: 'admin-1',
+              expectedVersion: undefined,
+            }),
+          'c0ffee00-0000-4000-8000-000000000001',
         ),
       ).rejects.toThrow('deadlock');
       expect(calls).not.toContain('commit');
@@ -198,14 +202,16 @@ describe('NoteUpdateCase', () => {
         }),
       );
 
-      await CorrelationContextHelper.run('c0ffee00-0000-4000-8000-000000000001', () =>
-        updateCase.execute({
-          noteId: '7',
-          title: undefined,
-          body: 'Supplier confirmed',
-          editorId: 'admin-1',
-          expectedVersion: undefined,
-        }),
+      await CorrelationContextHelper.run(
+        () =>
+          updateCase.execute({
+            noteId: '7',
+            title: undefined,
+            body: 'Supplier confirmed',
+            editorId: 'admin-1',
+            expectedVersion: undefined,
+          }),
+        'c0ffee00-0000-4000-8000-000000000001',
       );
 
       expect(transaction.run).toHaveBeenCalledTimes(2);

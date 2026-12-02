@@ -7,7 +7,7 @@ import type { Maybe } from '@acme-libs/toolkit';
 import { CorrelationIdHelper } from './correlation-id.helper';
 
 export class CorrelationContextHelper {
-  public static async run<T>(inbound: Maybe<string>, callback: () => Promise<T>): Promise<T> {
+  public static async run<T>(callback: () => Promise<T>, inbound?: string): Promise<T> {
     const correlationId = CorrelationIdHelper.fromInbound(inbound);
     const cls = ClsServiceManager.getClsService();
 

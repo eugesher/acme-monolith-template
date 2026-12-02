@@ -69,10 +69,10 @@ export class LedgerE2E {
           occurredAt: '2026-01-05T08:00:00.000Z',
         };
 
-        await CorrelationContextHelper.run('e2e00000-0000-4000-8000-000000000019', async () => {
+        await CorrelationContextHelper.run(async () => {
           await ledger.appendEnqueue(record);
           await ledger.appendEnqueue(record);
-        });
+        }, 'e2e00000-0000-4000-8000-000000000019');
 
         const records = await this.ctx.takeLedgerRecords();
 
