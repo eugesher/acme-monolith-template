@@ -1,0 +1,19 @@
+name: Ann
+description: |-
+  Logs in as Ann of the seed.
+
+  Expect: 200 OK, accessToken with the claims sub, aud, iat and exp only; exp minus iat is 604800 (7 days, JWT_EXPIRES_IN)
+  The token is saved to the access_token variable, and auth/me/Token from the login sends it.
+method: POST
+url: $CUSTOMER_APP_BASE_URL/auth/login
+body:
+  content: |-
+    {
+      "email": "ann@example.com",
+      "password": "ann-password-please-change"
+    }
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  on_response: scripts.py:capture_login

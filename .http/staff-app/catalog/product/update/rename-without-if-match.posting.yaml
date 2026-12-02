@@ -1,0 +1,23 @@
+name: Rename without If-Match
+description: |-
+  Renames product 104 without If-Match, so the update does not check the version.
+
+  Expect: 200 OK, product 104 named Renamed without If-Match at version 2
+  Send it again: 200 OK at version 2: the name is the same, so nothing changes.
+  User: editor@example.com, token signed by scripts.py
+method: PATCH
+url: $STAFF_APP_BASE_URL/catalog/products/104
+body:
+  content: |-
+    {
+      "name": "Renamed without If-Match"
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

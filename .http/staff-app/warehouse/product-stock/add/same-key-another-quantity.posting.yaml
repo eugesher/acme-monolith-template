@@ -1,0 +1,25 @@
+name: Same key, another quantity
+description: |-
+  Sends the key of Sold-out product with another quantity.
+  Send Sold-out product first: until then the key is new, and this request adds 4 units.
+
+  Expect: 422 Unprocessable Entity, code IDEMPOTENCY_KEY_REUSED; product 106 keeps 5 units
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/warehouse/product-stock/106/add
+body:
+  content: |-
+    {
+      "quantity": 4
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Idempotency-Key
+    value: restock-106
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

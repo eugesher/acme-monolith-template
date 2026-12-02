@@ -1,0 +1,16 @@
+name: Taken email in another case
+description: |-
+  Registers ANN@example.com, while the seed has ann@example.com.
+
+  Expect: 409 Conflict, code AUTH_EMAIL_TAKEN: emails are compared in lower case
+method: POST
+url: $CUSTOMER_APP_BASE_URL/auth/register
+body:
+  content: |-
+    {
+      "email": "ANN@example.com",
+      "password": "another-password-please-change"
+    }
+headers:
+  - name: Content-Type
+    value: application/json

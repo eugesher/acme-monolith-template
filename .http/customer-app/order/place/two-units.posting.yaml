@@ -1,0 +1,30 @@
+name: Two units
+description: |-
+  Orders two units of product 100, which has 8.
+
+  Expect: 201 Created, the order with two rows of product 100
+  Send it again: the same key and body give back the first answer, and no second order is placed.
+  processor-app writes the order-placed record to the ledger and checks the stock of product 100.
+  The x-correlation-id response header finds the record in staff-app/ledger/get-many/One correlation id.
+  User: ann@example.com, token signed by scripts.py
+method: POST
+url: $CUSTOMER_APP_BASE_URL/orders
+body:
+  content: |-
+    {
+      "productIds": [
+        "100",
+        "100"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Idempotency-Key
+    value: ann-two-units
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_ann

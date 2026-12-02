@@ -1,0 +1,25 @@
+name: New draft
+description: |-
+  Creates a product.
+
+  Expect: 201 Created, a draft at version 1
+  processor-app writes the product-created record to the ledger: ledger/get-many/One subject with its id shows it.
+  Send it again: 409 Conflict, code PRODUCT_SKU_TAKEN.
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/catalog/products
+body:
+  content: |-
+    {
+      "sku": "SKU-0100",
+      "name": "New product"
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

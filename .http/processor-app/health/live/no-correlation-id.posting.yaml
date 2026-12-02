@@ -1,0 +1,6 @@
+name: No correlation id
+description: |-
+  Checks that the app is alive, without an x-correlation-id header.
+
+  Expect: 200 OK, status ok; the x-correlation-id response header holds a new UUID
+url: $PROCESSOR_APP_BASE_URL/health

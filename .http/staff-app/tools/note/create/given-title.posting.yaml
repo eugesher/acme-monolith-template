@@ -1,0 +1,25 @@
+name: Given title
+description: |-
+  Creates a note with a title that has spaces around it.
+
+  Expect: 201 Created, titled Refund call
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/tools/notes
+body:
+  content: |-
+    {
+      "subjectType": "support-ticket",
+      "subjectId": "T-901",
+      "title": " Refund call ",
+      "body": "Refunded."
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

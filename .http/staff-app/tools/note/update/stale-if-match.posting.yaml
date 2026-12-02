@@ -1,0 +1,24 @@
+name: Stale If-Match
+description: |-
+  Updates note 204 with If-Match set to a version it does not have.
+
+  Expect: 412 Precondition Failed, code VERSION_MISMATCH, details.currentVersion 1; nothing is written
+  User: admin@example.com, token signed by scripts.py
+method: PATCH
+url: $STAFF_APP_BASE_URL/tools/notes/204
+body:
+  content: |-
+    {
+      "body": "Updated over a stale version."
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: If-Match
+    value: '7'
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

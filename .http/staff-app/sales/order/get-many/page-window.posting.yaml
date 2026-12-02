@@ -1,0 +1,18 @@
+name: Page window
+description: |-
+  Reads the second page of one order.
+
+  Expect: 200 OK, order 601 alone, page 2, total 3
+  User: viewer@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/sales/orders
+params:
+  - name: page
+    value: '2'
+  - name: limit
+    value: '1'
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

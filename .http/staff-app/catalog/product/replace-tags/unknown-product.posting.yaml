@@ -1,0 +1,24 @@
+name: Unknown product
+description: |-
+  Replaces the tags of a product that does not exist.
+
+  Expect: 404 Not Found, code PRODUCT_NOT_FOUND
+  User: editor@example.com, token signed by scripts.py
+method: PUT
+url: $STAFF_APP_BASE_URL/catalog/products/999/tags
+body:
+  content: |-
+    {
+      "tagIds": [
+        "300"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

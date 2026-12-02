@@ -1,0 +1,22 @@
+name: Blank name
+description: |-
+  Renames product 101 to spaces.
+
+  Expect: 400 Bad Request, code PRODUCT_NAME_INVALID
+  User: editor@example.com, token signed by scripts.py
+method: PATCH
+url: $STAFF_APP_BASE_URL/catalog/products/101
+body:
+  content: |-
+    {
+      "name": "   "
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

@@ -1,0 +1,25 @@
+name: Replace
+description: |-
+  Gives the viewer role product:write instead of its permissions.
+
+  Expect: 200 OK, the viewer role with product:write alone
+  Viewer tokens lose the old permissions at once: ledger/get-many/One subject answers 403. Viewer permissions from the seed brings them back.
+  User: admin@example.com, token signed by scripts.py
+method: PUT
+url: $STAFF_APP_BASE_URL/access/roles/3/permissions
+body:
+  content: |-
+    {
+      "permissionCodes": [
+        "product:write"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

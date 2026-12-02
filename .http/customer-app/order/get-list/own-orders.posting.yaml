@@ -1,0 +1,13 @@
+name: Own orders
+description: |-
+  Lists the orders of Bob, newest first.
+
+  Expect: 200 OK, orders 602 and 601 without their products, total 2
+  User: bob@example.com, token signed by scripts.py
+url: $CUSTOMER_APP_BASE_URL/orders
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_bob

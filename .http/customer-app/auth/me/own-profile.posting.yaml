@@ -1,0 +1,13 @@
+name: Own profile
+description: |-
+  Reads the current customer.
+
+  Expect: 200 OK, the id 101 and the email ann@example.com
+  User: ann@example.com, token signed by scripts.py
+url: $CUSTOMER_APP_BASE_URL/auth/me
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_ann

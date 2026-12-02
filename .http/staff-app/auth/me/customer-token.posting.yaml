@@ -1,0 +1,13 @@
+name: Customer token
+description: |-
+  Sends the token of a customer, signed with the secret of staff-app.
+
+  Expect: 401 Unauthorized: no active staff user has this id
+  User: customer ann@example.com, token signed by scripts.py with the staff-app secret
+url: $STAFF_APP_BASE_URL/auth/me
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_customer

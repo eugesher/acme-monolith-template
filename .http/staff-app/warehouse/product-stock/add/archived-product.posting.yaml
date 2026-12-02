@@ -1,0 +1,24 @@
+name: Archived product
+description: |-
+  Adds 5 units to archived product 105, which has 4.
+
+  Expect: 200 OK, product 105 with 9 units; it stays archived
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/warehouse/product-stock/105/add
+body:
+  content: |-
+    {
+      "quantity": 5
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Idempotency-Key
+    value: restock-105
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

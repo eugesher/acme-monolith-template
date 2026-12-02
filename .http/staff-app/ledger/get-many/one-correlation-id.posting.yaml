@@ -1,0 +1,17 @@
+name: One correlation id
+description: |-
+  Lists the ledger records written under one correlation id, the one of the seed.
+  Put the x-correlation-id of any write response here to find its records.
+
+  Expect: 200 OK, records 400 and 401
+  User: viewer@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/ledger
+params:
+  - name: correlationId
+    value: 5eed0000-0000-4000-8000-000000000001
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

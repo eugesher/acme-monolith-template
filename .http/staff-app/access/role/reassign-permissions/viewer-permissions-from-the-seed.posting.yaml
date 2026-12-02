@@ -1,0 +1,28 @@
+name: Viewer permissions from the seed
+description: |-
+  Gives the viewer role the permissions it has in the seed, for example after Replace or Empty list.
+
+  Expect: 200 OK, the viewer role with its five permissions of the seed: ledger:read, product:read, order:read, queue:read and tag:read
+  User: admin@example.com, token signed by scripts.py
+method: PUT
+url: $STAFF_APP_BASE_URL/access/roles/3/permissions
+body:
+  content: |-
+    {
+      "permissionCodes": [
+        "ledger:read",
+        "product:read",
+        "order:read",
+        "queue:read",
+        "tag:read"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

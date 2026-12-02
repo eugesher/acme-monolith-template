@@ -1,0 +1,13 @@
+name: Customer audience
+description: |-
+  Sends a token of the editor issued for the customer audience.
+
+  Expect: 401 Unauthorized: staff-app takes only the staff audience
+  User: editor@example.com, token signed by scripts.py with the staff-app secret and the customer audience
+url: $STAFF_APP_BASE_URL/auth/me
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_editor_for_customer_audience

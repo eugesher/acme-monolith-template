@@ -1,0 +1,19 @@
+name: Editor
+description: |-
+  Logs in as the editor of the seed.
+
+  Expect: 200 OK, accessToken with the claims sub, aud, iat and exp only; exp minus iat is 43200 (12 hours, JWT_EXPIRES_IN)
+  The token is saved to the access_token variable, and auth/me/Token from the login sends it.
+method: POST
+url: $STAFF_APP_BASE_URL/auth/login
+body:
+  content: |-
+    {
+      "email": "editor@example.com",
+      "password": "editor-password-please-change"
+    }
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  on_response: scripts.py:capture_login

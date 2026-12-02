@@ -1,0 +1,13 @@
+name: Order of another customer
+description: |-
+  Reads order 600 of Ann as Bob.
+
+  Expect: 404 Not Found, code ORDER_NOT_FOUND, the same answer as for an unknown order
+  User: bob@example.com, token signed by scripts.py
+url: $CUSTOMER_APP_BASE_URL/orders/600
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_bob

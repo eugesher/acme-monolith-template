@@ -1,0 +1,22 @@
+name: Taken name
+description: |-
+  Renames the promo tag to vip, the name of another tag.
+
+  Expect: 409 Conflict, code TAG_NAME_TAKEN
+  User: editor@example.com, token signed by scripts.py
+method: PATCH
+url: $STAFF_APP_BASE_URL/tools/tags/301
+body:
+  content: |-
+    {
+      "name": "vip"
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

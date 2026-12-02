@@ -1,0 +1,14 @@
+name: Note of another user
+description: |-
+  Deletes note 204 of admin as the viewer.
+
+  Expect: 404 Not Found, code NOTE_NOT_FOUND; nothing is deleted
+  User: viewer@example.com, token signed by scripts.py
+method: DELETE
+url: $STAFF_APP_BASE_URL/tools/notes/204
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

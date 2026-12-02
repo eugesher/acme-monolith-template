@@ -1,0 +1,13 @@
+name: Unknown order
+description: |-
+  Reads an order that does not exist.
+
+  Expect: 404 Not Found, code ORDER_NOT_FOUND
+  User: bob@example.com, token signed by scripts.py
+url: $CUSTOMER_APP_BASE_URL/orders/999
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_bob

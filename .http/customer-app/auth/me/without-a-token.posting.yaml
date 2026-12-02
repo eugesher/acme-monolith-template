@@ -1,0 +1,6 @@
+name: Without a token
+description: |-
+  Reads the current customer without a token.
+
+  Expect: 401 Unauthorized
+url: $CUSTOMER_APP_BASE_URL/auth/me

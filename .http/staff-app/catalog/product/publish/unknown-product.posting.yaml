@@ -1,0 +1,14 @@
+name: Unknown product
+description: |-
+  Publishes a product that does not exist.
+
+  Expect: 404 Not Found, code PRODUCT_NOT_FOUND
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/catalog/products/999/publish
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_editor

@@ -1,0 +1,27 @@
+name: Unknown role
+description: |-
+  Creates a user with a role that does not exist.
+
+  Expect: 422 Unprocessable Entity, code AUTH_ROLE_NOT_FOUND; no user is created
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/access/users
+body:
+  content: |-
+    {
+      "email": "unknown-role@example.com",
+      "password": "unknown-role-password-please-change",
+      "roleIds": [
+        "3",
+        "99"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

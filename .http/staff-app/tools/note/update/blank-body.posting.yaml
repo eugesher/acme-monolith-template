@@ -1,0 +1,22 @@
+name: Blank body
+description: |-
+  Sends note 204 a body of spaces.
+
+  Expect: 400 Bad Request, code NOTE_BODY_INVALID
+  User: admin@example.com, token signed by scripts.py
+method: PATCH
+url: $STAFF_APP_BASE_URL/tools/notes/204
+body:
+  content: |-
+    {
+      "body": "   "
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

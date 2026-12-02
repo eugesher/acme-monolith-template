@@ -1,0 +1,22 @@
+name: Note of another user
+description: |-
+  Updates note 204 of admin as the viewer.
+
+  Expect: 404 Not Found, code NOTE_NOT_FOUND; nothing is written
+  User: viewer@example.com, token signed by scripts.py
+method: PATCH
+url: $STAFF_APP_BASE_URL/tools/notes/204
+body:
+  content: |-
+    {
+      "body": "Not my note."
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_viewer

@@ -1,0 +1,22 @@
+name: Same name
+description: |-
+  Renames the promo tag to promo.
+
+  Expect: 200 OK, tag 301 still named promo; nothing is written
+  User: editor@example.com, token signed by scripts.py
+method: PATCH
+url: $STAFF_APP_BASE_URL/tools/tags/301
+body:
+  content: |-
+    {
+      "name": "promo"
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

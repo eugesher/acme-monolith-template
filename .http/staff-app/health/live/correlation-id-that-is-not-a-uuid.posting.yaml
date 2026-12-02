@@ -1,0 +1,10 @@
+name: Correlation id that is not a UUID
+description: |-
+  Sends a value that is not a UUID in the x-correlation-id header.
+
+  Expect: 200 OK; the x-correlation-id response header holds a new UUID instead of not-a-uuid
+  The staff-app log shows a warning: Invalid inbound correlationId.
+url: $STAFF_APP_BASE_URL/health
+headers:
+  - name: x-correlation-id
+    value: not-a-uuid

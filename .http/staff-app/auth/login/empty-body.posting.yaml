@@ -1,0 +1,13 @@
+name: Empty body
+description: |-
+  Logs in with an empty body.
+
+  Expect: 400 Bad Request, code VALIDATION_FAILED for email and password
+method: POST
+url: $STAFF_APP_BASE_URL/auth/login
+body:
+  content: |-
+    {}
+headers:
+  - name: Content-Type
+    value: application/json

@@ -1,0 +1,28 @@
+name: With permissions
+description: |-
+  Creates the auditor role with two permission codes, one of them twice.
+
+  Expect: 201 Created, the auditor role with ledger:read and order:read, each once
+  Send it again: 409 Conflict, code AUTH_ROLE_NAME_TAKEN.
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/access/roles
+body:
+  content: |-
+    {
+      "name": "auditor",
+      "permissionCodes": [
+        "ledger:read",
+        "order:read",
+        "order:read"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

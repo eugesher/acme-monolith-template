@@ -1,0 +1,18 @@
+name: Under If-Match
+description: |-
+  Resolves note 201 under If-Match.
+
+  Expect: 200 OK, note 201 resolved at version 2
+  Send it again: 412 Precondition Failed, code VERSION_MISMATCH, details.currentVersion 2.
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/tools/notes/201/resolve
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: If-Match
+    value: '1'
+scripts:
+  setup: scripts.py:as_admin

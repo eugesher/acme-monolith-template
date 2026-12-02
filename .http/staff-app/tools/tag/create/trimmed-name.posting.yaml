@@ -1,0 +1,23 @@
+name: Trimmed name
+description: |-
+  Creates a tag with spaces around its name.
+
+  Expect: 201 Created, the tag heavy
+  Send it again: 409 Conflict, code TAG_NAME_TAKEN.
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/tools/tags
+body:
+  content: |-
+    {
+      "name": " heavy "
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor
