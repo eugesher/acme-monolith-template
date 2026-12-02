@@ -513,6 +513,8 @@ export class E2EContext {
 
 **Root logger warnings.** The root logger (`PinoLogger.root`) writes a warning in two cases: code calls `CorrelationContextHelper.current()` outside a context, or a request brings something that isn't a UUID in [`x-correlation-id`](#correlation-id). The first means the entry point didn't open a context, and test cases don't do the second, except one that checks it on purpose. `init()` puts a `jest.spyOn` spy on `PinoLogger.root.warn`, and `takeRootWarnings()` returns the collected calls and clears them. Pino child loggers inherit the root's `warn`, so the spy sees their calls too, but `takeRootWarnings()` keeps only the ones the root logger made itself. Every app's `app.e2e-spec.ts` and both system suites expect an empty list in `afterEach`, so a test case that leaves a warning behind fails. That one test case (a non-UUID `x-correlation-id` in `HealthE2E`) takes its own warning with `takeRootWarnings()` and checks it.
 
+The check doesn't depend on the [log level](#logs). `.env.test` has `fatal`, and for every level below the set one pino replaces the logger's method with an empty function, so `warn` prints nothing. The spy is put on in `init()` after the app has started, on top of that empty function: the code still calls `PinoLogger.root.warn(...)`, the spy records the call and only then passes it on. That holds while nothing sets `level` after `init()`: any assignment to `level` on a pino logger, even of the same value, reassigns its methods and drops the spy.
+
 ```ts
 // libs/testing/src/e2e/e2e.context.ts
 import { PinoLogger } from 'nestjs-pino';
@@ -4996,7 +4998,7 @@ export class CorrelationContextHelper {
 - Every line gets `app`, `correlationId` and, when the tracer is on, the `traceId` and `spanId` of the current [span](#traces). With the `traceId` from a log line, you can find the trace in Jaeger.
 - Every HTTP request gets one line like `GET /api/products 200 12ms`: responses below 400 are `info`, 4xx are `warn`, 5xx and exceptions are `error`.
 - What gets cut and masked in the logs is in [What stays inside](#what-stays-inside).
-- `LOG_LEVEL` sets the level.
+- `LOG_LEVEL` sets the level, from `trace` to `fatal`; `silent` turns the logs off. `.env.test` has `fatal`, so the e2e suites print only `fatal` lines. In production the config schema allows only `trace`, `debug` or `info`.
 
 The extra fields on every line and the levels of the request line are set in the logger config:
 
@@ -5125,7 +5127,7 @@ The Docker image checks `GET /api/health` every 10 seconds. Liveness doesn't tou
 
 | Variable | Where | What it sets |
 | --- | --- | --- |
-| `LOG_LEVEL` | all apps | log level, `info` in the examples |
+| `LOG_LEVEL` | all apps | log level, `info` in the examples; `fatal` in `.env.test` |
 | `OTEL_SDK_DISABLED` | all apps | `false` turns the tracer on, `true` off; `true` in `.env.test` |
 | `OTEL_SERVICE_NAME` | all apps | service name in Jaeger, the app name in the examples |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | all apps | where to send spans, the test infrastructure's collector in the examples |
@@ -5347,9 +5349,10 @@ What each variable does is in the settings of its section: [Authorization](#auth
 Besides the format, the schema also checks how variables relate:
 
 - `API_USE_API_REFERENCE` can only be `false` when `NODE_ENV=production`.
+- `LOG_LEVEL` can only be `trace`, `debug` or `info` when `NODE_ENV=production`. `Joi.override` replaces the list of allowed values instead of adding to it.
 - `AUTH_ARGON2_MEMORY_COST` has to be at least `AUTH_ARGON2_PARALLELISM × 8`.
 
-Both checks live right in the fragments:
+All three checks live right in the fragments:
 
 ```ts
 // libs/config/src/schema/config.schema.ts
@@ -5387,6 +5390,16 @@ export class ConfigSchema {
     /*...*/
   };
   /*...*/
+  public static readonly OBSERVABILITY: Joi.SchemaMap = {
+    LOG_LEVEL: Joi.string()
+      .valid('trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent')
+      .when('NODE_ENV', {
+        is: 'production',
+        then: Joi.valid(Joi.override, 'trace', 'debug', 'info'),
+      })
+      .required(),
+    /*...*/
+  };
 }
 ```
 
