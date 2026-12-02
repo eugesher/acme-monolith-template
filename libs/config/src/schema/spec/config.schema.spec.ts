@@ -47,6 +47,37 @@ describe('ConfigSchema', () => {
     });
   });
 
+  describe('OBSERVABILITY', () => {
+    const schema = Joi.object({
+      NODE_ENV: ConfigSchema.APP.NODE_ENV,
+      LOG_LEVEL: ConfigSchema.OBSERVABILITY.LOG_LEVEL,
+    });
+
+    it.each(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'])(
+      'accepts the log level %s outside production',
+      (level) => {
+        const { error } = schema.validate({ NODE_ENV: 'test', LOG_LEVEL: level });
+
+        expect(error).toBeUndefined();
+      },
+    );
+
+    it.each(['trace', 'debug', 'info'])('accepts the log level %s in production', (level) => {
+      const { error } = schema.validate({ NODE_ENV: 'production', LOG_LEVEL: level });
+
+      expect(error).toBeUndefined();
+    });
+
+    it.each(['warn', 'error', 'fatal', 'silent'])(
+      'refuses the log level %s in production',
+      (level) => {
+        const { error } = schema.validate({ NODE_ENV: 'production', LOG_LEVEL: level });
+
+        expect(error?.message).toBe('"LOG_LEVEL" must be one of [trace, debug, info]');
+      },
+    );
+  });
+
   describe('CREDENTIALS', () => {
     it('refuses an argon2 memory cost below eight KiB per lane', () => {
       const { error } = Joi.object(ConfigSchema.CREDENTIALS).validate({

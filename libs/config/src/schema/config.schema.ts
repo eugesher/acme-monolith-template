@@ -69,7 +69,13 @@ export class ConfigSchema {
     THROTTLE_AUTH_LIMIT: Joi.number().integer().positive().required(),
   };
   public static readonly OBSERVABILITY: Joi.SchemaMap = {
-    LOG_LEVEL: Joi.string().valid('fatal', 'error', 'warn', 'info', 'debug', 'trace').required(),
+    LOG_LEVEL: Joi.string()
+      .valid('trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent')
+      .when('NODE_ENV', {
+        is: 'production',
+        then: Joi.valid(Joi.override, 'trace', 'debug', 'info'),
+      })
+      .required(),
     OTEL_SDK_DISABLED: Joi.boolean().required(),
     OTEL_SERVICE_NAME: Joi.string().required(),
     OTEL_EXPORTER_OTLP_ENDPOINT: Joi.string()
