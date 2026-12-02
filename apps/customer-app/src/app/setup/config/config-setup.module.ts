@@ -20,7 +20,6 @@ export class ConfigSetupModule {
         ...ConfigSchema.HTTP,
         ...ConfigSchema.OBSERVABILITY,
         CACHE_TTL_MS_DEFAULT: Joi.number().integer().positive().required(),
-        OCC_RETRY_ATTEMPTS: Joi.number().integer().min(1).required(),
       }),
     };
 

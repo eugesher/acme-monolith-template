@@ -5344,7 +5344,7 @@ Shared variables are grouped into `ConfigSchema` fragments (`libs/config/src/sch
 | `CREDENTIALS` | `JWT_*`, `AUTH_ARGON2_*` | yes | yes | no |
 | `HTTP` | `HTTP_*`, `THROTTLE_*` | yes | yes | yes |
 | `OBSERVABILITY` | `LOG_LEVEL`, `OTEL_*` | yes | yes | yes |
-| its own |  | `OCC_RETRY_ATTEMPTS` | `CACHE_TTL_MS_DEFAULT`, `OCC_RETRY_ATTEMPTS` | `IDEMPOTENCY_KEY_TTL_HOURS`, `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` |
+| its own |  | `OCC_RETRY_ATTEMPTS` | `CACHE_TTL_MS_DEFAULT` | `IDEMPOTENCY_KEY_TTL_HOURS`, `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` |
 
 What each variable does is in the settings of its section: [Authorization](#auth-settings), [Database](#database-settings), [Cache](#cache-settings), [Queues](#queue-settings), [Observability](#observability-settings), [HTTP](#http-settings).
 
