@@ -31,6 +31,7 @@ describe('ProductStockCoreMoveCase', () => {
     postSubtract = { enqueue: jest.fn() };
     postSubtract.enqueue.mockResolvedValue();
     transaction = { run: jest.fn(), afterCommit: jest.fn() };
+    transaction.run.mockImplementation(async (work) => await work());
     logger = makePinoLoggerMock();
     moveCase = new ProductStockCoreMoveCase(repository, postSubtract, transaction, 2, 500, logger);
   });
@@ -93,6 +94,43 @@ describe('ProductStockCoreMoveCase', () => {
       expect(repository.insertMany.mock.invocationCallOrder[0]).toBeLessThan(
         repository.sumStock.mock.invocationCallOrder[0],
       );
+    });
+
+    it('locks, writes and sums inside one transaction', async () => {
+      const calls: string[] = [];
+
+      transaction.run.mockImplementation(async (work) => {
+        calls.push('begin');
+
+        const result = await work();
+
+        calls.push('commit');
+
+        return result;
+      });
+      repository.lockMany.mockImplementation(() => {
+        calls.push('lockMany');
+
+        return Promise.resolve([{ id: '100' }]);
+      });
+      repository.insertMany.mockImplementation(() => {
+        calls.push('insertMany');
+
+        return Promise.resolve([{ id: '700', createdAt: new Date('2026-01-05T08:00:00.000Z') }]);
+      });
+      repository.sumStock.mockImplementation(() => {
+        calls.push('sumStock');
+
+        return Promise.resolve([{ productId: '100', quantity: 5 }]);
+      });
+
+      await moveCase.execute({
+        kind: ProductStockCoreMovementKindEnum.ADD,
+        movements: [{ productId: '100', quantity: 5, orderProductId: null }],
+      });
+
+      expect(transaction.run).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['begin', 'lockMany', 'insertMany', 'sumStock', 'commit']);
     });
 
     it('lets a failed lock reject before it writes', async () => {

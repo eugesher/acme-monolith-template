@@ -49,6 +49,10 @@ export class ProductStockCoreMoveCase {
   ) {}
 
   public async execute(command: IProductStockCoreMoveCommand): Promise<IProductStockCoreMoveView> {
+    return await this.transaction.run(() => this.move(command));
+  }
+
+  private async move(command: IProductStockCoreMoveCommand): Promise<IProductStockCoreMoveView> {
     const { kind, movements } = command;
     const sign = ProductStockCoreMoveCase.SIGNS[kind];
     const stockMovements = ProductStockCoreMovementsModel.create({ sign, movements });

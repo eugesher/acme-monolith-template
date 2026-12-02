@@ -3396,7 +3396,7 @@ export class OrderTransactionAdapter implements IOrderTransactionPort {
 
 A nested `run` doesn't open a new transaction, it joins the one already open. For example, the product core module calls `run` when archiving: from `staff-app` that's a transaction of its own, and from `processor-app` the archive joins the transaction of the stock check.
 
-A core module may also skip `run` and rely on the caller's transaction. That's how the stock movement works: the order and the restock call it, each inside its own transaction. Without an outer transaction such a module still runs, but each of its queries commits separately, and the `FOR UPDATE` locks are released right after their query and protect nothing. The only error in that case comes from `afterCommit`: the stock withdrawal registers a hook and fails outside `run`, after the movements are already written, while a restock goes through silently. So such a module is only called inside `run`.
+The stock movement calls `run` too. The order and the restock call it inside their own transactions, and it joins them. Without an outer transaction it opens its own, so locking the products, writing the movements and summing the stock still go in one transaction, and the `FOR UPDATE` locks hold until it commits.
 
 ---
 
@@ -3501,6 +3501,10 @@ import {
 export class ProductStockCoreMoveCase {
   /*...*/
   public async execute(command: IProductStockCoreMoveCommand): Promise<IProductStockCoreMoveView> {
+    return await this.transaction.run(() => this.move(command));
+  }
+
+  private async move(command: IProductStockCoreMoveCommand): Promise<IProductStockCoreMoveView> {
     /*...*/
     if (kind === ProductStockCoreMovementKindEnum.SUBTRACT) {
       const correlationId = CorrelationContextHelper.current(ProductStockCoreMoveCase.name);
