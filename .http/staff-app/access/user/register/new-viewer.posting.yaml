@@ -1,0 +1,28 @@
+name: New viewer
+description: |-
+  Creates a staff user with the viewer role.
+
+  Expect: 201 Created, the new user with its email
+  The user can log in at once: auth/login/Editor with this email and password answers 200.
+  Send it again: 409 Conflict, code AUTH_EMAIL_TAKEN.
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/access/users
+body:
+  content: |-
+    {
+      "email": "new-viewer@example.com",
+      "password": "new-viewer-password-please-change",
+      "roleIds": [
+        "3"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

@@ -1,0 +1,22 @@
+name: Unknown tag
+description: |-
+  Renames a tag that does not exist.
+
+  Expect: 404 Not Found, code TAG_NOT_FOUND
+  User: editor@example.com, token signed by scripts.py
+method: PATCH
+url: $STAFF_APP_BASE_URL/tools/tags/999
+body:
+  content: |-
+    {
+      "name": "winter"
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

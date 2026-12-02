@@ -1,0 +1,22 @@
+name: Empty list
+description: |-
+  Takes every tag from order 600.
+
+  Expect: 200 OK, an empty list
+  User: editor@example.com, token signed by scripts.py
+method: PUT
+url: $STAFF_APP_BASE_URL/sales/orders/600/tags
+body:
+  content: |-
+    {
+      "tagIds": []
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

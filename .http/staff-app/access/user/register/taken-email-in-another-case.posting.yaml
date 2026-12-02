@@ -1,0 +1,26 @@
+name: Taken email in another case
+description: |-
+  Creates a user with the email of the editor in upper case.
+
+  Expect: 409 Conflict, code AUTH_EMAIL_TAKEN: emails are compared in lower case
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/access/users
+body:
+  content: |-
+    {
+      "email": "EDITOR@example.com",
+      "password": "another-password-please-change",
+      "roleIds": [
+        "3"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

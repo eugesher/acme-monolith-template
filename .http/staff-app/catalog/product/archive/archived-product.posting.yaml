@@ -1,0 +1,14 @@
+name: Archived product
+description: |-
+  Archives product 105, which is already archived.
+
+  Expect: 409 Conflict, code PRODUCT_ALREADY_ARCHIVED
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/catalog/products/105/archive
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_editor

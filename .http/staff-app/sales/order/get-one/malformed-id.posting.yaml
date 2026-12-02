@@ -1,0 +1,13 @@
+name: Malformed id
+description: |-
+  Reads an order by an id that is not a number.
+
+  Expect: 400 Bad Request, code VALIDATION_FAILED, orderId must be a positive integer
+  User: viewer@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/sales/orders/abc
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

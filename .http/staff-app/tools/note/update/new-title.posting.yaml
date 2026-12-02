@@ -1,0 +1,25 @@
+name: New title
+description: |-
+  Renames note 203 and sends its current body.
+
+  Expect: 200 OK, note 203 titled Renamed note at version 2; the revision keeps the old and the new title
+  User: admin@example.com, token signed by scripts.py
+method: PATCH
+url: $STAFF_APP_BASE_URL/tools/notes/203
+body:
+  content: |-
+    {
+      "title": "Renamed note",
+      "body": "Updated while a revision is taken."
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: If-Match
+    value: '1'
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

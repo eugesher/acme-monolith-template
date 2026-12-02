@@ -1,0 +1,14 @@
+name: Note of another user
+description: |-
+  Resolves note 204 of admin as the viewer.
+
+  Expect: 404 Not Found, code NOTE_NOT_FOUND; the note stays unresolved
+  User: viewer@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/tools/notes/204/resolve
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

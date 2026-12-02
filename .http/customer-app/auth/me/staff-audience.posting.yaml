@@ -1,0 +1,13 @@
+name: Staff audience
+description: |-
+  Sends a token of Ann issued for the staff audience.
+
+  Expect: 401 Unauthorized: customer-app takes only the customer audience
+  User: ann@example.com, token signed by scripts.py with the customer-app secret and the staff audience
+url: $CUSTOMER_APP_BASE_URL/auth/me
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_ann_for_staff_audience

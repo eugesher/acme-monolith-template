@@ -1,0 +1,16 @@
+name: Malformed email
+description: |-
+  Registers with an email that has no domain.
+
+  Expect: 400 Bad Request, code VALIDATION_FAILED, email must be an email; nothing is stored
+method: POST
+url: $CUSTOMER_APP_BASE_URL/auth/register
+body:
+  content: |-
+    {
+      "email": "frank",
+      "password": "frank-password-please-change"
+    }
+headers:
+  - name: Content-Type
+    value: application/json

@@ -1,0 +1,24 @@
+name: Draft product
+description: |-
+  Adds 3 units to draft 101, which has 5.
+
+  Expect: 200 OK, product 101 with 8 units: a draft can be restocked
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/warehouse/product-stock/101/add
+body:
+  content: |-
+    {
+      "quantity": 3
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Idempotency-Key
+    value: restock-101
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

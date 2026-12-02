@@ -1,0 +1,13 @@
+name: Known queue
+description: |-
+  Lists the failed jobs of ledger-append.
+
+  Expect: 200 OK, an empty page: no job has failed
+  User: viewer@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/queues/ledger-append/jobs/failed
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

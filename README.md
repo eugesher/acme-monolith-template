@@ -87,7 +87,7 @@ Everything you need to get the project running on your machine: what to install,
 - Node 26.13 or later
 - Docker with Compose
 
-If you don't have the right Node version, install it with [nvm](https://github.com/nvm-sh/nvm):
+If you don't have the right Node version, install it with nvm:
 
 ```bash
 # if you don't have nvm yet
@@ -1449,7 +1449,7 @@ Staff tools in `staff-app`, shared across different objects:
 
 Bring up the infrastructure, load the [seed](#test-data) and [start all three apps](#start). The requests come from the [`.http/` collections](#the-http-collections), and next to each step is the same with [curl](#requests-with-curl):
 
-1. In the `customer-app` collection, send `order/place/01-success`: a customer orders two units of product 100. The request sets the [`x-correlation-id`](#correlation-id) header itself, and the same id comes back in the response.
+1. In the `customer-app` collection, send `order/place/two-units`: a customer orders two units of product 100. The response comes back with the [`x-correlation-id`](#correlation-id) header, the id of the request.
 
    ```bash
    curl -si -X POST "$ACME_CUSTOMER/orders" \
@@ -1469,7 +1469,7 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
      -d '{"productIds":["100","100"]}'
    ```
 
-3. In the `staff-app` collection, open `ledger/get-many/03-correlation-filter`, put the id from step 1 into `correlationId` and send it: the ledger shows `OrderPlaced`, plus `ProductArchived` if the order took the last units.
+3. In the `staff-app` collection, open `ledger/get-many/one-correlation-id`, put the id from step 1 into `correlationId` and send it: the ledger shows `OrderPlaced`, plus `ProductArchived` if the order took the last units.
 
    ```bash
    curl -s "$ACME_STAFF/ledger?correlationId=<x-correlation-id from step 1>" \
@@ -2688,7 +2688,7 @@ If a code isn't in the filter's table, the exception goes to the global filter a
 
 With the [Posting collections](#the-http-collections) in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
-- `.http/staff-app/auth/login/05-empty-body.posting.yaml` returns 400 `VALIDATION_FAILED` with the `email` and `password` fields.
+- `.http/staff-app/auth/login/empty-body.posting.yaml` returns 400 `VALIDATION_FAILED` with the `email` and `password` fields.
 
   ```bash
   curl -s -X POST "$ACME_STAFF/auth/login" \
@@ -2696,7 +2696,7 @@ With the [Posting collections](#the-http-collections) in `.http/` or curl (varia
     -d '{}'
   ```
 
-- `.http/staff-app/ledger/get-many/02-malformed-page.posting.yaml` is a 400 on a bad `page`.
+- `.http/staff-app/ledger/get-many/malformed-page.posting.yaml` is a 400 on a bad `page`.
 
   ```bash
   curl -s "$ACME_STAFF/ledger?page=first" \
@@ -3054,7 +3054,7 @@ Staff users don't register this way: only an administrator creates them through 
 
 The [Posting collections](#the-http-collections) in `.http/` sign the tokens of the seed users themselves (`scripts.py`), so you don't need to log in. To go through a real login, with the collections or curl (variables from [Requests with curl](#requests-with-curl)):
 
-1. `.http/staff-app/auth/login/01-success.posting.yaml` logs in the editor and saves the token to the `access_token` variable.
+1. `.http/staff-app/auth/login/editor.posting.yaml` logs in the editor and saves the token to the `access_token` variable.
 
    ```bash
    curl -s -X POST "$ACME_STAFF/auth/login" \
@@ -3062,20 +3062,20 @@ The [Posting collections](#the-http-collections) in `.http/` sign the tokens of 
      -d '{"email":"editor@example.com","password":"editor-password-please-change"}'
    ```
 
-2. `GET /api/auth/me` with that token returns the editor.
+2. `.http/staff-app/auth/me/token-from-the-login.posting.yaml` sends `GET /api/auth/me` with that token and gets the editor back.
 
    ```bash
    curl -s "$ACME_STAFF/auth/me" -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
    ```
 
-3. `.http/customer-app/auth/me/04-staff-audience-token.posting.yaml` sends a token with the `staff` audience to `customer-app`: 401.
+3. `.http/customer-app/auth/me/staff-audience.posting.yaml` sends a token with the `staff` audience to `customer-app`: 401.
 
    ```bash
    curl -s "$ACME_CUSTOMER/auth/me" \
      -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
    ```
 
-4. `.http/customer-app/auth/register/01-success.posting.yaml` registers a customer: 201 without a token.
+4. `.http/customer-app/auth/register/new-customer.posting.yaml` registers a customer: 201 without a token.
 
    ```bash
    curl -s -X POST "$ACME_CUSTOMER/auth/register" \
@@ -4044,7 +4044,7 @@ The `in_flight` timeout has to be longer than the slowest operation with a key, 
 
 With the [Posting collections](#the-http-collections) in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
-1. Send `.http/customer-app/order/place/01-success.posting.yaml`: the order is created, 201.
+1. Send `.http/customer-app/order/place/two-units.posting.yaml`: the order is created, 201.
 
    ```bash
    curl -si -X POST "$ACME_CUSTOMER/orders" \
@@ -4084,7 +4084,7 @@ With the [Posting collections](#the-http-collections) in `.http/` or curl (varia
      -d '{"productIds":["100"]}'
    ```
 
-For a restock, `.http/staff-app/warehouse/product-stock/add/01-success.posting.yaml` or curl does the same:
+For a restock, `.http/staff-app/warehouse/product-stock/add/sold-out-product.posting.yaml` or curl does the same:
 
 ```bash
 curl -s -X POST "$ACME_STAFF/warehouse/product-stock/106/add" \
@@ -4435,13 +4435,13 @@ This works when there aren't many keys, since every write invalidates them all. 
 
 The easiest way is the [Posting collections](#the-http-collections) in `.http/`: they sign the right users' tokens themselves, so you don't need to log in.
 
-Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-product-list/01-success.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query, and the second one has `cache.hit=true` and no database query.
+Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-product-list/first-page.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query, and the second one has `cache.hit=true` and no database query.
 
 ```bash
 curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
 ```
 
-If the first request is already a hit, the page was cached recently: wait a minute (the TTL) or rename a product in `staff-app` to invalidate the cache. The `staff-app` collection has `PATCH /api/catalog/products/102` for that (`.http/staff-app/catalog/product/update/01-success.posting.yaml`): it sends a new product name as an editor with the `product:write` permission. Its `If-Match` header is the product version you expect to see. The request goes through the first time, and the next time it answers 412 because the version has moved on. Then remove the header (it's optional) or set it to the current version from the last response.
+If the first request is already a hit, the page was cached recently: wait a minute (the TTL) or rename a product in `staff-app` to invalidate the cache. The `staff-app` collection has `PATCH /api/catalog/products/102` for that (`.http/staff-app/catalog/product/update/rename-under-if-match.posting.yaml`): it sends a new product name as an editor with the `product:write` permission. Its `If-Match` header is the product version you expect to see. The request goes through the first time, and the next time it answers 412 because the version has moved on. Then remove the header (it's optional) or set it to the current version from the last response.
 
 ```bash
 curl -s -X PATCH "$ACME_STAFF/catalog/products/102" \
@@ -4793,7 +4793,7 @@ The number of attempts (3) and the delays between them aren't variables but a co
 
 You need `customer-app`, `staff-app` and `processor-app` running. With the [Posting collections](#the-http-collections) in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
-1. Send an order, `.http/customer-app/order/place/01-success.posting.yaml`. Its idempotency key is fixed, so for a second order change `Idempotency-Key`, otherwise you get the first response back.
+1. Send an order, `.http/customer-app/order/place/two-units.posting.yaml`. Its idempotency key is fixed, so for a second order change `Idempotency-Key`, otherwise you get the first response back.
 
    ```bash
    curl -si -X POST "$ACME_CUSTOMER/orders" \
@@ -4803,14 +4803,14 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the [Post
      -d '{"productIds":["100"]}'
    ```
 
-2. Look at the ledger: `.http/staff-app/ledger/get-many/03-correlation-filter.posting.yaml` with the order's `correlationId` shows the `order-placed` entry. If it isn't there and `processor-app` is running, check `QUEUE_PREFIX` in all three apps.
+2. Look at the ledger: `.http/staff-app/ledger/get-many/one-correlation-id.posting.yaml` with the order's `correlationId` shows the `order-placed` entry. If it isn't there and `processor-app` is running, check `QUEUE_PREFIX` in all three apps.
 
    ```bash
    curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" \
      -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
-3. `.http/staff-app/queue/get-many/01-success.posting.yaml` shows the job counts. Stop `processor-app` and send another order, and you'll see jobs in `waiting`; once `processor-app` starts, they run.
+3. `.http/staff-app/queue/get-many/all-queues.posting.yaml` shows the job counts. Stop `processor-app` and send another order, and you'll see jobs in `waiting`; once `processor-app` starts, they run.
 
    ```bash
    curl -s "$ACME_STAFF/queues" -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
@@ -5198,25 +5198,25 @@ export class CacheTracerAdapter implements ICacheTracerPort {
 
 You need the apps and the test infrastructure running. With the [Posting collections](#the-http-collections) in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
-1. `.http/staff-app/health/live/01-mint-correlation-id.posting.yaml`, `02-echo-…` and `03-replace-invalid-…` show the three `x-correlation-id` cases: no header, a UUID, and some other value. In the third, a warning shows up in the `staff-app` log.
+1. `.http/staff-app/health/live/no-correlation-id.posting.yaml`, `uuid-correlation-id` and `correlation-id-that-is-not-a-uuid` show the three `x-correlation-id` cases: no header, a UUID, and some other value. In the third, a warning shows up in the `staff-app` log.
 
    ```bash
    curl -s -D - -o /dev/null "$ACME_STAFF/health"
 
    curl -s -D - -o /dev/null "$ACME_STAFF/health" \
-     -H 'x-correlation-id: e2e00000-0000-4000-8000-000000000001'
+     -H 'x-correlation-id: 0f8fad5b-d9cb-469f-a165-70867728950e'
 
    curl -s -D - -o /dev/null "$ACME_STAFF/health" \
      -H 'x-correlation-id: not-a-uuid'
    ```
 
-2. `.http/staff-app/health/ready/01-success.posting.yaml` returns 200 with the MySQL and Redis statuses.
+2. `.http/staff-app/health/ready/ready.posting.yaml` returns 200 with the MySQL and Redis statuses.
 
    ```bash
    curl -s "$ACME_STAFF/health/ready"
    ```
 
-3. Send an order, `.http/customer-app/order/place/01-success.posting.yaml`, and take `x-correlation-id` from the response. With that id, you'll find lines in the `customer-app` and `processor-app` logs and an entry in the ledger (`.http/staff-app/ledger/get-many/03-correlation-filter.posting.yaml`).
+3. Send an order, `.http/customer-app/order/place/two-units.posting.yaml`, and take `x-correlation-id` from the response. With that id, you'll find lines in the `customer-app` and `processor-app` logs and an entry in the ledger (`.http/staff-app/ledger/get-many/one-correlation-id.posting.yaml`).
 
    ```bash
    curl -si -X POST "$ACME_CUSTOMER/orders" \
@@ -5590,13 +5590,24 @@ Each app has its own API under the `/api` prefix. The description of every route
 
 **[:arrow_up: API](#api)**
 
-`.http/` has three [Posting](https://posting.sh) collections, one per app, and `.http/dev.env` with the app addresses. Run them like this:
+`.http/` has three Posting collections for checking the apps by hand, one per app, and `.http/dev.env` with the app addresses. The requests expect the [seed](#test-data): bring up the test infrastructure, load the seed and [start the apps](#start). Then open a collection:
 
 ```bash
 posting --collection .http/staff-app --env .http/dev.env
 ```
 
-A folder is a route, and a file is one request with a description of what it checks and what should come back. No need to log in by hand: a setup script from the collection's `scripts.py` gets the request its token.
+The other two are `.http/customer-app` and `.http/processor-app`.
+
+How a collection is laid out:
+
+- The folder is the route: `staff-app/catalog/product/update` holds the requests of `PATCH /api/catalog/products/:productId`.
+- One file is one case. Its name says what it checks, like `Stale If-Match`, and the file name is the same name in kebab case.
+- The description says what the request sends. `Expect:` is the answer on a fresh seed, the lines after it say what a second send or the next request shows, and `User:` is whose token goes with the request.
+- If a request needs another one first, its description names it.
+
+Write requests change the data, so a second send can get another answer: a second create of the same tag gets 409. `yarn test:e2e:infra:reseed` brings the seed back, and you don't need to stop the apps for it.
+
+You don't need to log in. The `setup` script of a request, like `scripts.py:as_editor`, signs an HS256 token of a seed user (`sub`, `aud`, `iat`) with `JWT_SECRET` from `env/apps/<app>/.env` and puts it into the `token` variable. This way you also get tokens no login gives out: of a disabled user, with forged role claims, or for the audience of the other app. The `auth/login` requests save a real token to the `access_token` variable, and `auth/me/token-from-the-login` sends it.
 
 ---
 
@@ -5651,7 +5662,7 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 2. [Lock it down](#how-to-protect-a-route): `@RequiresPermission(<code>)` in `staff-app`, nothing in `customer-app` (a token is needed by default), or `@Public()`.
 3. Describe the [input](#input-validation) with DTOs in `presentation/dto` using `class-validator` and `@ApiProperty`, and the response with a DTO using `@ApiResponseProperty`.
 4. Describe the route for the reference: `@ApiOperation({ summary })`, `@ApiOkResponse` or `@ApiCreatedResponse` with the response type, and `@ApiErrorResponses` with the [module's codes](#how-to-return-your-own-error). If the route reads `If-Match` or `Idempotency-Key`, add `@ApiIfMatchHeader()` or `@ApiIdempotencyKeyHeader()`.
-5. Fix the route table in `app.e2e-spec.ts`, write the route's e2e and a request in `.http/`.
+5. Fix the route table in `app.e2e-spec.ts`, write the route's e2e and add the cases worth checking by hand to `.http/`.
 
 **[:grey_question: Task index](#task-index)**
 
@@ -5663,7 +5674,7 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 
 1. Open <http://localhost:3000/api/reference>: all the `staff-app` routes are there, grouped by tag.
 2. Send a staff login from the reference, paste the `accessToken` into Scalar's auth and send `GET /api/auth/me`. You get the current staff user.
-3. The same through the collection `.http/staff-app/auth/login/01-success.posting.yaml` or curl:
+3. The same through the collection `.http/staff-app/auth/login/editor.posting.yaml` or curl:
 
    ```bash
    curl -s -X POST "$ACME_STAFF/auth/login" \
@@ -6302,7 +6313,7 @@ For a client app in the browser served from another origin, list that origin in 
 
 With the [Posting collections](#the-http-collections) in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
-- `.http/staff-app/health/live/04-security-headers.posting.yaml` shows the security headers. `05-cors-preflight` and `06-cors-foreign-origin` need `HTTP_CORS_ORIGINS=https://app.example.test` in `env/apps/staff-app/.env`.
+- `.http/staff-app/health/live/security-headers.posting.yaml` shows the security headers. `cors-preflight` and `origin-outside-http-cors-origins` need `HTTP_CORS_ORIGINS=https://app.example.test` in `env/apps/staff-app/.env`.
 
   ```bash
   curl -s -D - -o /dev/null "$ACME_STAFF/health"
@@ -6315,7 +6326,7 @@ With the [Posting collections](#the-http-collections) in `.http/` or curl (varia
     -H 'Origin: https://evil.example.test'
   ```
 
-- Send `.http/staff-app/auth/login/02-wrong-password.posting.yaml` more than `THROTTLE_AUTH_LIMIT` times within `THROTTLE_AUTH_TTL_MS`, and you get a 429 with `Retry-After-auth`.
+- Send `.http/staff-app/auth/login/wrong-password.posting.yaml` more than `THROTTLE_AUTH_LIMIT` times within `THROTTLE_AUTH_TTL_MS`, and you get a 429 with `Retry-After-auth`.
 
   ```bash
   for i in $(seq 1 11); do

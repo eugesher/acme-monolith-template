@@ -1,0 +1,26 @@
+name: Link tags
+description: |-
+  Gives order 601, which has no tags, the fragile and vip tags, vip twice.
+
+  Expect: 200 OK, fragile and vip, each once
+  User: editor@example.com, token signed by scripts.py
+method: PUT
+url: $STAFF_APP_BASE_URL/sales/orders/601/tags
+body:
+  content: |-
+    {
+      "tagIds": [
+        "300",
+        "302",
+        "302"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

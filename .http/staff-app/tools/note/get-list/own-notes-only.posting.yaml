@@ -1,0 +1,13 @@
+name: Own notes only
+description: |-
+  Lists the notes as the viewer, who has none and needs no permission for them.
+
+  Expect: 200 OK, an empty page: every seeded note belongs to admin
+  User: viewer@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/tools/notes
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

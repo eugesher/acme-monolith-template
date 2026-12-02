@@ -1,0 +1,25 @@
+name: Replace
+description: |-
+  Gives the disabled user the editor and viewer roles instead of viewer.
+
+  Expect: 200 OK, user 4 with roles 2 and 3
+  User: admin@example.com, token signed by scripts.py
+method: PUT
+url: $STAFF_APP_BASE_URL/access/users/4/roles
+body:
+  content: |-
+    {
+      "roleIds": [
+        "2",
+        "3"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

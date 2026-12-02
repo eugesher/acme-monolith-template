@@ -1,0 +1,24 @@
+name: Replace tags
+description: |-
+  Gives product 100, which has fragile and promo, the promo tag alone.
+
+  Expect: 200 OK, promo alone: the list replaces the tags the product had
+  User: editor@example.com, token signed by scripts.py
+method: PUT
+url: $STAFF_APP_BASE_URL/catalog/products/100/tags
+body:
+  content: |-
+    {
+      "tagIds": [
+        "301"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

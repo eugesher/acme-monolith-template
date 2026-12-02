@@ -1,0 +1,13 @@
+name: CORS preflight
+description: |-
+  Sends the preflight a browser sends before a cross-origin request from https://app.example.test.
+  Set HTTP_CORS_ORIGINS=https://app.example.test in env/apps/customer-app/.env and restart the app first. With the empty value of .env.example, no origin is allowed.
+
+  Expect: 204 No Content; access-control-allow-origin https://app.example.test, access-control-allow-methods GET,HEAD,PUT,PATCH,POST,DELETE, access-control-expose-headers x-correlation-id,Retry-After,Retry-After-auth
+method: OPTIONS
+url: $CUSTOMER_APP_BASE_URL/health
+headers:
+  - name: origin
+    value: https://app.example.test
+  - name: access-control-request-method
+    value: GET

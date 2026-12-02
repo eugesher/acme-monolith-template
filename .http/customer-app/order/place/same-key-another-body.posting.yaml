@@ -1,0 +1,27 @@
+name: Same key, another body
+description: |-
+  Sends the key of Two units with another product.
+  Send Two units first: until then the key is new, and this request places an order.
+
+  Expect: 422 Unprocessable Entity, code IDEMPOTENCY_KEY_REUSED; no second order
+  User: ann@example.com, token signed by scripts.py
+method: POST
+url: $CUSTOMER_APP_BASE_URL/orders
+body:
+  content: |-
+    {
+      "productIds": [
+        "103"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Idempotency-Key
+    value: ann-two-units
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_ann

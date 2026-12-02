@@ -1,0 +1,9 @@
+name: Origin outside HTTP_CORS_ORIGINS
+description: |-
+  Sends a request from an origin that is not in HTTP_CORS_ORIGINS.
+
+  Expect: 200 OK without the access-control-allow-origin header, so a browser blocks the answer
+url: $STAFF_APP_BASE_URL/health
+headers:
+  - name: origin
+    value: https://evil.example.test

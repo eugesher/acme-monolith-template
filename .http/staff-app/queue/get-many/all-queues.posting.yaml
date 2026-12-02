@@ -1,0 +1,14 @@
+name: All queues
+description: |-
+  Lists the queues with their job counts.
+
+  Expect: 200 OK, ledger-append and product-stock-post-subtract, not paused, every count 0
+  Stop processor-app and place an order in customer-app: its jobs show up in waiting until processor-app starts again.
+  User: viewer@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/queues
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

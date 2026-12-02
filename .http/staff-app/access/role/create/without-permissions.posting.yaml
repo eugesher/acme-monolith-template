@@ -1,0 +1,23 @@
+name: Without permissions
+description: |-
+  Creates the support role with an empty permission list.
+
+  Expect: 201 Created, the support role without codes
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/access/roles
+body:
+  content: |-
+    {
+      "name": "support",
+      "permissionCodes": []
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

@@ -1,0 +1,6 @@
+name: Ready
+description: |-
+  Checks that MySQL and Redis answer.
+
+  Expect: 200 OK, status ready, database and cache ok
+url: $STAFF_APP_BASE_URL/health/ready

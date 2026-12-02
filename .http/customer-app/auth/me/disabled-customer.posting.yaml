@@ -1,0 +1,13 @@
+name: Disabled customer
+description: |-
+  Reads the current customer with a valid token of disabled Dora.
+
+  Expect: 401 Unauthorized
+  User: dora@example.com, token signed by scripts.py
+url: $CUSTOMER_APP_BASE_URL/auth/me
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_dora

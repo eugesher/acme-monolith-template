@@ -1,0 +1,16 @@
+name: Tag on an order
+description: |-
+  Deletes the vip tag, which order 600 has.
+
+  Expect: 204 No Content
+  sales/order/get-tags/With tags now answers an empty list: the delete unlinks the tag everywhere.
+  Send it again: 404 Not Found, code TAG_NOT_FOUND.
+  User: editor@example.com, token signed by scripts.py
+method: DELETE
+url: $STAFF_APP_BASE_URL/tools/tags/302
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_editor

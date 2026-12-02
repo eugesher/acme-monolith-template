@@ -1,0 +1,13 @@
+name: Own note
+description: |-
+  Reads the revisions of note 202.
+
+  Expect: 200 OK, revision 200 with the body before and after the update
+  User: admin@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/tools/notes/202/revisions
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin

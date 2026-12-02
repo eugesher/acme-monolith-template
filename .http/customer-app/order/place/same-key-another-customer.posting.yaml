@@ -1,0 +1,28 @@
+name: Same key, another customer
+description: |-
+  Sends the key of Two units as Carol.
+  Each customer has its own keys, so this places a new order even after Two units.
+
+  Expect: 201 Created, a new order of Carol with two rows of product 100
+  User: carol@example.com, token signed by scripts.py
+method: POST
+url: $CUSTOMER_APP_BASE_URL/orders
+body:
+  content: |-
+    {
+      "productIds": [
+        "100",
+        "100"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Idempotency-Key
+    value: ann-two-units
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_carol

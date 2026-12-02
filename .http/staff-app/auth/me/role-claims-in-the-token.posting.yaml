@@ -1,0 +1,14 @@
+name: Role claims in the token
+description: |-
+  Reads the current staff user with a viewer token that also claims the admin role.
+
+  Expect: 200 OK, the viewer with the viewer role only: roles and permissions come from the database, not from the token
+  The same token gets 403 from access/role/get-many.
+  User: viewer@example.com, token signed by scripts.py with the admin role and access:manage in its claims
+url: $STAFF_APP_BASE_URL/auth/me
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer_forged_claims

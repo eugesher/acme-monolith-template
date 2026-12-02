@@ -1,0 +1,13 @@
+name: Own order
+description: |-
+  Reads order 601 of Bob.
+
+  Expect: 200 OK, order 601 with one row of product 100 (one row per unit)
+  User: bob@example.com, token signed by scripts.py
+url: $CUSTOMER_APP_BASE_URL/orders/601
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_bob

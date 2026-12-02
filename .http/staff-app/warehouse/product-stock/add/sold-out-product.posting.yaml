@@ -1,0 +1,26 @@
+name: Sold-out product
+description: |-
+  Adds 5 units to product 106, which has none left.
+
+  Expect: 200 OK, product 106 with 5 units
+  Send it again: the same key and body give back the first answer, and no second movement is written.
+  processor-app writes the product-restocked record to the ledger.
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/warehouse/product-stock/106/add
+body:
+  content: |-
+    {
+      "quantity": 5
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Idempotency-Key
+    value: restock-106
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

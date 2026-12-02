@@ -1,0 +1,19 @@
+name: Registered customer
+description: |-
+  Logs in as the customer of auth/register/New customer.
+  Send New customer first: until then this email is unknown and the answer is 401.
+
+  Expect: 200 OK, accessToken; the token is saved to the access_token variable
+method: POST
+url: $CUSTOMER_APP_BASE_URL/auth/login
+body:
+  content: |-
+    {
+      "email": "eve@example.com",
+      "password": "eve-password-please-change"
+    }
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  on_response: scripts.py:capture_login

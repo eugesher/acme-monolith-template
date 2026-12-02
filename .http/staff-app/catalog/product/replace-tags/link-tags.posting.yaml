@@ -1,0 +1,26 @@
+name: Link tags
+description: |-
+  Gives product 103, which has no tags, the promo and fragile tags, fragile twice.
+
+  Expect: 200 OK, fragile and promo, each once
+  User: editor@example.com, token signed by scripts.py
+method: PUT
+url: $STAFF_APP_BASE_URL/catalog/products/103/tags
+body:
+  content: |-
+    {
+      "tagIds": [
+        "301",
+        "300",
+        "300"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

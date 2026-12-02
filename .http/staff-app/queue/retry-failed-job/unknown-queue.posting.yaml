@@ -1,0 +1,14 @@
+name: Unknown queue
+description: |-
+  Retries a job of a queue that does not exist.
+
+  Expect: 404 Not Found, code QUEUE_NOT_FOUND
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/queues/unknown/jobs/failed/1/retry
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin

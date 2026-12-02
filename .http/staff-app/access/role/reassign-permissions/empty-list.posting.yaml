@@ -1,0 +1,22 @@
+name: Empty list
+description: |-
+  Takes every permission from the viewer role.
+
+  Expect: 200 OK, the viewer role without permissions
+  User: admin@example.com, token signed by scripts.py
+method: PUT
+url: $STAFF_APP_BASE_URL/access/roles/3/permissions
+body:
+  content: |-
+    {
+      "permissionCodes": []
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

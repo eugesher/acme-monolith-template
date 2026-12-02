@@ -1,0 +1,13 @@
+name: Own note
+description: |-
+  Reads note 202 of admin.
+
+  Expect: 200 OK, note 202, resolved, at version 2
+  User: admin@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/tools/notes/202
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin

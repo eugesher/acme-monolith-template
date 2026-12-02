@@ -1,0 +1,9 @@
+name: UUID correlation id
+description: |-
+  Sends a UUID in the x-correlation-id header.
+
+  Expect: 200 OK; the x-correlation-id response header echoes 0f8fad5b-d9cb-469f-a165-70867728950e
+url: $STAFF_APP_BASE_URL/health
+headers:
+  - name: x-correlation-id
+    value: 0f8fad5b-d9cb-469f-a165-70867728950e

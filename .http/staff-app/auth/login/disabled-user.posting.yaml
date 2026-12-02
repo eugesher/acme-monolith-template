@@ -1,0 +1,16 @@
+name: Disabled user
+description: |-
+  Logs in as a disabled staff user with the right password.
+
+  Expect: 403 Forbidden, code AUTH_USER_INACTIVE
+method: POST
+url: $STAFF_APP_BASE_URL/auth/login
+body:
+  content: |-
+    {
+      "email": "disabled@example.com",
+      "password": "disabled-password-please-change"
+    }
+headers:
+  - name: Content-Type
+    value: application/json

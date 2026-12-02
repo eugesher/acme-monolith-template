@@ -1,0 +1,22 @@
+name: Blank name
+description: |-
+  Renames the promo tag to a space.
+
+  Expect: 400 Bad Request, code TAG_NAME_INVALID
+  User: editor@example.com, token signed by scripts.py
+method: PATCH
+url: $STAFF_APP_BASE_URL/tools/tags/301
+body:
+  content: |-
+    {
+      "name": " "
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

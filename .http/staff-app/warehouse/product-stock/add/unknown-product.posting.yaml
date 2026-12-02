@@ -1,0 +1,24 @@
+name: Unknown product
+description: |-
+  Adds units to a product that does not exist.
+
+  Expect: 404 Not Found, code PRODUCT_STOCK_PRODUCT_NOT_FOUND
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/warehouse/product-stock/999/add
+body:
+  content: |-
+    {
+      "quantity": 5
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Idempotency-Key
+    value: restock-999
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

@@ -1,0 +1,15 @@
+name: First page
+description: |-
+  Lists the active products by id, 20 per page.
+  Send it twice: the first answer reads MySQL and puts the page into Redis for a minute, the second one comes from Redis. Jaeger shows cache.hit false and then true.
+
+  Expect: 200 OK, products 100, 103 and 106 without their stock, total 3
+  A publish, an archive or a rename in staff-app invalidates the cached pages, and the next answer reads MySQL again.
+  User: bob@example.com, token signed by scripts.py
+url: $CUSTOMER_APP_BASE_URL/products
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_bob

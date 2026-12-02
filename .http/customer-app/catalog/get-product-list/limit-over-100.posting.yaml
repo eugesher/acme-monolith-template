@@ -1,0 +1,16 @@
+name: Limit over 100
+description: |-
+  Asks for 500 products per page.
+
+  Expect: 200 OK, limit 100: a bigger limit is capped at 100
+  User: bob@example.com, token signed by scripts.py
+url: $CUSTOMER_APP_BASE_URL/products
+params:
+  - name: limit
+    value: '500'
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_bob

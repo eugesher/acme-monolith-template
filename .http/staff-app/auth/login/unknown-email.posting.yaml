@@ -1,0 +1,16 @@
+name: Unknown email
+description: |-
+  Logs in with an email no staff user has.
+
+  Expect: 401 Unauthorized, code AUTH_INVALID_CREDENTIALS, the same answer as for a wrong password
+method: POST
+url: $STAFF_APP_BASE_URL/auth/login
+body:
+  content: |-
+    {
+      "email": "nobody@example.com",
+      "password": "editor-password-please-change"
+    }
+headers:
+  - name: Content-Type
+    value: application/json

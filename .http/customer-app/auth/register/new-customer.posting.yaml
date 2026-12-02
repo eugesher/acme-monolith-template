@@ -1,0 +1,19 @@
+name: New customer
+description: |-
+  Registers a customer with an email in mixed case.
+
+  Expect: 201 Created, the id and the email eve@example.com, without a token
+  auth/login/Registered customer logs in with these credentials.
+  processor-app writes the customer-registered record with the email to the ledger.
+  Send it again: 409 Conflict, code AUTH_EMAIL_TAKEN.
+method: POST
+url: $CUSTOMER_APP_BASE_URL/auth/register
+body:
+  content: |-
+    {
+      "email": "Eve@Example.com",
+      "password": "eve-password-please-change"
+    }
+headers:
+  - name: Content-Type
+    value: application/json

@@ -1,0 +1,22 @@
+name: Taken name in another case
+description: |-
+  Creates the tag Fragile, while the seed has fragile.
+
+  Expect: 409 Conflict, code TAG_NAME_TAKEN: names are compared without case
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/tools/tags
+body:
+  content: |-
+    {
+      "name": "Fragile"
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

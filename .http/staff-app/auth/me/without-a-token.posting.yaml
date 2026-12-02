@@ -1,0 +1,6 @@
+name: Without a token
+description: |-
+  Reads the current staff user without a token.
+
+  Expect: 401 Unauthorized
+url: $STAFF_APP_BASE_URL/auth/me
