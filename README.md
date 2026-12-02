@@ -44,7 +44,7 @@ A NestJS monolith backend template: three apps on one MySQL and one Redis: `staf
 
 The mechanisms are shown on a [reference domain](#reference-domain), a small shop with products and stock, customer orders, an activity ledger, staff with roles and permissions, notes and tags.
 
-Besides this file, the repo has `.http/README.md`, which explains how to run the request collections, and `LICENSE`: the template is MIT-licensed.
+The template is MIT-licensed, and its text is in `LICENSE`.
 
 ## Contents
 
@@ -317,6 +317,12 @@ A case is built with `new`, without Nest: each [port](#terms) is an object of `j
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/application/cases/spec/product-create.case.spec.ts
+import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+
+import { ProductCreateCase } from '../product-create.case';
+import type { IProductCreateRepositoryPort } from '../../../outbound';
+import type { IProductLedgerPort } from '../../../outbound';
+
 describe('ProductCreateCase', () => {
   let repository: jest.Mocked<IProductCreateRepositoryPort>;
   let ledger: jest.Mocked<IProductLedgerPort>;
@@ -388,6 +394,9 @@ A test case is a `supertest` request and one snapshot of everything the request 
 
 ```ts
 // apps/staff-app/test/features/catalog/modules/product.e2e.ts
+import { HttpStatus } from '@nestjs/common';
+import request from 'supertest';
+
 export class ProductE2E {
   /*...*/
   public archive(): void {
@@ -473,6 +482,10 @@ You can't read the fields before `init()`: the context throws. `init()` runs in 
 
 ```ts
 // libs/testing/src/e2e/e2e.context.ts
+import { PinoLogger } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
+import type { INestApplication } from '@nestjs/common';
+
 export class E2EContext {
   public get app(): INestApplication {
     return this.e2eContextState.app;
@@ -502,6 +515,8 @@ export class E2EContext {
 
 ```ts
 // libs/testing/src/e2e/e2e.context.ts
+import { PinoLogger } from 'nestjs-pino';
+
 export class E2EContext {
   /*...*/
   public takeRootWarnings(): unknown[][] {
@@ -520,6 +535,11 @@ export class E2EContext {
 
 ```ts
 // libs/testing/src/e2e/auth-e2e.context.ts
+import { Reflector } from '@nestjs/core';
+
+import { AuthMetadataKeyEnum } from '@acme-libs/kernel';
+import type { Maybe } from '@acme-libs/toolkit';
+
 import { E2EContext } from './e2e.context';
 
 export class AuthE2EContext extends E2EContext {
@@ -549,6 +569,11 @@ This isn't coverage: a [structure spec](#structure-specs) checks that every hand
 
 ```ts
 // libs/testing/src/e2e/auth-e2e.context.ts
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+
+import { AuthTokenAlgorithmEnum } from '@acme-libs/kernel';
+
 import { E2EContext } from './e2e.context';
 
 export class AuthE2EContext extends E2EContext {
@@ -573,6 +598,9 @@ export class AuthE2EContext extends E2EContext {
 
 ```ts
 // apps/staff-app/test/context/app-e2e.context.ts
+import type { Redis } from 'ioredis';
+
+import { CACHE_REDIS_CLIENT_TOKEN } from '@acme-libs/testing';
 import { AuthE2EContext } from '@acme-libs/testing';
 
 export class AppE2EContext extends AuthE2EContext {
@@ -1064,6 +1092,10 @@ Jobs and requests still in progress get to finish while the database, Redis and 
 
 ```ts
 // libs/cache/src/infrastructure/store/cache-store.adapter.ts
+import type { OnApplicationShutdown } from '@nestjs/common';
+
+import type { ICacheStorePort } from '../../outbound';
+
 export class CacheStoreAdapter implements ICacheStorePort, OnApplicationShutdown {
   /*...*/
   public async onApplicationShutdown(): Promise<void> {
@@ -1676,6 +1708,17 @@ That's why a module sees contracts it doesn't own only in `infrastructure`. Port
 
 ```ts
 // apps/staff-app/src/features/auth/infrastructure/common-adapters/auth-identity-common.adapter.ts
+import { Inject } from '@nestjs/common';
+
+import { AUTH_COMMON_PORT, type IAuthCommonPort } from '@acme-staff/contracts/auth';
+import type { Nullable } from '@acme-libs/toolkit';
+
+import type {
+  IAuthIdentityFindSubjectCommand,
+  IAuthIdentityPort,
+  IAuthIdentitySubjectView,
+} from '../../outbound';
+
 export class AuthIdentityCommonAdapter implements IAuthIdentityPort {
   /*...*/
   constructor(
@@ -1719,6 +1762,11 @@ A module's rules live in its `domain` layer, in classes built on `libs/domain`:
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/domain/aggregates/product.aggregate.ts
+import { VersionedEntity } from '@acme-libs/domain';
+
+import { ProductNameInvalidException, ProductSkuInvalidException } from '../errors';
+import type { IProductReconstitute } from '../types';
+
 export abstract class ProductAggregate extends VersionedEntity {
   /*...*/
   private static readonly SKU_PATTERN = /^[A-Z0-9][A-Z0-9-]{2,63}$/;
@@ -1760,7 +1808,11 @@ export abstract class ProductAggregate extends VersionedEntity {
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/domain/models/product-publish.model.ts
+import { ProductStatusEnum } from '@acme-libs/kernel';
+import type { Maybe } from '@acme-libs/toolkit';
+
 import { ProductAggregate } from '../aggregates/product.aggregate';
+import type { IProductReconstitute } from '../types';
 
 export class ProductPublishModel extends ProductAggregate {
   public static reconstitute(this: void, record: IProductReconstitute): ProductPublishModel {
@@ -1799,6 +1851,10 @@ Here's the whole chain for the product: the base exception, one of the errors, t
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/domain/errors/exceptions/base/product-base.exception.ts
+import { DomainException } from '@acme-libs/domain';
+
+import type { ProductExceptionCodeEnum } from '../../codes/product-exception-code.enum';
+
 export abstract class ProductBaseException extends DomainException {
   public abstract override readonly code: ProductExceptionCodeEnum;
 }
@@ -1806,6 +1862,7 @@ export abstract class ProductBaseException extends DomainException {
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/domain/errors/exceptions/product-already-archived.exception.ts
+import { ProductExceptionCodeEnum } from '../codes/product-exception-code.enum';
 import { ProductBaseException } from './base/product-base.exception';
 
 export class ProductAlreadyArchivedException extends ProductBaseException {
@@ -1819,6 +1876,8 @@ export class ProductAlreadyArchivedException extends ProductBaseException {
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/presentation/filters/product-http-exception.filter.ts
+import { Catch, HttpStatus } from '@nestjs/common';
+
 import { DomainHttpExceptionFilter } from '@acme-libs/http';
 
 import { ProductBaseException, ProductExceptionCodeEnum } from '../../domain';
@@ -1843,6 +1902,12 @@ export class ProductHttpExceptionFilter extends DomainHttpExceptionFilter<Produc
 
 ```ts
 // libs/http/src/filters/domain-http-exception.filter.ts
+import { HttpException, type ArgumentsHost, type HttpStatus } from '@nestjs/common';
+
+import { DomainException } from '@acme-libs/domain';
+
+import { HttpExceptionFilter } from './http-exception.filter';
+
 export abstract class DomainHttpExceptionFilter<
   TException extends DomainException,
 > extends HttpExceptionFilter {
@@ -1907,6 +1972,11 @@ Here's the port, the adapter and the module of the product feature:
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/outbound/ports/product-ledger.port.ts
+import type {
+  IProductLedgerAppendCreatedCommand,
+  IProductLedgerAppendPublishedCommand,
+} from '../types';
+
 export interface IProductLedgerPort {
   appendCreated(command: IProductLedgerAppendCreatedCommand): Promise<void>;
   appendPublished(command: IProductLedgerAppendPublishedCommand): Promise<void>;
@@ -1917,12 +1987,14 @@ export const PRODUCT_LEDGER_PORT = Symbol('PRODUCT_LEDGER_PORT');
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/infrastructure/core-adapters/product-ledger-core.adapter.ts
+import { Inject, type ClassProvider } from '@nestjs/common';
+
+import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import {
   PRODUCT_LEDGER_PORT,
   type IProductLedgerAppendCreatedCommand,
-  type IProductLedgerAppendPublishedCommand,
   type IProductLedgerPort,
 } from '../../outbound';
 
@@ -1955,21 +2027,13 @@ export class ProductLedgerCoreAdapter implements IProductLedgerPort {
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/shell/product.module.ts
-import { LedgerCoreModule } from '@acme-core/modules/ledger';
+import { Module } from '@nestjs/common';
 
-import {
-  ProductAccessRepository,
-  ProductCatalogCacheAdapter,
-  ProductConfigOccRetryAttemptsProvider,
-  ProductCreateRepository,
-  ProductGetManyRepository,
-  ProductLedgerCoreAdapter,
-  ProductReplaceTagsRepository,
-  ProductStatusCoreAdapter,
-  ProductTagCommonAdapter,
-  ProductTransactionAdapter,
-  ProductWriteRepository,
-} from '../infrastructure';
+import { LedgerCoreModule } from '@acme-core/modules/ledger';
+import { ProductCoreModule } from '@acme-core/modules/product';
+import { TagCommonModule } from '@acme-staff/common/modules';
+
+import { ProductLedgerCoreAdapter } from '../infrastructure';
 
 @Module({
   imports: [LedgerCoreModule, TagCommonModule, ProductCoreModule],
@@ -2024,16 +2088,16 @@ The controller method and the case:
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/shell/product.controller.ts
-import {
-  ProductArchiveCase,
-  ProductCreateCase,
-  ProductGetManyCase,
-  ProductGetOneCase,
-  ProductGetTagsCase,
-  ProductPublishCase,
-  ProductReplaceTagsCase,
-  ProductUpdateCase,
-} from '../application';
+import { Controller, HttpCode, HttpStatus, Param, Post, UseFilters } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { RequiresPermission } from '@acme-libs/auth';
+import { ApiErrorResponses, ApiIfMatchHeader, IfMatch } from '@acme-libs/http';
+import { PermissionCodeEnum } from '@acme-libs/kernel';
+import type { Maybe } from '@acme-libs/toolkit';
+
+import { ProductExceptionCodeEnum } from '../domain';
+import { ProductHttpExceptionFilter, ProductIdParamDto, ProductResponseDto } from '../presentation';
 
 @ApiTags('Catalog/Product')
 @UseFilters(ProductHttpExceptionFilter)
@@ -2070,6 +2134,9 @@ export class ProductController {
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/application/cases/product-publish.case.ts
+import { ProductPublishModel } from '../../domain';
+import type { IProductPublishCommand, IProductView } from '../types';
+
 export class ProductPublishCase {
   /*...*/
   public async execute(command: IProductPublishCommand): Promise<IProductView> {
@@ -2284,6 +2351,23 @@ What's plugged in and in what order is easiest to see in the code:
 
 ```ts
 // libs/app/src/setup/app-setup-base.module.ts
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import type { DynamicModule } from '@nestjs/common';
+
+import { CacheModule } from '@acme-libs/cache';
+import { OrmModule } from '@acme-libs/database';
+import {
+  HttpExceptionFilter,
+  HttpSecurityModule,
+  StrictValidationPipe,
+  ThrottlerSetupModule,
+} from '@acme-libs/http';
+import { LocalStorageSetupModule } from '@acme-libs/local-storage';
+import { LoggerSetupModule, TracerSetupModule } from '@acme-libs/observability';
+import { BullSetupModule } from '@acme-libs/queue';
+
+import type { IAppSetupBaseOptions } from './app-setup-base.options';
+
 export class AppSetupBaseModule {
   protected static setup(options: IAppSetupBaseOptions): DynamicModule {
     const { appName, config, entities, imports = [] } = options;
@@ -2313,6 +2397,8 @@ export class AppSetupBaseModule {
 
 ```ts
 // libs/app/src/bootstrap/app-bootstrap.ts
+import { ApiReference } from '@acme-libs/openapi';
+
 export class AppBootstrap {
   /*...*/
   public async execute(): Promise<void> {
@@ -2331,6 +2417,8 @@ export class AppBootstrap {
 
 ```ts
 // libs/http/src/throttle/proxy/throttle-trust-proxy.setup.ts
+import type { OnModuleInit } from '@nestjs/common';
+
 export class ThrottleTrustProxySetup implements OnModuleInit {
   /*...*/
   public onModuleInit(): void {
@@ -2389,6 +2477,8 @@ Path params, query and body are described by DTOs with `class-validator` decorat
 
 ```ts
 // libs/http/src/validation/strict-validation.pipe.ts
+import { ValidationPipe } from '@nestjs/common';
+
 export class StrictValidationPipe extends ValidationPipe {
   /*...*/
   constructor() {
@@ -2407,6 +2497,10 @@ A validation error is 400 `VALIDATION_FAILED`, and `details.fields` lists the fi
 
 ```ts
 // apps/customer-app/src/features/order/presentation/dto/requests/order-place.request.dto.ts
+import { ArrayMaxSize, ArrayMinSize, IsArray } from 'class-validator';
+
+import { IsEntityId } from '@acme-libs/http';
+
 export class OrderPlaceRequestDto {
   @IsEntityId({
     example: ['100', '100', '103'],
@@ -2452,6 +2546,10 @@ The global `HttpExceptionFilter` builds this body:
 
 ```ts
 // libs/http/src/filters/http-exception.filter.ts
+import { Catch, HttpException, HttpStatus, type ExceptionFilter } from '@nestjs/common';
+
+import type { ErrorResponseDto } from '../errors/error.response.dto';
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   /*...*/
@@ -2496,6 +2594,10 @@ By default `page=1` and `limit=20`. Values that are too big aren't an error: `li
 
 ```ts
 // libs/http/src/pagination/page.query.dto.ts
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, IsPositive } from 'class-validator';
+
 import { PaginationHelper } from '@acme-libs/toolkit';
 
 export class PageQueryDto {
@@ -2517,6 +2619,9 @@ export class PageQueryDto {
 
 ```ts
 // libs/toolkit/src/pagination/pagination.helper.ts
+import type { IPageWindowClampOptions } from './page-window-clamp.options';
+import type { IPageWindow } from './page-window.interface';
+
 export class PaginationHelper {
   public static readonly MAX_PAGE = 1000;
   public static readonly MAX_LIMIT = 100;
@@ -2644,6 +2749,15 @@ The app's `AppSetupModule` wires `CredentialsModule.forRoot(<audience>)` from `l
 
 ```ts
 // apps/staff-app/src/app/setup/app-setup.module.ts
+import type { DynamicModule } from '@nestjs/common';
+
+import { AppSetupBaseModule } from '@acme-libs/app';
+import { CredentialsModule } from '@acme-libs/credentials';
+import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
+
+import { ConfigSetupModule } from './config/config-setup.module';
+import { entities } from './entities';
+
 export class AppSetupModule extends AppSetupBaseModule {
   public static forRoot(): DynamicModule {
     return AppSetupModule.setup({
@@ -2660,6 +2774,16 @@ The app's `global/auth` module imports the guard modules from `libs/auth`, and t
 
 ```ts
 // apps/staff-app/src/global/auth/shell/auth-global.module.ts
+import { Global, Module, type ClassProvider } from '@nestjs/common';
+
+import { AuthJwtModule, AuthPermissionModule } from '@acme-libs/auth';
+import { AUTH_USER_VALIDATOR_PORT, type IAuthUserValidatorPort } from '@acme-libs/contracts/auth';
+import { AuthCommonModule } from '@acme-staff/common/modules';
+
+import { AuthGlobalValidateSubjectCase } from '../application';
+import { AuthGlobalCredentialsLibAdapter, AuthGlobalSubjectCommonAdapter } from '../infrastructure';
+import { AuthGlobalFacade } from './auth-global.facade';
+
 @Global()
 @Module({
   imports: [AuthJwtModule, AuthPermissionModule, AuthCommonModule],
@@ -2713,6 +2837,13 @@ Steps 1–5 happen in `AuthJwtGuard`:
 
 ```ts
 // libs/auth/src/guards/auth-jwt.guard.ts
+import { UnauthorizedException, type CanActivate, type ExecutionContext } from '@nestjs/common';
+
+import { AuthMetadataKeyEnum } from '@acme-libs/kernel';
+import type { Maybe } from '@acme-libs/toolkit';
+
+import type { IAuthRequest } from '../types';
+
 export class AuthJwtGuard implements CanActivate {
   /*...*/
   public async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -2759,6 +2890,12 @@ Any failed check turns into `null`, and the guard answers 401 without saying wha
 
 ```ts
 // libs/credentials/src/shell/credentials.module.ts
+import { ConfigService } from '@nestjs/config';
+import { JwtModule, type JwtSignOptions } from '@nestjs/jwt';
+import type { DynamicModule } from '@nestjs/common';
+
+import { AuthTokenAlgorithmEnum, type AuthAudienceEnum } from '@acme-libs/kernel';
+
 export class CredentialsModule {
   /*...*/
   private static registerJwt(audience: AuthAudienceEnum): DynamicModule {
@@ -2780,6 +2917,11 @@ export class CredentialsModule {
 
 ```ts
 // libs/credentials/src/infrastructure/access-token/credentials-access-token.adapter.ts
+import type { Nullable } from '@acme-libs/toolkit';
+import type { ICredentialsVerifyAccessTokenView } from '@acme-libs/contracts/credentials';
+
+import type { ICredentialsAccessTokenPort } from '../../outbound';
+
 export class CredentialsAccessTokenAdapter implements ICredentialsAccessTokenPort {
   /*...*/
   public async verify(token: string): Promise<Nullable<ICredentialsVerifyAccessTokenView>> {
@@ -2995,6 +3137,10 @@ export const TRANSACTION_PORT = Symbol('TRANSACTION_PORT');
 
 ```ts
 // libs/database/src/orm/shell/orm.module.ts
+import { ConfigService } from '@nestjs/config';
+import { TypeOrmModule, type TypeOrmModuleOptions } from '@nestjs/typeorm';
+import type { DynamicModule } from '@nestjs/common';
+
 export class OrmModule {
   /*...*/
   private static forRootAsync(entities: TypeOrmModuleOptions['entities']): DynamicModule {
@@ -3029,6 +3175,24 @@ export class OrmModule {
 
 ```ts
 // libs/local-storage/src/transactional/shell/local-storage-transactional.module.ts
+import { ClsPluginTransactional } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { ClsModule } from 'nestjs-cls';
+import { DataSource } from 'typeorm';
+import type { ClassProvider, DynamicModule } from '@nestjs/common';
+
+import { TRANSACTION_PORT, type ITransactionPort } from '@acme-libs/contracts/local-storage';
+
+import {
+  LocalStorageTransactionalAfterCommitCase,
+  LocalStorageTransactionalRunCase,
+} from '../application';
+import {
+  LocalStorageTransactionalContextAdapter,
+  LocalStorageTransactionalHostAdapter,
+} from '../infrastructure';
+import { LocalStorageTransactionalFacade } from './local-storage-transactional.facade';
+
 export class LocalStorageTransactionalModule {
   public static forRoot(): DynamicModule {
     const adapter = new TransactionalAdapterTypeOrm({ dataSourceToken: DataSource });
@@ -3066,6 +3230,13 @@ A module doesn't grab a TypeORM repository directly. Its repositories extend `<M
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/infrastructure/persistence/host/product-persistence.host.ts
+import { Inject } from '@nestjs/common';
+
+import { ORM_PORT, type IHostedRepository, type IOrmPort } from '@acme-libs/contracts/database';
+import { Product } from '@acme-core/entities';
+
+import { ProductPersistenceBuilder } from '../builders/product-persistence.builder';
+
 export abstract class ProductPersistenceHost {
   protected get productRepository(): IHostedRepository<Product> {
     return this.orm.getRepository(Product);
@@ -3084,6 +3255,12 @@ export abstract class ProductPersistenceHost {
 
 ```ts
 // libs/database/src/orm/infrastructure/host/orm-host.adapter.ts
+import { TransactionHost } from '@nestjs-cls/transactional';
+import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import type { EntityTarget, ObjectLiteral, Repository } from 'typeorm';
+
+import type { IOrmHostPort } from '../../outbound';
+
 export class OrmHostAdapter implements IOrmHostPort {
   /*...*/
   constructor(private readonly transactionHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
@@ -3102,6 +3279,10 @@ Here's a builder of the stock core module and its spec:
 
 ```ts
 // core/modules/src/product-stock/infrastructure/persistence/builders/product-stock-core-persistence-product.builder.ts
+import { SelectQueryBuilder } from 'typeorm';
+
+import type { Product } from '@acme-core/entities';
+
 export class ProductStockCorePersistenceProductBuilder extends SelectQueryBuilder<Product> {
   public forLockMany(productIds: readonly string[]): this {
     this.select([`${this.alias}.id`])
@@ -3116,6 +3297,10 @@ export class ProductStockCorePersistenceProductBuilder extends SelectQueryBuilde
 
 ```ts
 // core/modules/src/product-stock/infrastructure/persistence/builders/spec/product-stock-core-persistence-product.builder.spec.ts
+import { DataSource, type SelectQueryBuilder } from 'typeorm';
+
+import { Product } from '@acme-core/entities';
+
 import { ProductStockCorePersistenceProductBuilder } from '../product-stock-core-persistence-product.builder';
 
 describe('ProductStockCorePersistenceProductBuilder', () => {
@@ -3166,6 +3351,9 @@ The `POST /api/orders` route in `customer-app` writes the order itself (`order`)
 
 ```ts
 // apps/customer-app/src/features/order/application/cases/order-place.case.ts
+import { OrderPlaceModel } from '../../domain';
+import type { IOrderPlaceCommand } from '../types';
+
 export class OrderPlaceCase {
   /*...*/
   private async write(command: IOrderPlaceCommand): Promise<OrderPlaceModel> {
@@ -3185,7 +3373,11 @@ export class OrderPlaceCase {
 
 ```ts
 // apps/customer-app/src/features/order/infrastructure/persistence/transaction/order-transaction.adapter.ts
+import { Inject } from '@nestjs/common';
+
 import { TRANSACTION_PORT, type ITransactionPort } from '@acme-libs/contracts/local-storage';
+
+import type { IOrderTransactionPort } from '../../../outbound';
 
 export class OrderTransactionAdapter implements IOrderTransactionPort {
   /*...*/
@@ -3297,6 +3489,13 @@ A hook is needed when the work after the commit is known to code other than the 
 
 ```ts
 // core/modules/src/product-stock/application/cases/product-stock-core-move.case.ts
+import { CorrelationContextHelper } from '@acme-libs/observability';
+import {
+  ProductStockCoreMovementKindEnum,
+  type IProductStockCoreMoveCommand,
+  type IProductStockCoreMoveView,
+} from '@acme-core/contracts/product-stock';
+
 export class ProductStockCoreMoveCase {
   /*...*/
   public async execute(command: IProductStockCoreMoveCommand): Promise<IProductStockCoreMoveView> {
@@ -3339,6 +3538,10 @@ In the code the lock is set by a [builder](#database-on-a-request): `setLock('pe
 
 ```ts
 // core/modules/src/product-stock/infrastructure/persistence/builders/product-stock-core-persistence.builder.ts
+import { SelectQueryBuilder } from 'typeorm';
+
+import type { ProductStock } from '@acme-core/entities';
+
 export class ProductStockCorePersistenceBuilder extends SelectQueryBuilder<ProductStock> {
   public forSumStock(productIds: readonly string[]): this {
     this.select(`${this.alias}.productId`, 'productId')
@@ -3452,6 +3655,17 @@ Both variants are one piece of code: the service gets one attempt when `If-Match
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/application/services/product-write.service.ts
+import { OccRetryHelper } from '@acme-libs/toolkit';
+
+import {
+  ProductVersionConflictException,
+  ProductVersionMismatchException,
+  type IProductReconstitute,
+  type ProductAggregate,
+} from '../../domain';
+import { ProductWriteConflictError } from '../errors/product-write-conflict.error';
+import type { IProductWriteCommand, IProductWriteView } from '../types';
+
 export class ProductWriteService {
   /*...*/
   public async write<TProduct extends ProductAggregate, TAnswer>(
@@ -3521,6 +3735,9 @@ export class ProductWriteService {
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/infrastructure/persistence/repositories/product-write.repository.ts
+import { ProductBaseRepository } from './base/product-base.repository';
+import type { IProductWriteRepositoryPort, IProductWriteUpdateQuery } from '../../../outbound';
+
 export class ProductWriteRepository
   extends ProductBaseRepository
   implements IProductWriteRepositoryPort
@@ -3656,6 +3873,14 @@ After the commit, as usual, an `order-placed` entry goes to the [ledger](#ledger
 
 ```ts
 // apps/customer-app/src/features/order/application/cases/order-place.case.ts
+import {
+  OrderIdempotencyKeyReusedException,
+  OrderIdempotentRequestInFlightException,
+  OrderPlaceModel,
+} from '../../domain';
+import { OrderIdempotencyOutcomeEnum } from '../../outbound';
+import type { IOrderPlaceCommand, IOrderView } from '../types';
+
 export class OrderPlaceCase {
   /*...*/
   public async execute(command: IOrderPlaceCommand): Promise<IOrderView> {
@@ -3922,6 +4147,10 @@ The cache is wired in `AppSetupBaseModule`, so all three apps have it. At startu
 
 ```ts
 // libs/config/src/redis/redis-config.helper.ts
+import type { ConfigService } from '@nestjs/config';
+
+import type { IRedisFailFastConnection } from './types';
+
 export class RedisConfigHelper {
   /*...*/
   public static failFast(config: ConfigService): IRedisFailFastConnection {
@@ -3935,6 +4164,12 @@ export class RedisConfigHelper {
 
 ```ts
 // libs/cache/src/infrastructure/redis/cache-redis-client.provider.ts
+import { ConfigService } from '@nestjs/config';
+import { Redis } from 'ioredis';
+import { PinoLogger } from 'nestjs-pino';
+
+import { RedisConfigHelper } from '@acme-libs/config';
+
 export class CacheRedisClientProvider {
   /*...*/
   private static create(config: ConfigService, logger: PinoLogger): Redis {
@@ -3973,6 +4208,11 @@ The case and the adapter:
 
 ```ts
 // apps/customer-app/src/features/catalog/application/cases/catalog-get-product-list.case.ts
+import { PaginationHelper, type IPageWindow } from '@acme-libs/toolkit';
+
+import { CatalogGetProductListModel } from '../../domain';
+import type { ICatalogGetProductListCommand, ICatalogGetProductListView } from '../types';
+
 export class CatalogGetProductListCase {
   /*...*/
   public async execute(
@@ -4001,6 +4241,14 @@ export class CatalogGetProductListCase {
 
 ```ts
 // apps/customer-app/src/features/catalog/infrastructure/cache/catalog-cache.adapter.ts
+import { CACHE_KEYS } from '@acme-libs/contracts/cache';
+
+import type {
+  ICatalogCachePort,
+  ICatalogCacheProductListReadCommand,
+  ICatalogCacheProductListView,
+} from '../../outbound';
+
 export class CatalogCacheAdapter implements ICatalogCachePort {
   /*...*/
   public async read(
@@ -4079,6 +4327,10 @@ The walk in `CacheStoreAdapter`:
 
 ```ts
 // libs/cache/src/infrastructure/store/cache-store.adapter.ts
+import type { OnApplicationShutdown } from '@nestjs/common';
+
+import type { ICacheStorePort } from '../../outbound';
+
 export class CacheStoreAdapter implements ICacheStorePort, OnApplicationShutdown {
   /*...*/
   private static readonly SCAN_BATCH_SIZE = 100;
@@ -4175,7 +4427,7 @@ This works when there aren't many keys, since every write invalidates them all. 
 
 **[:arrow_up: Caching](#caching)**
 
-The easiest way is the [Posting collections](#the-http-collections) in `.http/`: they sign the right users' tokens themselves, so you don't need to log in. `.http/README.md` says how to run them.
+The easiest way is the [Posting collections](#the-http-collections) in `.http/`: they sign the right users' tokens themselves, so you don't need to log in.
 
 Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-product-list/01-success.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query, and the second one has `cache.hit=true` and no database query.
 
@@ -4265,6 +4517,10 @@ Here's how the ledger core module adds a job: the case retries the add, and the 
 
 ```ts
 // core/modules/src/ledger/application/cases/ledger-core-append-enqueue.case.ts
+import { CorrelationContextHelper } from '@acme-libs/observability';
+import { ReplayRetryHelper } from '@acme-libs/toolkit';
+import type { ILedgerCoreAppendEnqueueCommand } from '@acme-core/contracts/ledger';
+
 export class LedgerCoreAppendEnqueueCase {
   /*...*/
   public async execute(command: ILedgerCoreAppendEnqueueCommand): Promise<void> {
@@ -4289,6 +4545,11 @@ export class LedgerCoreAppendEnqueueCase {
 
 ```ts
 // core/modules/src/ledger/infrastructure/queue/ledger-core-queue.adapter.ts
+import { DeadlineHelper } from '@acme-libs/toolkit';
+import { LedgerAppendQueue } from '@acme-core/queues';
+
+import type { ILedgerCoreQueueAddCommand, ILedgerCoreQueuePort } from '../../outbound';
+
 export class LedgerCoreQueueAdapter implements ILedgerCoreQueuePort {
   /*...*/
   public async add(command: ILedgerCoreQueueAddCommand): Promise<void> {
@@ -4326,6 +4587,15 @@ Here's the ledger processor:
 
 ```ts
 // apps/processor-app/src/processors/ledger-append/shell/ledger-append.processor.ts
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import type { Job, JobsOptions } from 'bullmq';
+
+import { CorrelationContextHelper } from '@acme-libs/observability';
+import { LedgerAppendQueue } from '@acme-core/queues';
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+
+import { LedgerAppendProcessCase, LedgerAppendReportWorkerFailedCase } from '../application';
+
 @Processor(LedgerAppendQueue.NAME)
 export class LedgerAppendProcessor extends WorkerHost {
   constructor(
@@ -4382,6 +4652,8 @@ If the case throws, BullMQ retries the job: 3 attempts in total, the second one 
 
 ```ts
 // libs/queue/src/bull/bull-setup.module.ts
+import type { BullRootModuleOptions } from '@nestjs/bullmq';
+
 export class BullSetupModule {
   private static readonly DEFAULT_JOB_OPTIONS: BullRootModuleOptions['defaultJobOptions'] = {
     attempts: 3,
@@ -4450,6 +4722,12 @@ export class IdempotencyPurgeScheduleCase {
 
 ```ts
 // apps/processor-app/src/processors/idempotency-purge/infrastructure/queue/idempotency-purge-schedule-queue.adapter.ts
+import { IdempotencyPurgeQueue } from '../../queues';
+import type {
+  IIdempotencyPurgeSchedulePort,
+  IIdempotencyPurgeScheduleRegisterCommand,
+} from '../../outbound';
+
 export class IdempotencyPurgeScheduleQueueAdapter implements IIdempotencyPurgeSchedulePort {
   /*...*/
   public async register(command: IIdempotencyPurgeScheduleRegisterCommand): Promise<void> {
@@ -4637,6 +4915,11 @@ Two helpers check the incoming id, open a context and read the id:
 
 ```ts
 // libs/observability/src/correlation/correlation-id.helper.ts
+import { randomUUID } from 'crypto';
+import { PinoLogger } from 'nestjs-pino';
+
+import type { Maybe } from '@acme-libs/toolkit';
+
 export class CorrelationIdHelper {
   private static readonly UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -4664,6 +4947,12 @@ export class CorrelationIdHelper {
 
 ```ts
 // libs/observability/src/correlation/correlation-context.helper.ts
+import { randomUUID } from 'crypto';
+import { CLS_ID, ClsServiceManager } from 'nestjs-cls';
+import { PinoLogger } from 'nestjs-pino';
+
+import type { Maybe } from '@acme-libs/toolkit';
+
 import { CorrelationIdHelper } from './correlation-id.helper';
 
 export class CorrelationContextHelper {
@@ -4713,6 +5002,16 @@ The extra fields on every line and the levels of the request line are set in the
 
 ```ts
 // libs/observability/src/logger/config/logger-setup.config.ts
+import { trace } from '@opentelemetry/api';
+import { ClsServiceManager } from 'nestjs-cls';
+import type { Params } from 'nestjs-pino';
+import type { Options } from 'pino-http';
+
+import type { AppNameEnum } from '@acme-libs/kernel';
+import type { Maybe } from '@acme-libs/toolkit';
+
+import { CorrelationIdHelper } from '../../correlation/correlation-id.helper';
+
 export class LoggerSetupConfig implements Params {
   /*...*/
   constructor(appName: AppNameEnum) {
@@ -4776,6 +5075,16 @@ Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Re
 
 ```ts
 // libs/health/src/infrastructure/probes/health-lib-dependency-probe.adapter.ts
+import { HealthDependencyStatusEnum } from '@acme-libs/kernel';
+import { DeadlineHelper } from '@acme-libs/toolkit';
+import { CACHE_KEYS } from '@acme-libs/contracts/cache';
+import type {
+  IHealthLibDependenciesView,
+  IHealthLibDependencyView,
+} from '@acme-libs/contracts/health';
+
+import type { IHealthLibDependencyProbePort } from '../../outbound';
+
 export class HealthLibDependencyProbeAdapter implements IHealthLibDependencyProbePort {
   /*...*/
   private static readonly TIMEOUT_MS = 1000;
@@ -4840,6 +5149,10 @@ If traces don't arrive, set `OTEL_DIAG_LOG_LEVEL=debug`: the SDK starts printing
 
 ```ts
 // libs/cache/src/infrastructure/tracer/cache-tracer.adapter.ts
+import { SpanStatusCode, trace, type Exception } from '@opentelemetry/api';
+
+import type { ICacheTracerPort, ICacheTracerSpanCommand } from '../../outbound';
+
 export class CacheTracerAdapter implements ICacheTracerPort {
   /*...*/
   private static readonly TRACER_NAME = '@acme-libs/cache';
@@ -4945,6 +5258,13 @@ The `ConfigSetupModule` of `staff-app`:
 
 ```ts
 // apps/staff-app/src/app/setup/config/config-setup.module.ts
+import { ConfigModule, type ConfigModuleOptions } from '@nestjs/config';
+import Joi from 'joi';
+import type { DynamicModule } from '@nestjs/common';
+
+import { ConfigSchema, EnvHelper } from '@acme-libs/config';
+import { AppNameEnum } from '@acme-libs/kernel';
+
 export class ConfigSetupModule {
   public static async forRoot(): Promise<DynamicModule> {
     const envFilePath = EnvHelper.appEnvFilePaths(AppNameEnum.STAFF_APP);
@@ -5033,6 +5353,8 @@ Both checks live right in the fragments:
 
 ```ts
 // libs/config/src/schema/config.schema.ts
+import Joi from 'joi';
+
 export class ConfigSchema {
   public static readonly APP: Joi.SchemaMap = {
     NODE_ENV: Joi.string().valid('development', 'production', 'test').required(),
@@ -5092,27 +5414,26 @@ export const LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN = Symbol(
 
 ```ts
 // core/modules/src/ledger/infrastructure/config/ledger-core-config.provider.ts
-import {
-  LEDGER_CORE_APPEND_ENQUEUE_RETRY_ATTEMPTS_TOKEN,
-  LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN,
-} from '../../outbound';
+import type { FactoryProvider } from '@nestjs/common';
+
+import { ConfigValueProvider } from '@acme-libs/config';
+
+import { LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN } from '../../outbound';
 
 export const LedgerCoreConfigRedisCommandTimeoutMsProvider: FactoryProvider<number> =
   ConfigValueProvider.provide({
     injectionToken: LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN,
     configProperty: 'REDIS_COMMAND_TIMEOUT_MS',
   });
-/*...*/
 ```
 
 ```ts
 // core/modules/src/ledger/application/cases/ledger-core-append-enqueue.case.ts
-import {
-  LEDGER_CORE_APPEND_ENQUEUE_RETRY_ATTEMPTS_TOKEN,
-  LEDGER_CORE_QUEUE_PORT,
-  LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN,
-  type ILedgerCoreQueuePort,
-} from '../../outbound';
+import { Inject } from '@nestjs/common';
+
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+
+import { LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN } from '../../outbound';
 
 export class LedgerCoreAppendEnqueueCase {
   constructor(
@@ -5256,7 +5577,7 @@ Each app has its own API under the `/api` prefix. The description of every route
 posting --collection .http/staff-app --env .http/dev.env
 ```
 
-A folder is a route, and a file is one request with a description of what it checks and what should come back. No need to log in by hand: a setup script from the collection's `scripts.py` gets the request its token. How the collections are laid out is in `.http/README.md`.
+A folder is a route, and a file is one request with a description of what it checks and what should come back. No need to log in by hand: a setup script from the collection's `scripts.py` gets the request its token.
 
 ---
 
@@ -5395,6 +5716,11 @@ Here's the login case of `customer-app` and the password check it reaches throug
 
 ```ts
 // apps/customer-app/src/features/auth/application/cases/auth-login.case.ts
+import { EmailValue } from '@acme-core/domain';
+
+import { AuthCustomerLoginModel, AuthInvalidCredentialsException } from '../../domain';
+import type { IAuthLoginCommand, IAuthLoginView } from '../types';
+
 export class AuthLoginCase {
   /*...*/
   public async execute(command: IAuthLoginCommand): Promise<IAuthLoginView> {
@@ -5433,6 +5759,12 @@ export class AuthLoginCase {
 
 ```ts
 // libs/credentials/src/infrastructure/password-hasher/credentials-password-hasher.adapter.ts
+import { verify } from 'argon2';
+
+import type { ICredentialsVerifyPasswordCommand } from '@acme-libs/contracts/credentials';
+
+import type { ICredentialsPasswordHasherPort } from '../../outbound';
+
 export class CredentialsPasswordHasherAdapter implements ICredentialsPasswordHasherPort {
   /*...*/
   private static readonly DUMMY_PASSWORD = 'dummy-password-of-an-unknown-user';
@@ -5487,6 +5819,16 @@ Passwords are hashed with argon2id using the `AUTH_ARGON2_*` settings. Hashing i
 
 ```ts
 // libs/credentials/src/infrastructure/password-hasher/credentials-password-hasher.adapter.ts
+import { ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { hash } from 'argon2';
+
+import { Semaphore } from '@acme-libs/toolkit';
+import type { ICredentialsVerifyPasswordCommand } from '@acme-libs/contracts/credentials';
+
+import { CredentialsPasswordHasherOptions } from './credentials-password-hasher.options';
+import type { ICredentialsPasswordHasherPort } from '../../outbound';
+
 export class CredentialsPasswordHasherAdapter implements ICredentialsPasswordHasherPort {
   /*...*/
   constructor(config: ConfigService) {
@@ -5534,6 +5876,16 @@ The two limits are two named throttlers, `default` and `auth`, and the auth one 
 
 ```ts
 // libs/http/src/throttle/throttler-setup.module.ts
+import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
+import type { ExecutionContext } from '@nestjs/common';
+import type { ThrottlerModuleOptions } from '@nestjs/throttler';
+
+import type { Maybe } from '@acme-libs/toolkit';
+
+import { ThrottleMetadataKeyEnum } from './enums/throttle-metadata-key.enum';
+import { ThrottleRedisStorage } from './storage/throttle-redis.storage';
+
 export class ThrottlerSetupModule {
   /*...*/
   private static options(
@@ -5569,6 +5921,9 @@ export class ThrottlerSetupModule {
 
 ```ts
 // libs/http/src/throttle/storage/throttle-redis.storage.ts
+import type { OnApplicationShutdown } from '@nestjs/common';
+import type { ThrottlerStorage } from '@nestjs/throttler';
+
 export class ThrottleRedisStorage implements ThrottlerStorage, OnApplicationShutdown {
   private static readonly KEY_PREFIX = 'throttle:';
   private static readonly INCREMENT_SCRIPT = [
@@ -5638,6 +5993,12 @@ The CORS settings live in one middleware:
 
 ```ts
 // libs/http/src/security/middlewares/http-cors.middleware.ts
+import { ConfigService } from '@nestjs/config';
+import cors from 'cors';
+import type { NestMiddleware } from '@nestjs/common';
+
+import { CORRELATION_ID_HEADER } from '@acme-libs/observability';
+
 export class HttpCorsMiddleware implements NestMiddleware {
   private static readonly EXPOSED_HEADERS = [
     CORRELATION_ID_HEADER,
@@ -5690,6 +6051,11 @@ helmet sets the other headers with its own defaults. Here are our settings and w
 
 ```ts
 // libs/http/src/security/http-security.module.ts
+import { RequestMethod, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
+import helmet, { type HelmetOptions } from 'helmet';
+
+import { HttpCorsMiddleware } from './middlewares/http-cors.middleware';
+
 export class HttpSecurityModule implements NestModule {
   private static readonly HELMET_OPTIONS: HelmetOptions = {
     contentSecurityPolicy: {
@@ -5746,6 +6112,11 @@ The headers are cut from the request log in the logger config:
 
 ```ts
 // libs/observability/src/logger/config/logger-setup.config.ts
+import type { Params } from 'nestjs-pino';
+import type { Options } from 'pino-http';
+
+import type { AppNameEnum } from '@acme-libs/kernel';
+
 export class LoggerSetupConfig implements Params {
   /*...*/
   constructor(appName: AppNameEnum) {
@@ -5766,6 +6137,17 @@ The rest comes from the global filter: it turns any exception into an `HttpExcep
 
 ```ts
 // libs/http/src/filters/http-exception.filter.ts
+import {
+  Catch,
+  ConflictException,
+  HttpException,
+  InternalServerErrorException,
+  type ArgumentsHost,
+  type ExceptionFilter,
+} from '@nestjs/common';
+
+import { MysqlErrorHelper } from '@acme-libs/toolkit';
+
 import { RequestBodyHelper } from './request-body.helper';
 
 @Catch()
