@@ -31,7 +31,8 @@ A NestJS monolith backend template: three apps on one MySQL and one Redis: `staf
 | [Architecture](#architecture) | three code areas, the same layers in every module, modules call each other through ports; the lint checks import rules, and specs check the rest of the structure |
 | [HTTP](#http) | input validation, one error format, pagination |
 | [Authorization](#authorization) | JWT, staff roles and permissions, customer registration and login |
-| [Database](#database-and-transactions) | transactions, after-commit hooks, row locks, row version |
+| [Database](#database-and-transactions) | transactions, after-commit hooks |
+| [Row locks](#row-locks) and [row version](#row-version) | concurrent requests to the same data: `FOR UPDATE` and `FOR SHARE` in one order with no deadlocks, a version check in the `UPDATE` itself with `If-Match` and retries on a conflict |
 | [Idempotency](#idempotency) | a retry with the same `Idempotency-Key` gets the first response, and the operation runs once |
 | [Caching](#caching) | cache-aside on Redis, invalidated after writes |
 | [Queues](#queues) | background jobs on BullMQ with retries and a way to sort out failed ones |
@@ -646,7 +647,7 @@ You can't skip steps 2–4: a [structure spec](#structure-specs) checks that eve
 
 - Change the `Product created` log text in `ProductCreateCase` and run `yarn test:unit apps/staff-app/src/features/catalog`: the case's spec fails.
 - Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
-- Remove a field from the product response DTO and run `yarn test:e2e:staff`: the snapshots of that route's test cases show the diff.
+- Remove a field from `toSnapshot()` in `ProductAggregate`, for example `updatedAt`, and run `yarn test:e2e:staff`: the snapshots of the product routes' test cases show the diff. The response is what `toSnapshot()` returns; `ProductResponseDto` only describes it for the types and OpenAPI, so removing a field from the DTO changes no snapshot.
 
 **[:grey_question: Task index](#task-index)**
 
@@ -694,7 +695,7 @@ Build all three apps:
 yarn build
 ```
 
-One at a time: `yarn build:staff-app`, `yarn build:customer-app` and `yarn build:processor-app`. rspack does the build: each app becomes one minified file, `dist/apps/<app>/main.js`, with no source maps (they're on only in `start:debug:*`). The build checks TypeScript against the app's `tsconfig.app.json`, so a type error fails the build.
+One at a time: `yarn build:staff-app`, `yarn build:customer-app` and `yarn build:processor-app`. rspack does the build: each app becomes one file, `dist/apps/<app>/main.js`, with no source maps (they're on only in `start:debug:*`). The code in it isn't minified: the minimizer in `rspack.config.js` only prints it back with indentation and drops the comments. The build checks TypeScript against the app's `tsconfig.app.json`, so a type error fails the build.
 
 `yarn start:prod:<app>` runs the build output; it's just `node dist/apps/<app>/main.js`, with no `--env-file` flag. [`ConfigSetupModule`](#configuration-at-startup) still reads the settings from `env/apps/<app>/.env`, but the [tracer starts before Nest](#observability-at-startup) and sees only the process environment: without `OTEL_SDK_DISABLED=false` in the environment, there are no traces. The [Docker image](#run-in-production) from the `Dockerfile` runs `node --env-file-if-exists=env/apps/<app>/.env`, so it doesn't have this problem.
 
@@ -747,7 +748,7 @@ It's worth running the same locally before a push: if CI fails at step three, it
 
 | File | What it is |
 | --- | --- |
-| `scripts/bash/start-dev.sh` | `yarn start:dev` and `yarn start:debug`: starts the three apps together and stops them all if one falls over |
+| `scripts/bash/start-dev.sh` | `yarn start:dev` and `yarn start:debug`: starts the three apps together and stops all three on `Ctrl+C` or when one of the `yarn start:<mode>:<app>` processes exits; if an app itself crashes, `nest start --watch` restarts it after the next file change, and the other two keep running |
 | `scripts/node/e2e-run.ts` | `yarn test:e2e:run`: runs the suites one by one and prints one results table |
 | `scripts/node/migration-create.ts` | `yarn migration:create <Name>`: an empty migration with `up` and `down` in `migrations/snapshots` |
 | `scripts/node/admin-create.ts` | creates the [first admin](#first-administrator) |
@@ -1088,7 +1089,7 @@ Nest itself sets the order, not the template's code: on a signal it goes through
 1. **The `onModuleDestroy` phase.** Queue processors stop taking new jobs and wait for the ones already running to finish. The BullMQ module for Nest does this. Only `processor-app` has processors.
 2. **The HTTP server.** Nest stops accepting new connections and waits for the requests already in progress to get their responses.
 3. **The `onApplicationShutdown` phase.** The BullMQ and TypeORM modules for Nest close the queues and the MySQL connection. The template's code closes the Redis connections of the cache (`CacheStoreAdapter`) and [throttling](#throttling) (`ThrottleRedisStorage`), and `TracerSetupModule` stops the tracer, which sends the [spans](#traces) it has buffered.
-4. **Exit.** The process exits with the same signal.
+4. **Exit.** Outside a container the process exits with the same signal: exit code 143 for `SIGTERM`. In the image `node` runs as PID 1, and PID 1 ignores a signal it has no handler for, so after `docker stop` the container exits with code 0.
 
 Jobs and requests still in progress get to finish while the database, Redis and the tracer are open: only the last phase closes them. So if you add a resource of your own with a connection, close it in `onApplicationShutdown`, the way `CacheStoreAdapter` in `libs/cache` does:
 
@@ -3540,7 +3541,27 @@ To prevent that, the case reads the rows with a lock inside its transaction. MyS
 - `FOR UPDATE` is exclusive. While someone holds it, nobody else can take `FOR UPDATE` or `FOR SHARE` on those rows or change them. A plain `SELECT` without a lock reads the rows as before and doesn't wait.
 - `FOR SHARE` is shared. Several transactions can hold it at once, but nobody can change the row or take `FOR UPDATE` on it until the shared locks are released.
 
-In the code the lock is set by a [builder](#database-on-a-request): `setLock('pessimistic_write')` gives `FOR UPDATE`, and `setLock('pessimistic_read')` gives `FOR SHARE`. For example, the stock sum of the stock core module:
+In the code the lock is set by a [builder](#database-on-a-request): `setLock('pessimistic_write')` gives `FOR UPDATE`, and `setLock('pessimistic_read')` gives `FOR SHARE`. For example, the stock core module locks the product rows with an exclusive lock:
+
+```ts
+// core/modules/src/product-stock/infrastructure/persistence/builders/product-stock-core-persistence-product.builder.ts
+import { SelectQueryBuilder } from 'typeorm';
+
+import type { Product } from '@acme-core/entities';
+
+export class ProductStockCorePersistenceProductBuilder extends SelectQueryBuilder<Product> {
+  public forLockMany(productIds: readonly string[]): this {
+    this.select([`${this.alias}.id`])
+      .where(`${this.alias}.id IN (:...productIds)`, { productIds })
+      .orderBy(`${this.alias}.id`, 'ASC')
+      .setLock('pessimistic_write');
+
+    return this;
+  }
+}
+```
+
+It sums the stock of the same products under a shared lock:
 
 ```ts
 // core/modules/src/product-stock/infrastructure/persistence/builders/product-stock-core-persistence.builder.ts
@@ -3559,6 +3580,23 @@ export class ProductStockCorePersistenceBuilder extends SelectQueryBuilder<Produ
     return this;
   }
 }
+```
+
+TypeORM builds these queries from the builders. It sends each query as one line, here they're split into parts. The product ids go to MySQL separately from the query text, in place of `?`:
+
+```sql
+SELECT `Product`.`id` AS `Product_id`
+FROM `product` `Product`
+WHERE `Product`.`id` IN (?, ?)
+ORDER BY `Product_id` ASC
+FOR UPDATE;
+
+SELECT `ProductStock`.`product_id` AS `productId`,
+  SUM(`ProductStock`.`quantity`) AS `quantity`
+FROM `product_stock` `ProductStock`
+WHERE `ProductStock`.`product_id` IN (?, ?)
+GROUP BY `ProductStock`.`product_id`
+FOR SHARE;
 ```
 
 | Where | What gets locked | Lock |
@@ -4393,7 +4431,7 @@ Each of these gets logged as a warning. While Redis is unreachable, commands [fa
 
 **[:arrow_up: Caching](#caching)**
 
-Every cache call has a [span](#traces): `cache.wrap`, `cache.get` or `cache.delByPrefix`. The attributes hold the key or prefix, `cache.hit` (hit or not) and `cache.keys_unlinked` (how many keys got deleted). If Redis let it down and the cache worked around it, `cache.error` says `read`, `write` or `unlink`, but the span itself stays green, since the client app got its answer. Redis commands show up inside as child spans. In Jaeger a miss looks like `cache.wrap` with `cache.hit=false` and a MySQL query inside, and a hit has no database query.
+Every cache call has a [span](#traces): `cache.wrap`, `cache.get` or `cache.delByPrefix`. The attributes hold the key or prefix, `cache.hit` (hit or not) and `cache.keys_unlinked` (how many keys got deleted). If Redis let it down and the cache worked around it, `cache.error` says `read`, `write` or `unlink`, but the span itself stays green, since the client app got its answer. Redis commands show up inside as child spans. In Jaeger a miss looks like `cache.wrap` with `cache.hit=false` and a MySQL query inside, and a hit has no database query inside.
 
 ---
 
@@ -4435,7 +4473,7 @@ This works when there aren't many keys, since every write invalidates them all. 
 
 The easiest way is the [Posting collections](#the-http-collections) in `.http/`: they sign the right users' tokens themselves, so you don't need to log in.
 
-Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-product-list/first-page.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query, and the second one has `cache.hit=true` and no database query.
+Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-product-list/first-page.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query inside, and the second one has `cache.hit=true` and no MySQL query inside. Both requests still read the customer from MySQL outside `cache.wrap`: the [token check](#authorization-on-a-request) does that on every request.
 
 ```bash
 curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"

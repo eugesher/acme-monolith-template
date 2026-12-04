@@ -4,7 +4,7 @@ description: |-
 
   Expect: 201 Created, the id and the email eve@example.com, without a token
   auth/login/Registered customer logs in with these credentials.
-  processor-app writes the customer-registered record with the email to the ledger.
+  processor-app writes the customer-registered record to the ledger.
   Send it again: 409 Conflict, code AUTH_EMAIL_TAKEN.
 method: POST
 url: $CUSTOMER_APP_BASE_URL/auth/register
