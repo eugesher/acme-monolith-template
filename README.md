@@ -3541,7 +3541,27 @@ To prevent that, the case reads the rows with a lock inside its transaction. MyS
 - `FOR UPDATE` is exclusive. While someone holds it, nobody else can take `FOR UPDATE` or `FOR SHARE` on those rows or change them. A plain `SELECT` without a lock reads the rows as before and doesn't wait.
 - `FOR SHARE` is shared. Several transactions can hold it at once, but nobody can change the row or take `FOR UPDATE` on it until the shared locks are released.
 
-In the code the lock is set by a [builder](#database-on-a-request): `setLock('pessimistic_write')` gives `FOR UPDATE`, and `setLock('pessimistic_read')` gives `FOR SHARE`. For example, the stock sum of the stock core module:
+In the code the lock is set by a [builder](#database-on-a-request): `setLock('pessimistic_write')` gives `FOR UPDATE`, and `setLock('pessimistic_read')` gives `FOR SHARE`. For example, the stock core module locks the product rows with an exclusive lock:
+
+```ts
+// core/modules/src/product-stock/infrastructure/persistence/builders/product-stock-core-persistence-product.builder.ts
+import { SelectQueryBuilder } from 'typeorm';
+
+import type { Product } from '@acme-core/entities';
+
+export class ProductStockCorePersistenceProductBuilder extends SelectQueryBuilder<Product> {
+  public forLockMany(productIds: readonly string[]): this {
+    this.select([`${this.alias}.id`])
+      .where(`${this.alias}.id IN (:...productIds)`, { productIds })
+      .orderBy(`${this.alias}.id`, 'ASC')
+      .setLock('pessimistic_write');
+
+    return this;
+  }
+}
+```
+
+It sums the stock of the same products under a shared lock:
 
 ```ts
 // core/modules/src/product-stock/infrastructure/persistence/builders/product-stock-core-persistence.builder.ts
@@ -3560,6 +3580,23 @@ export class ProductStockCorePersistenceBuilder extends SelectQueryBuilder<Produ
     return this;
   }
 }
+```
+
+TypeORM builds these queries from the builders. It sends each query as one line, here they're split into parts. The product ids go to MySQL separately from the query text, in place of `?`:
+
+```sql
+SELECT `Product`.`id` AS `Product_id`
+FROM `product` `Product`
+WHERE `Product`.`id` IN (?, ?)
+ORDER BY `Product_id` ASC
+FOR UPDATE;
+
+SELECT `ProductStock`.`product_id` AS `productId`,
+  SUM(`ProductStock`.`quantity`) AS `quantity`
+FROM `product_stock` `ProductStock`
+WHERE `ProductStock`.`product_id` IN (?, ?)
+GROUP BY `ProductStock`.`product_id`
+FOR SHARE;
 ```
 
 | Where | What gets locked | Lock |
