@@ -31,7 +31,8 @@ A NestJS monolith backend template: three apps on one MySQL and one Redis: `staf
 | [Architecture](#architecture) | three code areas, the same layers in every module, modules call each other through ports; the lint checks import rules, and specs check the rest of the structure |
 | [HTTP](#http) | input validation, one error format, pagination |
 | [Authorization](#authorization) | JWT, staff roles and permissions, customer registration and login |
-| [Database](#database-and-transactions) | transactions, after-commit hooks, row locks, row version |
+| [Database](#database-and-transactions) | transactions, after-commit hooks |
+| [Row locks](#row-locks) and [row version](#row-version) | concurrent requests to the same data: `FOR UPDATE` and `FOR SHARE` in one order with no deadlocks, a version check in the `UPDATE` itself with `If-Match` and retries on a conflict |
 | [Idempotency](#idempotency) | a retry with the same `Idempotency-Key` gets the first response, and the operation runs once |
 | [Caching](#caching) | cache-aside on Redis, invalidated after writes |
 | [Queues](#queues) | background jobs on BullMQ with retries and a way to sort out failed ones |
