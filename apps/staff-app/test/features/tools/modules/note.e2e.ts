@@ -232,7 +232,8 @@ export class NoteE2E {
 
         const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 200');
         const noteRevisionData = await this.ctx.dataSource.query(
-          'SELECT * FROM note_revision WHERE note_id = 200 ORDER BY id',
+          'SELECT * FROM note_revision WHERE note_id = 200 AND id > ? ORDER BY id',
+          [lastId],
         );
 
         const actual = {
@@ -247,7 +248,6 @@ export class NoteE2E {
             note_revision: [{ id: expect.any(String), recorded_at: expect.any(Date) }],
           },
         });
-        expect(Number(actual.db.note_revision[0].id)).toBeGreaterThan(Number(lastId));
       });
 
       it('should write nothing for an update to the current body', async () => {
