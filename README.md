@@ -389,7 +389,7 @@ The context `apps/<app>/test/context/app-e2e.context.ts` gives the test cases ev
 
 - `app` for `supertest`, `dataSource` for SQL queries to the database, and a Redis client for cache keys;
 - tokens of seed users, signed directly with `JwtService`, no login: `adminToken`, `editorToken` and `viewerToken` in `staff-app` (staff 1, 2 and 3), `annToken`, `bobToken` and `carolToken` in `customer-app` (customers 101, 102 and 103);
-- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `getQueueJobs()` takes the jobs of the queue it's given and drains it. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
+- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `getQueueData()` takes the data of the jobs in the queue it's given and drains it. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
 
 A test case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
 
@@ -415,7 +415,7 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 
@@ -472,7 +472,7 @@ What tests of all apps share lives in `libs/testing`. [An app's context](#how-an
 
 | What | What for |
 | --- | --- |
-| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue jobs, watches root logger warnings, reads the running app's routes |
+| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data, watches root logger warnings, reads the running app's routes |
 | `AuthE2EContext` | extends `E2EContext` for `staff-app` and `customer-app`: signs tokens and reads each route's access |
 | `HealthE2E` | `/api/health` and `/api/health/ready` test cases shared by the three apps |
 | `makePinoLoggerMock` | a `PinoLogger` mock for unit specs: a `jest.fn()` for each logger method |
@@ -539,7 +539,7 @@ export class E2EContext {
 }
 ```
 
-**Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `getQueueJobs()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue. The payload type is the type argument: `getQueueJobs<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME)`. A test case that doesn't check the jobs still calls it, so the next test case starts with an empty queue.
+**Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `getQueueData()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue. The payload type is the type argument: `getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME)`. A test case that doesn't check the jobs still calls it, so the next test case starts with an empty queue.
 
 ```ts
 // libs/testing/src/e2e/e2e.context.ts
@@ -550,7 +550,7 @@ import type { QueueNameEnum } from '@acme-libs/kernel';
 
 export class E2EContext {
   /*...*/
-  public async getQueueJobs<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
+  public async getQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
     const queue = this.moduleFixture.get<Queue<Job<TPayload>>>(getQueueToken(name));
     const jobs = await queue.getWaiting();
 

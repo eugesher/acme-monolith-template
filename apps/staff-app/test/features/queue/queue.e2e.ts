@@ -104,7 +104,7 @@ export class QueueE2E {
         expect({
           state: await job.getState(),
           failed: await this.ctx.ledgerAppendQueue.getFailedCount(),
-          records: await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+          records: await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
             LedgerAppendQueue.NAME,
           ),
         }).toMatchSnapshot();

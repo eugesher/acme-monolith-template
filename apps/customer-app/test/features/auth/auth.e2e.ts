@@ -33,7 +33,7 @@ export class AuthE2E {
           .auth(login.body.accessToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 

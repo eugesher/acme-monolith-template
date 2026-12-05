@@ -85,7 +85,7 @@ export class E2EContext {
     return warnings;
   }
 
-  public async getQueueJobs<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
+  public async getQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
     const queue = this.moduleFixture.get<Queue<Job<TPayload>>>(getQueueToken(name));
     const jobs = await queue.getWaiting();
 

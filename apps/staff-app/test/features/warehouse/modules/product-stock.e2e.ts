@@ -27,7 +27,7 @@ export class ProductStockE2E {
           .send({ quantity: 5 })
           .expect(HttpStatus.OK);
 
-        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 
@@ -75,7 +75,7 @@ export class ProductStockE2E {
           .send({ quantity: 3 })
           .expect(HttpStatus.OK);
 
-        await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
       });
@@ -95,7 +95,7 @@ export class ProductStockE2E {
           .send({ quantity: 2 })
           .expect(HttpStatus.OK);
 
-        await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect(response.body).toEqual(first.body);
         expect({
@@ -123,7 +123,7 @@ export class ProductStockE2E {
           .send({ quantity: 4 })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
-        await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
           response: { body: response.body },
@@ -143,7 +143,7 @@ export class ProductStockE2E {
           .send({ quantity: 5 })
           .expect(HttpStatus.OK);
 
-        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 

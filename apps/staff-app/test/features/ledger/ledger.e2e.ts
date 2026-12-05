@@ -79,7 +79,7 @@ export class LedgerE2E {
           await ledger.appendEnqueue(record);
         }, 'e2e00000-0000-4000-8000-000000000019');
 
-        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 
