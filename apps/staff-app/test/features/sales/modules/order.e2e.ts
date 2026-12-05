@@ -137,13 +137,13 @@ export class OrderE2E {
           .send({ tagIds: ['300', '302', '302'] })
           .expect(HttpStatus.OK);
 
+        const tagSubjectData = await this.ctx.dataSource.query(
+          "SELECT tag_id, subject_type, subject_id FROM tag_subject WHERE subject_type = 'order' AND subject_id = 601 ORDER BY tag_id",
+        );
+
         const actual = {
           response: { body: response.body },
-          db: {
-            tag_subject: await this.ctx.dataSource.query(
-              "SELECT tag_id, subject_type, subject_id FROM tag_subject WHERE subject_type = 'order' AND subject_id = 601 ORDER BY tag_id",
-            ),
-          },
+          db: { tag_subject: tagSubjectData },
         };
 
         expect(actual).toMatchSnapshot();
@@ -167,14 +167,14 @@ export class OrderE2E {
           .send({ tagIds: [] })
           .expect(HttpStatus.OK);
 
+        const tagSubjectData = await this.ctx.dataSource.query(
+          "SELECT * FROM tag_subject WHERE subject_type = 'order' AND subject_id = 601",
+        );
+
         expect({
           replaced: replaced.body,
           cleared: cleared.body,
-          db: {
-            tag_subject: await this.ctx.dataSource.query(
-              "SELECT * FROM tag_subject WHERE subject_type = 'order' AND subject_id = 601",
-            ),
-          },
+          db: { tag_subject: tagSubjectData },
         }).toMatchSnapshot();
       });
 

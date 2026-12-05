@@ -50,11 +50,13 @@ export class CatalogE2E {
 
         const key = 'acme:catalog:v1:page:1:limit:2';
         const cached = await this.ctx.redis.get(key);
+        const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
+        const catalogCacheTtl = await this.ctx.redis.pttl(key);
 
-        expect(await this.ctx.redis.keys('acme:catalog:*')).toEqual([key]);
+        expect(catalogCacheKeys).toEqual([key]);
         expect(JSON.parse(cached ?? 'null')).toEqual(response.body);
-        expect(await this.ctx.redis.pttl(key)).toBeGreaterThan(55_000);
-        expect(await this.ctx.redis.pttl(key)).toBeLessThanOrEqual(60_000);
+        expect(catalogCacheTtl).toBeGreaterThan(55_000);
+        expect(catalogCacheTtl).toBeLessThanOrEqual(60_000);
       });
 
       it('should answer a cached page without reading the database', async () => {

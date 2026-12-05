@@ -18,17 +18,15 @@ export class ProductStockE2E {
         await this.ctx.waitForPostSubtractQueue();
         await this.ctx.waitForLedgerAppendQueue();
 
-        expect({
-          db: {
-            product: await this.ctx.dataSource.query(
-              'SELECT id, status, version FROM product WHERE id = 106',
-            ),
-            ledger_entry: await this.ctx.dataSource.query(
-              'SELECT operation_key, action, payload, correlation_id FROM ledger_entry WHERE subject_id = ? ORDER BY id',
-              ['106'],
-            ),
-          },
-        }).toMatchSnapshot();
+        const productData = await this.ctx.dataSource.query(
+          'SELECT id, status, version FROM product WHERE id = 106',
+        );
+        const ledgerEntryData = await this.ctx.dataSource.query(
+          'SELECT operation_key, action, payload, correlation_id FROM ledger_entry WHERE subject_id = ? ORDER BY id',
+          ['106'],
+        );
+
+        expect({ db: { product: productData, ledger_entry: ledgerEntryData } }).toMatchSnapshot();
       });
 
       it('should leave a published product with stock and a draft without stock as they are', async () => {
@@ -40,17 +38,15 @@ export class ProductStockE2E {
         await this.ctx.waitForPostSubtractQueue();
         await this.ctx.waitForLedgerAppendQueue();
 
-        expect({
-          db: {
-            product: await this.ctx.dataSource.query(
-              'SELECT id, status, version FROM product WHERE id IN (100, 102) ORDER BY id',
-            ),
-            ledger_entry: await this.ctx.dataSource.query(
-              'SELECT operation_key FROM ledger_entry WHERE correlation_id = ?',
-              ['e2e00000-0000-4000-8000-000000000005'],
-            ),
-          },
-        }).toMatchSnapshot();
+        const productData = await this.ctx.dataSource.query(
+          'SELECT id, status, version FROM product WHERE id IN (100, 102) ORDER BY id',
+        );
+        const ledgerEntryData = await this.ctx.dataSource.query(
+          'SELECT operation_key FROM ledger_entry WHERE correlation_id = ?',
+          ['e2e00000-0000-4000-8000-000000000005'],
+        );
+
+        expect({ db: { product: productData, ledger_entry: ledgerEntryData } }).toMatchSnapshot();
       });
 
       it('should complete without a write when every product keeps stock, as after most orders', async () => {
@@ -62,17 +58,19 @@ export class ProductStockE2E {
         await this.ctx.waitForPostSubtractQueue();
         await this.ctx.waitForLedgerAppendQueue();
 
+        const productData = await this.ctx.dataSource.query(
+          'SELECT id, status, version FROM product WHERE id = 100',
+        );
+        const ledgerEntryData = await this.ctx.dataSource.query(
+          'SELECT operation_key FROM ledger_entry WHERE correlation_id = ?',
+          ['e2e00000-0000-4000-8000-000000000027'],
+        );
+        const productStockPostSubtractQueueFailedCount =
+          await this.ctx.productStockPostSubtractQueue.getFailedCount();
+
         expect({
-          db: {
-            product: await this.ctx.dataSource.query(
-              'SELECT id, status, version FROM product WHERE id = 100',
-            ),
-            ledger_entry: await this.ctx.dataSource.query(
-              'SELECT operation_key FROM ledger_entry WHERE correlation_id = ?',
-              ['e2e00000-0000-4000-8000-000000000027'],
-            ),
-          },
-          failed: await this.ctx.productStockPostSubtractQueue.getFailedCount(),
+          db: { product: productData, ledger_entry: ledgerEntryData },
+          failed: productStockPostSubtractQueueFailedCount,
         }).toMatchSnapshot();
       });
     });

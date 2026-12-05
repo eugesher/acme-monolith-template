@@ -126,13 +126,14 @@ export class NoteE2E {
           .send({ subjectType: 'support-ticket', subjectId: 'T-900', body: 'Customer called.' })
           .expect(HttpStatus.CREATED);
 
+        const noteData = await this.ctx.dataSource.query(
+          'SELECT * FROM note WHERE id > ? ORDER BY id',
+          [lastId],
+        );
+
         const actual = {
           response: { body: response.body },
-          db: {
-            note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id > ? ORDER BY id', [
-              lastId,
-            ]),
-          },
+          db: { note: noteData },
         };
 
         expect(actual).toMatchSnapshot({
@@ -167,13 +168,14 @@ export class NoteE2E {
           .send({ subjectType: 'support-ticket', subjectId: 'T-901', title, body: 'Refunded.' })
           .expect(HttpStatus.CREATED);
 
+        const noteData = await this.ctx.dataSource.query(
+          'SELECT title, body FROM note WHERE id = ?',
+          [response.body.id],
+        );
+
         const actual = {
           response: { body: response.body },
-          db: {
-            note: await this.ctx.dataSource.query('SELECT title, body FROM note WHERE id = ?', [
-              response.body.id,
-            ]),
-          },
+          db: { note: noteData },
         };
 
         expect(actual).toMatchSnapshot({
@@ -201,11 +203,13 @@ export class NoteE2E {
           })
           .expect(HttpStatus.BAD_REQUEST);
 
+        const noteData = await this.ctx.dataSource.query('SELECT id FROM note WHERE id > ?', [
+          lastId,
+        ]);
+
         expect({
           response: { body: response.body },
-          db: {
-            note: await this.ctx.dataSource.query('SELECT id FROM note WHERE id > ?', [lastId]),
-          },
+          db: { note: noteData },
         }).toMatchSnapshot();
       });
     });
@@ -226,14 +230,14 @@ export class NoteE2E {
           .send({ body: 'Customer called twice; refunded manually.' })
           .expect(HttpStatus.OK);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 200');
+        const noteRevisionData = await this.ctx.dataSource.query(
+          'SELECT * FROM note_revision WHERE note_id = 200 ORDER BY id',
+        );
+
         const actual = {
           response: { body: response.body },
-          db: {
-            note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 200'),
-            note_revision: await this.ctx.dataSource.query(
-              'SELECT * FROM note_revision WHERE note_id = 200 ORDER BY id',
-            ),
-          },
+          db: { note: noteData, note_revision: noteRevisionData },
         };
 
         expect(actual).toMatchSnapshot({
@@ -253,14 +257,14 @@ export class NoteE2E {
           .send({ body: 'Updated with the same body.' })
           .expect(HttpStatus.OK);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204');
+        const noteRevisionData = await this.ctx.dataSource.query(
+          'SELECT * FROM note_revision WHERE note_id = 204 ORDER BY id',
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204'),
-            note_revision: await this.ctx.dataSource.query(
-              'SELECT * FROM note_revision WHERE note_id = 204 ORDER BY id',
-            ),
-          },
+          db: { note: noteData, note_revision: noteRevisionData },
         }).toMatchSnapshot();
       });
 
@@ -277,14 +281,14 @@ export class NoteE2E {
             .send({ body: 'This update is rolled back.' })
             .expect(HttpStatus.CONFLICT);
 
+          const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 203');
+          const noteRevisionData = await this.ctx.dataSource.query(
+            'SELECT id, note_id, note_version, body_after FROM note_revision WHERE note_id = 203 ORDER BY id',
+          );
+
           expect({
             response: { body: response.body },
-            db: {
-              note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 203'),
-              note_revision: await this.ctx.dataSource.query(
-                'SELECT id, note_id, note_version, body_after FROM note_revision WHERE note_id = 203 ORDER BY id',
-              ),
-            },
+            db: { note: noteData, note_revision: noteRevisionData },
           }).toMatchSnapshot();
         } finally {
           await this.ctx.dataSource.query('DELETE FROM note_revision WHERE id = 299');
@@ -301,9 +305,11 @@ export class NoteE2E {
             .send({ body: 'This update fails on the revision.' })
             .expect(HttpStatus.INTERNAL_SERVER_ERROR);
 
+          const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 203');
+
           expect({
             response: { body: response.body },
-            db: { note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 203') },
+            db: { note: noteData },
           }).toMatchSnapshot();
         } finally {
           await this.ctx.dataSource.query('RENAME TABLE note_revision_moved TO note_revision');
@@ -318,14 +324,14 @@ export class NoteE2E {
           .send({ body: 'Updated over a stale version.' })
           .expect(HttpStatus.PRECONDITION_FAILED);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204');
+        const noteRevisionData = await this.ctx.dataSource.query(
+          'SELECT * FROM note_revision WHERE note_id = 204 ORDER BY id',
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204'),
-            note_revision: await this.ctx.dataSource.query(
-              'SELECT * FROM note_revision WHERE note_id = 204 ORDER BY id',
-            ),
-          },
+          db: { note: noteData, note_revision: noteRevisionData },
         }).toMatchSnapshot();
       });
 
@@ -336,14 +342,14 @@ export class NoteE2E {
           .send({ body: 'Not my note.' })
           .expect(HttpStatus.NOT_FOUND);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204');
+        const noteRevisionData = await this.ctx.dataSource.query(
+          'SELECT * FROM note_revision WHERE note_id = 204 ORDER BY id',
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204'),
-            note_revision: await this.ctx.dataSource.query(
-              'SELECT * FROM note_revision WHERE note_id = 204 ORDER BY id',
-            ),
-          },
+          db: { note: noteData, note_revision: noteRevisionData },
         }).toMatchSnapshot();
       });
 
@@ -354,14 +360,14 @@ export class NoteE2E {
           .send({ body: 'Too late.' })
           .expect(HttpStatus.CONFLICT);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 202');
+        const noteRevisionData = await this.ctx.dataSource.query(
+          'SELECT * FROM note_revision WHERE note_id = 202 ORDER BY id',
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 202'),
-            note_revision: await this.ctx.dataSource.query(
-              'SELECT * FROM note_revision WHERE note_id = 202 ORDER BY id',
-            ),
-          },
+          db: { note: noteData, note_revision: noteRevisionData },
         }).toMatchSnapshot();
       });
 
@@ -373,14 +379,14 @@ export class NoteE2E {
           .send({ title: 'Revision race', body: 'Updated while a revision is taken.' })
           .expect(HttpStatus.OK);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 203');
+        const noteRevisionData = await this.ctx.dataSource.query(
+          'SELECT note_version, title_before, title_after, body_before, body_after FROM note_revision WHERE note_id = 203 ORDER BY id',
+        );
+
         const actual = {
           response: { body: response.body },
-          db: {
-            note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 203'),
-            note_revision: await this.ctx.dataSource.query(
-              'SELECT note_version, title_before, title_after, body_before, body_after FROM note_revision WHERE note_id = 203 ORDER BY id',
-            ),
-          },
+          db: { note: noteData, note_revision: noteRevisionData },
         };
 
         expect(actual).toMatchSnapshot({
@@ -396,13 +402,13 @@ export class NoteE2E {
           .send({ title: '', body: 'Updated with the same body.' })
           .expect(HttpStatus.OK);
 
+        const noteData = await this.ctx.dataSource.query(
+          'SELECT title, body, version FROM note WHERE id = 204',
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            note: await this.ctx.dataSource.query(
-              'SELECT title, body, version FROM note WHERE id = 204',
-            ),
-          },
+          db: { note: noteData },
         }).toMatchSnapshot();
       });
     });
@@ -417,9 +423,11 @@ export class NoteE2E {
           .auth(this.ctx.adminToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 201');
+
         expect({
           response: { body: response.body },
-          db: { note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 201') },
+          db: { note: noteData },
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { note: [{ updated_at: expect.any(Date) }] },
@@ -433,9 +441,11 @@ export class NoteE2E {
           .auth(this.ctx.adminToken, { type: 'bearer' })
           .expect(HttpStatus.PRECONDITION_FAILED);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204');
+
         expect({
           response: { body: response.body },
-          db: { note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204') },
+          db: { note: noteData },
         }).toMatchSnapshot();
       });
 
@@ -445,9 +455,11 @@ export class NoteE2E {
           .auth(this.ctx.viewerToken, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204');
+
         expect({
           response: { body: response.body },
-          db: { note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204') },
+          db: { note: noteData },
         }).toMatchSnapshot();
       });
 
@@ -457,9 +469,11 @@ export class NoteE2E {
           .auth(this.ctx.adminToken, { type: 'bearer' })
           .expect(HttpStatus.CONFLICT);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 202');
+
         expect({
           response: { body: response.body },
-          db: { note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 202') },
+          db: { note: noteData },
         }).toMatchSnapshot();
       });
     });
@@ -481,11 +495,13 @@ export class NoteE2E {
           .auth(this.ctx.adminToken, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 200');
+
         expect({
           response: { body: response.body },
           getOne: { body: getOneResponse.body },
           getRevisions: { body: getRevisionsResponse.body },
-          db: { note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 200') },
+          db: { note: noteData },
         }).toMatchSnapshot({
           db: { note: [{ updated_at: expect.any(Date), deleted_at: expect.any(Date) }] },
         });
@@ -497,9 +513,11 @@ export class NoteE2E {
           .auth(this.ctx.viewerToken, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
+        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204');
+
         expect({
           response: { body: response.body },
-          db: { note: await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204') },
+          db: { note: noteData },
         }).toMatchSnapshot();
       });
     });

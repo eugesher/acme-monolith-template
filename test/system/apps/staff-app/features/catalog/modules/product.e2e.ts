@@ -20,17 +20,15 @@ export class ProductE2E {
           .send({ sku: 'SYS-0001', name: 'Created product' })
           .expect(HttpStatus.CREATED);
 
-        const actual = {
-          db: {
-            ledger_entry: await this.ctx.pollUntil<Record<string, unknown>[]>(
-              () =>
-                this.ctx.dataSource.query('SELECT * FROM ledger_entry WHERE correlation_id = ?', [
-                  'e2e00000-0000-4000-8000-000000000020',
-                ]),
-              (rows) => rows.length >= 1,
-            ),
-          },
-        };
+        const ledgerEntryData = await this.ctx.pollUntil<Record<string, unknown>[]>(
+          () =>
+            this.ctx.dataSource.query('SELECT * FROM ledger_entry WHERE correlation_id = ?', [
+              'e2e00000-0000-4000-8000-000000000020',
+            ]),
+          (rows) => rows.length >= 1,
+        );
+
+        const actual = { db: { ledger_entry: ledgerEntryData } };
 
         expect(actual).toMatchSnapshot({
           db: {
@@ -69,17 +67,15 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        expect({
-          db: {
-            ledger_entry: await this.ctx.pollUntil<Record<string, unknown>[]>(
-              () =>
-                this.ctx.dataSource.query('SELECT * FROM ledger_entry WHERE correlation_id = ?', [
-                  'e2e00000-0000-4000-8000-000000000021',
-                ]),
-              (rows) => rows.length >= 1,
-            ),
-          },
-        }).toMatchSnapshot({
+        const ledgerEntryData = await this.ctx.pollUntil<Record<string, unknown>[]>(
+          () =>
+            this.ctx.dataSource.query('SELECT * FROM ledger_entry WHERE correlation_id = ?', [
+              'e2e00000-0000-4000-8000-000000000021',
+            ]),
+          (rows) => rows.length >= 1,
+        );
+
+        expect({ db: { ledger_entry: ledgerEntryData } }).toMatchSnapshot({
           db: {
             ledger_entry: [
               {
@@ -104,17 +100,15 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        expect({
-          db: {
-            ledger_entry: await this.ctx.pollUntil<Record<string, unknown>[]>(
-              () =>
-                this.ctx.dataSource.query('SELECT * FROM ledger_entry WHERE correlation_id = ?', [
-                  'e2e00000-0000-4000-8000-000000000022',
-                ]),
-              (rows) => rows.length >= 1,
-            ),
-          },
-        }).toMatchSnapshot({
+        const ledgerEntryData = await this.ctx.pollUntil<Record<string, unknown>[]>(
+          () =>
+            this.ctx.dataSource.query('SELECT * FROM ledger_entry WHERE correlation_id = ?', [
+              'e2e00000-0000-4000-8000-000000000022',
+            ]),
+          (rows) => rows.length >= 1,
+        );
+
+        expect({ db: { ledger_entry: ledgerEntryData } }).toMatchSnapshot({
           db: {
             ledger_entry: [
               {

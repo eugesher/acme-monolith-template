@@ -1,15 +1,10 @@
-import { getQueueToken } from '@nestjs/bullmq';
-import type { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 
 import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
 import { CACHE_REDIS_CLIENT_TOKEN } from '@acme-libs/testing';
 import { AuthE2EContext } from '@acme-libs/testing';
-import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/queues';
 import { AppModule } from '@acme-customer/app';
 import type { Maybe } from '@acme-libs/toolkit';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
-import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
 
 interface IAppE2EState {
   redis: Redis;
@@ -58,27 +53,5 @@ export class AppE2EContext extends AuthE2EContext {
     const carolToken = this.jwtService.sign({ sub: '103' });
 
     this._appE2EState = { redis, annToken, bobToken, carolToken };
-  }
-
-  public async takeLedgerRecords(): Promise<ILedgerAppendProcessorPayload[]> {
-    const queue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
-      getQueueToken(LedgerAppendQueue.NAME),
-    );
-    const jobs = await queue.getWaiting();
-
-    await queue.drain();
-
-    return jobs.map((job) => job.data);
-  }
-
-  public async takePostSubtractJobs(): Promise<IProductStockPostSubtractPayload[]> {
-    const queue = this.moduleFixture.get<Queue<IProductStockPostSubtractPayload>>(
-      getQueueToken(ProductStockPostSubtractQueue.NAME),
-    );
-    const jobs = await queue.getWaiting();
-
-    await queue.drain();
-
-    return jobs.map((job) => job.data);
   }
 }

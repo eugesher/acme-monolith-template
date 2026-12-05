@@ -2,6 +2,9 @@ import { HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 
+import { LedgerAppendQueue } from '@acme-core/queues';
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
 export class AuthE2E {
@@ -30,18 +33,21 @@ export class AuthE2E {
           .auth(login.body.accessToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const customerData = await this.ctx.dataSource.query(
+          'SELECT * FROM customer WHERE email = ? ORDER BY id',
+          ['eve@example.com'],
+        );
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         const actual = {
           response: { body: response.body },
           me: me.body,
-          db: {
-            customer: await this.ctx.dataSource.query(
-              'SELECT * FROM customer WHERE email = ? ORDER BY id',
-              ['eve@example.com'],
-            ),
-          },
-          ledger_append_queue: records.filter((record) => record.subjectId === response.body.id),
+          db: { customer: customerData },
+          ledgerAppendQueue: ledgerAppendQueueData.filter(
+            (record) => record.subjectId === response.body.id,
+          ),
         };
 
         expect(actual).toMatchSnapshot({
@@ -56,7 +62,7 @@ export class AuthE2E {
               },
             ],
           },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: expect.any(String),
               subjectId: expect.any(String),
@@ -69,7 +75,7 @@ export class AuthE2E {
           db: {
             customer: [{ id: response.body.id }],
           },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: `customer-registered:${response.body.id}`,
               subjectId: response.body.id,
@@ -86,14 +92,14 @@ export class AuthE2E {
           .send({ email: 'ANN@example.com', password: 'another-password-please-change' })
           .expect(HttpStatus.CONFLICT);
 
+        const customerData = await this.ctx.dataSource.query(
+          'SELECT id, email FROM customer WHERE email = ? ORDER BY id',
+          ['ann@example.com'],
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            customer: await this.ctx.dataSource.query(
-              'SELECT id, email FROM customer WHERE email = ? ORDER BY id',
-              ['ann@example.com'],
-            ),
-          },
+          db: { customer: customerData },
         }).toMatchSnapshot();
       });
 
@@ -109,15 +115,15 @@ export class AuthE2E {
         const statuses = responses.map((response) => response.status).sort();
         const refused = responses.find((response) => 'code' in response.body);
 
+        const customerData = await this.ctx.dataSource.query(
+          'SELECT email FROM customer WHERE email = ? ORDER BY id',
+          ['gina@example.com'],
+        );
+
         expect({
           statuses,
           refused: { body: refused?.body },
-          db: {
-            customer: await this.ctx.dataSource.query(
-              'SELECT email FROM customer WHERE email = ? ORDER BY id',
-              ['gina@example.com'],
-            ),
-          },
+          db: { customer: customerData },
         }).toMatchSnapshot();
       });
 
@@ -127,14 +133,14 @@ export class AuthE2E {
           .send({ email: 'frank', password: 'frank-password-please-change' })
           .expect(HttpStatus.BAD_REQUEST);
 
+        const customerData = await this.ctx.dataSource.query(
+          'SELECT id FROM customer WHERE email LIKE ? ORDER BY id',
+          ['frank%'],
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            customer: await this.ctx.dataSource.query(
-              'SELECT id FROM customer WHERE email LIKE ? ORDER BY id',
-              ['frank%'],
-            ),
-          },
+          db: { customer: customerData },
         }).toMatchSnapshot();
       });
     });

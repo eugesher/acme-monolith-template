@@ -2,6 +2,9 @@ import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
 import { BodyFingerprintHelper } from '@acme-libs/toolkit';
+import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/queues';
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
 
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
@@ -23,30 +26,41 @@ export class OrderE2E {
           .send({ productIds: ['100', '100'] })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.takeLedgerRecords();
-        const postSubtractJobs = await this.ctx.takePostSubtractJobs();
+        const orderData = await this.ctx.dataSource.query('SELECT * FROM `order` WHERE id = ?', [
+          response.body.id,
+        ]);
+        const orderProductData = await this.ctx.dataSource.query(
+          'SELECT * FROM order_product WHERE order_id = ? ORDER BY id',
+          [response.body.id],
+        );
+        const productStockData = await this.ctx.dataSource.query(
+          'SELECT stock.* FROM product_stock stock JOIN order_product line ON line.id = stock.order_product_id WHERE line.order_id = ? ORDER BY stock.id',
+          [response.body.id],
+        );
+        const idempotencyKeyData = await this.ctx.dataSource.query(
+          'SELECT * FROM idempotency_key WHERE idempotency_key = ?',
+          ['e2e-order-place-key'],
+        );
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
+        const productStockPostSubtractQueueData =
+          await this.ctx.getQueueData<IProductStockPostSubtractPayload>(
+            ProductStockPostSubtractQueue.NAME,
+          );
 
         const actual = {
           response: { body: response.body },
           db: {
-            order: await this.ctx.dataSource.query('SELECT * FROM `order` WHERE id = ?', [
-              response.body.id,
-            ]),
-            order_product: await this.ctx.dataSource.query(
-              'SELECT * FROM order_product WHERE order_id = ? ORDER BY id',
-              [response.body.id],
-            ),
-            product_stock: await this.ctx.dataSource.query(
-              'SELECT stock.* FROM product_stock stock JOIN order_product line ON line.id = stock.order_product_id WHERE line.order_id = ? ORDER BY stock.id',
-              [response.body.id],
-            ),
-            idempotency_key: await this.ctx.dataSource.query(
-              'SELECT * FROM idempotency_key WHERE idempotency_key = ?',
-              ['e2e-order-place-key'],
-            ),
+            order: orderData,
+            order_product: orderProductData,
+            product_stock: productStockData,
+            idempotency_key: idempotencyKeyData,
           },
-          ledger_append_queue: records.filter((record) => record.subjectId === response.body.id),
-          product_stock_post_subtract_queue: postSubtractJobs,
+          ledgerAppendQueue: ledgerAppendQueueData.filter(
+            (record) => record.subjectId === response.body.id,
+          ),
+          productStockPostSubtractQueue: productStockPostSubtractQueueData,
         };
 
         expect(actual).toMatchSnapshot({
@@ -83,7 +97,7 @@ export class OrderE2E {
               },
             ],
           },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: expect.any(String),
               subjectId: expect.any(String),
@@ -106,7 +120,7 @@ export class OrderE2E {
               { order_product_id: response.body.orderProducts[1].id },
             ],
           },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: `order-placed:${response.body.id}`,
               subjectId: response.body.id,
@@ -131,17 +145,18 @@ export class OrderE2E {
           .send({ productIds: ['100'] })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const orderData = await this.ctx.dataSource.query(
+          'SELECT customer_id FROM `order` WHERE customer_id = ? ORDER BY id',
+          ['103'],
+        );
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect(response.body).toEqual(first.body);
         expect({
-          db: {
-            order: await this.ctx.dataSource.query(
-              'SELECT customer_id FROM `order` WHERE customer_id = ? ORDER BY id',
-              ['103'],
-            ),
-          },
-          ledger_append_queue: records.map((record) => record.action),
+          db: { order: orderData },
+          ledgerAppendQueue: ledgerAppendQueueData.map((record) => record.action),
         }).toMatchSnapshot();
       });
 
@@ -153,7 +168,7 @@ export class OrderE2E {
           .send({ productIds: ['100'] })
           .expect(HttpStatus.CREATED);
 
-        await this.ctx.takeLedgerRecords();
+        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         const [{ lastId }] = await this.ctx.dataSource.query(
           'SELECT MAX(id) AS lastId FROM `order`',
@@ -166,11 +181,13 @@ export class OrderE2E {
           .send({ productIds: ['103'] })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
+        const orderData = await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [
+          lastId,
+        ]);
+
         expect({
           response: { body: response.body },
-          db: {
-            order: await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [lastId]),
-          },
+          db: { order: orderData },
         }).toMatchSnapshot();
       });
 
@@ -182,22 +199,27 @@ export class OrderE2E {
           .send({ productIds: ['100', '100'] })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
-        await this.ctx.takePostSubtractJobs();
+        await this.ctx.getQueueData<IProductStockPostSubtractPayload>(
+          ProductStockPostSubtractQueue.NAME,
+        );
+
+        const orderData = await this.ctx.dataSource.query(
+          'SELECT customer_id FROM `order` WHERE id = ?',
+          [response.body.id],
+        );
+        const idempotencyKeyData = await this.ctx.dataSource.query(
+          'SELECT scope, status FROM idempotency_key WHERE idempotency_key = ? ORDER BY id',
+          ['e2e-order-place-key'],
+        );
 
         expect({
           response: { body: response.body },
-          db: {
-            order: await this.ctx.dataSource.query('SELECT customer_id FROM `order` WHERE id = ?', [
-              response.body.id,
-            ]),
-            idempotency_key: await this.ctx.dataSource.query(
-              'SELECT scope, status FROM idempotency_key WHERE idempotency_key = ? ORDER BY id',
-              ['e2e-order-place-key'],
-            ),
-          },
-          ledger_append_queue: records.map((record) => record.action),
+          db: { order: orderData, idempotency_key: idempotencyKeyData },
+          ledgerAppendQueue: ledgerAppendQueueData.map((record) => record.action),
         }).toMatchSnapshot({
           response: {
             body: {
@@ -220,11 +242,13 @@ export class OrderE2E {
           .send({ productIds: ['100'] })
           .expect(HttpStatus.BAD_REQUEST);
 
+        const orderData = await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [
+          lastId,
+        ]);
+
         expect({
           response: { body: response.body },
-          db: {
-            order: await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [lastId]),
-          },
+          db: { order: orderData },
         }).toMatchSnapshot();
       });
 
@@ -240,15 +264,17 @@ export class OrderE2E {
           .send({ productIds: ['100', '106'] })
           .expect(HttpStatus.CONFLICT);
 
+        const orderData = await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [
+          lastId,
+        ]);
+        const idempotencyKeyData = await this.ctx.dataSource.query(
+          'SELECT status FROM idempotency_key WHERE idempotency_key = ?',
+          ['e2e-order-stock-key'],
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            order: await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [lastId]),
-            idempotency_key: await this.ctx.dataSource.query(
-              'SELECT status FROM idempotency_key WHERE idempotency_key = ?',
-              ['e2e-order-stock-key'],
-            ),
-          },
+          db: { order: orderData, idempotency_key: idempotencyKeyData },
         }).toMatchSnapshot();
       });
 
@@ -268,11 +294,13 @@ export class OrderE2E {
           .send({ productIds: [productId] })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
+        const orderData = await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [
+          lastId,
+        ]);
+
         expect({
           response: { body: response.body },
-          db: {
-            order: await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [lastId]),
-          },
+          db: { order: orderData },
         }).toMatchSnapshot();
       });
 
@@ -290,7 +318,7 @@ export class OrderE2E {
             .send({ productIds: ['103', '103'] }),
         ]);
 
-        await this.ctx.takeLedgerRecords();
+        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         const statuses = responses.map((response) => response.status).sort();
         const refused = responses.find((response) => 'code' in response.body);
@@ -325,17 +353,17 @@ export class OrderE2E {
             .send({ productIds: ['100'] })
             .expect(HttpStatus.CONFLICT);
 
+          const orderData = await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [
+            lastId,
+          ]);
+          const idempotencyKeyData = await this.ctx.dataSource.query(
+            'SELECT scope, status, response_body FROM idempotency_key WHERE idempotency_key = ?',
+            ['e2e-order-in-flight-key'],
+          );
+
           expect({
             response: { body: response.body },
-            db: {
-              order: await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [
-                lastId,
-              ]),
-              idempotency_key: await this.ctx.dataSource.query(
-                'SELECT scope, status, response_body FROM idempotency_key WHERE idempotency_key = ?',
-                ['e2e-order-in-flight-key'],
-              ),
-            },
+            db: { order: orderData, idempotency_key: idempotencyKeyData },
           }).toMatchSnapshot();
         } finally {
           await this.ctx.dataSource.query(
@@ -359,8 +387,10 @@ export class OrderE2E {
           ),
         );
 
-        await this.ctx.takeLedgerRecords();
-        await this.ctx.takePostSubtractJobs();
+        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        await this.ctx.getQueueData<IProductStockPostSubtractPayload>(
+          ProductStockPostSubtractQueue.NAME,
+        );
 
         const created = responses.filter((response) => response.status < 300);
         const refused = responses.filter((response) => response.status >= 300);

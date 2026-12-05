@@ -1,6 +1,9 @@
 import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
+import { LedgerAppendQueue } from '@acme-core/queues';
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+
 import type { AppE2EContext } from '../../../context/app-e2e.context';
 
 export class ProductE2E {
@@ -86,17 +89,20 @@ export class ProductE2E {
           .send({ sku: 'E2E-0001', name: 'Created product' })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const productData = await this.ctx.dataSource.query(
+          'SELECT * FROM product WHERE id > ? ORDER BY id',
+          [lastId],
+        );
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         const actual = {
           response: { body: response.body },
-          db: {
-            product: await this.ctx.dataSource.query(
-              'SELECT * FROM product WHERE id > ? ORDER BY id',
-              [lastId],
-            ),
-          },
-          ledger_append_queue: records.filter((record) => record.subjectId === response.body.id),
+          db: { product: productData },
+          ledgerAppendQueue: ledgerAppendQueueData.filter(
+            (record) => record.subjectId === response.body.id,
+          ),
         };
 
         expect(actual).toMatchSnapshot({
@@ -116,7 +122,7 @@ export class ProductE2E {
               },
             ],
           },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: expect.any(String),
               subjectId: expect.any(String),
@@ -126,7 +132,7 @@ export class ProductE2E {
         });
         expect(actual).toMatchObject({
           db: { product: [{ id: response.body.id }] },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: `product-created:${response.body.id}`,
               subjectId: response.body.id,
@@ -143,13 +149,14 @@ export class ProductE2E {
           .send({ sku: 'SKU-0001', name: 'Taken sku' })
           .expect(HttpStatus.CONFLICT);
 
+        const productData = await this.ctx.dataSource.query(
+          'SELECT id, name FROM product WHERE sku = ?',
+          ['SKU-0001'],
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            product: await this.ctx.dataSource.query('SELECT id, name FROM product WHERE sku = ?', [
-              'SKU-0001',
-            ]),
-          },
+          db: { product: productData },
         }).toMatchSnapshot();
       });
     });
@@ -167,10 +174,13 @@ export class ProductE2E {
           .send({ name: 'Renamed product' })
           .expect(HttpStatus.OK);
 
+        const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 102');
+        const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
+
         expect({
           response: { body: response.body },
-          db: { product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 102') },
-          cache: { keys: await this.ctx.redis.keys('acme:catalog:*') },
+          db: { product: productData },
+          cache: { keys: catalogCacheKeys },
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { product: [{ updated_at: expect.any(Date) }] },
@@ -184,9 +194,11 @@ export class ProductE2E {
           .send({})
           .expect(HttpStatus.OK);
 
+        const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 101');
+
         expect({
           response: { body: response.body },
-          db: { product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 101') },
+          db: { product: productData },
         }).toMatchSnapshot();
       });
 
@@ -198,9 +210,11 @@ export class ProductE2E {
           .send({ name: 'Stale update' })
           .expect(HttpStatus.PRECONDITION_FAILED);
 
+        const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 101');
+
         expect({
           response: { body: response.body },
-          db: { product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 101') },
+          db: { product: productData },
         }).toMatchSnapshot();
       });
 
@@ -225,13 +239,13 @@ export class ProductE2E {
           ),
         );
 
+        const productData = await this.ctx.dataSource.query(
+          'SELECT id, version FROM product WHERE id = 104',
+        );
+
         expect({
           statuses: responses.map((response) => response.status),
-          db: {
-            product: await this.ctx.dataSource.query(
-              'SELECT id, version FROM product WHERE id = 104',
-            ),
-          },
+          db: { product: productData },
         }).toMatchSnapshot();
       });
     });
@@ -249,19 +263,21 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
+        const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { body: response.body },
-          db: {
-            product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103'),
-          },
-          ledger_append_queue: records,
-          cache: { keys: await this.ctx.redis.keys('acme:catalog:*') },
+          db: { product: productData },
+          ledgerAppendQueue: ledgerAppendQueueData,
+          cache: { keys: catalogCacheKeys },
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { product: [{ updated_at: expect.any(Date) }] },
-          ledger_append_queue: [{ occurredAt: expect.any(String) }],
+          ledgerAppendQueue: [{ occurredAt: expect.any(String) }],
         });
       });
 
@@ -271,12 +287,15 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.CONFLICT);
 
+        const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105');
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105'),
-          },
-          ledger_append_queue: await this.ctx.takeLedgerRecords(),
+          db: { product: productData },
+          ledgerAppendQueue: ledgerAppendQueueData,
         }).toMatchSnapshot();
       });
     });
@@ -294,19 +313,21 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 101');
+        const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { body: response.body },
-          db: {
-            product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 101'),
-          },
-          ledger_append_queue: records,
-          cache: { keys: await this.ctx.redis.keys('acme:catalog:*') },
+          db: { product: productData },
+          ledgerAppendQueue: ledgerAppendQueueData,
+          cache: { keys: catalogCacheKeys },
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { product: [{ updated_at: expect.any(Date) }] },
-          ledger_append_queue: [{ occurredAt: expect.any(String) }],
+          ledgerAppendQueue: [{ occurredAt: expect.any(String) }],
         });
       });
 
@@ -316,12 +337,15 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
+        const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 100');
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 100'),
-          },
-          ledger_append_queue: await this.ctx.takeLedgerRecords(),
+          db: { product: productData },
+          ledgerAppendQueue: ledgerAppendQueueData,
         }).toMatchSnapshot();
       });
 
@@ -332,16 +356,19 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
+        const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105');
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105'),
-          },
-          ledger_append_queue: await this.ctx.takeLedgerRecords(),
+          db: { product: productData },
+          ledgerAppendQueue: ledgerAppendQueueData,
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { product: [{ updated_at: expect.any(Date) }] },
-          ledger_append_queue: [{ occurredAt: expect.any(String) }],
+          ledgerAppendQueue: [{ occurredAt: expect.any(String) }],
         });
       });
 
@@ -402,13 +429,13 @@ export class ProductE2E {
           .send({ tagIds: ['301', '300', '300'] })
           .expect(HttpStatus.OK);
 
+        const tagSubjectData = await this.ctx.dataSource.query(
+          "SELECT tag_id, subject_type, subject_id FROM tag_subject WHERE subject_type = 'product' AND subject_id = 103 ORDER BY tag_id",
+        );
+
         const actual = {
           response: { body: response.body },
-          db: {
-            tag_subject: await this.ctx.dataSource.query(
-              "SELECT tag_id, subject_type, subject_id FROM tag_subject WHERE subject_type = 'product' AND subject_id = 103 ORDER BY tag_id",
-            ),
-          },
+          db: { tag_subject: tagSubjectData },
         };
 
         expect(actual).toMatchSnapshot();
@@ -432,14 +459,14 @@ export class ProductE2E {
           .send({ tagIds: [] })
           .expect(HttpStatus.OK);
 
+        const tagSubjectData = await this.ctx.dataSource.query(
+          "SELECT * FROM tag_subject WHERE subject_type = 'product' AND subject_id = 103",
+        );
+
         expect({
           replaced: replaced.body,
           cleared: cleared.body,
-          db: {
-            tag_subject: await this.ctx.dataSource.query(
-              "SELECT * FROM tag_subject WHERE subject_type = 'product' AND subject_id = 103",
-            ),
-          },
+          db: { tag_subject: tagSubjectData },
         }).toMatchSnapshot();
       });
 

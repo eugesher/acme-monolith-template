@@ -32,12 +32,15 @@ export class OrderE2E {
           (rows) => rows.length >= 2,
         );
 
+        const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
+        const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
+
         const actual = {
           db: {
-            product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103'),
+            product: productData,
             ledger_entry: ledgerEntries,
           },
-          cache: { keys: await this.ctx.redis.keys('acme:catalog:*') },
+          cache: { keys: catalogCacheKeys },
         };
 
         expect(actual).toMatchSnapshot({

@@ -46,9 +46,11 @@ export class QueueE2E {
           (rows) => rows.length >= 1,
         );
 
+        const ledgerAppendQueueFailedCount = await this.ctx.ledgerAppendQueue.getFailedCount();
+
         expect({
           db: { ledger_entry: ledgerEntries },
-          failed: await this.ctx.ledgerAppendQueue.getFailedCount(),
+          failed: ledgerAppendQueueFailedCount,
         }).toMatchSnapshot({
           db: { ledger_entry: [{ id: expect.any(String), recorded_at: expect.any(Date) }] },
         });

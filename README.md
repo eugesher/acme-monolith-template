@@ -156,7 +156,7 @@ yarn test:e2e:infra:down
 
 **[:arrow_up: Run locally](#run-locally)**
 
-Every `.env.example` in `env/apps/` and `env/migrations/` already has everything you need to connect to the test infrastructure. For a local run you make copies of them (they're gitignored), and the `.env.test` files for e2e live right in the repo. There are no defaults: if a variable is missing or broken, the process stops with a validation error.
+Every `.env.example` in `env/apps/` and `env/migrations/` already has everything you need to connect to the test infrastructure. For a local run you make copies of them (they're gitignored), and the `.env.test` files for e2e live right in the repo. There are no defaults: if a variable is missing or broken, the process stops with a [validation error](#configuration).
 
 | File                       | Who reads it                                 |
 | -------------------------- | -------------------------------------------- |
@@ -197,7 +197,7 @@ And start all three apps in watch mode:
 yarn start:dev
 ```
 
-Traces are in the Jaeger of the test infrastructure: <http://localhost:16687>.
+[Traces](#traces) are in the Jaeger of the test infrastructure: <http://localhost:16687>.
 
 To start one app, there's `yarn start:dev:staff-app`, `yarn start:dev:customer-app` and `yarn start:dev:processor-app`.
 
@@ -379,7 +379,7 @@ flowchart TD
     CTX -.-> M
 ```
 
-1. The app's `jest-e2e.config.js` takes the shared config `jest/jest-common.e2e.config.js`: variables from `env/apps/<app>/.env.test` and the `America/New_York` time zone. Unit tests run in UTC, so code that quietly relies on the local zone gives itself away in one of the runs.
+1. The app's `jest-e2e.config.js` takes the shared config `jest/jest-common.e2e.config.js`: variables from `env/apps/<app>/.env.test` and the `America/New_York` time zone. Unit tests run in UTC. Code that uses the process's zone instead of UTC gets the right answer in UTC but is off by 4 or 5 hours in New York, so e2e catches it on any machine. For example, without `timezone: 'Z'` in [`OrmModule`](#database-at-startup), mysql2 reads a `TIMESTAMP` as local time. Order 601 from the seed was created at `2026-01-01 00:00:00` UTC, and `GET /api/orders` in the `customer-app` suite would return its `createdAt` as `2026-01-01T05:00:00.000Z` instead of the snapshot's `2026-01-01T00:00:00.000Z`, so the test case fails.
 2. `app.e2e-spec.ts` creates the app context, and in `beforeAll` it brings up the real app: it builds the whole `AppModule` and starts it with the same `AppBootstrap` as `main.ts`. The app connects to MySQL and Redis from the test infrastructure, which are already running by then.
 3. First the suite checks the app as a whole: the [route tables](#route-table-in-e2e) with access and DTOs match the running controllers. The `staff-app` suite, which knows every entity (`core/entities` and its own), also checks that the migrations give the same schema the entities describe.
 4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's test cases.
@@ -389,7 +389,7 @@ The context `apps/<app>/test/context/app-e2e.context.ts` gives the test cases ev
 
 - `app` for `supertest`, `dataSource` for SQL queries to the database, and a Redis client for cache keys;
 - tokens of seed users, signed directly with `JwtService`, no login: `adminToken`, `editorToken` and `viewerToken` in `staff-app` (staff 1, 2 and 3), `annToken`, `bobToken` and `carolToken` in `customer-app` (customers 101, 102 and 103);
-- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `takeLedgerRecords()` or `takePostSubtractJobs()` take them and drain the queue. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
+- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `getQueueData()` takes the data of the jobs in the queue it's given and drains it. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
 
 A test case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
 
@@ -397,6 +397,9 @@ A test case is a `supertest` request and one snapshot of everything the request 
 // apps/staff-app/test/features/catalog/modules/product.e2e.ts
 import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
+
+import { LedgerAppendQueue } from '@acme-core/queues';
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
 
 export class ProductE2E {
   /*...*/
@@ -412,19 +415,21 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
+        const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { body: response.body },
-          db: {
-            product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103'),
-          },
-          ledger_append_queue: records,
-          cache: { keys: await this.ctx.redis.keys('acme:catalog:*') },
+          db: { product: productData },
+          ledgerAppendQueue: ledgerAppendQueueData,
+          cache: { keys: catalogCacheKeys },
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { product: [{ updated_at: expect.any(Date) }] },
-          ledger_append_queue: [{ occurredAt: expect.any(String) }],
+          ledgerAppendQueue: [{ occurredAt: expect.any(String) }],
         });
       });
       /*...*/
@@ -467,7 +472,7 @@ What tests of all apps share lives in `libs/testing`. [An app's context](#how-an
 
 | What | What for |
 | --- | --- |
-| `E2EContext` | the base e2e context: brings up the app and gives access to it, watches root logger warnings, reads the running app's routes |
+| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data, watches root logger warnings, reads the running app's routes |
 | `AuthE2EContext` | extends `E2EContext` for `staff-app` and `customer-app`: signs tokens and reads each route's access |
 | `HealthE2E` | `/api/health` and `/api/health/ready` test cases shared by the three apps |
 | `makePinoLoggerMock` | a `PinoLogger` mock for unit specs: a `jest.fn()` for each logger method |
@@ -534,6 +539,29 @@ export class E2EContext {
 }
 ```
 
+**Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `getQueueData()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue. The payload type is the type argument: `getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME)`. A test case that doesn't check the jobs still calls it, so the next test case starts with an empty queue.
+
+```ts
+// libs/testing/src/e2e/e2e.context.ts
+import { getQueueToken } from '@nestjs/bullmq';
+import type { Job, Queue } from 'bullmq';
+
+import type { QueueNameEnum } from '@acme-libs/kernel';
+
+export class E2EContext {
+  /*...*/
+  public async getQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
+    const queue = this.moduleFixture.get<Queue<Job<TPayload>>>(getQueueToken(name));
+    const jobs = await queue.getWaiting();
+
+    await queue.drain();
+
+    return jobs.map((job) => job.data);
+  }
+  /*...*/
+}
+```
+
 **Routes and their DTOs.** `E2EContext` walks the running app's controllers and builds a `METHOD /path` string for each handler, with the `API_PREFIX` prefix. `mountedRoutes()` returns the list of routes, `routeDtos()` returns each route with the DTO classes of its path params, query and body. `AuthE2EContext.routeAccess()` adds each route's access: `public` for `@Public()`, the permission code from `@RequiresPermission(...)`, otherwise `authenticated`. The first test cases of `app.e2e-spec.ts` compare the result with the [route table](#route-table-in-e2e): it's written right in that spec as `[route, access]` and `[route, ...DTOs]` arrays. `processor-app` has no auth, so its suite checks only `mountedRoutes()`: the two health routes.
 
 ```ts
@@ -564,6 +592,33 @@ export class AuthE2EContext extends E2EContext {
     });
   }
 }
+```
+
+In `customer-app` the access table looks like this:
+
+```ts
+// apps/customer-app/test/app/app.e2e-spec.ts
+import { AppE2EContext } from '../context/app-e2e.context';
+
+describe('App', () => {
+  /*...*/
+  const ctx = new AppE2EContext();
+  /*...*/
+  it('should mount these routes, each behind its access', () => {
+    expect(ctx.routeAccess()).toEqual([
+      ['POST /api/auth/login', 'public'],
+      ['GET /api/auth/me', 'authenticated'],
+      ['POST /api/auth/register', 'public'],
+      ['GET /api/health', 'public'],
+      ['GET /api/health/ready', 'public'],
+      ['GET /api/orders', 'authenticated'],
+      ['POST /api/orders', 'authenticated'],
+      ['GET /api/orders/:orderId', 'authenticated'],
+      ['GET /api/products', 'authenticated'],
+    ]);
+  });
+  /*...*/
+});
 ```
 
 This isn't coverage: a [structure spec](#structure-specs) checks that every handler has its own test case. The table catches mistakes in the API surface that route test cases easily miss, since they send requests as the role the route is written for. A forgotten `@RequiresPermission(...)` in `staff-app` lets any staff user with a token into the route, and the table shows `authenticated` instead of a permission code. A forgotten `@Public()` locks a route that should be open. A param declared as a primitive (`@Param('id') id: string`) instead of a DTO isn't checked by [`StrictValidationPipe`](#input-validation), and the table shows `String` where the DTO should be. The table also shows a route added or removed by accident. Any of these changes the table, so the test case fails until someone fixes the table by hand, and every such change shows up in the review diff.

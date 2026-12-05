@@ -2,11 +2,13 @@ export const libsTesting = {
   category: 'libs',
   lib: 'testing',
   allow: [
+    '@nestjs/bullmq',
     '@nestjs/common',
     '@nestjs/config',
     '@nestjs/core',
     '@nestjs/jwt',
     '@nestjs/testing',
+    'bullmq',
     'nestjs-pino',
     'supertest',
     'typeorm',

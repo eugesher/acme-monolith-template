@@ -1,3 +1,4 @@
+import { getQueueToken } from '@nestjs/bullmq';
 import { RequestMethod } from '@nestjs/common';
 import {
   METHOD_METADATA,
@@ -13,9 +14,10 @@ import { PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { INestApplication, Type } from '@nestjs/common';
 import type { TestingModule } from '@nestjs/testing';
+import type { Job, Queue } from 'bullmq';
 
 import { AppBootstrap } from '@acme-libs/app';
-import type { AppNameEnum } from '@acme-libs/kernel';
+import type { AppNameEnum, QueueNameEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
 interface IE2EContextState {
@@ -81,6 +83,15 @@ export class E2EContext {
     this.e2eContextState.rootLoggerWarn.mockClear();
 
     return warnings;
+  }
+
+  public async getQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
+    const queue = this.moduleFixture.get<Queue<Job<TPayload>>>(getQueueToken(name));
+    const jobs = await queue.getWaiting();
+
+    await queue.drain();
+
+    return jobs.map((job) => job.data);
   }
 
   public mountedRoutes(): string[] {
