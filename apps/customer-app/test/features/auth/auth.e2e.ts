@@ -103,14 +103,12 @@ export class AuthE2E {
       });
 
       it('should let one of two simultaneous sign-ups with one email through and refuse the other with 409', async () => {
-        const responses = await Promise.all([
+        const register = () =>
           request(this.ctx.app.getHttpServer())
             .post('/api/auth/register')
-            .send({ email: 'gina@example.com', password: 'gina-password-please-change' }),
-          request(this.ctx.app.getHttpServer())
-            .post('/api/auth/register')
-            .send({ email: 'gina@example.com', password: 'gina-password-please-change' }),
-        ]);
+            .send({ email: 'gina@example.com', password: 'gina-password-please-change' });
+
+        const responses = await Promise.all([register(), register()]);
         const statuses = responses.map((response) => response.status).sort();
         const refused = responses.find((response) => 'code' in response.body);
 

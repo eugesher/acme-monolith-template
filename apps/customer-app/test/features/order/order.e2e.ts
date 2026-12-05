@@ -300,17 +300,16 @@ export class OrderE2E {
       });
 
       it('should let one of two simultaneous orders for the last units through and refuse the other with 409', async () => {
+        const placeOrder = (idempotencyKey: string) =>
+          request(this.ctx.app.getHttpServer())
+            .post('/api/orders')
+            .set('Idempotency-Key', idempotencyKey)
+            .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
+            .send({ productIds: ['103', '103'] });
+
         const responses = await Promise.all([
-          request(this.ctx.app.getHttpServer())
-            .post('/api/orders')
-            .set('Idempotency-Key', 'e2e-order-race-key-1')
-            .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
-            .send({ productIds: ['103', '103'] }),
-          request(this.ctx.app.getHttpServer())
-            .post('/api/orders')
-            .set('Idempotency-Key', 'e2e-order-race-key-2')
-            .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
-            .send({ productIds: ['103', '103'] }),
+          placeOrder('e2e-order-race-key-1'),
+          placeOrder('e2e-order-race-key-2'),
         ]);
 
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);

@@ -93,22 +93,17 @@ export class UserE2E {
       });
 
       it('should let one of two simultaneous registrations with one email through and refuse the other with 409', async () => {
-        const body = {
-          email: 'race-viewer@example.com',
-          password: 'race-viewer-password-please-change',
-          roleIds: ['3'],
-        };
+        const register = () =>
+          request(this.ctx.app.getHttpServer())
+            .post('/api/access/users')
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+            .send({
+              email: 'race-viewer@example.com',
+              password: 'race-viewer-password-please-change',
+              roleIds: ['3'],
+            });
 
-        const responses = await Promise.all([
-          request(this.ctx.app.getHttpServer())
-            .post('/api/access/users')
-            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send(body),
-          request(this.ctx.app.getHttpServer())
-            .post('/api/access/users')
-            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send(body),
-        ]);
+        const responses = await Promise.all([register(), register()]);
         const statuses = responses.map((response) => response.status).sort();
         const refused = responses.find((response) => 'code' in response.body);
 
