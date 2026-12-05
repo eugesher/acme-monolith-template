@@ -156,7 +156,7 @@ yarn test:e2e:infra:down
 
 **[:arrow_up: Run locally](#run-locally)**
 
-Every `.env.example` in `env/apps/` and `env/migrations/` already has everything you need to connect to the test infrastructure. For a local run you make copies of them (they're gitignored), and the `.env.test` files for e2e live right in the repo. There are no defaults: if a variable is missing or broken, the process stops with a validation error.
+Every `.env.example` in `env/apps/` and `env/migrations/` already has everything you need to connect to the test infrastructure. For a local run you make copies of them (they're gitignored), and the `.env.test` files for e2e live right in the repo. There are no defaults: if a variable is missing or broken, the process stops with a [validation error](#configuration).
 
 | File                       | Who reads it                                 |
 | -------------------------- | -------------------------------------------- |
