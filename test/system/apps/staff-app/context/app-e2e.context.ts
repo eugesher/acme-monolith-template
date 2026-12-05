@@ -3,7 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 
 import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
-import { AuthE2EContext } from '@acme-libs/testing';
+import { E2EContext } from '@acme-libs/testing';
 import { LedgerAppendQueue } from '@acme-core/queues';
 import { AppModule as ProcessorAppModule } from '@acme-processor/app';
 import { AppModule } from '@acme-staff/app';
@@ -17,7 +17,7 @@ interface IAppE2EState {
   editorToken: string;
 }
 
-export class AppE2EContext extends AuthE2EContext {
+export class AppE2EContext extends E2EContext {
   public get ledgerAppendQueue(): Queue<ILedgerAppendProcessorPayload> {
     return this.appE2EState.ledgerAppendQueue;
   }

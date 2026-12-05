@@ -9,6 +9,7 @@ import {
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import { ConfigService } from '@nestjs/config';
 import { MetadataScanner, ModulesContainer, Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
@@ -17,13 +18,20 @@ import type { TestingModule } from '@nestjs/testing';
 import type { Job, Queue } from 'bullmq';
 
 import { AppBootstrap } from '@acme-libs/app';
-import type { AppNameEnum, QueueNameEnum } from '@acme-libs/kernel';
+import {
+  AuthMetadataKeyEnum,
+  AuthTokenAlgorithmEnum,
+  type AppNameEnum,
+  type AuthAudienceEnum,
+  type QueueNameEnum,
+} from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
 interface IE2EContextState {
   app: INestApplication;
   moduleFixture: TestingModule;
   dataSource: DataSource;
+  jwtService: Maybe<JwtService>;
   rootLoggerWarn: jest.SpiedFunction<PinoLogger['warn']>;
 }
 
@@ -48,6 +56,16 @@ export class E2EContext {
     return this.e2eContextState.dataSource;
   }
 
+  public get jwtService(): JwtService {
+    const { jwtService } = this.e2eContextState;
+
+    if (!jwtService) {
+      throw new Error('The e2e context has no audience: pass it to the constructor to sign tokens');
+    }
+
+    return jwtService;
+  }
+
   private _e2eContextState: Maybe<IE2EContextState>;
 
   private get e2eContextState(): IE2EContextState {
@@ -61,15 +79,19 @@ export class E2EContext {
   constructor(
     private readonly appModule: Type<unknown>,
     private readonly appName: AppNameEnum,
+    private readonly audience?: AuthAudienceEnum,
   ) {}
 
   public async init(): Promise<void> {
     const moduleFixture = await E2EContext.compile(this.appModule);
     const dataSource = moduleFixture.get(DataSource);
     const app = await E2EContext.start(moduleFixture, this.appName);
+    const jwtService = this.audience
+      ? E2EContext.jwtServiceOf(moduleFixture, this.audience)
+      : undefined;
     const rootLoggerWarn = jest.spyOn(PinoLogger.root, 'warn');
 
-    this._e2eContextState = { app, moduleFixture, dataSource, rootLoggerWarn };
+    this._e2eContextState = { app, moduleFixture, dataSource, jwtService, rootLoggerWarn };
   }
 
   public async close(): Promise<void> {
@@ -100,6 +122,23 @@ export class E2EContext {
 
   public routeDtos(): string[][] {
     return this.routes().map(({ route, dtos }) => [route, ...dtos]);
+  }
+
+  public routeAccess(): [string, string][] {
+    const reflector = this.app.get(Reflector);
+
+    return this.routes().map(({ route, targets }) => {
+      const isPublic = reflector.getAllAndOverride<Maybe<boolean>>(
+        AuthMetadataKeyEnum.PUBLIC,
+        targets,
+      );
+      const permission = reflector.getAllAndOverride<Maybe<string>>(
+        AuthMetadataKeyEnum.PERMISSION,
+        targets,
+      );
+
+      return [route, isPublic ? 'public' : (permission ?? 'authenticated')];
+    });
   }
 
   protected static async compile(appModule: Type<unknown>): Promise<TestingModule> {
@@ -158,6 +197,17 @@ export class E2EContext {
         .filter(([key]) => key.split(':')[0] === String(paramtype))
         .map(([, { index }]) => types[index].name),
     );
+  }
+
+  private static jwtServiceOf(
+    moduleFixture: TestingModule,
+    audience: AuthAudienceEnum,
+  ): JwtService {
+    const config = moduleFixture.get(ConfigService);
+    const secret = config.getOrThrow<string>('JWT_SECRET');
+    const algorithm = AuthTokenAlgorithmEnum.HS256;
+
+    return new JwtService({ secret, signOptions: { algorithm, audience } });
   }
 
   private static async start(

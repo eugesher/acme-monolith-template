@@ -468,12 +468,11 @@ The processor's result doesn't show up right away, and a test case waits for it 
 
 **[:arrow_up: Tests](#tests)**
 
-What tests of all apps share lives in `libs/testing`. [An app's context](#how-an-e2e-suite-is-built), `apps/<app>/test/context/app-e2e.context.ts`, extends one of the two base contexts and adds its own: tokens for seed users, a Redis client, queues.
+What tests of all apps share lives in `libs/testing`. [An app's context](#how-an-e2e-suite-is-built), `apps/<app>/test/context/app-e2e.context.ts`, extends the base context `E2EContext` and adds its own: tokens for seed users, a Redis client, queues.
 
 | What | What for |
 | --- | --- |
-| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data, watches root logger warnings, reads the running app's routes |
-| `AuthE2EContext` | extends `E2EContext` for `staff-app` and `customer-app`: signs tokens and reads each route's access |
+| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data, watches root logger warnings, reads the running app's routes and their access, signs tokens for `staff-app` and `customer-app` |
 | `HealthE2E` | `/api/health` and `/api/health/ready` test cases shared by the three apps |
 | `makePinoLoggerMock` | a `PinoLogger` mock for unit specs: a `jest.fn()` for each logger method |
 | `CACHE_REDIS_CLIENT_TOKEN` | the token the app keeps the cache Redis client under |
@@ -509,9 +508,12 @@ export class E2EContext {
     const moduleFixture = await E2EContext.compile(this.appModule);
     const dataSource = moduleFixture.get(DataSource);
     const app = await E2EContext.start(moduleFixture, this.appName);
+    const jwtService = this.audience
+      ? E2EContext.jwtServiceOf(moduleFixture, this.audience)
+      : undefined;
     const rootLoggerWarn = jest.spyOn(PinoLogger.root, 'warn');
 
-    this._e2eContextState = { app, moduleFixture, dataSource, rootLoggerWarn };
+    this._e2eContextState = { app, moduleFixture, dataSource, jwtService, rootLoggerWarn };
   }
   /*...*/
 }
@@ -562,18 +564,16 @@ export class E2EContext {
 }
 ```
 
-**Routes and their DTOs.** `E2EContext` walks the running app's controllers and builds a `METHOD /path` string for each handler, with the `API_PREFIX` prefix. `mountedRoutes()` returns the list of routes, `routeDtos()` returns each route with the DTO classes of its path params, query and body. `AuthE2EContext.routeAccess()` adds each route's access: `public` for `@Public()`, the permission code from `@RequiresPermission(...)`, otherwise `authenticated`. The first test cases of `app.e2e-spec.ts` compare the result with the [route table](#route-table-in-e2e): it's written right in that spec as `[route, access]` and `[route, ...DTOs]` arrays. `processor-app` has no auth, so its suite checks only `mountedRoutes()`: the two health routes.
+**Routes and their DTOs.** `E2EContext` walks the running app's controllers and builds a `METHOD /path` string for each handler, with the `API_PREFIX` prefix. `mountedRoutes()` returns the list of routes, `routeDtos()` returns each route with the DTO classes of its path params, query and body. `routeAccess()` adds each route's access: `public` for `@Public()`, the permission code from `@RequiresPermission(...)`, otherwise `authenticated`. The first test cases of `app.e2e-spec.ts` compare the result with the [route table](#route-table-in-e2e): it's written right in that spec as `[route, access]` and `[route, ...DTOs]` arrays. `processor-app` has no auth, so its suite checks only `mountedRoutes()`: the two health routes.
 
 ```ts
-// libs/testing/src/e2e/auth-e2e.context.ts
+// libs/testing/src/e2e/e2e.context.ts
 import { Reflector } from '@nestjs/core';
 
 import { AuthMetadataKeyEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
-import { E2EContext } from './e2e.context';
-
-export class AuthE2EContext extends E2EContext {
+export class E2EContext {
   /*...*/
   public routeAccess(): [string, string][] {
     const reflector = this.app.get(Reflector);
@@ -623,30 +623,37 @@ describe('App', () => {
 
 This isn't coverage: a [structure spec](#structure-specs) checks that every handler has its own test case. The table catches mistakes in the API surface that route test cases easily miss, since they send requests as the role the route is written for. A forgotten `@RequiresPermission(...)` in `staff-app` lets any staff user with a token into the route, and the table shows `authenticated` instead of a permission code. A forgotten `@Public()` locks a route that should be open. A param declared as a primitive (`@Param('id') id: string`) instead of a DTO isn't checked by [`StrictValidationPipe`](#input-validation), and the table shows `String` where the DTO should be. The table also shows a route added or removed by accident. Any of these changes the table, so the test case fails until someone fixes the table by hand, and every such change shows up in the review diff.
 
-**Tokens.** After `init()`, `AuthE2EContext` creates a `JwtService` with the app's `JWT_SECRET`, the `HS256` algorithm and the app's [audience](#users-and-tokens): `staff` or `customer`. The app contexts use it to sign tokens for seed users without a login request.
+**Tokens.** The `staff-app` and `customer-app` contexts pass the app's [audience](#users-and-tokens) to the constructor: `staff` or `customer`. Then `init()` creates a `JwtService` with the app's `JWT_SECRET`, the `HS256` algorithm and that audience, and the app contexts use it to sign tokens for seed users without a login request. `processor-app` has no auth and no `JWT_SECRET`, so its context passes no audience, and reading `jwtService` there throws.
 
 ```ts
-// libs/testing/src/e2e/auth-e2e.context.ts
+// libs/testing/src/e2e/e2e.context.ts
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import type { TestingModule } from '@nestjs/testing';
 
-import { AuthTokenAlgorithmEnum } from '@acme-libs/kernel';
+import { AuthTokenAlgorithmEnum, type AuthAudienceEnum } from '@acme-libs/kernel';
 
-import { E2EContext } from './e2e.context';
-
-export class AuthE2EContext extends E2EContext {
+export class E2EContext {
   /*...*/
-  public override async init(): Promise<void> {
-    await super.init();
+  public get jwtService(): JwtService {
+    const { jwtService } = this.e2eContextState;
 
-    const config = this.moduleFixture.get(ConfigService);
+    if (!jwtService) {
+      throw new Error('The e2e context has no audience: pass it to the constructor to sign tokens');
+    }
+
+    return jwtService;
+  }
+  /*...*/
+  private static jwtServiceOf(
+    moduleFixture: TestingModule,
+    audience: AuthAudienceEnum,
+  ): JwtService {
+    const config = moduleFixture.get(ConfigService);
     const secret = config.getOrThrow<string>('JWT_SECRET');
     const algorithm = AuthTokenAlgorithmEnum.HS256;
 
-    this._jwtService = new JwtService({
-      secret,
-      signOptions: { algorithm, audience: this.audience },
-    });
+    return new JwtService({ secret, signOptions: { algorithm, audience } });
   }
   /*...*/
 }
@@ -658,11 +665,17 @@ export class AuthE2EContext extends E2EContext {
 // apps/staff-app/test/context/app-e2e.context.ts
 import type { Redis } from 'ioredis';
 
+import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
 import { CACHE_REDIS_CLIENT_TOKEN } from '@acme-libs/testing';
-import { AuthE2EContext } from '@acme-libs/testing';
+import { E2EContext } from '@acme-libs/testing';
+import { AppModule } from '@acme-staff/app';
 
-export class AppE2EContext extends AuthE2EContext {
+export class AppE2EContext extends E2EContext {
   /*...*/
+  constructor() {
+    super(AppModule, AppNameEnum.STAFF_APP, AuthAudienceEnum.STAFF);
+  }
+
   public override async init(): Promise<void> {
     await super.init();
 
