@@ -314,18 +314,27 @@ export class OrderE2E {
 
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
 
-        const statuses = responses.map((response) => response.status).sort();
-        const refused = responses.find((response) => 'code' in response.body);
+        const sortedResponses = responses.toSorted((left, right) => left.status - right.status);
         const [{ quantity }] = await this.ctx.dataSource.query(
           'SELECT SUM(quantity) AS quantity FROM product_stock WHERE product_id = ?',
           ['103'],
         );
 
         expect({
-          statuses,
-          refused: { body: refused?.body },
+          responses: sortedResponses.map(({ body, status }) => ({ body, status })),
           db: { product_stock: { quantity: Number(quantity) } },
-        }).toMatchSnapshot();
+        }).toMatchSnapshot({
+          responses: [
+            {
+              body: {
+                id: expect.any(String),
+                createdAt: expect.any(String),
+                orderProducts: [{ id: expect.any(String) }, { id: expect.any(String) }],
+              },
+            },
+            {},
+          ],
+        });
       });
 
       it('should refuse a key still in flight with 409 and write nothing', async () => {

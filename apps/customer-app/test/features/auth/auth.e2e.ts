@@ -109,8 +109,7 @@ export class AuthE2E {
             .send({ email: 'gina@example.com', password: 'gina-password-please-change' });
 
         const responses = await Promise.all([register(), register()]);
-        const statuses = responses.map((response) => response.status).sort();
-        const refused = responses.find((response) => 'code' in response.body);
+        const sortedResponses = responses.toSorted((left, right) => left.status - right.status);
 
         const customerData = await this.ctx.dataSource.query(
           'SELECT email FROM customer WHERE email = ? ORDER BY id',
@@ -118,10 +117,11 @@ export class AuthE2E {
         );
 
         expect({
-          statuses,
-          refused: { body: refused?.body },
+          responses: sortedResponses.map(({ body, status }) => ({ body, status })),
           db: { customer: customerData },
-        }).toMatchSnapshot();
+        }).toMatchSnapshot({
+          responses: [{ body: { id: expect.any(String) } }, {}],
+        });
       });
 
       it('should refuse a malformed email with 400 from validation and store nothing', async () => {

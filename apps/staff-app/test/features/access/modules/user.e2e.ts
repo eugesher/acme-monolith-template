@@ -104,8 +104,7 @@ export class UserE2E {
             });
 
         const responses = await Promise.all([register(), register()]);
-        const statuses = responses.map((response) => response.status).sort();
-        const refused = responses.find((response) => 'code' in response.body);
+        const sortedResponses = responses.toSorted((left, right) => left.status - right.status);
 
         const staffUserData = await this.ctx.dataSource.query(
           'SELECT email FROM staff_user WHERE email = ? ORDER BY id',
@@ -113,10 +112,11 @@ export class UserE2E {
         );
 
         expect({
-          statuses,
-          refused: { body: refused?.body },
+          responses: sortedResponses.map(({ body, status }) => ({ body, status })),
           db: { staff_user: staffUserData },
-        }).toMatchSnapshot();
+        }).toMatchSnapshot({
+          responses: [{ body: { id: expect.any(String) } }, {}],
+        });
       });
 
       it('should refuse a taken email in another case with 409', async () => {

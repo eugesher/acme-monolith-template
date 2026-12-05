@@ -270,17 +270,23 @@ exports[`App Access User POST /api/access/users should let one of two simultaneo
       },
     ],
   },
-  "refused": {
-    "body": {
-      "code": "AUTH_EMAIL_TAKEN",
-      "details": null,
-      "message": "Email is already registered",
-      "statusCode": 409,
+  "responses": [
+    {
+      "body": {
+        "email": "race-viewer@example.com",
+        "id": Any<String>,
+      },
+      "status": 201,
     },
-  },
-  "statuses": [
-    201,
-    409,
+    {
+      "body": {
+        "code": "AUTH_EMAIL_TAKEN",
+        "details": null,
+        "message": "Email is already registered",
+        "statusCode": 409,
+      },
+      "status": 409,
+    },
   ],
 }
 `;

@@ -194,17 +194,23 @@ exports[`App Auth POST /api/auth/register should let one of two simultaneous sig
       },
     ],
   },
-  "refused": {
-    "body": {
-      "code": "AUTH_EMAIL_TAKEN",
-      "details": null,
-      "message": "Email is already registered",
-      "statusCode": 409,
+  "responses": [
+    {
+      "body": {
+        "email": "gina@example.com",
+        "id": Any<String>,
+      },
+      "status": 201,
     },
-  },
-  "statuses": [
-    201,
-    409,
+    {
+      "body": {
+        "code": "AUTH_EMAIL_TAKEN",
+        "details": null,
+        "message": "Email is already registered",
+        "statusCode": 409,
+      },
+      "status": 409,
+    },
   ],
 }
 `;
@@ -505,21 +511,45 @@ exports[`App Order POST /api/orders should let one of two simultaneous orders fo
       "quantity": 1,
     },
   },
-  "refused": {
-    "body": {
-      "code": "ORDER_STOCK_INSUFFICIENT",
-      "details": {
-        "available": 1,
-        "productId": "103",
-        "requested": 2,
+  "responses": [
+    {
+      "body": {
+        "createdAt": Any<String>,
+        "id": Any<String>,
+        "orderProducts": [
+          {
+            "id": Any<String>,
+            "product": {
+              "id": "103",
+              "name": "Product to archive",
+              "sku": "SKU-0004",
+            },
+          },
+          {
+            "id": Any<String>,
+            "product": {
+              "id": "103",
+              "name": "Product to archive",
+              "sku": "SKU-0004",
+            },
+          },
+        ],
       },
-      "message": "Product 103 has 1 in stock, 2 requested",
-      "statusCode": 409,
+      "status": 201,
     },
-  },
-  "statuses": [
-    201,
-    409,
+    {
+      "body": {
+        "code": "ORDER_STOCK_INSUFFICIENT",
+        "details": {
+          "available": 1,
+          "productId": "103",
+          "requested": 2,
+        },
+        "message": "Product 103 has 1 in stock, 2 requested",
+        "statusCode": 409,
+      },
+      "status": 409,
+    },
   ],
 }
 `;
