@@ -33,7 +33,7 @@ export class AuthE2E {
           .auth(login.body.accessToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 
@@ -46,7 +46,9 @@ export class AuthE2E {
               ['eve@example.com'],
             ),
           },
-          ledger_append_queue: records.filter((record) => record.subjectId === response.body.id),
+          ledger_append_queue: ledgerAppendQueueData.filter(
+            (record) => record.subjectId === response.body.id,
+          ),
         };
 
         expect(actual).toMatchSnapshot({

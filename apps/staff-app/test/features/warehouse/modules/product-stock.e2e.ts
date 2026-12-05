@@ -27,7 +27,7 @@ export class ProductStockE2E {
           .send({ quantity: 5 })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 
@@ -42,7 +42,7 @@ export class ProductStockE2E {
               ['e2e-restock-key'],
             ),
           },
-          ledger_append_queue: records,
+          ledger_append_queue: ledgerAppendQueueData,
           cache: { keys: await this.ctx.redis.keys('acme:catalog:*') },
         };
 
@@ -143,7 +143,7 @@ export class ProductStockE2E {
           .send({ quantity: 5 })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 
@@ -157,7 +157,7 @@ export class ProductStockE2E {
               'SELECT quantity FROM product_stock WHERE product_id = 105 ORDER BY id',
             ),
           },
-          ledger_append_queue: records.map((record) => record.action),
+          ledger_append_queue: ledgerAppendQueueData.map((record) => record.action),
         }).toMatchSnapshot();
       });
 

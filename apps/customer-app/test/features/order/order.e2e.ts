@@ -26,7 +26,7 @@ export class OrderE2E {
           .send({ productIds: ['100', '100'] })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
         const postSubtractJobs = await this.ctx.getQueueJobs<IProductStockPostSubtractPayload>(
@@ -52,7 +52,9 @@ export class OrderE2E {
               ['e2e-order-place-key'],
             ),
           },
-          ledger_append_queue: records.filter((record) => record.subjectId === response.body.id),
+          ledger_append_queue: ledgerAppendQueueData.filter(
+            (record) => record.subjectId === response.body.id,
+          ),
           product_stock_post_subtract_queue: postSubtractJobs,
         };
 
@@ -138,7 +140,7 @@ export class OrderE2E {
           .send({ productIds: ['100'] })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 
@@ -150,7 +152,7 @@ export class OrderE2E {
               ['103'],
             ),
           },
-          ledger_append_queue: records.map((record) => record.action),
+          ledger_append_queue: ledgerAppendQueueData.map((record) => record.action),
         }).toMatchSnapshot();
       });
 
@@ -191,7 +193,7 @@ export class OrderE2E {
           .send({ productIds: ['100', '100'] })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 
@@ -210,7 +212,7 @@ export class OrderE2E {
               ['e2e-order-place-key'],
             ),
           },
-          ledger_append_queue: records.map((record) => record.action),
+          ledger_append_queue: ledgerAppendQueueData.map((record) => record.action),
         }).toMatchSnapshot({
           response: {
             body: {

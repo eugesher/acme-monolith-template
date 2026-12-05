@@ -415,7 +415,7 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 
@@ -424,7 +424,7 @@ export class ProductE2E {
           db: {
             product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103'),
           },
-          ledger_append_queue: records,
+          ledger_append_queue: ledgerAppendQueueData,
           cache: { keys: await this.ctx.redis.keys('acme:catalog:*') },
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },

@@ -79,11 +79,11 @@ export class LedgerE2E {
           await ledger.appendEnqueue(record);
         }, 'e2e00000-0000-4000-8000-000000000019');
 
-        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+        const ledgerAppendQueueData = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
 
-        expect(records).toEqual([
+        expect(ledgerAppendQueueData).toEqual([
           { ...record, correlationId: 'e2e00000-0000-4000-8000-000000000019' },
         ]);
       });
