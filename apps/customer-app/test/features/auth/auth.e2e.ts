@@ -45,7 +45,7 @@ export class AuthE2E {
           response: { body: response.body },
           me: me.body,
           db: { customer: customerData },
-          ledger_append_queue: ledgerAppendQueueData.filter(
+          ledgerAppendQueue: ledgerAppendQueueData.filter(
             (record) => record.subjectId === response.body.id,
           ),
         };
@@ -62,7 +62,7 @@ export class AuthE2E {
               },
             ],
           },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: expect.any(String),
               subjectId: expect.any(String),
@@ -75,7 +75,7 @@ export class AuthE2E {
           db: {
             customer: [{ id: response.body.id }],
           },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: `customer-registered:${response.body.id}`,
               subjectId: response.body.id,

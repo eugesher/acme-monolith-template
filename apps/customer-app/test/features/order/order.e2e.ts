@@ -57,10 +57,10 @@ export class OrderE2E {
             product_stock: productStockData,
             idempotency_key: idempotencyKeyData,
           },
-          ledger_append_queue: ledgerAppendQueueData.filter(
+          ledgerAppendQueue: ledgerAppendQueueData.filter(
             (record) => record.subjectId === response.body.id,
           ),
-          product_stock_post_subtract_queue: productStockPostSubtractQueueData,
+          productStockPostSubtractQueue: productStockPostSubtractQueueData,
         };
 
         expect(actual).toMatchSnapshot({
@@ -97,7 +97,7 @@ export class OrderE2E {
               },
             ],
           },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: expect.any(String),
               subjectId: expect.any(String),
@@ -120,7 +120,7 @@ export class OrderE2E {
               { order_product_id: response.body.orderProducts[1].id },
             ],
           },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: `order-placed:${response.body.id}`,
               subjectId: response.body.id,
@@ -156,7 +156,7 @@ export class OrderE2E {
         expect(response.body).toEqual(first.body);
         expect({
           db: { order: orderData },
-          ledger_append_queue: ledgerAppendQueueData.map((record) => record.action),
+          ledgerAppendQueue: ledgerAppendQueueData.map((record) => record.action),
         }).toMatchSnapshot();
       });
 
@@ -219,7 +219,7 @@ export class OrderE2E {
         expect({
           response: { body: response.body },
           db: { order: orderData, idempotency_key: idempotencyKeyData },
-          ledger_append_queue: ledgerAppendQueueData.map((record) => record.action),
+          ledgerAppendQueue: ledgerAppendQueueData.map((record) => record.action),
         }).toMatchSnapshot({
           response: {
             body: {

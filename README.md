@@ -391,7 +391,7 @@ The context `apps/<app>/test/context/app-e2e.context.ts` gives the test cases ev
 - tokens of seed users, signed directly with `JwtService`, no login: `adminToken`, `editorToken` and `viewerToken` in `staff-app` (staff 1, 2 and 3), `annToken`, `bobToken` and `carolToken` in `customer-app` (customers 101, 102 and 103);
 - the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `getQueueData()` takes the data of the jobs in the queue it's given and drains it. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
 
-A test case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys. Everything the snapshot compares is read into constants before `expect`, named after where it comes from: `productData` from the `product` table, `catalogCacheKeys` with the catalog cache keys, `ledgerAppendQueueData` from the queue. Here's the archiving test case from `ProductE2E.archive()`:
+A test case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
 
 ```ts
 // apps/staff-app/test/features/catalog/modules/product.e2e.ts
@@ -424,12 +424,12 @@ export class ProductE2E {
         expect({
           response: { body: response.body },
           db: { product: productData },
-          ledger_append_queue: ledgerAppendQueueData,
+          ledgerAppendQueue: ledgerAppendQueueData,
           cache: { keys: catalogCacheKeys },
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { product: [{ updated_at: expect.any(Date) }] },
-          ledger_append_queue: [{ occurredAt: expect.any(String) }],
+          ledgerAppendQueue: [{ occurredAt: expect.any(String) }],
         });
       });
       /*...*/

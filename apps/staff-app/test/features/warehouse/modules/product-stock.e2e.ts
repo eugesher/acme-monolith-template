@@ -42,7 +42,7 @@ export class ProductStockE2E {
         const actual = {
           response: { body: response.body },
           db: { product_stock: productStockData, idempotency_key: idempotencyKeyData },
-          ledger_append_queue: ledgerAppendQueueData,
+          ledgerAppendQueue: ledgerAppendQueueData,
           cache: { keys: catalogCacheKeys },
         };
 
@@ -57,11 +57,9 @@ export class ProductStockE2E {
               },
             ],
           },
-          ledger_append_queue: [
-            { operationKey: expect.any(String), occurredAt: expect.any(String) },
-          ],
+          ledgerAppendQueue: [{ operationKey: expect.any(String), occurredAt: expect.any(String) }],
         });
-        expect(actual.ledger_append_queue[0].operationKey).toBe(
+        expect(actual.ledgerAppendQueue[0].operationKey).toBe(
           `product-restocked:${actual.db.product_stock[2].id}`,
         );
         expect(JSON.parse(actual.db.idempotency_key[0].response_body)).toEqual(response.body);
@@ -156,7 +154,7 @@ export class ProductStockE2E {
         expect({
           response: { body: response.body },
           db: { product: productData, product_stock: productStockData },
-          ledger_append_queue: ledgerAppendQueueData.map((record) => record.action),
+          ledgerAppendQueue: ledgerAppendQueueData.map((record) => record.action),
         }).toMatchSnapshot();
       });
 

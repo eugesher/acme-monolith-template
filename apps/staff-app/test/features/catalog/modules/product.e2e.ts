@@ -100,7 +100,7 @@ export class ProductE2E {
         const actual = {
           response: { body: response.body },
           db: { product: productData },
-          ledger_append_queue: ledgerAppendQueueData.filter(
+          ledgerAppendQueue: ledgerAppendQueueData.filter(
             (record) => record.subjectId === response.body.id,
           ),
         };
@@ -122,7 +122,7 @@ export class ProductE2E {
               },
             ],
           },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: expect.any(String),
               subjectId: expect.any(String),
@@ -132,7 +132,7 @@ export class ProductE2E {
         });
         expect(actual).toMatchObject({
           db: { product: [{ id: response.body.id }] },
-          ledger_append_queue: [
+          ledgerAppendQueue: [
             {
               operationKey: `product-created:${response.body.id}`,
               subjectId: response.body.id,
@@ -272,12 +272,12 @@ export class ProductE2E {
         expect({
           response: { body: response.body },
           db: { product: productData },
-          ledger_append_queue: ledgerAppendQueueData,
+          ledgerAppendQueue: ledgerAppendQueueData,
           cache: { keys: catalogCacheKeys },
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { product: [{ updated_at: expect.any(Date) }] },
-          ledger_append_queue: [{ occurredAt: expect.any(String) }],
+          ledgerAppendQueue: [{ occurredAt: expect.any(String) }],
         });
       });
 
@@ -295,7 +295,7 @@ export class ProductE2E {
         expect({
           response: { body: response.body },
           db: { product: productData },
-          ledger_append_queue: ledgerAppendQueueData,
+          ledgerAppendQueue: ledgerAppendQueueData,
         }).toMatchSnapshot();
       });
     });
@@ -322,12 +322,12 @@ export class ProductE2E {
         expect({
           response: { body: response.body },
           db: { product: productData },
-          ledger_append_queue: ledgerAppendQueueData,
+          ledgerAppendQueue: ledgerAppendQueueData,
           cache: { keys: catalogCacheKeys },
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { product: [{ updated_at: expect.any(Date) }] },
-          ledger_append_queue: [{ occurredAt: expect.any(String) }],
+          ledgerAppendQueue: [{ occurredAt: expect.any(String) }],
         });
       });
 
@@ -345,7 +345,7 @@ export class ProductE2E {
         expect({
           response: { body: response.body },
           db: { product: productData },
-          ledger_append_queue: ledgerAppendQueueData,
+          ledgerAppendQueue: ledgerAppendQueueData,
         }).toMatchSnapshot();
       });
 
@@ -364,11 +364,11 @@ export class ProductE2E {
         expect({
           response: { body: response.body },
           db: { product: productData },
-          ledger_append_queue: ledgerAppendQueueData,
+          ledgerAppendQueue: ledgerAppendQueueData,
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { product: [{ updated_at: expect.any(Date) }] },
-          ledger_append_queue: [{ occurredAt: expect.any(String) }],
+          ledgerAppendQueue: [{ occurredAt: expect.any(String) }],
         });
       });
 

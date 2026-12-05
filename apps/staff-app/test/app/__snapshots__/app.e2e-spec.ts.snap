@@ -900,7 +900,7 @@ exports[`App Catalog Product POST /api/catalog/products should create a draft an
       },
     ],
   },
-  "ledger_append_queue": [
+  "ledgerAppendQueue": [
     {
       "action": "ProductCreated",
       "correlationId": "e2e00000-0000-4000-8000-000000000014",
@@ -967,7 +967,7 @@ exports[`App Catalog Product POST /api/catalog/products/:productId/archive shoul
       },
     ],
   },
-  "ledger_append_queue": [
+  "ledgerAppendQueue": [
     {
       "action": "ProductArchived",
       "correlationId": "e2e00000-0000-4000-8000-000000000015",
@@ -1010,7 +1010,7 @@ exports[`App Catalog Product POST /api/catalog/products/:productId/archive shoul
       },
     ],
   },
-  "ledger_append_queue": [],
+  "ledgerAppendQueue": [],
   "response": {
     "body": {
       "code": "PRODUCT_ALREADY_ARCHIVED",
@@ -1050,7 +1050,7 @@ exports[`App Catalog Product POST /api/catalog/products/:productId/publish shoul
       },
     ],
   },
-  "ledger_append_queue": [],
+  "ledgerAppendQueue": [],
   "response": {
     "body": {
       "createdAt": "2026-01-01T00:00:00.000Z",
@@ -1083,7 +1083,7 @@ exports[`App Catalog Product POST /api/catalog/products/:productId/publish shoul
       },
     ],
   },
-  "ledger_append_queue": [
+  "ledgerAppendQueue": [
     {
       "action": "ProductPublished",
       "correlationId": "e2e00000-0000-4000-8000-000000000016",
@@ -1126,7 +1126,7 @@ exports[`App Catalog Product POST /api/catalog/products/:productId/publish shoul
       },
     ],
   },
-  "ledger_append_queue": [
+  "ledgerAppendQueue": [
     {
       "action": "ProductPublished",
       "correlationId": "e2e00000-0000-4000-8000-000000000017",
@@ -2868,7 +2868,7 @@ exports[`App Warehouse ProductStock POST /api/warehouse/product-stock/:productId
       },
     ],
   },
-  "ledger_append_queue": [
+  "ledgerAppendQueue": [
     {
       "action": "ProductRestocked",
       "correlationId": "e2e00000-0000-4000-8000-000000000013",
@@ -3026,7 +3026,7 @@ exports[`App Warehouse ProductStock POST /api/warehouse/product-stock/:productId
       },
     ],
   },
-  "ledger_append_queue": [
+  "ledgerAppendQueue": [
     "ProductRestocked",
   ],
   "response": {
