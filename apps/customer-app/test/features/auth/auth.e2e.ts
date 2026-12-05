@@ -17,6 +17,8 @@ export class AuthE2E {
   public register(): void {
     describe('POST /api/auth/register', () => {
       it('should create a customer who logs in and enqueue the ledger record of the registration with the email under the correlation id', async () => {
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
+
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/register')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000002')
@@ -44,9 +46,7 @@ export class AuthE2E {
           response: { body: response.body },
           me: meResponse.body,
           db: { customer: customerData },
-          ledgerAppendQueue: ledgerAppendQueueData.filter(
-            (record) => record.subjectId === response.body.id,
-          ),
+          ledgerAppendQueue: ledgerAppendQueueData,
         };
 
         expect(actual).toMatchSnapshot({

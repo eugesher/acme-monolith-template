@@ -78,6 +78,8 @@ export class ProductE2E {
   public create(): void {
     describe('POST /api/catalog/products', () => {
       it('should create a draft and queue the ledger record under the correlation id', async () => {
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
+
         const [{ lastId }] = await this.ctx.dataSource.query(
           'SELECT MAX(id) AS lastId FROM product',
         );
@@ -99,9 +101,7 @@ export class ProductE2E {
         const actual = {
           response: { body: response.body },
           db: { product: productData },
-          ledgerAppendQueue: ledgerAppendQueueData.filter(
-            (record) => record.subjectId === response.body.id,
-          ),
+          ledgerAppendQueue: ledgerAppendQueueData,
         };
 
         expect(actual).toMatchSnapshot({

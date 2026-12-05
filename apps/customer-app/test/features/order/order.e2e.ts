@@ -18,6 +18,9 @@ export class OrderE2E {
   public place(): void {
     describe('POST /api/orders', () => {
       it('should place the order with a line and a -1 stock movement per unit, keep the response under the key, enqueue the ledger record and the stock check of its products under the correlation id', async () => {
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
+        await this.ctx.drainQueue(ProductStockPostSubtractQueue.NAME);
+
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/orders')
           .set('Idempotency-Key', 'e2e-order-place-key')
@@ -56,9 +59,7 @@ export class OrderE2E {
             product_stock: productStockData,
             idempotency_key: idempotencyKeyData,
           },
-          ledgerAppendQueue: ledgerAppendQueueData.filter(
-            (record) => record.subjectId === response.body.id,
-          ),
+          ledgerAppendQueue: ledgerAppendQueueData,
           productStockPostSubtractQueue: productStockPostSubtractQueueData,
         };
 
