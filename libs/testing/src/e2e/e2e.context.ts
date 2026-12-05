@@ -98,7 +98,7 @@ export class E2EContext {
     await this.app.close();
   }
 
-  public takeRootWarnings(): unknown[][] {
+  public extractRootLoggerWarnCalls(): unknown[][] {
     const { calls, contexts } = this.e2eContextState.rootLoggerWarn.mock;
     const warnings = calls.filter((_, index) => contexts[index] === PinoLogger.root);
 

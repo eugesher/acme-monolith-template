@@ -518,7 +518,7 @@ export class E2EContext {
 }
 ```
 
-**Root logger warnings.** The root logger (`PinoLogger.root`) writes a warning in two cases: code calls `CorrelationContextHelper.current()` outside a context, or a request brings something that isn't a UUID in [`x-correlation-id`](#correlation-id). The first means the entry point didn't open a context, and test cases don't do the second, except one that checks it on purpose. `init()` puts a `jest.spyOn` spy on `PinoLogger.root.warn`, and `takeRootWarnings()` returns the collected calls and clears them. Pino child loggers inherit the root's `warn`, so the spy sees their calls too, but `takeRootWarnings()` keeps only the ones the root logger made itself. Every app's `app.e2e-spec.ts` and both system suites expect an empty list in `afterEach`, so a test case that leaves a warning behind fails. That one test case (a non-UUID `x-correlation-id` in `HealthE2E`) takes its own warning with `takeRootWarnings()` and checks it.
+**Root logger warnings.** The root logger (`PinoLogger.root`) writes a warning in two cases: code calls `CorrelationContextHelper.current()` outside a context, or a request brings something that isn't a UUID in [`x-correlation-id`](#correlation-id). The first means the entry point didn't open a context, and test cases don't do the second, except one that checks it on purpose. `init()` puts a `jest.spyOn` spy on `PinoLogger.root.warn`, and `extractRootLoggerWarnCalls()` returns the collected calls and clears them. Pino child loggers inherit the root's `warn`, so the spy sees their calls too, but `extractRootLoggerWarnCalls()` keeps only the ones the root logger made itself. Every app's `app.e2e-spec.ts` and both system suites expect an empty list in `afterEach`, so a test case that leaves a warning behind fails. That one test case (a non-UUID `x-correlation-id` in `HealthE2E`) takes its own warning with `extractRootLoggerWarnCalls()` and checks it.
 
 The check doesn't depend on the [log level](#logs). `.env.test` has `fatal`, and for every level below the set one pino replaces the logger's method with an empty function, so `warn` prints nothing. The spy is put on in `init()` after the app has started, on top of that empty function: the code still calls `PinoLogger.root.warn(...)`, the spy records the call and only then passes it on. That holds while nothing sets `level` after `init()`: any assignment to `level` on a pino logger, even of the same value, reassigns its methods and drops the spy.
 
@@ -528,7 +528,7 @@ import { PinoLogger } from 'nestjs-pino';
 
 export class E2EContext {
   /*...*/
-  public takeRootWarnings(): unknown[][] {
+  public extractRootLoggerWarnCalls(): unknown[][] {
     const { calls, contexts } = this.e2eContextState.rootLoggerWarn.mock;
     const warnings = calls.filter((_, index) => contexts[index] === PinoLogger.root);
 

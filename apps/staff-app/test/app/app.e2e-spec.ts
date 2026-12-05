@@ -38,7 +38,7 @@ describe('App', () => {
   });
 
   afterEach(() => {
-    expect(ctx.takeRootWarnings()).toEqual([]);
+    expect(ctx.extractRootLoggerWarnCalls()).toEqual([]);
   });
 
   afterAll(async () => {

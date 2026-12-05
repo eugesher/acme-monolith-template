@@ -45,7 +45,7 @@ export class HealthE2E {
         expect(response.headers['x-correlation-id']).toMatch(
           /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
         );
-        expect(this.ctx.takeRootWarnings()).toEqual([
+        expect(this.ctx.extractRootLoggerWarnCalls()).toEqual([
           [
             { correlationId: response.headers['x-correlation-id'], inboundLength: 18 },
             'Invalid inbound correlationId: not a UUID, a new correlationId is minted',
