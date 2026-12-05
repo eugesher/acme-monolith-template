@@ -96,7 +96,7 @@ export class RoleE2E {
     describe('PUT /api/access/roles/:roleId/permissions', () => {
       it('should reassign the permissions and refuse the same token at once', async () => {
         try {
-          const before = await request(this.ctx.app.getHttpServer())
+          const beforeResponse = await request(this.ctx.app.getHttpServer())
             .get('/api/ledger')
             .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
             .expect(HttpStatus.OK);
@@ -107,7 +107,7 @@ export class RoleE2E {
             .send({ permissionCodes: ['product:write'] })
             .expect(HttpStatus.OK);
 
-          const ledger = await request(this.ctx.app.getHttpServer())
+          const ledgerResponse = await request(this.ctx.app.getHttpServer())
             .get('/api/ledger')
             .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
             .expect(HttpStatus.FORBIDDEN);
@@ -117,9 +117,9 @@ export class RoleE2E {
           );
 
           expect({
-            before: { status: before.status },
+            before: { status: beforeResponse.status },
             response: { body: response.body },
-            ledger: ledger.body,
+            ledger: ledgerResponse.body,
             db: { staff_role_permissions: staffRolePermissionsData },
           }).toMatchSnapshot();
         } finally {

@@ -442,12 +442,12 @@ export class ProductE2E {
           .send({ tagIds: ['300', '301'] })
           .expect(HttpStatus.OK);
 
-        const replaced = await request(this.ctx.app.getHttpServer())
+        const replacedResponse = await request(this.ctx.app.getHttpServer())
           .put('/api/catalog/products/103/tags')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ tagIds: ['301'] })
           .expect(HttpStatus.OK);
-        const cleared = await request(this.ctx.app.getHttpServer())
+        const clearedResponse = await request(this.ctx.app.getHttpServer())
           .put('/api/catalog/products/103/tags')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ tagIds: [] })
@@ -458,8 +458,8 @@ export class ProductE2E {
         );
 
         expect({
-          replaced: replaced.body,
-          cleared: cleared.body,
+          replaced: replacedResponse.body,
+          cleared: clearedResponse.body,
           db: { tag_subject: tagSubjectData },
         }).toMatchSnapshot();
       });
@@ -471,12 +471,12 @@ export class ProductE2E {
           .send({ tagIds: ['300', '998', '999'] })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
-        const tags = await request(this.ctx.app.getHttpServer())
+        const tagsResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/catalog/products/100/tags')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        expect({ response: { body: response.body }, tags: tags.body }).toMatchSnapshot();
+        expect({ response: { body: response.body }, tags: tagsResponse.body }).toMatchSnapshot();
       });
 
       it('should answer an unknown product with 404', async () => {

@@ -130,7 +130,7 @@ export class OrderE2E {
       });
 
       it('should replay the same response for the same key and body without a second order', async () => {
-        const first = await request(this.ctx.app.getHttpServer())
+        const firstResponse = await request(this.ctx.app.getHttpServer())
           .post('/api/orders')
           .set('Idempotency-Key', 'e2e-order-replay-key')
           .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
@@ -151,7 +151,7 @@ export class OrderE2E {
         const ledgerAppendQueueData =
           await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
-        expect(response.body).toEqual(first.body);
+        expect(response.body).toEqual(firstResponse.body);
         expect({
           db: { order: orderData },
           ledgerAppendQueue: ledgerAppendQueueData.map((record) => record.action),

@@ -23,7 +23,7 @@ export class UserE2E {
           })
           .expect(HttpStatus.CREATED);
 
-        const login = await request(this.ctx.app.getHttpServer())
+        const loginResponse = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
           .send({ email: 'new-viewer@example.com', password: 'new-viewer-password-please-change' })
           .expect(HttpStatus.OK);
@@ -65,7 +65,7 @@ export class UserE2E {
         expect(actual.db.staff_user[0].password_hash).toMatch(
           /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/,
         );
-        expect(login.body).toEqual({ accessToken: expect.any(String) });
+        expect(loginResponse.body).toEqual({ accessToken: expect.any(String) });
       });
 
       it('should refuse a role that is not stored with 422 and create no user', async () => {

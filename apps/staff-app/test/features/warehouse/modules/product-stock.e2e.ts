@@ -78,7 +78,7 @@ export class ProductStockE2E {
       });
 
       it('should replay the same response for the same key and body without a second movement', async () => {
-        const first = await request(this.ctx.app.getHttpServer())
+        const firstResponse = await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stock/100/add')
           .set('Idempotency-Key', 'e2e-restock-replay-key')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
@@ -98,7 +98,7 @@ export class ProductStockE2E {
           'SELECT product_id, quantity, order_product_id FROM product_stock WHERE product_id = 100 ORDER BY id',
         );
 
-        expect(response.body).toEqual(first.body);
+        expect(response.body).toEqual(firstResponse.body);
         expect({
           response: { body: response.body },
           db: { product_stock: productStockData },

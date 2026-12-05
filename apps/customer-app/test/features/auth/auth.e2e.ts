@@ -23,14 +23,14 @@ export class AuthE2E {
           .send({ email: 'Eve@Example.com', password: 'eve-password-please-change' })
           .expect(HttpStatus.CREATED);
 
-        const login = await request(this.ctx.app.getHttpServer())
+        const loginResponse = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
           .send({ email: 'eve@example.com', password: 'eve-password-please-change' })
           .expect(HttpStatus.OK);
 
-        const me = await request(this.ctx.app.getHttpServer())
+        const meResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/auth/me')
-          .auth(login.body.accessToken, { type: 'bearer' })
+          .auth(loginResponse.body.accessToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         const customerData = await this.ctx.dataSource.query(
@@ -42,7 +42,7 @@ export class AuthE2E {
 
         const actual = {
           response: { body: response.body },
-          me: me.body,
+          me: meResponse.body,
           db: { customer: customerData },
           ledgerAppendQueue: ledgerAppendQueueData.filter(
             (record) => record.subjectId === response.body.id,
@@ -153,7 +153,7 @@ export class AuthE2E {
           .send({ email: 'ann@example.com', password: 'ann-password-please-change' })
           .expect(HttpStatus.OK);
 
-        const me = await request(this.ctx.app.getHttpServer())
+        const meResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/auth/me')
           .auth(response.body.accessToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
@@ -166,7 +166,7 @@ export class AuthE2E {
 
         expect({
           response: { body: response.body },
-          me: me.body,
+          me: meResponse.body,
           claims,
           audience: payload.aud,
           lifetime,
@@ -216,22 +216,25 @@ export class AuthE2E {
             .send(body);
         }
 
-        const blocked = await request(this.ctx.app.getHttpServer())
+        const blockedResponse = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
           .set('X-Forwarded-For', '203.0.113.20')
           .send(body)
           .expect(HttpStatus.TOO_MANY_REQUESTS);
-        const other = await request(this.ctx.app.getHttpServer())
+        const otherResponse = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
           .set('X-Forwarded-For', '203.0.113.21')
           .send(body)
           .expect(HttpStatus.UNAUTHORIZED);
 
         expect({
-          blocked: { body: blocked.body, retryAfter: blocked.headers['retry-after-auth'] },
-          other: { body: other.body },
+          blocked: {
+            body: blockedResponse.body,
+            retryAfter: blockedResponse.headers['retry-after-auth'],
+          },
+          other: { body: otherResponse.body },
         }).toMatchSnapshot({ blocked: { retryAfter: expect.stringMatching(/^\d+$/) } });
-        expect(Number(blocked.headers['retry-after-auth'])).toBeGreaterThan(0);
+        expect(Number(blockedResponse.headers['retry-after-auth'])).toBeGreaterThan(0);
       });
     });
   }

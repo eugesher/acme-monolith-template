@@ -156,12 +156,12 @@ export class OrderE2E {
           .send({ tagIds: ['302', '300'] })
           .expect(HttpStatus.OK);
 
-        const replaced = await request(this.ctx.app.getHttpServer())
+        const replacedResponse = await request(this.ctx.app.getHttpServer())
           .put('/api/sales/orders/601/tags')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ tagIds: ['300'] })
           .expect(HttpStatus.OK);
-        const cleared = await request(this.ctx.app.getHttpServer())
+        const clearedResponse = await request(this.ctx.app.getHttpServer())
           .put('/api/sales/orders/601/tags')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ tagIds: [] })
@@ -172,8 +172,8 @@ export class OrderE2E {
         );
 
         expect({
-          replaced: replaced.body,
-          cleared: cleared.body,
+          replaced: replacedResponse.body,
+          cleared: clearedResponse.body,
           db: { tag_subject: tagSubjectData },
         }).toMatchSnapshot();
       });
@@ -185,12 +185,12 @@ export class OrderE2E {
           .send({ tagIds: ['302', '998', '999'] })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
-        const tags = await request(this.ctx.app.getHttpServer())
+        const tagsResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/sales/orders/600/tags')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        expect({ response: { body: response.body }, tags: tags.body }).toMatchSnapshot();
+        expect({ response: { body: response.body }, tags: tagsResponse.body }).toMatchSnapshot();
       });
 
       it('should answer an unknown order with 404', async () => {

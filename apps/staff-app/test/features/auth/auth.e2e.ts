@@ -19,7 +19,7 @@ export class AuthE2E {
           .send({ email: 'editor@example.com', password: 'editor-password-please-change' })
           .expect(HttpStatus.OK);
 
-        const me = await request(this.ctx.app.getHttpServer())
+        const meResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/auth/me')
           .auth(response.body.accessToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
@@ -32,7 +32,7 @@ export class AuthE2E {
 
         expect({
           response: { body: response.body },
-          me: me.body,
+          me: meResponse.body,
           claims,
           audience: payload.aud,
           lifetime,
@@ -87,22 +87,25 @@ export class AuthE2E {
             .send(body);
         }
 
-        const blocked = await request(this.ctx.app.getHttpServer())
+        const blockedResponse = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
           .set('X-Forwarded-For', '203.0.113.10')
           .send(body)
           .expect(HttpStatus.TOO_MANY_REQUESTS);
-        const other = await request(this.ctx.app.getHttpServer())
+        const otherResponse = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
           .set('X-Forwarded-For', '203.0.113.11')
           .send(body)
           .expect(HttpStatus.UNAUTHORIZED);
 
         expect({
-          blocked: { body: blocked.body, retryAfter: blocked.headers['retry-after-auth'] },
-          other: { body: other.body },
+          blocked: {
+            body: blockedResponse.body,
+            retryAfter: blockedResponse.headers['retry-after-auth'],
+          },
+          other: { body: otherResponse.body },
         }).toMatchSnapshot({ blocked: { retryAfter: expect.stringMatching(/^\d+$/) } });
-        expect(Number(blocked.headers['retry-after-auth'])).toBeGreaterThan(0);
+        expect(Number(blockedResponse.headers['retry-after-auth'])).toBeGreaterThan(0);
       });
     });
   }
@@ -121,12 +124,12 @@ export class AuthE2E {
           .auth(forged, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const roles = await request(this.ctx.app.getHttpServer())
+        const rolesResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/access/roles')
           .auth(forged, { type: 'bearer' })
           .expect(HttpStatus.FORBIDDEN);
 
-        expect({ response: { body: response.body }, roles: roles.body }).toMatchSnapshot();
+        expect({ response: { body: response.body }, roles: rolesResponse.body }).toMatchSnapshot();
       });
 
       it('should refuse a caller without a token', async () => {
