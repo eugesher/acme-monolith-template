@@ -69,9 +69,7 @@ export class E2EContext {
   private _e2eContextState: Maybe<IE2EContextState>;
 
   private get e2eContextState(): IE2EContextState {
-    if (!this._e2eContextState) {
-      throw new Error('The e2e context is read before init(): use it inside it() and hooks');
-    }
+    this.assertInitialized(this._e2eContextState);
 
     return this._e2eContextState;
   }
@@ -149,6 +147,12 @@ export class E2EContext {
 
   protected static async compile(appModule: Type<unknown>): Promise<TestingModule> {
     return await Test.createTestingModule({ imports: [appModule] }).compile();
+  }
+
+  protected assertInitialized<T>(value: Maybe<T>): asserts value is T {
+    if (value === undefined) {
+      throw new Error('The e2e context is read before init(): use it inside it() and hooks');
+    }
   }
 
   protected routes(): IE2EContextRoute[] {

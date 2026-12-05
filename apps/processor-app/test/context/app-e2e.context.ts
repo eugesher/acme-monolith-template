@@ -9,37 +9,31 @@ import type { Maybe } from '@acme-libs/toolkit';
 import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
 import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
 
-interface IAppE2EState {
-  ledgerAppendQueue: Queue<ILedgerAppendProcessorPayload>;
-  productStockPostSubtractQueue: Queue<IProductStockPostSubtractPayload>;
-  idempotencyPurgeQueue: Queue;
-}
-
 export class AppE2EContext extends E2EContext {
   public get ledgerAppendQueue(): Queue<ILedgerAppendProcessorPayload> {
-    return this.appE2EState.ledgerAppendQueue;
+    this.assertInitialized(this._ledgerAppendQueue);
+
+    return this._ledgerAppendQueue;
   }
 
   public get productStockPostSubtractQueue(): Queue<IProductStockPostSubtractPayload> {
-    return this.appE2EState.productStockPostSubtractQueue;
+    this.assertInitialized(this._productStockPostSubtractQueue);
+
+    return this._productStockPostSubtractQueue;
   }
 
   public get idempotencyPurgeQueue(): Queue {
-    return this.appE2EState.idempotencyPurgeQueue;
+    this.assertInitialized(this._idempotencyPurgeQueue);
+
+    return this._idempotencyPurgeQueue;
   }
 
   private static readonly POLL_INTERVAL_MS = 100;
   private static readonly POLL_ATTEMPTS = 100;
 
-  private _appE2EState: Maybe<IAppE2EState>;
-
-  private get appE2EState(): IAppE2EState {
-    if (!this._appE2EState) {
-      throw new Error('AppE2EContext is read before init(): use it inside it() and hooks');
-    }
-
-    return this._appE2EState;
-  }
+  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendProcessorPayload>>;
+  private _productStockPostSubtractQueue: Maybe<Queue<IProductStockPostSubtractPayload>>;
+  private _idempotencyPurgeQueue: Maybe<Queue>;
 
   constructor() {
     super(AppModule, AppNameEnum.PROCESSOR_APP);
@@ -48,15 +42,13 @@ export class AppE2EContext extends E2EContext {
   public override async init(): Promise<void> {
     await super.init();
 
-    const ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
+    this._ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
       getQueueToken(LedgerAppendQueue.NAME),
     );
-    const productStockPostSubtractQueue = this.moduleFixture.get<
+    this._productStockPostSubtractQueue = this.moduleFixture.get<
       Queue<IProductStockPostSubtractPayload>
     >(getQueueToken(ProductStockPostSubtractQueue.NAME));
-    const idempotencyPurgeQueue = this.moduleFixture.get<Queue>(getQueueToken('idempotency-purge'));
-
-    this._appE2EState = { ledgerAppendQueue, productStockPostSubtractQueue, idempotencyPurgeQueue };
+    this._idempotencyPurgeQueue = this.moduleFixture.get<Queue>(getQueueToken('idempotency-purge'));
   }
 
   public async waitFor(description: string, settled: () => Promise<boolean>): Promise<void> {

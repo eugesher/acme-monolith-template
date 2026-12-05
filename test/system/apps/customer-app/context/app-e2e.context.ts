@@ -8,32 +8,30 @@ import { AppModule } from '@acme-customer/app';
 import { AppModule as ProcessorAppModule } from '@acme-processor/app';
 import type { Maybe } from '@acme-libs/toolkit';
 
-interface IAppE2EState {
-  processor: INestApplication;
-  redis: Redis;
-  accessTokenAnn: string;
-}
-
 export class AppE2EContext extends E2EContext {
   public get redis(): Redis {
-    return this.appE2EState.redis;
+    this.assertInitialized(this._redis);
+
+    return this._redis;
   }
 
   public get accessTokenAnn(): string {
-    return this.appE2EState.accessTokenAnn;
+    this.assertInitialized(this._accessTokenAnn);
+
+    return this._accessTokenAnn;
   }
 
   private static readonly POLL_INTERVAL_MS = 500;
   private static readonly POLL_ATTEMPTS = 30;
 
-  private _appE2EState: Maybe<IAppE2EState>;
+  private _redis: Maybe<Redis>;
+  private _accessTokenAnn: Maybe<string>;
+  private _processor: Maybe<INestApplication>;
 
-  private get appE2EState(): IAppE2EState {
-    if (!this._appE2EState) {
-      throw new Error('AppE2EContext is read before init(): use it inside it() and hooks');
-    }
+  private get processor(): INestApplication {
+    this.assertInitialized(this._processor);
 
-    return this._appE2EState;
+    return this._processor;
   }
 
   constructor() {
@@ -42,19 +40,18 @@ export class AppE2EContext extends E2EContext {
 
   public override async init(): Promise<void> {
     const processorFixture = await AppE2EContext.compile(ProcessorAppModule);
-    const processor = processorFixture.createNestApplication();
 
-    await processor.init();
+    this._processor = processorFixture.createNestApplication();
+
+    await this.processor.init();
     await super.init();
 
-    const redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
-    const accessTokenAnn = this.jwtService.sign({ sub: '101' });
-
-    this._appE2EState = { processor, redis, accessTokenAnn };
+    this._redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
+    this._accessTokenAnn = this.jwtService.sign({ sub: '101' });
   }
 
   public override async close(): Promise<void> {
-    await this.appE2EState.processor.close();
+    await this.processor.close();
     await super.close();
   }
 

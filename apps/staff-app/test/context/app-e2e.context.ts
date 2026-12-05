@@ -10,44 +10,48 @@ import { AppModule } from '@acme-staff/app';
 import type { Maybe } from '@acme-libs/toolkit';
 import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
 
-interface IAppE2EState {
-  redis: Redis;
-  ledgerAppendQueue: Queue<ILedgerAppendProcessorPayload>;
-  failingWorker: Worker<ILedgerAppendProcessorPayload>;
-  accessTokenAsAdmin: string;
-  accessTokenAsEditor: string;
-  accessTokenAsViewer: string;
-}
-
 export class AppE2EContext extends E2EContext {
   public get redis(): Redis {
-    return this.appE2EState.redis;
+    this.assertInitialized(this._redis);
+
+    return this._redis;
   }
 
   public get ledgerAppendQueue(): Queue<ILedgerAppendProcessorPayload> {
-    return this.appE2EState.ledgerAppendQueue;
+    this.assertInitialized(this._ledgerAppendQueue);
+
+    return this._ledgerAppendQueue;
   }
 
   public get accessTokenAsAdmin(): string {
-    return this.appE2EState.accessTokenAsAdmin;
+    this.assertInitialized(this._accessTokenAsAdmin);
+
+    return this._accessTokenAsAdmin;
   }
 
   public get accessTokenAsEditor(): string {
-    return this.appE2EState.accessTokenAsEditor;
+    this.assertInitialized(this._accessTokenAsEditor);
+
+    return this._accessTokenAsEditor;
   }
 
   public get accessTokenAsViewer(): string {
-    return this.appE2EState.accessTokenAsViewer;
+    this.assertInitialized(this._accessTokenAsViewer);
+
+    return this._accessTokenAsViewer;
   }
 
-  private _appE2EState: Maybe<IAppE2EState>;
+  private _redis: Maybe<Redis>;
+  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendProcessorPayload>>;
+  private _accessTokenAsAdmin: Maybe<string>;
+  private _accessTokenAsEditor: Maybe<string>;
+  private _accessTokenAsViewer: Maybe<string>;
+  private _failingWorker: Maybe<Worker<ILedgerAppendProcessorPayload>>;
 
-  private get appE2EState(): IAppE2EState {
-    if (!this._appE2EState) {
-      throw new Error('AppE2EContext is read before init(): use it inside it() and hooks');
-    }
+  private get failingWorker(): Worker<ILedgerAppendProcessorPayload> {
+    this.assertInitialized(this._failingWorker);
 
-    return this._appE2EState;
+    return this._failingWorker;
   }
 
   constructor() {
@@ -57,31 +61,24 @@ export class AppE2EContext extends E2EContext {
   public override async init(): Promise<void> {
     await super.init();
 
-    const redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
-    const ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
+    this._redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
+    this._ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
       getQueueToken(LedgerAppendQueue.NAME),
     );
-    const { connection, prefix } = ledgerAppendQueue.opts;
-    const failingWorker = new Worker<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME, null, {
+
+    const { connection, prefix } = this.ledgerAppendQueue.opts;
+
+    this._failingWorker = new Worker<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME, null, {
       connection,
       prefix,
     });
-    const accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });
-    const accessTokenAsEditor = this.jwtService.sign({ sub: '2' });
-    const accessTokenAsViewer = this.jwtService.sign({ sub: '3' });
-
-    this._appE2EState = {
-      redis,
-      ledgerAppendQueue,
-      failingWorker,
-      accessTokenAsAdmin,
-      accessTokenAsEditor,
-      accessTokenAsViewer,
-    };
+    this._accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });
+    this._accessTokenAsEditor = this.jwtService.sign({ sub: '2' });
+    this._accessTokenAsViewer = this.jwtService.sign({ sub: '3' });
   }
 
   public override async close(): Promise<void> {
-    await this.appE2EState.failingWorker.close();
+    await this.failingWorker.close();
     await super.close();
   }
 
@@ -90,7 +87,7 @@ export class AppE2EContext extends E2EContext {
   ): Promise<Job<ILedgerAppendProcessorPayload>> {
     const added = await this.ledgerAppendQueue.add(LedgerAppendQueue.NAME, record, { attempts: 1 });
     const token = 'e2e-failing-worker';
-    const job = await this.appE2EState.failingWorker.getNextJob(token);
+    const job = await this.failingWorker.getNextJob(token);
 
     if (job.id !== added.id) {
       throw new Error(`Job ${added.id} of queue ${LedgerAppendQueue.NAME} is not the next to fail`);

@@ -10,37 +10,37 @@ import { AppModule } from '@acme-staff/app';
 import type { Maybe } from '@acme-libs/toolkit';
 import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
 
-interface IAppE2EState {
-  processor: INestApplication;
-  ledgerAppendQueue: Queue<ILedgerAppendProcessorPayload>;
-  accessTokenAsAdmin: string;
-  accessTokenAsEditor: string;
-}
-
 export class AppE2EContext extends E2EContext {
   public get ledgerAppendQueue(): Queue<ILedgerAppendProcessorPayload> {
-    return this.appE2EState.ledgerAppendQueue;
+    this.assertInitialized(this._ledgerAppendQueue);
+
+    return this._ledgerAppendQueue;
   }
 
   public get accessTokenAsAdmin(): string {
-    return this.appE2EState.accessTokenAsAdmin;
+    this.assertInitialized(this._accessTokenAsAdmin);
+
+    return this._accessTokenAsAdmin;
   }
 
   public get accessTokenAsEditor(): string {
-    return this.appE2EState.accessTokenAsEditor;
+    this.assertInitialized(this._accessTokenAsEditor);
+
+    return this._accessTokenAsEditor;
   }
 
   private static readonly POLL_INTERVAL_MS = 500;
   private static readonly POLL_ATTEMPTS = 30;
 
-  private _appE2EState: Maybe<IAppE2EState>;
+  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendProcessorPayload>>;
+  private _accessTokenAsAdmin: Maybe<string>;
+  private _accessTokenAsEditor: Maybe<string>;
+  private _processor: Maybe<INestApplication>;
 
-  private get appE2EState(): IAppE2EState {
-    if (!this._appE2EState) {
-      throw new Error('AppE2EContext is read before init(): use it inside it() and hooks');
-    }
+  private get processor(): INestApplication {
+    this.assertInitialized(this._processor);
 
-    return this._appE2EState;
+    return this._processor;
   }
 
   constructor() {
@@ -49,22 +49,21 @@ export class AppE2EContext extends E2EContext {
 
   public override async init(): Promise<void> {
     const processorFixture = await AppE2EContext.compile(ProcessorAppModule);
-    const processor = processorFixture.createNestApplication();
 
-    await processor.init();
+    this._processor = processorFixture.createNestApplication();
+
+    await this.processor.init();
     await super.init();
 
-    const ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
+    this._ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
       getQueueToken(LedgerAppendQueue.NAME),
     );
-    const accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });
-    const accessTokenAsEditor = this.jwtService.sign({ sub: '2' });
-
-    this._appE2EState = { processor, ledgerAppendQueue, accessTokenAsAdmin, accessTokenAsEditor };
+    this._accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });
+    this._accessTokenAsEditor = this.jwtService.sign({ sub: '2' });
   }
 
   public override async close(): Promise<void> {
-    await this.appE2EState.processor.close();
+    await this.processor.close();
     await super.close();
   }
 

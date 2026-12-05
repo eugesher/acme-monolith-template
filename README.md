@@ -482,7 +482,7 @@ What tests of all apps share lives in `libs/testing`. [An app's context](#how-an
 - `moduleFixture`: the built module (`TestingModule`), where you get any of the app's providers by class or token: `ConfigService`, a queue, the Redis client. For example, the auth limit test case gets `THROTTLE_AUTH_LIMIT` through `moduleFixture.get(ConfigService)`.
 - `dataSource`: the app's TypeORM `DataSource`, the same MySQL connection. Test cases use it to read rows to compare against the snapshot: `ctx.dataSource.query('SELECT …')`.
 
-You can't read the fields before `init()`: the context throws. `init()` runs in `beforeAll`, and Jest runs a `describe` body earlier, while it's only collecting test cases. So the fields are read only inside `it()` and Jest hooks (`beforeAll`, `beforeEach`, `afterEach`, `afterAll`), not right in a `describe` body or in an e2e class method outside `it()`.
+You can't read the fields before `init()`: the context throws. The check is `assertInitialized()`, and the app contexts call it in their getters too. `init()` runs in `beforeAll`, and Jest runs a `describe` body earlier, while it's only collecting test cases. So the fields are read only inside `it()` and Jest hooks (`beforeAll`, `beforeEach`, `afterEach`, `afterAll`), not right in a `describe` body or in an e2e class method outside `it()`.
 
 ```ts
 // libs/testing/src/e2e/e2e.context.ts
@@ -490,15 +490,15 @@ import { PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { INestApplication } from '@nestjs/common';
 
+import type { Maybe } from '@acme-libs/toolkit';
+
 export class E2EContext {
   public get app(): INestApplication {
     return this.e2eContextState.app;
   }
   /*...*/
   private get e2eContextState(): IE2EContextState {
-    if (!this._e2eContextState) {
-      throw new Error('The e2e context is read before init(): use it inside it() and hooks');
-    }
+    this.assertInitialized(this._e2eContextState);
 
     return this._e2eContextState;
   }
@@ -513,6 +513,12 @@ export class E2EContext {
     const rootLoggerWarn = jest.spyOn(PinoLogger.root, 'warn');
 
     this._e2eContextState = { app, moduleFixture, dataSource, jwtService, rootLoggerWarn };
+  }
+  /*...*/
+  protected assertInitialized<T>(value: Maybe<T>): asserts value is T {
+    if (value === undefined) {
+      throw new Error('The e2e context is read before init(): use it inside it() and hooks');
+    }
   }
   /*...*/
 }
@@ -664,7 +670,7 @@ export class E2EContext {
 }
 ```
 
-**Redis client.** Cache test cases need to read keys in the same Redis the app writes to. The context doesn't create its own client, it takes the app's: `moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN)`. It has the same address, password and TLS from the app's `.env.test`, and it closes together with the app in `ctx.close()`. A client of your own would need its own setup from the same variables and its own close, or the open connection would keep Jest from exiting. Here's the `staff-app` context, with the Redis client and the tokens:
+**Redis client.** Cache test cases need to read keys in the same Redis the app writes to. The context doesn't create its own client, it takes the app's: `moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN)`. It has the same address, password and TLS from the app's `.env.test`, and it closes together with the app in `ctx.close()`. A client of your own would need its own setup from the same variables and its own close, or the open connection would keep Jest from exiting. Here's the `staff-app` context, with the Redis client and the tokens: `init()` assigns private fields, and the getters check them with `assertInitialized()`:
 
 ```ts
 // apps/staff-app/test/context/app-e2e.context.ts
@@ -674,8 +680,16 @@ import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
 import { CACHE_REDIS_CLIENT_TOKEN } from '@acme-libs/testing';
 import { E2EContext } from '@acme-libs/testing';
 import { AppModule } from '@acme-staff/app';
+import type { Maybe } from '@acme-libs/toolkit';
 
 export class AppE2EContext extends E2EContext {
+  public get redis(): Redis {
+    this.assertInitialized(this._redis);
+
+    return this._redis;
+  }
+  /*...*/
+  private _redis: Maybe<Redis>;
   /*...*/
   constructor() {
     super(AppModule, AppNameEnum.STAFF_APP, AuthAudienceEnum.STAFF);
@@ -684,12 +698,11 @@ export class AppE2EContext extends E2EContext {
   public override async init(): Promise<void> {
     await super.init();
 
-    const redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
+    this._redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
     /*...*/
-    const accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });
-    const accessTokenAsEditor = this.jwtService.sign({ sub: '2' });
-    const accessTokenAsViewer = this.jwtService.sign({ sub: '3' });
-    /*...*/
+    this._accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });
+    this._accessTokenAsEditor = this.jwtService.sign({ sub: '2' });
+    this._accessTokenAsViewer = this.jwtService.sign({ sub: '3' });
   }
   /*...*/
 }
