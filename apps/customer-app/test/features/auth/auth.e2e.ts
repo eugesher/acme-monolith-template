@@ -33,6 +33,10 @@ export class AuthE2E {
           .auth(login.body.accessToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
+        const customerData = await this.ctx.dataSource.query(
+          'SELECT * FROM customer WHERE email = ? ORDER BY id',
+          ['eve@example.com'],
+        );
         const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
           LedgerAppendQueue.NAME,
         );
@@ -40,12 +44,7 @@ export class AuthE2E {
         const actual = {
           response: { body: response.body },
           me: me.body,
-          db: {
-            customer: await this.ctx.dataSource.query(
-              'SELECT * FROM customer WHERE email = ? ORDER BY id',
-              ['eve@example.com'],
-            ),
-          },
+          db: { customer: customerData },
           ledger_append_queue: ledgerAppendQueueData.filter(
             (record) => record.subjectId === response.body.id,
           ),
@@ -93,14 +92,14 @@ export class AuthE2E {
           .send({ email: 'ANN@example.com', password: 'another-password-please-change' })
           .expect(HttpStatus.CONFLICT);
 
+        const customerData = await this.ctx.dataSource.query(
+          'SELECT id, email FROM customer WHERE email = ? ORDER BY id',
+          ['ann@example.com'],
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            customer: await this.ctx.dataSource.query(
-              'SELECT id, email FROM customer WHERE email = ? ORDER BY id',
-              ['ann@example.com'],
-            ),
-          },
+          db: { customer: customerData },
         }).toMatchSnapshot();
       });
 
@@ -116,15 +115,15 @@ export class AuthE2E {
         const statuses = responses.map((response) => response.status).sort();
         const refused = responses.find((response) => 'code' in response.body);
 
+        const customerData = await this.ctx.dataSource.query(
+          'SELECT email FROM customer WHERE email = ? ORDER BY id',
+          ['gina@example.com'],
+        );
+
         expect({
           statuses,
           refused: { body: refused?.body },
-          db: {
-            customer: await this.ctx.dataSource.query(
-              'SELECT email FROM customer WHERE email = ? ORDER BY id',
-              ['gina@example.com'],
-            ),
-          },
+          db: { customer: customerData },
         }).toMatchSnapshot();
       });
 
@@ -134,14 +133,14 @@ export class AuthE2E {
           .send({ email: 'frank', password: 'frank-password-please-change' })
           .expect(HttpStatus.BAD_REQUEST);
 
+        const customerData = await this.ctx.dataSource.query(
+          'SELECT id FROM customer WHERE email LIKE ? ORDER BY id',
+          ['frank%'],
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            customer: await this.ctx.dataSource.query(
-              'SELECT id FROM customer WHERE email LIKE ? ORDER BY id',
-              ['frank%'],
-            ),
-          },
+          db: { customer: customerData },
         }).toMatchSnapshot();
       });
     });

@@ -28,18 +28,18 @@ export class UserE2E {
           .send({ email: 'new-viewer@example.com', password: 'new-viewer-password-please-change' })
           .expect(HttpStatus.OK);
 
+        const staffUserData = await this.ctx.dataSource.query(
+          'SELECT * FROM staff_user WHERE email = ? ORDER BY id',
+          ['new-viewer@example.com'],
+        );
+        const staffUserRolesData = await this.ctx.dataSource.query(
+          'SELECT * FROM staff_user_roles WHERE user_id = ? ORDER BY role_id',
+          [response.body.id],
+        );
+
         const actual = {
           response: { body: response.body },
-          db: {
-            staff_user: await this.ctx.dataSource.query(
-              'SELECT * FROM staff_user WHERE email = ? ORDER BY id',
-              ['new-viewer@example.com'],
-            ),
-            staff_user_roles: await this.ctx.dataSource.query(
-              'SELECT * FROM staff_user_roles WHERE user_id = ? ORDER BY role_id',
-              [response.body.id],
-            ),
-          },
+          db: { staff_user: staffUserData, staff_user_roles: staffUserRolesData },
         };
 
         expect(actual).toMatchSnapshot({
@@ -79,14 +79,14 @@ export class UserE2E {
           })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
+        const staffUserData = await this.ctx.dataSource.query(
+          'SELECT * FROM staff_user WHERE email = ? ORDER BY id',
+          ['unknown-role@example.com'],
+        );
+
         const actual = {
           response: { body: response.body },
-          db: {
-            staff_user: await this.ctx.dataSource.query(
-              'SELECT * FROM staff_user WHERE email = ? ORDER BY id',
-              ['unknown-role@example.com'],
-            ),
-          },
+          db: { staff_user: staffUserData },
         };
 
         expect(actual).toMatchSnapshot();
@@ -112,15 +112,15 @@ export class UserE2E {
         const statuses = responses.map((response) => response.status).sort();
         const refused = responses.find((response) => 'code' in response.body);
 
+        const staffUserData = await this.ctx.dataSource.query(
+          'SELECT email FROM staff_user WHERE email = ? ORDER BY id',
+          ['race-viewer@example.com'],
+        );
+
         expect({
           statuses,
           refused: { body: refused?.body },
-          db: {
-            staff_user: await this.ctx.dataSource.query(
-              'SELECT email FROM staff_user WHERE email = ? ORDER BY id',
-              ['race-viewer@example.com'],
-            ),
-          },
+          db: { staff_user: staffUserData },
         }).toMatchSnapshot();
       });
 
@@ -135,14 +135,14 @@ export class UserE2E {
           })
           .expect(HttpStatus.CONFLICT);
 
+        const staffUserData = await this.ctx.dataSource.query(
+          'SELECT id, email FROM staff_user WHERE email = ? ORDER BY id',
+          ['editor@example.com'],
+        );
+
         expect({
           response: { body: response.body },
-          db: {
-            staff_user: await this.ctx.dataSource.query(
-              'SELECT id, email FROM staff_user WHERE email = ? ORDER BY id',
-              ['editor@example.com'],
-            ),
-          },
+          db: { staff_user: staffUserData },
         }).toMatchSnapshot();
       });
 
@@ -157,18 +157,18 @@ export class UserE2E {
           })
           .expect(HttpStatus.CREATED);
 
+        const staffUserData = await this.ctx.dataSource.query(
+          'SELECT id, email FROM staff_user WHERE email = ? ORDER BY id',
+          ['no-role@example.com'],
+        );
+        const staffUserRolesData = await this.ctx.dataSource.query(
+          'SELECT * FROM staff_user_roles WHERE user_id = ? ORDER BY role_id',
+          [response.body.id],
+        );
+
         const actual = {
           response: { body: response.body },
-          db: {
-            staff_user: await this.ctx.dataSource.query(
-              'SELECT id, email FROM staff_user WHERE email = ? ORDER BY id',
-              ['no-role@example.com'],
-            ),
-            staff_user_roles: await this.ctx.dataSource.query(
-              'SELECT * FROM staff_user_roles WHERE user_id = ? ORDER BY role_id',
-              [response.body.id],
-            ),
-          },
+          db: { staff_user: staffUserData, staff_user_roles: staffUserRolesData },
         };
 
         expect(actual).toMatchSnapshot({
@@ -196,9 +196,11 @@ export class UserE2E {
             .send({ roleIds: [] })
             .expect(HttpStatus.OK);
 
+          const staffUserRolesData = await staffUserRolesOf('4');
+
           expect({
             response: { body: response.body },
-            db: { staff_user_roles: await staffUserRolesOf('4') },
+            db: { staff_user_roles: staffUserRolesData },
           }).toMatchSnapshot();
         } finally {
           await this.ctx.dataSource.query(
@@ -214,9 +216,11 @@ export class UserE2E {
           .send({ roleIds: ['2', '3'] })
           .expect(HttpStatus.OK);
 
+        const staffUserRolesData = await staffUserRolesOf('4');
+
         expect({
           response: { body: response.body },
-          db: { staff_user_roles: await staffUserRolesOf('4') },
+          db: { staff_user_roles: staffUserRolesData },
         }).toMatchSnapshot();
       });
 
@@ -227,9 +231,11 @@ export class UserE2E {
           .send({ roleIds: ['2', '99'] })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
+        const staffUserRolesData = await staffUserRolesOf('4');
+
         expect({
           response: { body: response.body },
-          db: { staff_user_roles: await staffUserRolesOf('4') },
+          db: { staff_user_roles: staffUserRolesData },
         }).toMatchSnapshot();
       });
 

@@ -39,14 +39,12 @@ export class IdempotencyE2E {
           return Number(expired) === 0;
         });
 
-        expect({
-          db: {
-            idempotency_key: await this.ctx.dataSource.query(
-              'SELECT idempotency_key, status FROM idempotency_key WHERE idempotency_key LIKE ? ORDER BY id',
-              ['e2e-purge-%'],
-            ),
-          },
-        }).toMatchSnapshot();
+        const idempotencyKeyData = await this.ctx.dataSource.query(
+          'SELECT idempotency_key, status FROM idempotency_key WHERE idempotency_key LIKE ? ORDER BY id',
+          ['e2e-purge-%'],
+        );
+
+        expect({ db: { idempotency_key: idempotencyKeyData } }).toMatchSnapshot();
       });
 
       it('should purge the in-flight keys older than the in-flight TTL and keep the rest', async () => {
@@ -68,14 +66,12 @@ export class IdempotencyE2E {
           return Number(stuck) === 0;
         });
 
-        expect({
-          db: {
-            idempotency_key: await this.ctx.dataSource.query(
-              'SELECT idempotency_key, status FROM idempotency_key WHERE idempotency_key LIKE ? ORDER BY id',
-              ['e2e-stuck-%'],
-            ),
-          },
-        }).toMatchSnapshot();
+        const idempotencyKeyData = await this.ctx.dataSource.query(
+          'SELECT idempotency_key, status FROM idempotency_key WHERE idempotency_key LIKE ? ORDER BY id',
+          ['e2e-stuck-%'],
+        );
+
+        expect({ db: { idempotency_key: idempotencyKeyData } }).toMatchSnapshot();
       });
     });
   }

@@ -22,14 +22,12 @@ export class LedgerE2E {
 
         await this.ctx.waitForLedgerAppendQueue();
 
-        expect({
-          db: {
-            ledger_entry: await this.ctx.dataSource.query(
-              'SELECT * FROM ledger_entry WHERE operation_key = ? ORDER BY id',
-              ['e2e-record:1'],
-            ),
-          },
-        }).toMatchSnapshot({
+        const ledgerEntryData = await this.ctx.dataSource.query(
+          'SELECT * FROM ledger_entry WHERE operation_key = ? ORDER BY id',
+          ['e2e-record:1'],
+        );
+
+        expect({ db: { ledger_entry: ledgerEntryData } }).toMatchSnapshot({
           db: { ledger_entry: [{ id: expect.any(String), recorded_at: expect.any(Date) }] },
         });
       });
@@ -49,14 +47,12 @@ export class LedgerE2E {
         await this.ctx.ledgerAppendQueue.add('ledger-append', record);
         await this.ctx.waitForLedgerAppendQueue();
 
-        expect({
-          db: {
-            ledger_entry: await this.ctx.dataSource.query(
-              'SELECT operation_key, action FROM ledger_entry WHERE operation_key = ? ORDER BY id',
-              ['e2e-record:2'],
-            ),
-          },
-        }).toMatchSnapshot();
+        const ledgerEntryData = await this.ctx.dataSource.query(
+          'SELECT operation_key, action FROM ledger_entry WHERE operation_key = ? ORDER BY id',
+          ['e2e-record:2'],
+        );
+
+        expect({ db: { ledger_entry: ledgerEntryData } }).toMatchSnapshot();
       });
 
       it('should keep a record that fails its last attempt among the failed jobs', async () => {
@@ -77,14 +73,15 @@ export class LedgerE2E {
         try {
           await this.ctx.waitFor('the record to fail', () => job.isFailed());
 
+          const ledgerEntryData = await this.ctx.dataSource.query(
+            'SELECT * FROM ledger_entry WHERE operation_key = ?',
+            ['e2e-record:3'],
+          );
+          const ledgerAppendQueueFailedJobs = await this.ctx.ledgerAppendQueue.getFailed();
+
           expect({
-            db: {
-              ledger_entry: await this.ctx.dataSource.query(
-                'SELECT * FROM ledger_entry WHERE operation_key = ?',
-                ['e2e-record:3'],
-              ),
-            },
-            failed: (await this.ctx.ledgerAppendQueue.getFailed()).map((failed) => failed.data),
+            db: { ledger_entry: ledgerEntryData },
+            failed: ledgerAppendQueueFailedJobs.map((failed) => failed.data),
           }).toMatchSnapshot();
         } finally {
           await job.remove();

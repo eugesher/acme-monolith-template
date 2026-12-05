@@ -29,15 +29,18 @@ export class RoleE2E {
         await this.ctx.dataSource.query('DELETE FROM staff_role WHERE name = ?', ['auditor']);
       };
 
-      const storedOf = async (id: string): Promise<unknown> => ({
-        staff_role: await this.ctx.dataSource.query('SELECT name FROM staff_role WHERE id = ?', [
-          id,
-        ]),
-        staff_role_permissions: await this.ctx.dataSource.query(
+      const storedOf = async (id: string): Promise<unknown> => {
+        const staffRoleData = await this.ctx.dataSource.query(
+          'SELECT name FROM staff_role WHERE id = ?',
+          [id],
+        );
+        const staffRolePermissionsData = await this.ctx.dataSource.query(
           'SELECT code FROM staff_role_permissions WHERE role_id = ? ORDER BY code',
           [id],
-        ),
-      });
+        );
+
+        return { staff_role: staffRoleData, staff_role_permissions: staffRolePermissionsData };
+      };
 
       it('should create a role with its permissions and answer 201', async () => {
         try {
@@ -47,9 +50,11 @@ export class RoleE2E {
             .send({ name: 'auditor', permissionCodes: ['ledger:read', 'order:read'] })
             .expect(HttpStatus.CREATED);
 
+          const storedRoleData = await storedOf(response.body.id);
+
           expect({
             response: { body: response.body },
-            db: await storedOf(response.body.id),
+            db: storedRoleData,
           }).toMatchSnapshot({ response: { body: { id: expect.any(String) } } });
         } finally {
           await removeRole();
@@ -64,9 +69,11 @@ export class RoleE2E {
             .send({ name: 'auditor', permissionCodes: [] })
             .expect(HttpStatus.CREATED);
 
+          const storedRoleData = await storedOf(response.body.id);
+
           expect({
             response: { body: response.body },
-            db: await storedOf(response.body.id),
+            db: storedRoleData,
           }).toMatchSnapshot({ response: { body: { id: expect.any(String) } } });
         } finally {
           await removeRole();
@@ -105,15 +112,15 @@ export class RoleE2E {
             .auth(this.ctx.viewerToken, { type: 'bearer' })
             .expect(HttpStatus.FORBIDDEN);
 
+          const staffRolePermissionsData = await this.ctx.dataSource.query(
+            'SELECT * FROM staff_role_permissions WHERE role_id = 3 ORDER BY code',
+          );
+
           expect({
             before: { status: before.status },
             response: { body: response.body },
             ledger: ledger.body,
-            db: {
-              staff_role_permissions: await this.ctx.dataSource.query(
-                'SELECT * FROM staff_role_permissions WHERE role_id = 3 ORDER BY code',
-              ),
-            },
+            db: { staff_role_permissions: staffRolePermissionsData },
           }).toMatchSnapshot();
         } finally {
           await this.ctx.dataSource.query('DELETE FROM staff_role_permissions WHERE role_id = 3');
@@ -141,13 +148,13 @@ export class RoleE2E {
             .send({ permissionCodes: [] })
             .expect(HttpStatus.OK);
 
+          const staffRolePermissionsData = await this.ctx.dataSource.query(
+            'SELECT * FROM staff_role_permissions WHERE role_id = 3 ORDER BY code',
+          );
+
           expect({
             response: { body: response.body },
-            db: {
-              staff_role_permissions: await this.ctx.dataSource.query(
-                'SELECT * FROM staff_role_permissions WHERE role_id = 3 ORDER BY code',
-              ),
-            },
+            db: { staff_role_permissions: staffRolePermissionsData },
           }).toMatchSnapshot();
         } finally {
           await this.ctx.dataSource.query(

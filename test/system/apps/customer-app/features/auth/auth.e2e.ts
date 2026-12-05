@@ -19,17 +19,15 @@ export class AuthE2E {
           .send({ email: 'Eve@Example.com', password: 'eve-password-please-change' })
           .expect(HttpStatus.CREATED);
 
-        const actual = {
-          db: {
-            ledger_entry: await this.ctx.pollUntil<Record<string, unknown>[]>(
-              () =>
-                this.ctx.dataSource.query('SELECT * FROM ledger_entry WHERE correlation_id = ?', [
-                  'e2e00000-0000-4000-8000-000000000023',
-                ]),
-              (rows) => rows.length >= 1,
-            ),
-          },
-        };
+        const ledgerEntryData = await this.ctx.pollUntil<Record<string, unknown>[]>(
+          () =>
+            this.ctx.dataSource.query('SELECT * FROM ledger_entry WHERE correlation_id = ?', [
+              'e2e00000-0000-4000-8000-000000000023',
+            ]),
+          (rows) => rows.length >= 1,
+        );
+
+        const actual = { db: { ledger_entry: ledgerEntryData } };
 
         expect(actual).toMatchSnapshot({
           db: {

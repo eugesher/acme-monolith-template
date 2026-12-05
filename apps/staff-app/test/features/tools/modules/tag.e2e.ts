@@ -43,13 +43,13 @@ export class TagE2E {
             .send({ name: '  heavy  ' })
             .expect(HttpStatus.CREATED);
 
+          const tagData = await this.ctx.dataSource.query('SELECT * FROM tag WHERE id = ?', [
+            response.body.id,
+          ]);
+
           const actual = {
             response: { body: response.body },
-            db: {
-              tag: await this.ctx.dataSource.query('SELECT * FROM tag WHERE id = ?', [
-                response.body.id,
-              ]),
-            },
+            db: { tag: tagData },
           };
 
           expect(actual).toMatchSnapshot({
@@ -116,9 +116,11 @@ export class TagE2E {
           .send({ name: 'winter' })
           .expect(HttpStatus.OK);
 
+        const tagData = await this.ctx.dataSource.query('SELECT * FROM tag WHERE id = 390');
+
         const actual = {
           response: { body: response.body },
-          db: { tag: await this.ctx.dataSource.query('SELECT * FROM tag WHERE id = 390') },
+          db: { tag: tagData },
         };
 
         expect(actual).toMatchSnapshot({
@@ -175,14 +177,14 @@ export class TagE2E {
             .auth(this.ctx.editorToken, { type: 'bearer' })
             .expect(HttpStatus.NO_CONTENT);
 
-          expect({
-            db: {
-              tag: await this.ctx.dataSource.query('SELECT * FROM tag WHERE id = 391'),
-              tag_subject: await this.ctx.dataSource.query(
-                'SELECT * FROM tag_subject WHERE tag_id = 391',
-              ),
-            },
-          }).toEqual({ db: { tag: [], tag_subject: [] } });
+          const tagData = await this.ctx.dataSource.query('SELECT * FROM tag WHERE id = 391');
+          const tagSubjectData = await this.ctx.dataSource.query(
+            'SELECT * FROM tag_subject WHERE tag_id = 391',
+          );
+
+          expect({ db: { tag: tagData, tag_subject: tagSubjectData } }).toEqual({
+            db: { tag: [], tag_subject: [] },
+          });
         } finally {
           await this.ctx.dataSource.query('DELETE FROM tag_subject WHERE tag_id = 391');
           await this.ctx.dataSource.query('DELETE FROM tag WHERE id = 391');

@@ -101,12 +101,16 @@ export class QueueE2E {
           .auth(this.ctx.adminToken, { type: 'bearer' })
           .expect(HttpStatus.NO_CONTENT);
 
+        const jobState = await job.getState();
+        const ledgerAppendQueueFailedCount = await this.ctx.ledgerAppendQueue.getFailedCount();
+        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
+
         expect({
-          state: await job.getState(),
-          failed: await this.ctx.ledgerAppendQueue.getFailedCount(),
-          records: await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-            LedgerAppendQueue.NAME,
-          ),
+          state: jobState,
+          failed: ledgerAppendQueueFailedCount,
+          records: ledgerAppendQueueData,
         }).toMatchSnapshot();
       });
 
@@ -183,10 +187,10 @@ export class QueueE2E {
           .auth(this.ctx.adminToken, { type: 'bearer' })
           .expect(HttpStatus.NO_CONTENT);
 
-        expect({
-          state: await job.getState(),
-          failed: await this.ctx.ledgerAppendQueue.getFailedCount(),
-        }).toMatchSnapshot();
+        const jobState = await job.getState();
+        const ledgerAppendQueueFailedCount = await this.ctx.ledgerAppendQueue.getFailedCount();
+
+        expect({ state: jobState, failed: ledgerAppendQueueFailedCount }).toMatchSnapshot();
       });
 
       it('should refuse an unknown job with 404 QUEUE_JOB_NOT_FOUND', async () => {
