@@ -19,7 +19,7 @@ export class OrderE2E {
           .post('/api/orders')
           .set('Idempotency-Key', 'system-order-key')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000024')
-          .auth(this.ctx.annToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
           .send({ productIds: ['103', '103', '103'] })
           .expect(HttpStatus.CREATED);
 

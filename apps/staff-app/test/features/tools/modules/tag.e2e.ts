@@ -15,7 +15,7 @@ export class TagE2E {
       it('should list the tags by name', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/tags')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -25,7 +25,7 @@ export class TagE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/tags')
           .query({ page: 2, limit: 2 })
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -39,7 +39,7 @@ export class TagE2E {
         try {
           const response = await request(this.ctx.app.getHttpServer())
             .post('/api/tools/tags')
-            .auth(this.ctx.editorToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
             .send({ name: '  heavy  ' })
             .expect(HttpStatus.CREATED);
 
@@ -78,7 +78,7 @@ export class TagE2E {
       it('should refuse a name that differs from a taken one only in case with 409', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/tags')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ name: 'Fragile' })
           .expect(HttpStatus.CONFLICT);
 
@@ -88,7 +88,7 @@ export class TagE2E {
       it('should refuse a name of spaces with 400 from the domain', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/tags')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ name: '   ' })
           .expect(HttpStatus.BAD_REQUEST);
 
@@ -112,7 +112,7 @@ export class TagE2E {
       it('should update the tag', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/tags/390')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ name: 'winter' })
           .expect(HttpStatus.OK);
 
@@ -132,7 +132,7 @@ export class TagE2E {
       it('should answer the tag as it is when the name does not change', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/tags/390')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ name: 'seasonal' })
           .expect(HttpStatus.OK);
 
@@ -142,7 +142,7 @@ export class TagE2E {
       it('should refuse the name of another tag with 409', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/tags/390')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ name: 'vip' })
           .expect(HttpStatus.CONFLICT);
 
@@ -152,7 +152,7 @@ export class TagE2E {
       it('should answer an unknown tag with 404', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/tags/999')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ name: 'winter' })
           .expect(HttpStatus.NOT_FOUND);
 
@@ -174,7 +174,7 @@ export class TagE2E {
 
           await request(this.ctx.app.getHttpServer())
             .delete('/api/tools/tags/391')
-            .auth(this.ctx.editorToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
             .expect(HttpStatus.NO_CONTENT);
 
           const tagData = await this.ctx.dataSource.query('SELECT * FROM tag WHERE id = 391');
@@ -194,7 +194,7 @@ export class TagE2E {
       it('should answer an unknown tag with 404', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .delete('/api/tools/tags/999')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();

@@ -15,7 +15,7 @@ export class RoleE2E {
       it('should list the roles with their permissions from the database', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/access/roles')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -46,7 +46,7 @@ export class RoleE2E {
         try {
           const response = await request(this.ctx.app.getHttpServer())
             .post('/api/access/roles')
-            .auth(this.ctx.adminToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
             .send({ name: 'auditor', permissionCodes: ['ledger:read', 'order:read'] })
             .expect(HttpStatus.CREATED);
 
@@ -65,7 +65,7 @@ export class RoleE2E {
         try {
           const response = await request(this.ctx.app.getHttpServer())
             .post('/api/access/roles')
-            .auth(this.ctx.adminToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
             .send({ name: 'auditor', permissionCodes: [] })
             .expect(HttpStatus.CREATED);
 
@@ -83,7 +83,7 @@ export class RoleE2E {
       it('should refuse a taken name with 409', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/access/roles')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ name: 'admin', permissionCodes: [] })
           .expect(HttpStatus.CONFLICT);
 
@@ -98,18 +98,18 @@ export class RoleE2E {
         try {
           const before = await request(this.ctx.app.getHttpServer())
             .get('/api/ledger')
-            .auth(this.ctx.viewerToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
             .expect(HttpStatus.OK);
 
           const response = await request(this.ctx.app.getHttpServer())
             .put('/api/access/roles/3/permissions')
-            .auth(this.ctx.adminToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
             .send({ permissionCodes: ['product:write'] })
             .expect(HttpStatus.OK);
 
           const ledger = await request(this.ctx.app.getHttpServer())
             .get('/api/ledger')
-            .auth(this.ctx.viewerToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
             .expect(HttpStatus.FORBIDDEN);
 
           const staffRolePermissionsData = await this.ctx.dataSource.query(
@@ -133,7 +133,7 @@ export class RoleE2E {
       it('should answer 404 for an unknown role', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/access/roles/99/permissions')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ permissionCodes: ['ledger:read'] })
           .expect(HttpStatus.NOT_FOUND);
 
@@ -144,7 +144,7 @@ export class RoleE2E {
         try {
           const response = await request(this.ctx.app.getHttpServer())
             .put('/api/access/roles/3/permissions')
-            .auth(this.ctx.adminToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
             .send({ permissionCodes: [] })
             .expect(HttpStatus.OK);
 

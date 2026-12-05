@@ -16,7 +16,7 @@ export class ProductE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000020')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ sku: 'SYS-0001', name: 'Created product' })
           .expect(HttpStatus.CREATED);
 
@@ -64,7 +64,7 @@ export class ProductE2E {
           .post('/api/catalog/products/103/archive')
           .set('If-Match', '1')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000021')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         const ledgerEntryData = await this.ctx.pollUntil<Record<string, unknown>[]>(
@@ -97,7 +97,7 @@ export class ProductE2E {
           .post('/api/catalog/products/101/publish')
           .set('If-Match', '1')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000022')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         const ledgerEntryData = await this.ctx.pollUntil<Record<string, unknown>[]>(

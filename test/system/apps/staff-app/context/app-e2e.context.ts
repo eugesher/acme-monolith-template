@@ -13,8 +13,8 @@ import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger'
 interface IAppE2EState {
   processor: INestApplication;
   ledgerAppendQueue: Queue<ILedgerAppendProcessorPayload>;
-  adminToken: string;
-  editorToken: string;
+  accessTokenAsAdmin: string;
+  accessTokenAsEditor: string;
 }
 
 export class AppE2EContext extends E2EContext {
@@ -22,12 +22,12 @@ export class AppE2EContext extends E2EContext {
     return this.appE2EState.ledgerAppendQueue;
   }
 
-  public get adminToken(): string {
-    return this.appE2EState.adminToken;
+  public get accessTokenAsAdmin(): string {
+    return this.appE2EState.accessTokenAsAdmin;
   }
 
-  public get editorToken(): string {
-    return this.appE2EState.editorToken;
+  public get accessTokenAsEditor(): string {
+    return this.appE2EState.accessTokenAsEditor;
   }
 
   private static readonly POLL_INTERVAL_MS = 500;
@@ -57,10 +57,10 @@ export class AppE2EContext extends E2EContext {
     const ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
       getQueueToken(LedgerAppendQueue.NAME),
     );
-    const adminToken = this.jwtService.sign({ sub: '1' });
-    const editorToken = this.jwtService.sign({ sub: '2' });
+    const accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });
+    const accessTokenAsEditor = this.jwtService.sign({ sub: '2' });
 
-    this._appE2EState = { processor, ledgerAppendQueue, adminToken, editorToken };
+    this._appE2EState = { processor, ledgerAppendQueue, accessTokenAsAdmin, accessTokenAsEditor };
   }
 
   public override async close(): Promise<void> {

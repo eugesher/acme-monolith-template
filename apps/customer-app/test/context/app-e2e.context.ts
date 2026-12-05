@@ -8,9 +8,9 @@ import type { Maybe } from '@acme-libs/toolkit';
 
 interface IAppE2EState {
   redis: Redis;
-  annToken: string;
-  bobToken: string;
-  carolToken: string;
+  accessTokenAnn: string;
+  accessTokenBob: string;
+  accessTokenCarol: string;
 }
 
 export class AppE2EContext extends E2EContext {
@@ -18,16 +18,16 @@ export class AppE2EContext extends E2EContext {
     return this.appE2EState.redis;
   }
 
-  public get annToken(): string {
-    return this.appE2EState.annToken;
+  public get accessTokenAnn(): string {
+    return this.appE2EState.accessTokenAnn;
   }
 
-  public get bobToken(): string {
-    return this.appE2EState.bobToken;
+  public get accessTokenBob(): string {
+    return this.appE2EState.accessTokenBob;
   }
 
-  public get carolToken(): string {
-    return this.appE2EState.carolToken;
+  public get accessTokenCarol(): string {
+    return this.appE2EState.accessTokenCarol;
   }
 
   private _appE2EState: Maybe<IAppE2EState>;
@@ -48,10 +48,10 @@ export class AppE2EContext extends E2EContext {
     await super.init();
 
     const redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
-    const annToken = this.jwtService.sign({ sub: '101' });
-    const bobToken = this.jwtService.sign({ sub: '102' });
-    const carolToken = this.jwtService.sign({ sub: '103' });
+    const accessTokenAnn = this.jwtService.sign({ sub: '101' });
+    const accessTokenBob = this.jwtService.sign({ sub: '102' });
+    const accessTokenCarol = this.jwtService.sign({ sub: '103' });
 
-    this._appE2EState = { redis, annToken, bobToken, carolToken };
+    this._appE2EState = { redis, accessTokenAnn, accessTokenBob, accessTokenCarol };
   }
 }

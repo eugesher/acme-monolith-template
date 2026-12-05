@@ -35,7 +35,7 @@ export class QueueE2E {
 
         await request(this.ctx.app.getHttpServer())
           .post(`/api/queues/ledger-append/jobs/failed/${job.id}/retry`)
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NO_CONTENT);
 
         const ledgerEntries = await this.ctx.pollUntil<Record<string, unknown>[]>(

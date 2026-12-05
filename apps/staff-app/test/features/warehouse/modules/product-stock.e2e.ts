@@ -23,7 +23,7 @@ export class ProductStockE2E {
           .post('/api/warehouse/product-stock/106/add')
           .set('Idempotency-Key', 'e2e-restock-key')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000013')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 5 })
           .expect(HttpStatus.OK);
 
@@ -68,7 +68,7 @@ export class ProductStockE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stock/101/add')
           .set('Idempotency-Key', 'e2e-restock-draft-key')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ quantity: 3 })
           .expect(HttpStatus.OK);
 
@@ -81,14 +81,14 @@ export class ProductStockE2E {
         const first = await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stock/100/add')
           .set('Idempotency-Key', 'e2e-restock-replay-key')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 2 })
           .expect(HttpStatus.OK);
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stock/100/add')
           .set('Idempotency-Key', 'e2e-restock-replay-key')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 2 })
           .expect(HttpStatus.OK);
 
@@ -109,14 +109,14 @@ export class ProductStockE2E {
         await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stock/102/add')
           .set('Idempotency-Key', 'e2e-restock-reuse-key')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 1 })
           .expect(HttpStatus.OK);
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stock/102/add')
           .set('Idempotency-Key', 'e2e-restock-reuse-key')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 4 })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
@@ -136,7 +136,7 @@ export class ProductStockE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stock/105/add')
           .set('Idempotency-Key', 'e2e-restock-archived-key')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 5 })
           .expect(HttpStatus.OK);
 
@@ -160,7 +160,7 @@ export class ProductStockE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stock/999/add')
           .set('Idempotency-Key', 'e2e-restock-missing-999')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 5 })
           .expect(HttpStatus.NOT_FOUND);
 
@@ -170,7 +170,7 @@ export class ProductStockE2E {
       it('should refuse a restock without a key with 400', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stock/100/add')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 5 })
           .expect(HttpStatus.BAD_REQUEST);
 
@@ -192,7 +192,7 @@ export class ProductStockE2E {
           const response = await request(this.ctx.app.getHttpServer())
             .post('/api/warehouse/product-stock/100/add')
             .set('Idempotency-Key', 'e2e-restock-in-flight-key')
-            .auth(this.ctx.editorToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
             .send({ quantity: 5 })
             .expect(HttpStatus.CONFLICT);
 

@@ -388,7 +388,7 @@ flowchart TD
 The context `apps/<app>/test/context/app-e2e.context.ts` gives the test cases everything they need:
 
 - `app` for `supertest`, `dataSource` for SQL queries to the database, and a Redis client for cache keys;
-- tokens of seed users, signed directly with `JwtService`, no login: `adminToken`, `editorToken` and `viewerToken` in `staff-app` (staff 1, 2 and 3), `annToken`, `bobToken` and `carolToken` in `customer-app` (customers 101, 102 and 103);
+- tokens of seed users, signed directly with `JwtService`, no login: `accessTokenAsAdmin`, `accessTokenAsEditor` and `accessTokenAsViewer` in `staff-app` (staff 1, 2 and 3), `accessTokenAnn`, `accessTokenBob` and `accessTokenCarol` in `customer-app` (customers 101, 102 and 103);
 - the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `extractQueueData()` takes the data of the jobs in the queue it's given and drains it. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
 
 A test case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
@@ -412,7 +412,7 @@ export class ProductE2E {
           .post('/api/catalog/products/103/archive')
           .set('If-Match', '1')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000015')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
@@ -686,9 +686,9 @@ export class AppE2EContext extends E2EContext {
 
     const redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
     /*...*/
-    const adminToken = this.jwtService.sign({ sub: '1' });
-    const editorToken = this.jwtService.sign({ sub: '2' });
-    const viewerToken = this.jwtService.sign({ sub: '3' });
+    const accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });
+    const accessTokenAsEditor = this.jwtService.sign({ sub: '2' });
+    const accessTokenAsViewer = this.jwtService.sign({ sub: '3' });
     /*...*/
   }
   /*...*/

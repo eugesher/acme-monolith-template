@@ -14,9 +14,9 @@ interface IAppE2EState {
   redis: Redis;
   ledgerAppendQueue: Queue<ILedgerAppendProcessorPayload>;
   failingWorker: Worker<ILedgerAppendProcessorPayload>;
-  adminToken: string;
-  editorToken: string;
-  viewerToken: string;
+  accessTokenAsAdmin: string;
+  accessTokenAsEditor: string;
+  accessTokenAsViewer: string;
 }
 
 export class AppE2EContext extends E2EContext {
@@ -28,16 +28,16 @@ export class AppE2EContext extends E2EContext {
     return this.appE2EState.ledgerAppendQueue;
   }
 
-  public get adminToken(): string {
-    return this.appE2EState.adminToken;
+  public get accessTokenAsAdmin(): string {
+    return this.appE2EState.accessTokenAsAdmin;
   }
 
-  public get editorToken(): string {
-    return this.appE2EState.editorToken;
+  public get accessTokenAsEditor(): string {
+    return this.appE2EState.accessTokenAsEditor;
   }
 
-  public get viewerToken(): string {
-    return this.appE2EState.viewerToken;
+  public get accessTokenAsViewer(): string {
+    return this.appE2EState.accessTokenAsViewer;
   }
 
   private _appE2EState: Maybe<IAppE2EState>;
@@ -66,17 +66,17 @@ export class AppE2EContext extends E2EContext {
       connection,
       prefix,
     });
-    const adminToken = this.jwtService.sign({ sub: '1' });
-    const editorToken = this.jwtService.sign({ sub: '2' });
-    const viewerToken = this.jwtService.sign({ sub: '3' });
+    const accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });
+    const accessTokenAsEditor = this.jwtService.sign({ sub: '2' });
+    const accessTokenAsViewer = this.jwtService.sign({ sub: '3' });
 
     this._appE2EState = {
       redis,
       ledgerAppendQueue,
       failingWorker,
-      adminToken,
-      editorToken,
-      viewerToken,
+      accessTokenAsAdmin,
+      accessTokenAsEditor,
+      accessTokenAsViewer,
     };
   }
 

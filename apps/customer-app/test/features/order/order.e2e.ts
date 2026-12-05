@@ -22,7 +22,7 @@ export class OrderE2E {
           .post('/api/orders')
           .set('Idempotency-Key', 'e2e-order-place-key')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000003')
-          .auth(this.ctx.annToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
           .send({ productIds: ['100', '100'] })
           .expect(HttpStatus.CREATED);
 
@@ -133,14 +133,14 @@ export class OrderE2E {
         const first = await request(this.ctx.app.getHttpServer())
           .post('/api/orders')
           .set('Idempotency-Key', 'e2e-order-replay-key')
-          .auth(this.ctx.carolToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
           .send({ productIds: ['100'] })
           .expect(HttpStatus.CREATED);
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/orders')
           .set('Idempotency-Key', 'e2e-order-replay-key')
-          .auth(this.ctx.carolToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
           .send({ productIds: ['100'] })
           .expect(HttpStatus.CREATED);
 
@@ -162,7 +162,7 @@ export class OrderE2E {
         await request(this.ctx.app.getHttpServer())
           .post('/api/orders')
           .set('Idempotency-Key', 'e2e-order-reuse-key')
-          .auth(this.ctx.annToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
           .send({ productIds: ['100'] })
           .expect(HttpStatus.CREATED);
 
@@ -175,7 +175,7 @@ export class OrderE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/orders')
           .set('Idempotency-Key', 'e2e-order-reuse-key')
-          .auth(this.ctx.annToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
           .send({ productIds: ['103'] })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
@@ -193,7 +193,7 @@ export class OrderE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/orders')
           .set('Idempotency-Key', 'e2e-order-place-key')
-          .auth(this.ctx.carolToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
           .send({ productIds: ['100', '100'] })
           .expect(HttpStatus.CREATED);
 
@@ -233,7 +233,7 @@ export class OrderE2E {
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/orders')
-          .auth(this.ctx.annToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
           .send({ productIds: ['100'] })
           .expect(HttpStatus.BAD_REQUEST);
 
@@ -255,7 +255,7 @@ export class OrderE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/orders')
           .set('Idempotency-Key', 'e2e-order-stock-key')
-          .auth(this.ctx.annToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
           .send({ productIds: ['100', '106'] })
           .expect(HttpStatus.CONFLICT);
 
@@ -285,7 +285,7 @@ export class OrderE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/orders')
           .set('Idempotency-Key', `e2e-order-missing-${productId}`)
-          .auth(this.ctx.annToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
           .send({ productIds: [productId] })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
@@ -304,12 +304,12 @@ export class OrderE2E {
           request(this.ctx.app.getHttpServer())
             .post('/api/orders')
             .set('Idempotency-Key', 'e2e-order-race-key-1')
-            .auth(this.ctx.carolToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
             .send({ productIds: ['103', '103'] }),
           request(this.ctx.app.getHttpServer())
             .post('/api/orders')
             .set('Idempotency-Key', 'e2e-order-race-key-2')
-            .auth(this.ctx.carolToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
             .send({ productIds: ['103', '103'] }),
         ]);
 
@@ -344,7 +344,7 @@ export class OrderE2E {
           const response = await request(this.ctx.app.getHttpServer())
             .post('/api/orders')
             .set('Idempotency-Key', 'e2e-order-in-flight-key')
-            .auth(this.ctx.annToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
             .send({ productIds: ['100'] })
             .expect(HttpStatus.CONFLICT);
 
@@ -377,7 +377,7 @@ export class OrderE2E {
             request(this.ctx.app.getHttpServer())
               .post('/api/orders')
               .set('Idempotency-Key', 'e2e-order-same-key-race')
-              .auth(this.ctx.carolToken, { type: 'bearer' })
+              .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
               .send({ productIds: ['100'] }),
           ),
         );
@@ -407,7 +407,7 @@ export class OrderE2E {
       it('should list only the orders of the caller, newest first, without their products', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/orders')
-          .auth(this.ctx.bobToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenBob, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -420,7 +420,7 @@ export class OrderE2E {
       it('should read an order of the caller with a line per unit', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/orders/601')
-          .auth(this.ctx.bobToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenBob, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -432,7 +432,7 @@ export class OrderE2E {
       ])('should answer %s with the same 404', async (_, orderId) => {
         const response = await request(this.ctx.app.getHttpServer())
           .get(`/api/orders/${orderId}`)
-          .auth(this.ctx.bobToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenBob, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -441,7 +441,7 @@ export class OrderE2E {
       it('should refuse an order id that is not a number with 400 from validation', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/orders/latest')
-          .auth(this.ctx.bobToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenBob, { type: 'bearer' })
           .expect(HttpStatus.BAD_REQUEST);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();

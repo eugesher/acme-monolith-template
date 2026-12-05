@@ -11,7 +11,7 @@ import type { Maybe } from '@acme-libs/toolkit';
 interface IAppE2EState {
   processor: INestApplication;
   redis: Redis;
-  annToken: string;
+  accessTokenAnn: string;
 }
 
 export class AppE2EContext extends E2EContext {
@@ -19,8 +19,8 @@ export class AppE2EContext extends E2EContext {
     return this.appE2EState.redis;
   }
 
-  public get annToken(): string {
-    return this.appE2EState.annToken;
+  public get accessTokenAnn(): string {
+    return this.appE2EState.accessTokenAnn;
   }
 
   private static readonly POLL_INTERVAL_MS = 500;
@@ -48,9 +48,9 @@ export class AppE2EContext extends E2EContext {
     await super.init();
 
     const redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
-    const annToken = this.jwtService.sign({ sub: '101' });
+    const accessTokenAnn = this.jwtService.sign({ sub: '101' });
 
-    this._appE2EState = { processor, redis, annToken };
+    this._appE2EState = { processor, redis, accessTokenAnn };
   }
 
   public override async close(): Promise<void> {

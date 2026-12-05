@@ -15,7 +15,7 @@ export class PermissionE2E {
       it('should list every permission code', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/access/permissions')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -24,7 +24,7 @@ export class PermissionE2E {
       it('should refuse a caller without access:manage', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/access/permissions')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.FORBIDDEN);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();

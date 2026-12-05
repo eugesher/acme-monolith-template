@@ -18,7 +18,7 @@ export class ProductE2E {
       it('should list the catalog, newest first', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/catalog/products')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -28,7 +28,7 @@ export class ProductE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/catalog/products')
           .query({ tagId: '300' })
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -38,7 +38,7 @@ export class ProductE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/catalog/products')
           .query({ tagId: '302' })
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect(response.body).toEqual({
@@ -58,7 +58,7 @@ export class ProductE2E {
       it('should read a product', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/catalog/products/102')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -67,7 +67,7 @@ export class ProductE2E {
       it('should answer an unknown product with 404', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/catalog/products/999')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -85,7 +85,7 @@ export class ProductE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000014')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ sku: 'E2E-0001', name: 'Created product' })
           .expect(HttpStatus.CREATED);
 
@@ -144,7 +144,7 @@ export class ProductE2E {
       it('should refuse a taken sku with 409', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ sku: 'SKU-0001', name: 'Taken sku' })
           .expect(HttpStatus.CONFLICT);
 
@@ -169,7 +169,7 @@ export class ProductE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/catalog/products/102')
           .set('If-Match', '"1"')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ name: 'Renamed product' })
           .expect(HttpStatus.OK);
 
@@ -189,7 +189,7 @@ export class ProductE2E {
       it('should keep the product as is for a body without fields', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/catalog/products/101')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({})
           .expect(HttpStatus.OK);
 
@@ -205,7 +205,7 @@ export class ProductE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/catalog/products/101')
           .set('If-Match', '0')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ name: 'Stale update' })
           .expect(HttpStatus.PRECONDITION_FAILED);
 
@@ -221,7 +221,7 @@ export class ProductE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/catalog/products/101')
           .set('If-Match', 'not-a-number')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ name: 'Malformed update' })
           .expect(HttpStatus.BAD_REQUEST);
 
@@ -233,7 +233,7 @@ export class ProductE2E {
           [1, 2, 3, 4, 5].map((index) =>
             request(this.ctx.app.getHttpServer())
               .patch('/api/catalog/products/104')
-              .auth(this.ctx.editorToken, { type: 'bearer' })
+              .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
               .send({ name: `Concurrent update ${index}` }),
           ),
         );
@@ -259,7 +259,7 @@ export class ProductE2E {
           .post('/api/catalog/products/103/archive')
           .set('If-Match', '1')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000015')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
@@ -282,7 +282,7 @@ export class ProductE2E {
       it('should refuse to archive an archived product with 409', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/105/archive')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.CONFLICT);
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105');
@@ -307,7 +307,7 @@ export class ProductE2E {
           .post('/api/catalog/products/101/publish')
           .set('If-Match', '1')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000016')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 101');
@@ -330,7 +330,7 @@ export class ProductE2E {
       it('should keep a published product as is and queue nothing', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/100/publish')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 100');
@@ -348,7 +348,7 @@ export class ProductE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/105/publish')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000017')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105');
@@ -369,7 +369,7 @@ export class ProductE2E {
       it('should answer 404 for an unknown product', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/999/publish')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -382,7 +382,7 @@ export class ProductE2E {
       it('should read the tags of the product, by name', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/catalog/products/100/tags')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -391,7 +391,7 @@ export class ProductE2E {
       it('should answer an empty list for a product without tags', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/catalog/products/103/tags')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect(response.body).toEqual({ tags: [] });
@@ -400,7 +400,7 @@ export class ProductE2E {
       it('should answer an unknown product with 404', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/catalog/products/999/tags')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -419,7 +419,7 @@ export class ProductE2E {
       it('should link the tags of the body and answer them by name', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/catalog/products/103/tags')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ tagIds: ['301', '300', '300'] })
           .expect(HttpStatus.OK);
 
@@ -438,18 +438,18 @@ export class ProductE2E {
       it('should replace the tags the product had and clear them with an empty list', async () => {
         await request(this.ctx.app.getHttpServer())
           .put('/api/catalog/products/103/tags')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ tagIds: ['300', '301'] })
           .expect(HttpStatus.OK);
 
         const replaced = await request(this.ctx.app.getHttpServer())
           .put('/api/catalog/products/103/tags')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ tagIds: ['301'] })
           .expect(HttpStatus.OK);
         const cleared = await request(this.ctx.app.getHttpServer())
           .put('/api/catalog/products/103/tags')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ tagIds: [] })
           .expect(HttpStatus.OK);
 
@@ -467,13 +467,13 @@ export class ProductE2E {
       it('should refuse an unknown tag with 422 and keep the tags the product had', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/catalog/products/100/tags')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ tagIds: ['300', '998', '999'] })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
         const tags = await request(this.ctx.app.getHttpServer())
           .get('/api/catalog/products/100/tags')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body }, tags: tags.body }).toMatchSnapshot();
@@ -482,7 +482,7 @@ export class ProductE2E {
       it('should answer an unknown product with 404', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/catalog/products/999/tags')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ tagIds: ['300'] })
           .expect(HttpStatus.NOT_FOUND);
 

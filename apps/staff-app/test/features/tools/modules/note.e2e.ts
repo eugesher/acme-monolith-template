@@ -16,7 +16,7 @@ export class NoteE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes')
           .query({ subjectType: 'product', subjectId: '100' })
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -26,7 +26,7 @@ export class NoteE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes')
           .query({ resolved: 'true' })
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -36,7 +36,7 @@ export class NoteE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes')
           .query({ subjectType: 'product' })
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.BAD_REQUEST);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -45,7 +45,7 @@ export class NoteE2E {
       it('should list only the notes of the caller, with no permission needed', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -58,7 +58,7 @@ export class NoteE2E {
       it('should read one note', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes/202')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -67,7 +67,7 @@ export class NoteE2E {
       it('should answer 404 for a missing note', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes/299')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -76,7 +76,7 @@ export class NoteE2E {
       it('should hide the note of another staff user with 404', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes/200')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -89,7 +89,7 @@ export class NoteE2E {
       it('should list the revisions of a note', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes/202/revisions')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -98,7 +98,7 @@ export class NoteE2E {
       it('should answer 404 for the revisions of a missing note', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes/299/revisions')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -107,7 +107,7 @@ export class NoteE2E {
       it('should hide the revisions of a note of another staff user with 404', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes/202/revisions')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -122,7 +122,7 @@ export class NoteE2E {
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/notes')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ subjectType: 'support-ticket', subjectId: 'T-900', body: 'Customer called.' })
           .expect(HttpStatus.CREATED);
 
@@ -164,7 +164,7 @@ export class NoteE2E {
       ])('should %s', async (_case, title) => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/notes')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ subjectType: 'support-ticket', subjectId: 'T-901', title, body: 'Refunded.' })
           .expect(HttpStatus.CREATED);
 
@@ -194,7 +194,7 @@ export class NoteE2E {
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/notes')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({
             subjectType: 'support-ticket',
             subjectId: 'T-902',
@@ -226,7 +226,7 @@ export class NoteE2E {
           .patch('/api/tools/notes/200')
           .set('If-Match', '1')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000018')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ body: 'Customer called twice; refunded manually.' })
           .expect(HttpStatus.OK);
 
@@ -253,7 +253,7 @@ export class NoteE2E {
       it('should write nothing for an update to the current body', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/notes/204')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ body: 'Updated with the same body.' })
           .expect(HttpStatus.OK);
 
@@ -277,7 +277,7 @@ export class NoteE2E {
         try {
           const response = await request(this.ctx.app.getHttpServer())
             .patch('/api/tools/notes/203')
-            .auth(this.ctx.adminToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
             .send({ body: 'This update is rolled back.' })
             .expect(HttpStatus.CONFLICT);
 
@@ -301,7 +301,7 @@ export class NoteE2E {
         try {
           const response = await request(this.ctx.app.getHttpServer())
             .patch('/api/tools/notes/203')
-            .auth(this.ctx.adminToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
             .send({ body: 'This update fails on the revision.' })
             .expect(HttpStatus.INTERNAL_SERVER_ERROR);
 
@@ -320,7 +320,7 @@ export class NoteE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/notes/204')
           .set('If-Match', '7')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ body: 'Updated over a stale version.' })
           .expect(HttpStatus.PRECONDITION_FAILED);
 
@@ -338,7 +338,7 @@ export class NoteE2E {
       it('should hide the note of another staff user with 404 and write nothing', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/notes/204')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .send({ body: 'Not my note.' })
           .expect(HttpStatus.NOT_FOUND);
 
@@ -356,7 +356,7 @@ export class NoteE2E {
       it('should refuse to update a resolved note with 409', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/notes/202')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ body: 'Too late.' })
           .expect(HttpStatus.CONFLICT);
 
@@ -375,7 +375,7 @@ export class NoteE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/notes/203')
           .set('If-Match', '1')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ title: 'Revision race', body: 'Updated while a revision is taken.' })
           .expect(HttpStatus.OK);
 
@@ -398,7 +398,7 @@ export class NoteE2E {
       it('should keep the title for an empty one and write nothing for the current body', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/notes/204')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ title: '', body: 'Updated with the same body.' })
           .expect(HttpStatus.OK);
 
@@ -420,7 +420,7 @@ export class NoteE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/notes/201/resolve')
           .set('If-Match', '1')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 201');
@@ -438,7 +438,7 @@ export class NoteE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/notes/204/resolve')
           .set('If-Match', '7')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.PRECONDITION_FAILED);
 
         const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204');
@@ -452,7 +452,7 @@ export class NoteE2E {
       it('should hide the note of another staff user with 404 and resolve nothing', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/notes/204/resolve')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204');
@@ -466,7 +466,7 @@ export class NoteE2E {
       it('should refuse to resolve a resolved note with 409', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/notes/202/resolve')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.CONFLICT);
 
         const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 202');
@@ -484,15 +484,15 @@ export class NoteE2E {
       it('should soft-delete a note and hide it from every read', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .delete('/api/tools/notes/200')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NO_CONTENT);
         const getOneResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes/200')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
         const getRevisionsResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes/200/revisions')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 200');
@@ -510,7 +510,7 @@ export class NoteE2E {
       it('should hide the note of another staff user with 404 and delete nothing', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .delete('/api/tools/notes/204')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204');

@@ -25,7 +25,7 @@ export class CatalogE2E {
       it('should list every active product by id, whatever its stock', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/products')
-          .auth(this.ctx.bobToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenBob, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -35,7 +35,7 @@ export class CatalogE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/products')
           .query({ page: 2, limit: 1 })
-          .auth(this.ctx.bobToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenBob, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -45,7 +45,7 @@ export class CatalogE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/products')
           .query({ page: 1, limit: 2 })
-          .auth(this.ctx.bobToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenBob, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         const key = 'acme:catalog:v1:page:1:limit:2';
@@ -74,7 +74,7 @@ export class CatalogE2E {
 
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/products')
-          .auth(this.ctx.bobToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenBob, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -84,7 +84,7 @@ export class CatalogE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/products')
           .query({ limit: 0 })
-          .auth(this.ctx.bobToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenBob, { type: 'bearer' })
           .expect(HttpStatus.BAD_REQUEST);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();

@@ -25,7 +25,7 @@ export class LedgerE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/ledger')
           .query({ subjectType: 'product', subjectId: '100' })
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -35,7 +35,7 @@ export class LedgerE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/ledger')
           .query({ page: 'first' })
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.BAD_REQUEST);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -50,7 +50,7 @@ export class LedgerE2E {
           const response = await request(this.ctx.app.getHttpServer())
             .get('/api/ledger')
             .query({ correlationId: 'e2e00000-0000-4000-8000-000000000026' })
-            .auth(this.ctx.viewerToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
             .expect(HttpStatus.OK);
 
           expect({ response: { body: response.body } }).toMatchSnapshot();

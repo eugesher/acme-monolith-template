@@ -18,7 +18,7 @@ export class QueueE2E {
       it('should list the queues with their job counts', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/queues')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -43,7 +43,7 @@ export class QueueE2E {
           const response = await request(this.ctx.app.getHttpServer())
             .get('/api/queues/ledger-append/jobs/failed')
             .query({ page: 1, limit: 10 })
-            .auth(this.ctx.viewerToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
             .expect(HttpStatus.OK);
 
           expect({ response: { body: response.body } }).toMatchSnapshot({
@@ -75,7 +75,7 @@ export class QueueE2E {
       it('should refuse an unknown queue with 404 QUEUE_NOT_FOUND', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/queues/unknown/jobs/failed')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -98,7 +98,7 @@ export class QueueE2E {
 
         await request(this.ctx.app.getHttpServer())
           .post(`/api/queues/ledger-append/jobs/failed/${job.id}/retry`)
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NO_CONTENT);
 
         const jobState = await job.getState();
@@ -131,7 +131,7 @@ export class QueueE2E {
         try {
           const response = await request(this.ctx.app.getHttpServer())
             .post(`/api/queues/ledger-append/jobs/failed/${job.id}/retry`)
-            .auth(this.ctx.adminToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
             .expect(HttpStatus.CONFLICT);
 
           expect({ response: { body: response.body } }).toMatchSnapshot({
@@ -151,7 +151,7 @@ export class QueueE2E {
       it('should refuse an unknown job with 404 QUEUE_JOB_NOT_FOUND', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/queues/ledger-append/jobs/failed/999999/retry')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -160,7 +160,7 @@ export class QueueE2E {
       it('should refuse an unknown queue with 404 QUEUE_NOT_FOUND', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/queues/unknown/jobs/failed/1/retry')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
@@ -183,7 +183,7 @@ export class QueueE2E {
 
         await request(this.ctx.app.getHttpServer())
           .delete(`/api/queues/ledger-append/jobs/failed/${job.id}`)
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NO_CONTENT);
 
         const jobState = await job.getState();
@@ -195,7 +195,7 @@ export class QueueE2E {
       it('should refuse an unknown job with 404 QUEUE_JOB_NOT_FOUND', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .delete('/api/queues/ledger-append/jobs/failed/999999')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .expect(HttpStatus.NOT_FOUND);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();

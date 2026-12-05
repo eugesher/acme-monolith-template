@@ -15,7 +15,7 @@ export class UserE2E {
       it('should create a user who can log in at once', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/access/users')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({
             email: 'new-viewer@example.com',
             password: 'new-viewer-password-please-change',
@@ -71,7 +71,7 @@ export class UserE2E {
       it('should refuse a role that is not stored with 422 and create no user', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/access/users')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({
             email: 'unknown-role@example.com',
             password: 'unknown-role-password-please-change',
@@ -102,11 +102,11 @@ export class UserE2E {
         const responses = await Promise.all([
           request(this.ctx.app.getHttpServer())
             .post('/api/access/users')
-            .auth(this.ctx.adminToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
             .send(body),
           request(this.ctx.app.getHttpServer())
             .post('/api/access/users')
-            .auth(this.ctx.adminToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
             .send(body),
         ]);
         const statuses = responses.map((response) => response.status).sort();
@@ -127,7 +127,7 @@ export class UserE2E {
       it('should refuse a taken email in another case with 409', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/access/users')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({
             email: 'EDITOR@example.com',
             password: 'another-password-please-change',
@@ -149,7 +149,7 @@ export class UserE2E {
       it('should create a user without roles for an empty list', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/access/users')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({
             email: 'no-role@example.com',
             password: 'no-role-password-please-change',
@@ -192,7 +192,7 @@ export class UserE2E {
         try {
           const response = await request(this.ctx.app.getHttpServer())
             .put('/api/access/users/4/roles')
-            .auth(this.ctx.adminToken, { type: 'bearer' })
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
             .send({ roleIds: [] })
             .expect(HttpStatus.OK);
 
@@ -212,7 +212,7 @@ export class UserE2E {
       it('should reassign the roles and answer 200', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/access/users/4/roles')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ roleIds: ['2', '3'] })
           .expect(HttpStatus.OK);
 
@@ -227,7 +227,7 @@ export class UserE2E {
       it('should answer 422 for a role that is not stored and change nothing', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/access/users/4/roles')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ roleIds: ['2', '99'] })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
@@ -242,7 +242,7 @@ export class UserE2E {
       it('should answer 404 for an unknown user', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/access/users/99/roles')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ roleIds: ['2'] })
           .expect(HttpStatus.NOT_FOUND);
 
