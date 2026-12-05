@@ -35,9 +35,8 @@ export class ProductStockE2E {
           ['e2e-restock-key'],
         );
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         const actual = {
           response: { body: response.body },
@@ -73,7 +72,7 @@ export class ProductStockE2E {
           .send({ quantity: 3 })
           .expect(HttpStatus.OK);
 
-        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
       });
@@ -93,7 +92,7 @@ export class ProductStockE2E {
           .send({ quantity: 2 })
           .expect(HttpStatus.OK);
 
-        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
 
         const productStockData = await this.ctx.dataSource.query(
           'SELECT product_id, quantity, order_product_id FROM product_stock WHERE product_id = 100 ORDER BY id',
@@ -121,7 +120,7 @@ export class ProductStockE2E {
           .send({ quantity: 4 })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
-        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
 
         const productStockData = await this.ctx.dataSource.query(
           'SELECT product_id, quantity FROM product_stock WHERE product_id = 102 ORDER BY id',
@@ -147,9 +146,8 @@ export class ProductStockE2E {
         const productStockData = await this.ctx.dataSource.query(
           'SELECT quantity FROM product_stock WHERE product_id = 105 ORDER BY id',
         );
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
           response: { body: response.body },

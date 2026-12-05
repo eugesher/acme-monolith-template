@@ -107,13 +107,19 @@ export class E2EContext {
     return warnings;
   }
 
-  public async getQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
+  public async extractQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
     const queue = this.moduleFixture.get<Queue<Job<TPayload>>>(getQueueToken(name));
     const jobs = await queue.getWaiting();
 
-    await queue.drain();
+    await this.drainQueue(name);
 
     return jobs.map((job) => job.data);
+  }
+
+  public async drainQueue(name: QueueNameEnum): Promise<void> {
+    const queue = this.moduleFixture.get<Queue>(getQueueToken(name));
+
+    await queue.drain();
   }
 
   public mountedRoutes(): string[] {

@@ -41,11 +41,10 @@ export class OrderE2E {
           'SELECT * FROM idempotency_key WHERE idempotency_key = ?',
           ['e2e-order-place-key'],
         );
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
         const productStockPostSubtractQueueData =
-          await this.ctx.getQueueData<IProductStockPostSubtractPayload>(
+          await this.ctx.extractQueueData<IProductStockPostSubtractPayload>(
             ProductStockPostSubtractQueue.NAME,
           );
 
@@ -149,9 +148,8 @@ export class OrderE2E {
           'SELECT customer_id FROM `order` WHERE customer_id = ? ORDER BY id',
           ['103'],
         );
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect(response.body).toEqual(first.body);
         expect({
@@ -168,7 +166,7 @@ export class OrderE2E {
           .send({ productIds: ['100'] })
           .expect(HttpStatus.CREATED);
 
-        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
 
         const [{ lastId }] = await this.ctx.dataSource.query(
           'SELECT MAX(id) AS lastId FROM `order`',
@@ -199,13 +197,10 @@ export class OrderE2E {
           .send({ productIds: ['100', '100'] })
           .expect(HttpStatus.CREATED);
 
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
-        await this.ctx.getQueueData<IProductStockPostSubtractPayload>(
-          ProductStockPostSubtractQueue.NAME,
-        );
+        await this.ctx.drainQueue(ProductStockPostSubtractQueue.NAME);
 
         const orderData = await this.ctx.dataSource.query(
           'SELECT customer_id FROM `order` WHERE id = ?',
@@ -318,7 +313,7 @@ export class OrderE2E {
             .send({ productIds: ['103', '103'] }),
         ]);
 
-        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
 
         const statuses = responses.map((response) => response.status).sort();
         const refused = responses.find((response) => 'code' in response.body);
@@ -387,10 +382,8 @@ export class OrderE2E {
           ),
         );
 
-        await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
-        await this.ctx.getQueueData<IProductStockPostSubtractPayload>(
-          ProductStockPostSubtractQueue.NAME,
-        );
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
+        await this.ctx.drainQueue(ProductStockPostSubtractQueue.NAME);
 
         const created = responses.filter((response) => response.status < 300);
         const refused = responses.filter((response) => response.status >= 300);

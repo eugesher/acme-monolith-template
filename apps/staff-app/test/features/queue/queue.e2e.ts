@@ -103,9 +103,8 @@ export class QueueE2E {
 
         const jobState = await job.getState();
         const ledgerAppendQueueFailedCount = await this.ctx.ledgerAppendQueue.getFailedCount();
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
           state: jobState,

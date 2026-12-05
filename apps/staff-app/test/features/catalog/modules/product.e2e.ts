@@ -93,9 +93,8 @@ export class ProductE2E {
           'SELECT * FROM product WHERE id > ? ORDER BY id',
           [lastId],
         );
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         const actual = {
           response: { body: response.body },
@@ -265,9 +264,8 @@ export class ProductE2E {
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
           response: { body: response.body },
@@ -288,9 +286,8 @@ export class ProductE2E {
           .expect(HttpStatus.CONFLICT);
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105');
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
           response: { body: response.body },
@@ -315,9 +312,8 @@ export class ProductE2E {
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 101');
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
           response: { body: response.body },
@@ -338,9 +334,8 @@ export class ProductE2E {
           .expect(HttpStatus.OK);
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 100');
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
           response: { body: response.body },
@@ -357,9 +352,8 @@ export class ProductE2E {
           .expect(HttpStatus.OK);
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105');
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
           response: { body: response.body },

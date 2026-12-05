@@ -37,9 +37,8 @@ export class AuthE2E {
           'SELECT * FROM customer WHERE email = ? ORDER BY id',
           ['eve@example.com'],
         );
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         const actual = {
           response: { body: response.body },
