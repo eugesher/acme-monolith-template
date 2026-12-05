@@ -2,6 +2,8 @@ import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
 import { BodyFingerprintHelper } from '@acme-libs/toolkit';
+import { LedgerAppendQueue } from '@acme-core/queues';
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
 
 import type { AppE2EContext } from '../../../context/app-e2e.context';
 
@@ -25,7 +27,9 @@ export class ProductStockE2E {
           .send({ quantity: 5 })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         const actual = {
           response: { body: response.body },
@@ -71,7 +75,7 @@ export class ProductStockE2E {
           .send({ quantity: 3 })
           .expect(HttpStatus.OK);
 
-        await this.ctx.takeLedgerRecords();
+        await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({ response: { body: response.body } }).toMatchSnapshot();
       });
@@ -91,7 +95,7 @@ export class ProductStockE2E {
           .send({ quantity: 2 })
           .expect(HttpStatus.OK);
 
-        await this.ctx.takeLedgerRecords();
+        await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect(response.body).toEqual(first.body);
         expect({
@@ -119,7 +123,7 @@ export class ProductStockE2E {
           .send({ quantity: 4 })
           .expect(HttpStatus.UNPROCESSABLE_ENTITY);
 
-        await this.ctx.takeLedgerRecords();
+        await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
           response: { body: response.body },
@@ -139,7 +143,9 @@ export class ProductStockE2E {
           .send({ quantity: 5 })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { body: response.body },

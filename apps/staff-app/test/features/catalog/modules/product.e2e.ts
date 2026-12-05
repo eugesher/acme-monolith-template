@@ -1,6 +1,9 @@
 import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
+import { LedgerAppendQueue } from '@acme-core/queues';
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+
 import type { AppE2EContext } from '../../../context/app-e2e.context';
 
 export class ProductE2E {
@@ -86,7 +89,9 @@ export class ProductE2E {
           .send({ sku: 'E2E-0001', name: 'Created product' })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         const actual = {
           response: { body: response.body },
@@ -249,7 +254,9 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { body: response.body },
@@ -276,7 +283,9 @@ export class ProductE2E {
           db: {
             product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105'),
           },
-          ledger_append_queue: await this.ctx.takeLedgerRecords(),
+          ledger_append_queue: await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+            LedgerAppendQueue.NAME,
+          ),
         }).toMatchSnapshot();
       });
     });
@@ -294,7 +303,9 @@ export class ProductE2E {
           .auth(this.ctx.editorToken, { type: 'bearer' })
           .expect(HttpStatus.OK);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { body: response.body },
@@ -321,7 +332,9 @@ export class ProductE2E {
           db: {
             product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 100'),
           },
-          ledger_append_queue: await this.ctx.takeLedgerRecords(),
+          ledger_append_queue: await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+            LedgerAppendQueue.NAME,
+          ),
         }).toMatchSnapshot();
       });
 
@@ -337,7 +350,9 @@ export class ProductE2E {
           db: {
             product: await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105'),
           },
-          ledger_append_queue: await this.ctx.takeLedgerRecords(),
+          ledger_append_queue: await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+            LedgerAppendQueue.NAME,
+          ),
         }).toMatchSnapshot({
           response: { body: { updatedAt: expect.any(String) } },
           db: { product: [{ updated_at: expect.any(Date) }] },

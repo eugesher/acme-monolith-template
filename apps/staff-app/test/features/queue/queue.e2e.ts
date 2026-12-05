@@ -1,6 +1,9 @@
 import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
+import { LedgerAppendQueue } from '@acme-core/queues';
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
 export class QueueE2E {
@@ -101,7 +104,9 @@ export class QueueE2E {
         expect({
           state: await job.getState(),
           failed: await this.ctx.ledgerAppendQueue.getFailedCount(),
-          records: await this.ctx.takeLedgerRecords(),
+          records: await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+            LedgerAppendQueue.NAME,
+          ),
         }).toMatchSnapshot();
       });
 

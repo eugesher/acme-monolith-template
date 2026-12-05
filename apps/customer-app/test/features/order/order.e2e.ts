@@ -2,6 +2,9 @@ import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
 import { BodyFingerprintHelper } from '@acme-libs/toolkit';
+import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/queues';
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
 
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
@@ -23,8 +26,12 @@ export class OrderE2E {
           .send({ productIds: ['100', '100'] })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.takeLedgerRecords();
-        const postSubtractJobs = await this.ctx.takePostSubtractJobs();
+        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
+        const postSubtractJobs = await this.ctx.getQueueJobs<IProductStockPostSubtractPayload>(
+          ProductStockPostSubtractQueue.NAME,
+        );
 
         const actual = {
           response: { body: response.body },
@@ -131,7 +138,9 @@ export class OrderE2E {
           .send({ productIds: ['100'] })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect(response.body).toEqual(first.body);
         expect({
@@ -153,7 +162,7 @@ export class OrderE2E {
           .send({ productIds: ['100'] })
           .expect(HttpStatus.CREATED);
 
-        await this.ctx.takeLedgerRecords();
+        await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         const [{ lastId }] = await this.ctx.dataSource.query(
           'SELECT MAX(id) AS lastId FROM `order`',
@@ -182,9 +191,13 @@ export class OrderE2E {
           .send({ productIds: ['100', '100'] })
           .expect(HttpStatus.CREATED);
 
-        const records = await this.ctx.takeLedgerRecords();
+        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
-        await this.ctx.takePostSubtractJobs();
+        await this.ctx.getQueueJobs<IProductStockPostSubtractPayload>(
+          ProductStockPostSubtractQueue.NAME,
+        );
 
         expect({
           response: { body: response.body },
@@ -290,7 +303,7 @@ export class OrderE2E {
             .send({ productIds: ['103', '103'] }),
         ]);
 
-        await this.ctx.takeLedgerRecords();
+        await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         const statuses = responses.map((response) => response.status).sort();
         const refused = responses.find((response) => 'code' in response.body);
@@ -359,8 +372,10 @@ export class OrderE2E {
           ),
         );
 
-        await this.ctx.takeLedgerRecords();
-        await this.ctx.takePostSubtractJobs();
+        await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        await this.ctx.getQueueJobs<IProductStockPostSubtractPayload>(
+          ProductStockPostSubtractQueue.NAME,
+        );
 
         const created = responses.filter((response) => response.status < 300);
         const refused = responses.filter((response) => response.status >= 300);

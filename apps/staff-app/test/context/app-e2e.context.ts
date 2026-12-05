@@ -85,14 +85,6 @@ export class AppE2EContext extends AuthE2EContext {
     await super.close();
   }
 
-  public async takeLedgerRecords(): Promise<ILedgerAppendProcessorPayload[]> {
-    const jobs = await this.ledgerAppendQueue.getWaiting();
-
-    await this.ledgerAppendQueue.drain();
-
-    return jobs.map((job) => job.data);
-  }
-
   public async failLedgerRecord(
     record: ILedgerAppendProcessorPayload,
   ): Promise<Job<ILedgerAppendProcessorPayload>> {

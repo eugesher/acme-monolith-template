@@ -3,7 +3,12 @@ import request from 'supertest';
 
 import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 import { CorrelationContextHelper } from '@acme-libs/observability';
-import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
+import { LedgerAppendQueue } from '@acme-core/queues';
+import {
+  LEDGER_CORE_PORT,
+  type ILedgerAppendProcessorPayload,
+  type ILedgerCorePort,
+} from '@acme-core/contracts/ledger';
 
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
@@ -74,7 +79,9 @@ export class LedgerE2E {
           await ledger.appendEnqueue(record);
         }, 'e2e00000-0000-4000-8000-000000000019');
 
-        const records = await this.ctx.takeLedgerRecords();
+        const records = await this.ctx.getQueueJobs<ILedgerAppendProcessorPayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect(records).toEqual([
           { ...record, correlationId: 'e2e00000-0000-4000-8000-000000000019' },
