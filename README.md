@@ -566,6 +566,33 @@ export class AuthE2EContext extends E2EContext {
 }
 ```
 
+In `customer-app` the access table looks like this:
+
+```ts
+// apps/customer-app/test/app/app.e2e-spec.ts
+import { AppE2EContext } from '../context/app-e2e.context';
+
+describe('App', () => {
+  /*...*/
+  const ctx = new AppE2EContext();
+  /*...*/
+  it('should mount these routes, each behind its access', () => {
+    expect(ctx.routeAccess()).toEqual([
+      ['POST /api/auth/login', 'public'],
+      ['GET /api/auth/me', 'authenticated'],
+      ['POST /api/auth/register', 'public'],
+      ['GET /api/health', 'public'],
+      ['GET /api/health/ready', 'public'],
+      ['GET /api/orders', 'authenticated'],
+      ['POST /api/orders', 'authenticated'],
+      ['GET /api/orders/:orderId', 'authenticated'],
+      ['GET /api/products', 'authenticated'],
+    ]);
+  });
+  /*...*/
+});
+```
+
 This isn't coverage: a [structure spec](#structure-specs) checks that every handler has its own test case. The table catches mistakes in the API surface that route test cases easily miss, since they send requests as the role the route is written for. A forgotten `@RequiresPermission(...)` in `staff-app` lets any staff user with a token into the route, and the table shows `authenticated` instead of a permission code. A forgotten `@Public()` locks a route that should be open. A param declared as a primitive (`@Param('id') id: string`) instead of a DTO isn't checked by [`StrictValidationPipe`](#input-validation), and the table shows `String` where the DTO should be. The table also shows a route added or removed by accident. Any of these changes the table, so the test case fails until someone fixes the table by hand, and every such change shows up in the review diff.
 
 **Tokens.** After `init()`, `AuthE2EContext` creates a `JwtService` with the app's `JWT_SECRET`, the `HS256` algorithm and the app's [audience](#users-and-tokens): `staff` or `customer`. The app contexts use it to sign tokens for seed users without a login request.
