@@ -197,7 +197,7 @@ And start all three apps in watch mode:
 yarn start:dev
 ```
 
-Traces are in the Jaeger of the test infrastructure: <http://localhost:16687>.
+[Traces](#traces) are in the Jaeger of the test infrastructure: <http://localhost:16687>.
 
 To start one app, there's `yarn start:dev:staff-app`, `yarn start:dev:customer-app` and `yarn start:dev:processor-app`.
 
