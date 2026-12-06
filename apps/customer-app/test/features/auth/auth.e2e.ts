@@ -101,7 +101,18 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: { database: { customer: customerData } },
-        }).toMatchSnapshot();
+        }).toEqual({
+          response: {
+            status: HttpStatus.CONFLICT,
+            body: {
+              code: 'AUTH_EMAIL_TAKEN',
+              details: null,
+              message: 'Email is already registered',
+              statusCode: HttpStatus.CONFLICT,
+            },
+          },
+          state: { database: { customer: [{ id: '101', email: 'ann@example.com' }] } },
+        });
       });
 
       it('should let one of two simultaneous sign-ups with one email through and refuse the other with 409', async () => {
@@ -121,8 +132,23 @@ export class AuthE2E {
         expect({
           responses: sortedResponses.map(({ status, body }) => ({ status, body })),
           state: { database: { customer: customerData } },
-        }).toMatchSnapshot({
-          responses: [{ body: { id: expect.stringMatching(/^\d+$/) } }, {}],
+        }).toEqual({
+          responses: [
+            {
+              status: HttpStatus.CREATED,
+              body: { id: expect.stringMatching(/^\d+$/), email: 'gina@example.com' },
+            },
+            {
+              status: HttpStatus.CONFLICT,
+              body: {
+                code: 'AUTH_EMAIL_TAKEN',
+                details: null,
+                message: 'Email is already registered',
+                statusCode: HttpStatus.CONFLICT,
+              },
+            },
+          ],
+          state: { database: { customer: [{ email: 'gina@example.com' }] } },
         });
       });
 
@@ -139,7 +165,18 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: { database: { customer: customerData } },
-        }).toMatchSnapshot();
+        }).toEqual({
+          response: {
+            status: HttpStatus.BAD_REQUEST,
+            body: {
+              code: 'VALIDATION_FAILED',
+              details: { fields: [{ field: 'email', messages: ['email must be an email'] }] },
+              message: 'The request is not valid',
+              statusCode: HttpStatus.BAD_REQUEST,
+            },
+          },
+          state: { database: { customer: [] } },
+        });
       });
     });
   }
@@ -169,8 +206,18 @@ export class AuthE2E {
               lifetime: payload.exp - payload.iat,
             },
           },
-        }).toMatchSnapshot({
-          response: { body: { accessToken: expect.any(String) } },
+        }).toEqual({
+          response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
+          state: {
+            responses: {
+              me: { status: HttpStatus.OK, body: { id: '101', email: 'ann@example.com' } },
+            },
+            accessToken: {
+              claims: ['aud', 'exp', 'iat', 'sub'],
+              audience: 'customer',
+              lifetime: 604_800,
+            },
+          },
         });
       });
 
@@ -189,7 +236,17 @@ export class AuthE2E {
           .post('/api/auth/login')
           .send(body);
 
-        expect({ response: { status: response.status, body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual({
+          response: {
+            status: HttpStatus.UNAUTHORIZED,
+            body: {
+              code: 'AUTH_INVALID_CREDENTIALS',
+              details: null,
+              message: 'Invalid credentials',
+              statusCode: HttpStatus.UNAUTHORIZED,
+            },
+          },
+        });
       });
 
       it('should refuse a disabled customer with 403', async () => {
@@ -197,7 +254,17 @@ export class AuthE2E {
           .post('/api/auth/login')
           .send({ email: 'dora@example.com', password: 'dora-password-please-change' });
 
-        expect({ response: { status: response.status, body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual({
+          response: {
+            status: HttpStatus.FORBIDDEN,
+            body: {
+              code: 'AUTH_USER_INACTIVE',
+              details: null,
+              message: 'Customer 104 is disabled',
+              statusCode: HttpStatus.FORBIDDEN,
+            },
+          },
+        });
       });
 
       it('should answer 429 to an address that spends the auth limit and keep serving another address', async () => {
@@ -231,8 +298,30 @@ export class AuthE2E {
           state: {
             responses: { other: { status: otherResponse.status, body: otherResponse.body } },
           },
-        }).toMatchSnapshot({
-          response: { retryAfter: expect.stringMatching(/^[1-9]\d*$/) },
+        }).toEqual({
+          response: {
+            status: HttpStatus.TOO_MANY_REQUESTS,
+            body: {
+              code: 'TOO_MANY_REQUESTS',
+              details: null,
+              message: 'Too many requests',
+              statusCode: HttpStatus.TOO_MANY_REQUESTS,
+            },
+            retryAfter: expect.stringMatching(/^[1-9]\d*$/),
+          },
+          state: {
+            responses: {
+              other: {
+                status: HttpStatus.UNAUTHORIZED,
+                body: {
+                  code: 'AUTH_INVALID_CREDENTIALS',
+                  details: null,
+                  message: 'Invalid credentials',
+                  statusCode: HttpStatus.UNAUTHORIZED,
+                },
+              },
+            },
+          },
         });
       });
     });
@@ -243,7 +332,17 @@ export class AuthE2E {
       it('should refuse a caller without a token', async () => {
         const response = await request(this.ctx.app.getHttpServer()).get('/api/auth/me');
 
-        expect({ response: { status: response.status, body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual({
+          response: {
+            status: HttpStatus.UNAUTHORIZED,
+            body: {
+              code: 'UNAUTHORIZED',
+              details: null,
+              message: 'Unauthorized',
+              statusCode: HttpStatus.UNAUTHORIZED,
+            },
+          },
+        });
       });
 
       it('should refuse the token of a disabled customer', async () => {
@@ -253,7 +352,17 @@ export class AuthE2E {
           .get('/api/auth/me')
           .auth(token, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual({
+          response: {
+            status: HttpStatus.UNAUTHORIZED,
+            body: {
+              code: 'UNAUTHORIZED',
+              details: null,
+              message: 'Unauthorized',
+              statusCode: HttpStatus.UNAUTHORIZED,
+            },
+          },
+        });
       });
 
       it('should refuse the token of a staff user signed with the secret of this app', async () => {
@@ -263,7 +372,17 @@ export class AuthE2E {
           .get('/api/auth/me')
           .auth(token, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual({
+          response: {
+            status: HttpStatus.UNAUTHORIZED,
+            body: {
+              code: 'UNAUTHORIZED',
+              details: null,
+              message: 'Unauthorized',
+              statusCode: HttpStatus.UNAUTHORIZED,
+            },
+          },
+        });
       });
 
       it('should refuse the token of a customer issued for the staff audience', async () => {
@@ -273,7 +392,17 @@ export class AuthE2E {
           .get('/api/auth/me')
           .auth(token, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual({
+          response: {
+            status: HttpStatus.UNAUTHORIZED,
+            body: {
+              code: 'UNAUTHORIZED',
+              details: null,
+              message: 'Unauthorized',
+              statusCode: HttpStatus.UNAUTHORIZED,
+            },
+          },
+        });
       });
     });
   }
