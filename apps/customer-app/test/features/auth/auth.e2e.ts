@@ -271,22 +271,18 @@ export class AuthE2E {
           .get(ConfigService)
           .getOrThrow<number>('THROTTLE_AUTH_LIMIT');
         const body = { email: 'nobody@example.com', password: 'ann-password-please-change' };
-
-        for (let attempt = 0; attempt < limit; attempt++) {
-          await request(this.ctx.app.getHttpServer())
+        const login = (ip: string) =>
+          request(this.ctx.app.getHttpServer())
             .post('/api/auth/login')
-            .set('X-Forwarded-For', '203.0.113.20')
+            .set('X-Forwarded-For', ip)
             .send(body);
+        for (let attempt = 0; attempt < limit; attempt++) {
+          await login('203.0.113.20');
         }
 
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/auth/login')
-          .set('X-Forwarded-For', '203.0.113.20')
-          .send(body);
-        const otherResponse = await request(this.ctx.app.getHttpServer())
-          .post('/api/auth/login')
-          .set('X-Forwarded-For', '203.0.113.21')
-          .send(body);
+        const response = await login('203.0.113.20');
+
+        const servedResponse = await login('203.0.113.21');
 
         expect({
           response: {
@@ -295,7 +291,7 @@ export class AuthE2E {
             retryAfter: response.headers['retry-after-auth'],
           },
           state: {
-            responses: { other: { status: otherResponse.status, body: otherResponse.body } },
+            responses: { served: { status: servedResponse.status, body: servedResponse.body } },
           },
         }).toEqual({
           response: {
@@ -310,7 +306,7 @@ export class AuthE2E {
           },
           state: {
             responses: {
-              other: {
+              served: {
                 status: HttpStatus.UNAUTHORIZED,
                 body: {
                   code: 'AUTH_INVALID_CREDENTIALS',
