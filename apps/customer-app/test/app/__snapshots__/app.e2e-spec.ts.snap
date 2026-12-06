@@ -172,59 +172,6 @@ exports[`App Auth POST /api/auth/login should refuse the credentials of a staff 
 }
 `;
 
-exports[`App Auth POST /api/auth/register should create a customer who logs in and enqueue the ledger record of the registration with the email under the correlation id 1`] = `
-{
-  "response": {
-    "body": {
-      "email": "eve@example.com",
-      "id": StringMatching /\\^\\\\d\\+\\$/,
-    },
-    "status": 201,
-  },
-  "state": {
-    "database": {
-      "customer": [
-        {
-          "created_at": Any<Date>,
-          "email": "eve@example.com",
-          "id": StringMatching /\\^\\\\d\\+\\$/,
-          "password_hash": StringMatching /\\^\\\\\\$argon2id\\\\\\$v=19\\\\\\$m=19456,t=2,p=1\\\\\\$/,
-          "status": "active",
-        },
-      ],
-    },
-    "queues": {
-      "ledgerAppend": [
-        {
-          "action": "CustomerRegistered",
-          "correlationId": "e2e00000-0000-4000-8000-000000000002",
-          "occurredAt": Any<String>,
-          "operationKey": StringMatching /\\^customer-registered:\\\\d\\+\\$/,
-          "payload": {},
-          "subjectId": StringMatching /\\^\\\\d\\+\\$/,
-          "subjectType": "customer",
-        },
-      ],
-    },
-    "responses": {
-      "login": {
-        "body": {
-          "accessToken": Any<String>,
-        },
-        "status": 200,
-      },
-      "me": {
-        "body": {
-          "email": "eve@example.com",
-          "id": StringMatching /\\^\\\\d\\+\\$/,
-        },
-        "status": 200,
-      },
-    },
-  },
-}
-`;
-
 exports[`App Auth POST /api/auth/register should let one of two simultaneous sign-ups with one email through and refuse the other with 409 1`] = `
 {
   "responses": [

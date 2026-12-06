@@ -1,3 +1,4 @@
+import { HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 
@@ -36,7 +37,7 @@ export class AuthE2E {
         const ledgerAppendQueueData =
           await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
-        const actual = {
+        expect({
           response: { status: response.status, body: response.body },
           state: {
             responses: {
@@ -46,20 +47,26 @@ export class AuthE2E {
             database: { customer: customerData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
-        };
-
-        expect(actual).toMatchSnapshot({
-          response: { body: { id: expect.stringMatching(/^\d+$/) } },
+        }).toEqual({
+          response: {
+            status: HttpStatus.CREATED,
+            body: { id: expect.stringMatching(/^\d+$/), email: 'eve@example.com' },
+          },
           state: {
             responses: {
-              login: { body: { accessToken: expect.any(String) } },
-              me: { body: { id: expect.stringMatching(/^\d+$/) } },
+              login: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
+              me: {
+                status: HttpStatus.OK,
+                body: { id: response.body.id, email: 'eve@example.com' },
+              },
             },
             database: {
               customer: [
                 {
-                  id: expect.stringMatching(/^\d+$/),
+                  id: response.body.id,
+                  email: 'eve@example.com',
                   password_hash: expect.stringMatching(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/),
+                  status: 'active',
                   created_at: expect.any(Date),
                 },
               ],
@@ -67,23 +74,13 @@ export class AuthE2E {
             queues: {
               ledgerAppend: [
                 {
-                  subjectId: expect.stringMatching(/^\d+$/),
-                  operationKey: expect.stringMatching(/^customer-registered:\d+$/),
-                  occurredAt: expect.any(String),
-                },
-              ],
-            },
-          },
-        });
-        expect(actual).toMatchObject({
-          state: {
-            responses: { me: { body: { id: response.body.id } } },
-            database: { customer: [{ id: response.body.id }] },
-            queues: {
-              ledgerAppend: [
-                {
+                  action: 'CustomerRegistered',
+                  subjectType: 'customer',
                   subjectId: response.body.id,
                   operationKey: `customer-registered:${response.body.id}`,
+                  correlationId: 'e2e00000-0000-4000-8000-000000000002',
+                  payload: {},
+                  occurredAt: expect.any(String),
                 },
               ],
             },
