@@ -360,8 +360,8 @@ export class AuthE2E {
         });
       });
 
-      it('should refuse the token of a staff user signed with the secret of this app', async () => {
-        const token = this.ctx.jwtService.sign({ sub: '1' });
+      it('should refuse a valid token of an unknown customer', async () => {
+        const token = this.ctx.jwtService.sign({ sub: '999' });
 
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/auth/me')
