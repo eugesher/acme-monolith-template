@@ -191,20 +191,18 @@ export class AuthE2E {
         const meResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/auth/me')
           .auth(response.body.accessToken, { type: 'bearer' });
-
-        const payload = this.ctx.jwtService.verify<{ aud: string; iat: number; exp: number }>(
-          response.body.accessToken,
-        );
+        const jwtPayload = this.ctx.jwtService.verify<{
+          sub: string;
+          aud: string;
+          iat: number;
+          exp: number;
+        }>(response.body.accessToken);
 
         expect({
           response: { status: response.status, body: response.body },
           state: {
             responses: { me: { status: meResponse.status, body: meResponse.body } },
-            accessToken: {
-              claims: Object.keys(payload).sort(),
-              audience: payload.aud,
-              lifetime: payload.exp - payload.iat,
-            },
+            jwt: jwtPayload,
           },
         }).toEqual({
           response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
@@ -212,10 +210,11 @@ export class AuthE2E {
             responses: {
               me: { status: HttpStatus.OK, body: { id: '101', email: 'ann@example.com' } },
             },
-            accessToken: {
-              claims: ['aud', 'exp', 'iat', 'sub'],
-              audience: 'customer',
-              lifetime: 604_800,
+            jwt: {
+              sub: '101',
+              aud: 'customer',
+              iat: expect.any(Number),
+              exp: jwtPayload.iat + 604_800,
             },
           },
         });
