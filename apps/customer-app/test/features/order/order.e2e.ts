@@ -160,7 +160,7 @@ export class OrderE2E {
             .set('Idempotency-Key', 'e2e-order-replay-key')
             .auth(this.ctx.accessTokenCarol, { type: 'bearer' })
             .send({ productIds: ['100'] });
-        const firstResponse = await placeOrder();
+        const arrangedOrderResponse = await placeOrder();
 
         const response = await placeOrder();
 
@@ -172,27 +172,51 @@ export class OrderE2E {
           await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
+          arranged: {
+            orderResponse: {
+              status: arrangedOrderResponse.status,
+              body: arrangedOrderResponse.body,
+            },
+          },
           response: { status: response.status, body: response.body },
           state: {
             database: { order: orderData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual({
-          response: { status: HttpStatus.CREATED, body: firstResponse.body },
+          arranged: {
+            orderResponse: {
+              status: HttpStatus.CREATED,
+              body: {
+                id: expect.stringMatching(/^\d+$/),
+                createdAt: expect.any(String),
+                orderProducts: [
+                  {
+                    id: expect.stringMatching(/^\d+$/),
+                    product: { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
+                  },
+                ],
+              },
+            },
+          },
+          response: { status: HttpStatus.CREATED, body: arrangedOrderResponse.body },
           state: {
-            database: { order: [{ id: firstResponse.body.id, customer_id: '103' }] },
+            database: { order: [{ id: arrangedOrderResponse.body.id, customer_id: '103' }] },
             queues: {
               ledgerAppend: [
                 {
                   action: 'OrderPlaced',
                   subjectType: 'order',
-                  subjectId: firstResponse.body.id,
-                  operationKey: `order-placed:${firstResponse.body.id}`,
+                  subjectId: arrangedOrderResponse.body.id,
+                  operationKey: `order-placed:${arrangedOrderResponse.body.id}`,
                   correlationId: expect.any(String),
                   payload: {
                     customerId: '103',
                     orderProducts: [
-                      { id: firstResponse.body.orderProducts[0].id, product: { id: '100' } },
+                      {
+                        id: arrangedOrderResponse.body.orderProducts[0].id,
+                        product: { id: '100' },
+                      },
                     ],
                   },
                   occurredAt: expect.any(String),
