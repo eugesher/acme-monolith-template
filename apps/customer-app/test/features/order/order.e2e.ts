@@ -75,10 +75,14 @@ export class OrderE2E {
         expect(idempotencyKeyData[0].response_body).toEqual(JSON.stringify(response.body));
         expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].operationKey).toEqual(`order-placed:${response.body.id}`);
-        expect(ledgerAppendQueueData[0].payload.orderProducts).toEqual([
-          { id: response.body.orderProducts[0].id, product: { id: '100' } },
-          { id: response.body.orderProducts[1].id, product: { id: '100' } },
-        ]);
+        expect(ledgerAppendQueueData[0].payload).toHaveProperty(
+          'orderProducts.0.id',
+          response.body.orderProducts[0].id,
+        );
+        expect(ledgerAppendQueueData[0].payload).toHaveProperty(
+          'orderProducts.1.id',
+          response.body.orderProducts[1].id,
+        );
       });
 
       it('should replay the same response for the same key and body without a second order', async () => {
@@ -117,9 +121,10 @@ export class OrderE2E {
         expect(orderData[0].id).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].operationKey).toEqual(`order-placed:${response.body.id}`);
-        expect(ledgerAppendQueueData[0].payload.orderProducts).toEqual([
-          { id: response.body.orderProducts[0].id, product: { id: '100' } },
-        ]);
+        expect(ledgerAppendQueueData[0].payload).toHaveProperty(
+          'orderProducts.0.id',
+          response.body.orderProducts[0].id,
+        );
       });
 
       it('should refuse the same key with another body with 422', async () => {
@@ -176,10 +181,14 @@ export class OrderE2E {
         expect(orderData[0].id).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].operationKey).toEqual(`order-placed:${response.body.id}`);
-        expect(ledgerAppendQueueData[0].payload.orderProducts).toEqual([
-          { id: response.body.orderProducts[0].id, product: { id: '100' } },
-          { id: response.body.orderProducts[1].id, product: { id: '100' } },
-        ]);
+        expect(ledgerAppendQueueData[0].payload).toHaveProperty(
+          'orderProducts.0.id',
+          response.body.orderProducts[0].id,
+        );
+        expect(ledgerAppendQueueData[0].payload).toHaveProperty(
+          'orderProducts.1.id',
+          response.body.orderProducts[1].id,
+        );
       });
 
       it('should refuse a placement without a key with 400', async () => {

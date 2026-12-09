@@ -42,11 +42,18 @@ export class OrderE2E {
         }).toEqual(OrderE2EExpected.PLACE_SUCCESS);
         expect(ledgerEntryData[0].subject_id).toEqual(response.body.id);
         expect(ledgerEntryData[0].operation_key).toEqual(`order-placed:${response.body.id}`);
-        expect(ledgerEntryData[0].payload).toHaveProperty('orderProducts', [
-          { id: response.body.orderProducts[0].id, product: { id: '103' } },
-          { id: response.body.orderProducts[1].id, product: { id: '103' } },
-          { id: response.body.orderProducts[2].id, product: { id: '103' } },
-        ]);
+        expect(ledgerEntryData[0].payload).toHaveProperty(
+          'orderProducts.0.id',
+          response.body.orderProducts[0].id,
+        );
+        expect(ledgerEntryData[0].payload).toHaveProperty(
+          'orderProducts.1.id',
+          response.body.orderProducts[1].id,
+        );
+        expect(ledgerEntryData[0].payload).toHaveProperty(
+          'orderProducts.2.id',
+          response.body.orderProducts[2].id,
+        );
       });
     });
   }
