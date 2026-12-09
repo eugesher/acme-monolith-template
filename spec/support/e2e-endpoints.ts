@@ -6,7 +6,6 @@ const ROOT: string = path.resolve(__dirname, '../..');
 const APPS = 'apps';
 const SHARED_SECTIONS = 'libs/testing/src/e2e';
 const CONTROLLER = /^apps\/([^/]+)\/src\/(.+)\/shell\/([^/]+)\.controller\.ts$/;
-const SUBMODULE = /\/modules\/[^/]+$/;
 const CASE = /\bit(\.each\([\s\S]*?\))?\(/;
 
 export interface IEndpoint {
@@ -59,9 +58,8 @@ export const e2eFilesOf = (controller: string): string[] => {
   }
 
   const [, app, modulePath, name] = match;
-  const folder = SUBMODULE.test(modulePath) ? path.dirname(modulePath) : modulePath;
 
-  return [`${APPS}/${app}/test/${folder}/${name}.e2e.ts`, `${SHARED_SECTIONS}/${name}.e2e.ts`];
+  return [`${APPS}/${app}/test/${modulePath}/${name}.e2e.ts`, `${SHARED_SECTIONS}/${name}.e2e.ts`];
 };
 
 const camelOf = (className: string): string =>

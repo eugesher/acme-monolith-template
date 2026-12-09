@@ -394,7 +394,7 @@ The context `apps/<app>/test/context/app-e2e.context.ts` gives the test cases ev
 A test case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
 
 ```ts
-// apps/staff-app/test/features/catalog/modules/product.e2e.ts
+// apps/staff-app/test/features/catalog/modules/product/product.e2e.ts
 import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
@@ -715,7 +715,7 @@ export class AppE2EContext extends E2EContext {
 **[:arrow_up: Tests](#tests)**
 
 1. Write unit specs for the case, the [models](#terms) and DTOs with validation in `spec/` next to each file, up to the coverage threshold.
-2. Put the e2e class at the controller's path. A [feature](#terms) controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a [group](#terms) feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>.e2e.ts`.
+2. Put the e2e class at the controller's path. A [feature](#terms) controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a [group](#terms) feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>/<feature>.e2e.ts`.
 3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` test cases.
 4. Call the method from the group class or from `app.e2e-spec.ts`.
 5. If the test case needs its own data, add rows to the seed SQL.

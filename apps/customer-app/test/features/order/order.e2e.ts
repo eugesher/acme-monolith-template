@@ -1,4 +1,3 @@
-import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
 import { BodyFingerprintHelper } from '@acme-libs/toolkit';
@@ -6,6 +5,7 @@ import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/que
 import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
 import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
 
+import { OrderE2EExpected } from './order.e2e.expected';
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
 export class OrderE2E {
@@ -64,92 +64,21 @@ export class OrderE2E {
               productStockPostSubtract: productStockPostSubtractQueueData,
             },
           },
-        }).toEqual({
-          response: {
-            status: HttpStatus.CREATED,
-            body: {
-              id: expect.stringMatching(/^\d+$/),
-              createdAt: expect.any(String),
-              orderProducts: [
-                {
-                  id: expect.stringMatching(/^\d+$/),
-                  product: { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
-                },
-                {
-                  id: expect.stringMatching(/^\d+$/),
-                  product: { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
-                },
-              ],
-            },
-          },
-          state: {
-            database: {
-              order: [{ id: response.body.id, customer_id: '101', created_at: expect.any(Date) }],
-              order_product: [
-                {
-                  id: response.body.orderProducts[0].id,
-                  order_id: response.body.id,
-                  product_id: '100',
-                },
-                {
-                  id: response.body.orderProducts[1].id,
-                  order_id: response.body.id,
-                  product_id: '100',
-                },
-              ],
-              product_stock: [
-                {
-                  id: expect.stringMatching(/^\d+$/),
-                  product_id: '100',
-                  order_product_id: response.body.orderProducts[0].id,
-                  quantity: -1,
-                  created_at: expect.any(Date),
-                },
-                {
-                  id: expect.stringMatching(/^\d+$/),
-                  product_id: '100',
-                  order_product_id: response.body.orderProducts[1].id,
-                  quantity: -1,
-                  created_at: expect.any(Date),
-                },
-              ],
-              idempotency_key: [
-                {
-                  id: expect.stringMatching(/^\d+$/),
-                  scope: 'customer:101',
-                  idempotency_key: 'e2e-order-place-key',
-                  request_fingerprint:
-                    'c642d18d849f7f3adf3a79fbb20511eaa1e54d7f5e710bd05857095d606dd502',
-                  status: 'completed',
-                  response_body: JSON.stringify(response.body),
-                  created_at: expect.any(Date),
-                },
-              ],
-            },
-            queues: {
-              ledgerAppend: [
-                {
-                  action: 'OrderPlaced',
-                  subjectType: 'order',
-                  subjectId: response.body.id,
-                  operationKey: `order-placed:${response.body.id}`,
-                  correlationId: 'e2e00000-0000-4000-8000-000000000003',
-                  payload: {
-                    customerId: '101',
-                    orderProducts: [
-                      { id: response.body.orderProducts[0].id, product: { id: '100' } },
-                      { id: response.body.orderProducts[1].id, product: { id: '100' } },
-                    ],
-                  },
-                  occurredAt: expect.any(String),
-                },
-              ],
-              productStockPostSubtract: [
-                { correlationId: 'e2e00000-0000-4000-8000-000000000003', productIds: ['100'] },
-              ],
-            },
-          },
-        });
+        }).toEqual(OrderE2EExpected.PLACE_SUCCESS);
+        expect(orderData[0].id).toEqual(response.body.id);
+        expect(orderProductData[0].id).toEqual(response.body.orderProducts[0].id);
+        expect(orderProductData[1].id).toEqual(response.body.orderProducts[1].id);
+        expect(orderProductData[0].order_id).toEqual(response.body.id);
+        expect(orderProductData[1].order_id).toEqual(response.body.id);
+        expect(productStockData[0].order_product_id).toEqual(response.body.orderProducts[0].id);
+        expect(productStockData[1].order_product_id).toEqual(response.body.orderProducts[1].id);
+        expect(idempotencyKeyData[0].response_body).toEqual(JSON.stringify(response.body));
+        expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
+        expect(ledgerAppendQueueData[0].operationKey).toEqual(`order-placed:${response.body.id}`);
+        expect(ledgerAppendQueueData[0].payload.orderProducts).toEqual([
+          { id: response.body.orderProducts[0].id, product: { id: '100' } },
+          { id: response.body.orderProducts[1].id, product: { id: '100' } },
+        ]);
       });
 
       it('should replay the same response for the same key and body without a second order', async () => {
@@ -183,48 +112,14 @@ export class OrderE2E {
             database: { order: orderData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
-        }).toEqual({
-          arranged: {
-            orderResponse: {
-              status: HttpStatus.CREATED,
-              body: {
-                id: expect.stringMatching(/^\d+$/),
-                createdAt: expect.any(String),
-                orderProducts: [
-                  {
-                    id: expect.stringMatching(/^\d+$/),
-                    product: { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
-                  },
-                ],
-              },
-            },
-          },
-          response: { status: HttpStatus.CREATED, body: arrangedOrderResponse.body },
-          state: {
-            database: { order: [{ id: arrangedOrderResponse.body.id, customer_id: '103' }] },
-            queues: {
-              ledgerAppend: [
-                {
-                  action: 'OrderPlaced',
-                  subjectType: 'order',
-                  subjectId: arrangedOrderResponse.body.id,
-                  operationKey: `order-placed:${arrangedOrderResponse.body.id}`,
-                  correlationId: expect.any(String),
-                  payload: {
-                    customerId: '103',
-                    orderProducts: [
-                      {
-                        id: arrangedOrderResponse.body.orderProducts[0].id,
-                        product: { id: '100' },
-                      },
-                    ],
-                  },
-                  occurredAt: expect.any(String),
-                },
-              ],
-            },
-          },
-        });
+        }).toEqual(OrderE2EExpected.PLACE_REPLAY);
+        expect(response.body).toEqual(arrangedOrderResponse.body);
+        expect(orderData[0].id).toEqual(response.body.id);
+        expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
+        expect(ledgerAppendQueueData[0].operationKey).toEqual(`order-placed:${response.body.id}`);
+        expect(ledgerAppendQueueData[0].payload.orderProducts).toEqual([
+          { id: response.body.orderProducts[0].id, product: { id: '100' } },
+        ]);
       });
 
       it('should refuse the same key with another body with 422', async () => {
@@ -248,19 +143,7 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: { database: { order: orderData } },
-        }).toEqual({
-          response: {
-            status: HttpStatus.UNPROCESSABLE_ENTITY,
-            body: {
-              code: 'IDEMPOTENCY_KEY_REUSED',
-              details: null,
-              message:
-                'Idempotency-Key e2e-order-reuse-key was already used with a different request body',
-              statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
-            },
-          },
-          state: { database: { order: [] } },
-        });
+        }).toEqual(OrderE2EExpected.PLACE_KEY_REUSED);
       });
 
       it('should place an order of another customer under the same key instead of refusing or replaying it', async () => {
@@ -289,53 +172,14 @@ export class OrderE2E {
             database: { order: orderData, idempotency_key: idempotencyKeyData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
-        }).toEqual({
-          response: {
-            status: HttpStatus.CREATED,
-            body: {
-              id: expect.stringMatching(/^\d+$/),
-              createdAt: expect.any(String),
-              orderProducts: [
-                {
-                  id: expect.stringMatching(/^\d+$/),
-                  product: { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
-                },
-                {
-                  id: expect.stringMatching(/^\d+$/),
-                  product: { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
-                },
-              ],
-            },
-          },
-          state: {
-            database: {
-              order: [{ id: response.body.id, customer_id: '103' }],
-              idempotency_key: [
-                { scope: 'customer:101', status: 'completed' },
-                { scope: 'customer:103', status: 'completed' },
-              ],
-            },
-            queues: {
-              ledgerAppend: [
-                {
-                  action: 'OrderPlaced',
-                  subjectType: 'order',
-                  subjectId: response.body.id,
-                  operationKey: `order-placed:${response.body.id}`,
-                  correlationId: expect.any(String),
-                  payload: {
-                    customerId: '103',
-                    orderProducts: [
-                      { id: response.body.orderProducts[0].id, product: { id: '100' } },
-                      { id: response.body.orderProducts[1].id, product: { id: '100' } },
-                    ],
-                  },
-                  occurredAt: expect.any(String),
-                },
-              ],
-            },
-          },
-        });
+        }).toEqual(OrderE2EExpected.PLACE_KEY_OF_ANOTHER_CUSTOMER);
+        expect(orderData[0].id).toEqual(response.body.id);
+        expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
+        expect(ledgerAppendQueueData[0].operationKey).toEqual(`order-placed:${response.body.id}`);
+        expect(ledgerAppendQueueData[0].payload.orderProducts).toEqual([
+          { id: response.body.orderProducts[0].id, product: { id: '100' } },
+          { id: response.body.orderProducts[1].id, product: { id: '100' } },
+        ]);
       });
 
       it('should refuse a placement without a key with 400', async () => {
@@ -355,18 +199,7 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: { database: { order: orderData } },
-        }).toEqual({
-          response: {
-            status: HttpStatus.BAD_REQUEST,
-            body: {
-              code: 'IDEMPOTENCY_KEY_REQUIRED',
-              details: null,
-              message: 'The Idempotency-Key header is required for this operation',
-              statusCode: HttpStatus.BAD_REQUEST,
-            },
-          },
-          state: { database: { order: [] } },
-        });
+        }).toEqual(OrderE2EExpected.PLACE_KEY_MISSING);
       });
 
       it('should refuse more units than in stock with 409 and the details, write nothing and release the key', async () => {
@@ -391,25 +224,14 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: { database: { order: orderData, idempotency_key: idempotencyKeyData } },
-        }).toEqual({
-          response: {
-            status: HttpStatus.CONFLICT,
-            body: {
-              code: 'ORDER_STOCK_INSUFFICIENT',
-              details: { productId: '106', requested: 1, available: 0 },
-              message: 'Product 106 has 0 in stock, 1 requested',
-              statusCode: HttpStatus.CONFLICT,
-            },
-          },
-          state: { database: { order: [], idempotency_key: [] } },
-        });
+        }).toEqual(OrderE2EExpected.PLACE_STOCK_INSUFFICIENT);
       });
 
       it.each([
-        ['a draft product', '101'],
-        ['an archived product', '105'],
-        ['an unknown product', '999'],
-      ])('should refuse %s with 422 and write nothing', async (_, productId) => {
+        ['a draft product', '101', OrderE2EExpected.PLACE_DRAFT_PRODUCT],
+        ['an archived product', '105', OrderE2EExpected.PLACE_ARCHIVED_PRODUCT],
+        ['an unknown product', '999', OrderE2EExpected.PLACE_UNKNOWN_PRODUCT],
+      ])('should refuse %s with 422 and write nothing', async (_, productId, expected) => {
         const [{ lastId }] = await this.ctx.dataSource.query(
           'SELECT MAX(id) AS lastId FROM `order`',
         );
@@ -427,18 +249,7 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: { database: { order: orderData } },
-        }).toEqual({
-          response: {
-            status: HttpStatus.UNPROCESSABLE_ENTITY,
-            body: {
-              code: 'ORDER_PRODUCT_NOT_FOUND',
-              details: { productId },
-              message: `Product ${productId} was not found`,
-              statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
-            },
-          },
-          state: { database: { order: [] } },
-        });
+        }).toEqual(expected);
       });
 
       it('should let one of two simultaneous orders for the last units through and refuse the other with 409', async () => {
@@ -453,7 +264,6 @@ export class OrderE2E {
           placeOrder('e2e-order-race-key-1'),
           placeOrder('e2e-order-race-key-2'),
         ]);
-        const sortedResponses = responses.toSorted((left, right) => left.status - right.status);
 
         const [{ quantity }] = await this.ctx.dataSource.query(
           'SELECT SUM(quantity) AS quantity FROM product_stock WHERE product_id = ?',
@@ -461,39 +271,11 @@ export class OrderE2E {
         );
 
         expect({
-          responses: sortedResponses.map(({ status, body }) => ({ status, body })),
+          responses: responses
+            .toSorted((left, right) => left.status - right.status)
+            .map(({ status, body }) => ({ status, body })),
           state: { database: { product_stock: { quantity: Number(quantity) } } },
-        }).toEqual({
-          responses: [
-            {
-              status: HttpStatus.CREATED,
-              body: {
-                id: expect.stringMatching(/^\d+$/),
-                createdAt: expect.any(String),
-                orderProducts: [
-                  {
-                    id: expect.stringMatching(/^\d+$/),
-                    product: { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
-                  },
-                  {
-                    id: expect.stringMatching(/^\d+$/),
-                    product: { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
-                  },
-                ],
-              },
-            },
-            {
-              status: HttpStatus.CONFLICT,
-              body: {
-                code: 'ORDER_STOCK_INSUFFICIENT',
-                details: { productId: '103', requested: 2, available: 1 },
-                message: 'Product 103 has 1 in stock, 2 requested',
-                statusCode: HttpStatus.CONFLICT,
-              },
-            },
-          ],
-          state: { database: { product_stock: { quantity: 1 } } },
-        });
+        }).toEqual(OrderE2EExpected.PLACE_LAST_UNITS_RACE);
       });
 
       it('should refuse a key still in flight with 409 and write nothing', async () => {
@@ -524,26 +306,7 @@ export class OrderE2E {
           expect({
             response: { status: response.status, body: response.body },
             state: { database: { order: orderData, idempotency_key: idempotencyKeyData } },
-          }).toEqual({
-            response: {
-              status: HttpStatus.CONFLICT,
-              body: {
-                code: 'IDEMPOTENT_REQUEST_IN_FLIGHT',
-                details: null,
-                message:
-                  'Idempotency-Key e2e-order-in-flight-key is still being processed, retry shortly',
-                statusCode: HttpStatus.CONFLICT,
-              },
-            },
-            state: {
-              database: {
-                order: [],
-                idempotency_key: [
-                  { scope: 'customer:101', status: 'in_flight', response_body: null },
-                ],
-              },
-            },
-          });
+          }).toEqual(OrderE2EExpected.PLACE_KEY_IN_FLIGHT);
         } finally {
           await this.ctx.dataSource.query(
             "DELETE FROM idempotency_key WHERE idempotency_key = 'e2e-order-in-flight-key'",
@@ -576,25 +339,11 @@ export class OrderE2E {
             refused: refusedResponses.map(({ status, body }) => ({ status, body })),
           },
           state: { database: { order: orderData } },
-        }).toEqual({
-          responses: {
-            created: expect.arrayOf({
-              status: HttpStatus.CREATED,
-              body: createdResponses[0].body,
-            }),
-            refused: expect.arrayOf({
-              status: HttpStatus.CONFLICT,
-              body: {
-                code: 'IDEMPOTENT_REQUEST_IN_FLIGHT',
-                details: null,
-                message:
-                  'Idempotency-Key e2e-order-same-key-race is still being processed, retry shortly',
-                statusCode: HttpStatus.CONFLICT,
-              },
-            }),
-          },
-          state: { database: { order: [{ id: createdResponses[0].body.id }] } },
-        });
+        }).toEqual(OrderE2EExpected.PLACE_SAME_KEY_RACE);
+        expect(createdResponses.map((response): unknown => response.body)).toEqual(
+          expect.arrayOf(createdResponses[0].body),
+        );
+        expect(orderData[0].id).toEqual(createdResponses[0].body.id);
       });
     });
   }
@@ -606,22 +355,9 @@ export class OrderE2E {
           .get('/api/orders')
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual({
-          response: {
-            status: HttpStatus.OK,
-            body: {
-              page: 1,
-              limit: 20,
-              count: 2,
-              pageCount: 1,
-              total: 2,
-              data: [
-                { id: '602', createdAt: '2026-01-02T00:00:00.000Z' },
-                { id: '601', createdAt: '2026-01-01T00:00:00.000Z' },
-              ],
-            },
-          },
-        });
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          OrderE2EExpected.GET_LIST_SUCCESS,
+        );
       });
     });
   }
@@ -633,42 +369,20 @@ export class OrderE2E {
           .get('/api/orders/601')
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual({
-          response: {
-            status: HttpStatus.OK,
-            body: {
-              id: '601',
-              createdAt: '2026-01-01T00:00:00.000Z',
-              orderProducts: [
-                {
-                  id: '602',
-                  product: { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
-                },
-              ],
-            },
-          },
-        });
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          OrderE2EExpected.GET_DETAILS_SUCCESS,
+        );
       });
 
       it.each([
-        ['the order of another customer', '600'],
-        ['an unknown order', '999'],
-      ])('should answer %s with the same 404', async (_, orderId) => {
+        ['the order of another customer', '600', OrderE2EExpected.GET_DETAILS_OF_ANOTHER_CUSTOMER],
+        ['an unknown order', '999', OrderE2EExpected.GET_DETAILS_UNKNOWN_ORDER],
+      ])('should answer %s with the same 404', async (_, orderId, expected) => {
         const response = await request(this.ctx.app.getHttpServer())
           .get(`/api/orders/${orderId}`)
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual({
-          response: {
-            status: HttpStatus.NOT_FOUND,
-            body: {
-              code: 'ORDER_NOT_FOUND',
-              details: null,
-              message: `Order ${orderId} was not found`,
-              statusCode: HttpStatus.NOT_FOUND,
-            },
-          },
-        });
+        expect({ response: { status: response.status, body: response.body } }).toEqual(expected);
       });
 
       it('should refuse an order id that is not a number with 400 from validation', async () => {
@@ -676,19 +390,9 @@ export class OrderE2E {
           .get('/api/orders/latest')
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual({
-          response: {
-            status: HttpStatus.BAD_REQUEST,
-            body: {
-              code: 'VALIDATION_FAILED',
-              details: {
-                fields: [{ field: 'orderId', messages: ['orderId must be a positive integer'] }],
-              },
-              message: 'The request is not valid',
-              statusCode: HttpStatus.BAD_REQUEST,
-            },
-          },
-        });
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          OrderE2EExpected.GET_DETAILS_MALFORMED_ID,
+        );
       });
     });
   }

@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
-import type { AppE2EContext } from '../../../context/app-e2e.context';
+import type { AppE2EContext } from '../../../../context/app-e2e.context';
 
 export class ProductStockE2E {
   private constructor(private readonly ctx: AppE2EContext) {}

@@ -1,4 +1,4 @@
-import { OrderE2E } from './modules/order.e2e';
+import { OrderE2E } from './modules/order/order.e2e';
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
 export class SalesE2E {

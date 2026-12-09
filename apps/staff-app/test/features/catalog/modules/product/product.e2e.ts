@@ -4,7 +4,7 @@ import request from 'supertest';
 import { LedgerAppendQueue } from '@acme-core/queues';
 import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
 
-import type { AppE2EContext } from '../../../context/app-e2e.context';
+import type { AppE2EContext } from '../../../../context/app-e2e.context';
 
 export class ProductE2E {
   private constructor(private readonly ctx: AppE2EContext) {}

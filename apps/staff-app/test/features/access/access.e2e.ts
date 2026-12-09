@@ -1,6 +1,6 @@
-import { PermissionE2E } from './modules/permission.e2e';
-import { RoleE2E } from './modules/role.e2e';
-import { UserE2E } from './modules/user.e2e';
+import { PermissionE2E } from './modules/permission/permission.e2e';
+import { RoleE2E } from './modules/role/role.e2e';
+import { UserE2E } from './modules/user/user.e2e';
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
 export class AccessE2E {

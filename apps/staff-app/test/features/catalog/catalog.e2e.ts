@@ -1,4 +1,4 @@
-import { ProductE2E } from './modules/product.e2e';
+import { ProductE2E } from './modules/product/product.e2e';
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
 export class CatalogE2E {

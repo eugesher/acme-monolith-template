@@ -51,7 +51,7 @@ describe('e2e endpoints', () => {
       [
         'a submodule of a feature group',
         'apps/x/src/features/stock/modules/item/shell/item.controller.ts',
-        'apps/x/test/features/stock/modules/item.e2e.ts',
+        'apps/x/test/features/stock/modules/item/item.e2e.ts',
       ],
     ])('mirrors the path of %s into the test of its app', (_case, controller, e2eFile) => {
       expect(e2eFilesOf(controller)).toEqual([e2eFile, 'libs/testing/src/e2e/item.e2e.ts']);

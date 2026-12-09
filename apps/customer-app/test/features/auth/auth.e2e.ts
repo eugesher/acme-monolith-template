@@ -1,10 +1,10 @@
-import { HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 
 import { LedgerAppendQueue } from '@acme-core/queues';
 import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
 
+import { AuthE2EExpected } from './auth.e2e.expected';
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
 export class AuthE2E {
@@ -47,45 +47,13 @@ export class AuthE2E {
             database: { customer: customerData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
-        }).toEqual({
-          response: {
-            status: HttpStatus.CREATED,
-            body: { id: expect.stringMatching(/^\d+$/), email: 'eve@example.com' },
-          },
-          state: {
-            responses: {
-              login: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
-              me: {
-                status: HttpStatus.OK,
-                body: { id: response.body.id, email: 'eve@example.com' },
-              },
-            },
-            database: {
-              customer: [
-                {
-                  id: response.body.id,
-                  email: 'eve@example.com',
-                  password_hash: expect.stringMatching(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/),
-                  status: 'active',
-                  created_at: expect.any(Date),
-                },
-              ],
-            },
-            queues: {
-              ledgerAppend: [
-                {
-                  action: 'CustomerRegistered',
-                  subjectType: 'customer',
-                  subjectId: response.body.id,
-                  operationKey: `customer-registered:${response.body.id}`,
-                  correlationId: 'e2e00000-0000-4000-8000-000000000002',
-                  payload: {},
-                  occurredAt: expect.any(String),
-                },
-              ],
-            },
-          },
-        });
+        }).toEqual(AuthE2EExpected.REGISTER_SUCCESS);
+        expect(meResponse.body.id).toEqual(response.body.id);
+        expect(customerData[0].id).toEqual(response.body.id);
+        expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
+        expect(ledgerAppendQueueData[0].operationKey).toEqual(
+          `customer-registered:${response.body.id}`,
+        );
       });
 
       it('should refuse a taken email in another case with 409', async () => {
@@ -101,18 +69,7 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: { database: { customer: customerData } },
-        }).toEqual({
-          response: {
-            status: HttpStatus.CONFLICT,
-            body: {
-              code: 'AUTH_EMAIL_TAKEN',
-              details: null,
-              message: 'Email is already registered',
-              statusCode: HttpStatus.CONFLICT,
-            },
-          },
-          state: { database: { customer: [{ id: '101', email: 'ann@example.com' }] } },
-        });
+        }).toEqual(AuthE2EExpected.REGISTER_EMAIL_TAKEN);
       });
 
       it('should let one of two simultaneous sign-ups with one email through and refuse the other with 409', async () => {
@@ -122,7 +79,6 @@ export class AuthE2E {
             .send({ email: 'gina@example.com', password: 'gina-password-please-change' });
 
         const responses = await Promise.all([register(), register()]);
-        const sortedResponses = responses.toSorted((left, right) => left.status - right.status);
 
         const customerData = await this.ctx.dataSource.query(
           'SELECT email FROM customer WHERE email = ? ORDER BY id',
@@ -130,26 +86,11 @@ export class AuthE2E {
         );
 
         expect({
-          responses: sortedResponses.map(({ status, body }) => ({ status, body })),
+          responses: responses
+            .toSorted((left, right) => left.status - right.status)
+            .map(({ status, body }) => ({ status, body })),
           state: { database: { customer: customerData } },
-        }).toEqual({
-          responses: [
-            {
-              status: HttpStatus.CREATED,
-              body: { id: expect.stringMatching(/^\d+$/), email: 'gina@example.com' },
-            },
-            {
-              status: HttpStatus.CONFLICT,
-              body: {
-                code: 'AUTH_EMAIL_TAKEN',
-                details: null,
-                message: 'Email is already registered',
-                statusCode: HttpStatus.CONFLICT,
-              },
-            },
-          ],
-          state: { database: { customer: [{ email: 'gina@example.com' }] } },
-        });
+        }).toEqual(AuthE2EExpected.REGISTER_RACE);
       });
 
       it('should refuse a malformed email with 400 from validation and store nothing', async () => {
@@ -165,18 +106,7 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: { database: { customer: customerData } },
-        }).toEqual({
-          response: {
-            status: HttpStatus.BAD_REQUEST,
-            body: {
-              code: 'VALIDATION_FAILED',
-              details: { fields: [{ field: 'email', messages: ['email must be an email'] }] },
-              message: 'The request is not valid',
-              statusCode: HttpStatus.BAD_REQUEST,
-            },
-          },
-          state: { database: { customer: [] } },
-        });
+        }).toEqual(AuthE2EExpected.REGISTER_MALFORMED_EMAIL);
       });
     });
   }
@@ -202,22 +132,10 @@ export class AuthE2E {
           response: { status: response.status, body: response.body },
           state: {
             responses: { me: { status: meResponse.status, body: meResponse.body } },
-            jwt: jwtPayload,
+            jwtPayload,
           },
-        }).toEqual({
-          response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
-          state: {
-            responses: {
-              me: { status: HttpStatus.OK, body: { id: '101', email: 'ann@example.com' } },
-            },
-            jwt: {
-              sub: '101',
-              aud: 'customer',
-              iat: expect.any(Number),
-              exp: jwtPayload.iat + 604_800,
-            },
-          },
-        });
+        }).toEqual(AuthE2EExpected.LOGIN_SUCCESS);
+        expect(jwtPayload.exp - jwtPayload.iat).toEqual(604_800);
       });
 
       it.each([
@@ -235,17 +153,9 @@ export class AuthE2E {
           .post('/api/auth/login')
           .send(body);
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual({
-          response: {
-            status: HttpStatus.UNAUTHORIZED,
-            body: {
-              code: 'AUTH_INVALID_CREDENTIALS',
-              details: null,
-              message: 'Invalid credentials',
-              statusCode: HttpStatus.UNAUTHORIZED,
-            },
-          },
-        });
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.LOGIN_INVALID_CREDENTIALS,
+        );
       });
 
       it('should refuse a disabled customer with 403', async () => {
@@ -253,17 +163,9 @@ export class AuthE2E {
           .post('/api/auth/login')
           .send({ email: 'dora@example.com', password: 'dora-password-please-change' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual({
-          response: {
-            status: HttpStatus.FORBIDDEN,
-            body: {
-              code: 'AUTH_USER_INACTIVE',
-              details: null,
-              message: 'Customer 104 is disabled',
-              statusCode: HttpStatus.FORBIDDEN,
-            },
-          },
-        });
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.LOGIN_CUSTOMER_DISABLED,
+        );
       });
 
       it('should answer 429 to an address that spends the auth limit and keep serving another address', async () => {
@@ -293,31 +195,7 @@ export class AuthE2E {
           state: {
             responses: { served: { status: servedResponse.status, body: servedResponse.body } },
           },
-        }).toEqual({
-          response: {
-            status: HttpStatus.TOO_MANY_REQUESTS,
-            body: {
-              code: 'TOO_MANY_REQUESTS',
-              details: null,
-              message: 'Too many requests',
-              statusCode: HttpStatus.TOO_MANY_REQUESTS,
-            },
-            retryAfter: expect.stringMatching(/^[1-9]\d*$/),
-          },
-          state: {
-            responses: {
-              served: {
-                status: HttpStatus.UNAUTHORIZED,
-                body: {
-                  code: 'AUTH_INVALID_CREDENTIALS',
-                  details: null,
-                  message: 'Invalid credentials',
-                  statusCode: HttpStatus.UNAUTHORIZED,
-                },
-              },
-            },
-          },
-        });
+        }).toEqual(AuthE2EExpected.LOGIN_THROTTLED);
       });
     });
   }
@@ -327,17 +205,9 @@ export class AuthE2E {
       it('should refuse a caller without a token', async () => {
         const response = await request(this.ctx.app.getHttpServer()).get('/api/auth/me');
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual({
-          response: {
-            status: HttpStatus.UNAUTHORIZED,
-            body: {
-              code: 'UNAUTHORIZED',
-              details: null,
-              message: 'Unauthorized',
-              statusCode: HttpStatus.UNAUTHORIZED,
-            },
-          },
-        });
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.ME_UNAUTHORIZED,
+        );
       });
 
       it('should refuse the token of a disabled customer', async () => {
@@ -347,17 +217,9 @@ export class AuthE2E {
           .get('/api/auth/me')
           .auth(token, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual({
-          response: {
-            status: HttpStatus.UNAUTHORIZED,
-            body: {
-              code: 'UNAUTHORIZED',
-              details: null,
-              message: 'Unauthorized',
-              statusCode: HttpStatus.UNAUTHORIZED,
-            },
-          },
-        });
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.ME_UNAUTHORIZED,
+        );
       });
 
       it('should refuse a valid token of an unknown customer', async () => {
@@ -367,17 +229,9 @@ export class AuthE2E {
           .get('/api/auth/me')
           .auth(token, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual({
-          response: {
-            status: HttpStatus.UNAUTHORIZED,
-            body: {
-              code: 'UNAUTHORIZED',
-              details: null,
-              message: 'Unauthorized',
-              statusCode: HttpStatus.UNAUTHORIZED,
-            },
-          },
-        });
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.ME_UNAUTHORIZED,
+        );
       });
 
       it('should refuse the token of a customer issued for the staff audience', async () => {
@@ -387,17 +241,9 @@ export class AuthE2E {
           .get('/api/auth/me')
           .auth(token, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual({
-          response: {
-            status: HttpStatus.UNAUTHORIZED,
-            body: {
-              code: 'UNAUTHORIZED',
-              details: null,
-              message: 'Unauthorized',
-              statusCode: HttpStatus.UNAUTHORIZED,
-            },
-          },
-        });
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.ME_UNAUTHORIZED,
+        );
       });
     });
   }
