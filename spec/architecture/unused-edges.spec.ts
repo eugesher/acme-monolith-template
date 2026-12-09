@@ -129,17 +129,17 @@ describe('unused edges', () => {
     it.each([
       [
         'the e2e code may NOT reach a setup module: it boots the whole app module',
-        'apps/__unused-fixture__/test/context/__fixture__.ts',
+        'apps/__unused-fixture__/test/app/__fixture__.ts',
         '../../src/app/setup/config/config-setup.module.ts',
       ],
       [
         'the e2e code may NOT reach the contracts of a lib: it reads Redis through the test entry point of the cache lib',
-        'apps/__unused-fixture__/test/context/__fixture__.ts',
+        'apps/__unused-fixture__/test/app/__fixture__.ts',
         '../../../../libs/contracts/src/cache',
       ],
       [
         'the e2e code may NOT reach the http lib: it checks HTTP from outside the app',
-        'apps/__unused-fixture__/test/context/__fixture__.ts',
+        'apps/__unused-fixture__/test/app/__fixture__.ts',
         '../../../../libs/http/src',
       ],
     ])('%s', async (_, file, source) => {

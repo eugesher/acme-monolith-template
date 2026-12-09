@@ -1,5 +1,5 @@
 import { ProductStockE2E } from './modules/product-stock/product-stock.e2e';
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class WarehouseE2E {
   private constructor(private readonly productStockE2E: ProductStockE2E) {}

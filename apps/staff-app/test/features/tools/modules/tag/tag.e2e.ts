@@ -1,7 +1,7 @@
 import request from 'supertest';
 
 import { TagE2EExpected } from './tag.e2e.expected';
-import type { AppE2EContext } from '../../../../context/app-e2e.context';
+import type { AppE2EContext } from '../../../../app/app.e2e-context';
 
 export class TagE2E {
   private constructor(private readonly ctx: AppE2EContext) {}

@@ -1,7 +1,7 @@
 import request from 'supertest';
 
 import { CatalogE2EExpected } from './catalog.e2e.expected';
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class CatalogE2E {
   private constructor(private readonly ctx: AppE2EContext) {}

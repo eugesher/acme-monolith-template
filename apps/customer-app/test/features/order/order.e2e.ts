@@ -6,7 +6,7 @@ import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger'
 import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
 
 import { OrderE2EExpected } from './order.e2e.expected';
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class OrderE2E {
   private constructor(private readonly ctx: AppE2EContext) {}

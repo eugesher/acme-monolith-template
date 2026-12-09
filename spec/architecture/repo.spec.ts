@@ -14,7 +14,7 @@ describe('repo', () => {
       'migrations/config/data-source.ts',
       'scripts/node/support/script-args.ts',
       'test/infra/seed/support/seed-rows.ts',
-      'test/system/apps/staff-app/context/__context-fixture__.ts',
+      'test/system/apps/staff-app/app/__context-fixture__.ts',
       'apps/__system-fixture__/src/app/index.ts',
       'apps/__system-fixture__/src/app/shell/app.module.ts',
       'apps/__other-system-fixture__/src/app/index.ts',
@@ -100,7 +100,7 @@ describe('repo', () => {
     it('a system test MAY mount the app modules and its own context', async () => {
       await expect({
         file: 'test/system/apps/staff-app/app/__fixture__.ts',
-        code: 'import { x } from "../../../../../apps/__system-fixture__/src/app";\nimport { y } from "../../../../../apps/__other-system-fixture__/src/app";\nimport { z } from "../context/__context-fixture__";',
+        code: 'import { x } from "../../../../../apps/__system-fixture__/src/app";\nimport { y } from "../../../../../apps/__other-system-fixture__/src/app";\nimport { z } from "./__context-fixture__";',
       }).toPassArchitectureLint();
     });
 
@@ -123,14 +123,14 @@ describe('repo', () => {
 
     it('a system test MAY read the contracts of core, to name a queue and its job', async () => {
       await expect({
-        file: 'test/system/apps/staff-app/context/__fixture__.ts',
+        file: 'test/system/apps/staff-app/app/__fixture__.ts',
         code: 'import { x } from "@acme-core/contracts/__ledger-fixture__";',
       }).toPassArchitectureLint();
     });
 
     it('a system test MAY use the testing lib', async () => {
       await expect({
-        file: 'test/system/apps/staff-app/context/__fixture__.ts',
+        file: 'test/system/apps/staff-app/app/__fixture__.ts',
         code: 'import { x } from "@acme-libs/testing";\nimport { y } from "@acme-libs/testing";',
       }).toPassArchitectureLint();
     });

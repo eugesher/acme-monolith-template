@@ -1,7 +1,7 @@
 import request from 'supertest';
 
 import { AuthE2EExpected } from './auth.e2e.expected';
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class AuthE2E {
   private constructor(private readonly ctx: AppE2EContext) {}

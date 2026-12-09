@@ -1,7 +1,7 @@
 import request from 'supertest';
 
 import { UserE2EExpected } from './user.e2e.expected';
-import type { AppE2EContext } from '../../../../context/app-e2e.context';
+import type { AppE2EContext } from '../../../../app/app.e2e-context';
 
 export class UserE2E {
   private constructor(private readonly ctx: AppE2EContext) {}

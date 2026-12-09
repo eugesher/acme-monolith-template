@@ -1,7 +1,7 @@
 import { HealthE2E } from '@acme-libs/testing';
 
-import { AppE2EContext } from '../context/app-e2e.context';
 import { IdempotencyE2E, LedgerE2E, ProductStockE2E } from '../processors';
+import { AppE2EContext } from './app.e2e-context';
 
 describe('App', () => {
   jest.setTimeout(90000);

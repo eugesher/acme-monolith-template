@@ -6,7 +6,6 @@ import { HealthE2E } from '@acme-libs/testing';
 import * as coreEntities from '@acme-core/entities';
 import * as staffEntities from '@acme-staff/common/entities';
 
-import { AppE2EContext } from '../context/app-e2e.context';
 import {
   AccessE2E,
   AuthE2E,
@@ -17,6 +16,7 @@ import {
   ToolsE2E,
   WarehouseE2E,
 } from '../features';
+import { AppE2EContext } from './app.e2e-context';
 
 describe('App', () => {
   jest.setTimeout(90000);

@@ -385,7 +385,7 @@ flowchart TD
 4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's test cases.
 5. After each test case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a [`correlationId`](#correlation-id) outside a context or a request brings a non-UUID one. A warning means the test case hit something that shouldn't happen.
 
-The context `apps/<app>/test/context/app-e2e.context.ts` gives the test cases everything they need:
+The context `apps/<app>/test/app/app.e2e-context.ts` gives the test cases everything they need:
 
 - `app` for `supertest`, `dataSource` for SQL queries to the database, and a Redis client for cache keys;
 - tokens of seed users, signed directly with `JwtService`, no login: `accessTokenAsAdmin`, `accessTokenAsEditor` and `accessTokenAsViewer` in `staff-app` (staff 1, 2 and 3), `accessTokenAnn`, `accessTokenBob` and `accessTokenCarol` in `customer-app` (customers 101, 102 and 103);
@@ -572,7 +572,7 @@ The processor's result doesn't show up right away, and a test case waits for it 
 
 **[:arrow_up: Tests](#tests)**
 
-What tests of all apps share lives in `libs/testing`. [An app's context](#how-an-e2e-suite-is-built), `apps/<app>/test/context/app-e2e.context.ts`, extends the base context `E2EContext` and adds its own: tokens for seed users, a Redis client, queues.
+What tests of all apps share lives in `libs/testing`. [An app's context](#how-an-e2e-suite-is-built), `apps/<app>/test/app/app.e2e-context.ts`, extends the base context `E2EContext` and adds its own: tokens for seed users, a Redis client, queues.
 
 | What | What for |
 | --- | --- |
@@ -590,7 +590,7 @@ What tests of all apps share lives in `libs/testing`. [An app's context](#how-an
 You can't read the fields before `init()`: the context throws. The check is `assertInitialized()`, and the app contexts call it in their getters too. `init()` runs in `beforeAll`, and Jest runs a `describe` body earlier, while it's only collecting test cases. So the fields are read only inside `it()` and Jest hooks (`beforeAll`, `beforeEach`, `afterEach`, `afterAll`), not right in a `describe` body or in an e2e class method outside `it()`.
 
 ```ts
-// libs/testing/src/e2e/e2e.context.ts
+// libs/testing/src/e2e/e2e-context.ts
 import { PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { INestApplication } from '@nestjs/common';
@@ -634,7 +634,7 @@ export class E2EContext {
 The check doesn't depend on the [log level](#logs). `.env.test` has `fatal`, and for every level below the set one pino replaces the logger's method with an empty function, so `warn` prints nothing. The spy is put on in `init()` after the app has started, on top of that empty function: the code still calls `PinoLogger.root.warn(...)`, the spy records the call and only then passes it on. That holds while nothing sets `level` after `init()`: any assignment to `level` on a pino logger, even of the same value, reassigns its methods and drops the spy.
 
 ```ts
-// libs/testing/src/e2e/e2e.context.ts
+// libs/testing/src/e2e/e2e-context.ts
 import { PinoLogger } from 'nestjs-pino';
 
 export class E2EContext {
@@ -654,7 +654,7 @@ export class E2EContext {
 **Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `extractQueueData()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue with `drainQueue()`. The payload type is the type argument: `extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME)`. A test case that reads a queue first calls `drainQueue()`, so it sees only the jobs of its own request: test cases that don't check the jobs leave them in the queue.
 
 ```ts
-// libs/testing/src/e2e/e2e.context.ts
+// libs/testing/src/e2e/e2e-context.ts
 import { getQueueToken } from '@nestjs/bullmq';
 import type { Job, Queue } from 'bullmq';
 
@@ -683,7 +683,7 @@ export class E2EContext {
 **Routes and their DTOs.** `E2EContext` walks the running app's controllers and builds a `METHOD /path` string for each handler, with the `API_PREFIX` prefix. `mountedRoutes()` returns the list of routes, `routeDtos()` returns each route with the DTO classes of its path params, query and body. `routeAccess()` adds each route's access: `public` for `@Public()`, the permission code from `@RequiresPermission(...)`, otherwise `authenticated`. The first test cases of `app.e2e-spec.ts` compare the result with the [route table](#route-table-in-e2e): it's written right in that spec as `[route, access]` and `[route, ...DTOs]` arrays. `processor-app` has no auth, so its suite checks only `mountedRoutes()`: the two health routes.
 
 ```ts
-// libs/testing/src/e2e/e2e.context.ts
+// libs/testing/src/e2e/e2e-context.ts
 import { Reflector } from '@nestjs/core';
 
 import { AuthMetadataKeyEnum } from '@acme-libs/kernel';
@@ -714,7 +714,7 @@ In `customer-app` the access table looks like this:
 
 ```ts
 // apps/customer-app/test/app/app.e2e-spec.ts
-import { AppE2EContext } from '../context/app-e2e.context';
+import { AppE2EContext } from './app.e2e-context';
 
 describe('App', () => {
   /*...*/
@@ -742,7 +742,7 @@ This isn't coverage: a [structure spec](#structure-specs) checks that every hand
 **Tokens.** The `staff-app` and `customer-app` contexts pass the app's [audience](#users-and-tokens) to the constructor: `staff` or `customer`. Then `init()` creates a `JwtService` with the app's `JWT_SECRET`, the `HS256` algorithm and that audience, and the app contexts use it to sign tokens for seed users without a login request. `processor-app` has no auth and no `JWT_SECRET`, so its context passes no audience, and reading `jwtService` there throws.
 
 ```ts
-// libs/testing/src/e2e/e2e.context.ts
+// libs/testing/src/e2e/e2e-context.ts
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { TestingModule } from '@nestjs/testing';
@@ -778,7 +778,7 @@ export class E2EContext {
 **Redis client.** Cache test cases need to read keys in the same Redis the app writes to. The context doesn't create its own client, it takes the app's: `moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN)`. It has the same address, password and TLS from the app's `.env.test`, and it closes together with the app in `ctx.close()`. A client of your own would need its own setup from the same variables and its own close, or the open connection would keep Jest from exiting. Here's the `staff-app` context, with the Redis client and the tokens: `init()` assigns private fields, and the getters check them with `assertInitialized()`:
 
 ```ts
-// apps/staff-app/test/context/app-e2e.context.ts
+// apps/staff-app/test/app/app.e2e-context.ts
 import type { Redis } from 'ioredis';
 
 import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
