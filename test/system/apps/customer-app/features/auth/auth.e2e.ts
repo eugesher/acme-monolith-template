@@ -1,6 +1,6 @@
-import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
+import { AuthE2EExpected } from './auth.e2e.expected';
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
 export class AuthE2E {
@@ -16,8 +16,7 @@ export class AuthE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/register')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000023')
-          .send({ email: 'Eve@Example.com', password: 'eve-password-please-change' })
-          .expect(HttpStatus.CREATED);
+          .send({ email: 'Eve@Example.com', password: 'eve-password-please-change' });
 
         const ledgerEntryData = await this.ctx.pollUntil<Record<string, unknown>[]>(
           () =>
@@ -27,31 +26,12 @@ export class AuthE2E {
           (rows) => rows.length >= 1,
         );
 
-        const actual = { db: { ledger_entry: ledgerEntryData } };
-
-        expect(actual).toMatchSnapshot({
-          db: {
-            ledger_entry: [
-              {
-                id: expect.any(String),
-                operation_key: expect.any(String),
-                subject_id: expect.any(String),
-                occurred_at: expect.any(Date),
-                recorded_at: expect.any(Date),
-              },
-            ],
-          },
-        });
-        expect(actual).toMatchObject({
-          db: {
-            ledger_entry: [
-              {
-                operation_key: `customer-registered:${response.body.id}`,
-                subject_id: response.body.id,
-              },
-            ],
-          },
-        });
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { ledger_entry: ledgerEntryData } },
+        }).toEqual(AuthE2EExpected.REGISTER_SUCCESS);
+        expect(ledgerEntryData[0].subject_id).toEqual(response.body.id);
+        expect(ledgerEntryData[0].operation_key).toEqual(`customer-registered:${response.body.id}`);
       });
     });
   }

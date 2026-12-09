@@ -1,6 +1,6 @@
-import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
+import { OrderE2EExpected } from './order.e2e.expected';
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
 export class OrderE2E {
@@ -20,10 +20,9 @@ export class OrderE2E {
           .set('Idempotency-Key', 'system-order-key')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000024')
           .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
-          .send({ productIds: ['103', '103', '103'] })
-          .expect(HttpStatus.CREATED);
+          .send({ productIds: ['103', '103', '103'] });
 
-        const ledgerEntries = await this.ctx.pollUntil<Record<string, unknown>[]>(
+        const ledgerEntryData = await this.ctx.pollUntil<Record<string, unknown>[]>(
           () =>
             this.ctx.dataSource.query(
               'SELECT * FROM ledger_entry WHERE correlation_id = ? ORDER BY action',
@@ -31,52 +30,23 @@ export class OrderE2E {
             ),
           (rows) => rows.length >= 2,
         );
-
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
-        const actual = {
-          db: {
-            product: productData,
-            ledger_entry: ledgerEntries,
+        expect({
+          response: { status: response.status, body: response.body },
+          state: {
+            database: { ledger_entry: ledgerEntryData, product: productData },
+            cache: { keys: catalogCacheKeys },
           },
-          cache: { keys: catalogCacheKeys },
-        };
-
-        expect(actual).toMatchSnapshot({
-          db: {
-            product: [{ updated_at: expect.any(Date) }],
-            ledger_entry: [
-              {
-                id: expect.any(String),
-                operation_key: expect.any(String),
-                subject_id: expect.any(String),
-                occurred_at: expect.any(Date),
-                recorded_at: expect.any(Date),
-                payload: {
-                  orderProducts: [
-                    { id: expect.any(String) },
-                    { id: expect.any(String) },
-                    { id: expect.any(String) },
-                  ],
-                },
-              },
-              {
-                id: expect.any(String),
-                occurred_at: expect.any(Date),
-                recorded_at: expect.any(Date),
-              },
-            ],
-          },
-        });
-        expect(actual).toMatchObject({
-          db: {
-            ledger_entry: [
-              { operation_key: `order-placed:${response.body.id}`, subject_id: response.body.id },
-              {},
-            ],
-          },
-        });
+        }).toEqual(OrderE2EExpected.PLACE_SUCCESS);
+        expect(ledgerEntryData[0].subject_id).toEqual(response.body.id);
+        expect(ledgerEntryData[0].operation_key).toEqual(`order-placed:${response.body.id}`);
+        expect(ledgerEntryData[0].payload).toHaveProperty('orderProducts', [
+          { id: response.body.orderProducts[0].id, product: { id: '103' } },
+          { id: response.body.orderProducts[1].id, product: { id: '103' } },
+          { id: response.body.orderProducts[2].id, product: { id: '103' } },
+        ]);
       });
     });
   }

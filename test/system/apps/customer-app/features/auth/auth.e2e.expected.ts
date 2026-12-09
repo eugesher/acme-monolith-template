@@ -1,0 +1,27 @@
+import { HttpStatus } from '@nestjs/common';
+
+export class AuthE2EExpected {
+  public static readonly REGISTER_SUCCESS = {
+    response: {
+      status: HttpStatus.CREATED,
+      body: { id: expect.stringMatching(/^\d+$/), email: 'eve@example.com' },
+    },
+    state: {
+      database: {
+        ledger_entry: [
+          {
+            id: expect.stringMatching(/^\d+$/),
+            operation_key: expect.stringMatching(/^customer-registered:\d+$/),
+            subject_type: 'customer',
+            subject_id: expect.stringMatching(/^\d+$/),
+            action: 'CustomerRegistered',
+            payload: {},
+            correlation_id: 'e2e00000-0000-4000-8000-000000000023',
+            occurred_at: expect.any(Date),
+            recorded_at: expect.any(Date),
+          },
+        ],
+      },
+    },
+  };
+}

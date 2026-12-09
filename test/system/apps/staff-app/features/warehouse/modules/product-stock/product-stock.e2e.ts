@@ -1,6 +1,6 @@
-import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
+import { ProductStockE2EExpected } from './product-stock.e2e.expected';
 import type { AppE2EContext } from '../../../../context/app-e2e.context';
 
 export class ProductStockE2E {
@@ -17,16 +17,15 @@ export class ProductStockE2E {
           'SELECT MAX(id) AS lastId FROM product_stock',
         );
 
-        await request(this.ctx.app.getHttpServer())
+        const response = await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stock/106/add')
           .set('Idempotency-Key', 'system-restock-key')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000019')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-          .send({ quantity: 5 })
-          .expect(HttpStatus.OK);
+          .send({ quantity: 5 });
 
-        const [{ id: stockId }] = await this.ctx.dataSource.query(
-          'SELECT id FROM product_stock WHERE id > ?',
+        const productStockData = await this.ctx.dataSource.query(
+          'SELECT id, product_id, quantity FROM product_stock WHERE id > ?',
           [lastId],
         );
         const ledgerEntryData = await this.ctx.pollUntil<Record<string, unknown>[]>(
@@ -37,21 +36,13 @@ export class ProductStockE2E {
           (rows) => rows.length >= 1,
         );
 
-        const actual = { db: { ledger_entry: ledgerEntryData } };
-
-        expect(actual).toMatchSnapshot({
-          db: {
-            ledger_entry: [
-              {
-                id: expect.any(String),
-                operation_key: expect.any(String),
-                occurred_at: expect.any(Date),
-                recorded_at: expect.any(Date),
-              },
-            ],
-          },
-        });
-        expect(actual.db.ledger_entry[0].operation_key).toBe(`product-restocked:${stockId}`);
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { product_stock: productStockData, ledger_entry: ledgerEntryData } },
+        }).toEqual(ProductStockE2EExpected.ADD_SUCCESS);
+        expect(ledgerEntryData[0].operation_key).toEqual(
+          `product-restocked:${productStockData[0].id}`,
+        );
       });
     });
   }
