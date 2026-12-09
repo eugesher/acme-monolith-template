@@ -1,4 +1,3 @@
-import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
 import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
@@ -10,6 +9,7 @@ import {
   type ILedgerCorePort,
 } from '@acme-core/contracts/ledger';
 
+import { LedgerE2EExpected } from './ledger.e2e.expected';
 import type { AppE2EContext } from '../../context/app-e2e.context';
 
 export class LedgerE2E {
@@ -25,20 +25,22 @@ export class LedgerE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/ledger')
           .query({ subjectType: 'product', subjectId: '100' })
-          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
-          .expect(HttpStatus.OK);
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          LedgerE2EExpected.GET_MANY_BY_SUBJECT,
+        );
       });
 
       it('should refuse a malformed page with 400 from validation', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/ledger')
           .query({ page: 'first' })
-          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
-          .expect(HttpStatus.BAD_REQUEST);
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          LedgerE2EExpected.GET_MANY_MALFORMED_PAGE,
+        );
       });
 
       it('should list the entries of one correlation id', async () => {
@@ -50,10 +52,11 @@ export class LedgerE2E {
           const response = await request(this.ctx.app.getHttpServer())
             .get('/api/ledger')
             .query({ correlationId: 'e2e00000-0000-4000-8000-000000000026' })
-            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
-            .expect(HttpStatus.OK);
+            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-          expect({ response: { body: response.body } }).toMatchSnapshot();
+          expect({ response: { status: response.status, body: response.body } }).toEqual(
+            LedgerE2EExpected.GET_MANY_BY_CORRELATION_ID,
+          );
         } finally {
           await this.ctx.dataSource.query('DELETE FROM ledger_entry WHERE id = 490');
         }
@@ -64,6 +67,7 @@ export class LedgerE2E {
   public appendEnqueue(): void {
     describe('LEDGER_CORE_PORT appendEnqueue', () => {
       it('should keep one job for a record enqueued twice under the same operation key', async () => {
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
         const ledger = this.ctx.moduleFixture.get<ILedgerCorePort>(LEDGER_CORE_PORT);
         const record = {
           operationKey: 'e2e-enqueue:1',
@@ -82,9 +86,9 @@ export class LedgerE2E {
         const ledgerAppendQueueData =
           await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
-        expect(ledgerAppendQueueData).toEqual([
-          { ...record, correlationId: 'e2e00000-0000-4000-8000-000000000019' },
-        ]);
+        expect({ state: { queues: { ledgerAppend: ledgerAppendQueueData } } }).toEqual(
+          LedgerE2EExpected.APPEND_ENQUEUE_SAME_OPERATION_KEY,
+        );
       });
     });
   }

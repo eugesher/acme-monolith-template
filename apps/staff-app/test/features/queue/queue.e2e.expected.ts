@@ -1,0 +1,134 @@
+import { HttpStatus } from '@nestjs/common';
+
+export class QueueE2EExpected {
+  public static readonly GET_MANY_SUCCESS = {
+    response: {
+      status: HttpStatus.OK,
+      body: [
+        {
+          name: 'ledger-append',
+          paused: false,
+          jobCounts: { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
+        },
+        {
+          name: 'product-stock-post-subtract',
+          paused: false,
+          jobCounts: { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
+        },
+      ],
+    },
+  };
+  public static readonly GET_FAILED_JOBS_SUCCESS = {
+    response: {
+      status: HttpStatus.OK,
+      body: {
+        page: 1,
+        limit: 10,
+        count: 1,
+        pageCount: 1,
+        total: 1,
+        data: [
+          {
+            id: expect.stringMatching(/^\d+$/),
+            name: 'ledger-append',
+            data: {
+              operationKey: 'e2e-queue:1',
+              subjectType: 'product',
+              subjectId: '200',
+              action: 'ProductCreated',
+              payload: {},
+              occurredAt: '2026-01-06T08:00:00.000Z',
+              correlationId: 'e2e00000-0000-4000-8000-000000000009',
+            },
+            attempts: 1,
+            attemptsMade: 1,
+            failedReason: 'The e2e case failed the record',
+            stacktrace: [expect.any(String)],
+            createdAt: expect.any(String),
+            processedAt: expect.any(String),
+            failedAt: expect.any(String),
+          },
+        ],
+      },
+    },
+  };
+  public static readonly GET_FAILED_JOBS_UNKNOWN_QUEUE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'QUEUE_NOT_FOUND',
+        details: null,
+        message: 'Queue unknown was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly RETRY_FAILED_JOB_SUCCESS = {
+    response: { status: HttpStatus.NO_CONTENT, body: {} },
+    state: {
+      jobState: 'waiting',
+      ledgerAppendQueueFailedCount: 0,
+      queues: {
+        ledgerAppend: [
+          {
+            operationKey: 'e2e-queue:2',
+            subjectType: 'product',
+            subjectId: '201',
+            action: 'ProductArchived',
+            payload: { sku: 'SKU-0004', previousStatus: 'active' },
+            occurredAt: '2026-01-06T09:00:00.000Z',
+            correlationId: 'e2e00000-0000-4000-8000-000000000010',
+          },
+        ],
+      },
+    },
+  };
+  public static readonly RETRY_FAILED_JOB_NOT_FAILED = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'QUEUE_JOB_NOT_FAILED',
+        details: null,
+        message: expect.stringMatching(/^Job \d+ of queue ledger-append is delayed, not failed$/),
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+  };
+  public static readonly RETRY_FAILED_JOB_UNKNOWN_JOB = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'QUEUE_JOB_NOT_FOUND',
+        details: null,
+        message: 'Job 999999 was not found in queue ledger-append',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly RETRY_FAILED_JOB_UNKNOWN_QUEUE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'QUEUE_NOT_FOUND',
+        details: null,
+        message: 'Queue unknown was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly DELETE_FAILED_JOB_SUCCESS = {
+    response: { status: HttpStatus.NO_CONTENT, body: {} },
+    state: { jobState: 'unknown', ledgerAppendQueueFailedCount: 0 },
+  };
+  public static readonly DELETE_FAILED_JOB_UNKNOWN_JOB = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'QUEUE_JOB_NOT_FOUND',
+        details: null,
+        message: 'Job 999999 was not found in queue ledger-append',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+}
