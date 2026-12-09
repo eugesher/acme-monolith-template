@@ -10,6 +10,7 @@ export const specs = {
     'apps/*/test/**/*.ts',
     'test/system/**/*.ts',
     'libs/testing/src/**/*.e2e.ts',
+    'libs/testing/src/**/*.e2e.expected.ts',
   ],
   extends: [jestPlugin.configs['flat/recommended']],
   rules: {

@@ -76,7 +76,7 @@ export class E2EContext {
 
   constructor(
     private readonly appModule: Type<unknown>,
-    private readonly appName: AppNameEnum,
+    public readonly appName: AppNameEnum,
     private readonly audience?: AuthAudienceEnum,
   ) {}
 
