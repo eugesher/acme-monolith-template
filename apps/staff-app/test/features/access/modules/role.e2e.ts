@@ -15,10 +15,60 @@ export class RoleE2E {
       it('should list the roles with their permissions from the database', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/access/roles')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .expect(HttpStatus.OK);
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual({
+          response: {
+            status: HttpStatus.OK,
+            body: [
+              {
+                id: '1',
+                name: 'admin',
+                permissionCodes: [
+                  'access:manage',
+                  'ledger:read',
+                  'order:read',
+                  'order:write',
+                  'product:archive',
+                  'product:read',
+                  'product:restock',
+                  'product:write',
+                  'queue:delete',
+                  'queue:read',
+                  'queue:retry',
+                  'tag:read',
+                  'tag:write',
+                ],
+              },
+              {
+                id: '2',
+                name: 'editor',
+                permissionCodes: [
+                  'ledger:read',
+                  'order:read',
+                  'order:write',
+                  'product:archive',
+                  'product:read',
+                  'product:restock',
+                  'product:write',
+                  'tag:read',
+                  'tag:write',
+                ],
+              },
+              {
+                id: '3',
+                name: 'viewer',
+                permissionCodes: [
+                  'ledger:read',
+                  'order:read',
+                  'product:read',
+                  'queue:read',
+                  'tag:read',
+                ],
+              },
+            ],
+          },
+        });
       });
     });
   }
@@ -47,15 +97,29 @@ export class RoleE2E {
           const response = await request(this.ctx.app.getHttpServer())
             .post('/api/access/roles')
             .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send({ name: 'auditor', permissionCodes: ['ledger:read', 'order:read'] })
-            .expect(HttpStatus.CREATED);
+            .send({ name: 'auditor', permissionCodes: ['ledger:read', 'order:read'] });
 
           const storedRoleData = await storedOf(response.body.id);
 
           expect({
-            response: { body: response.body },
-            db: storedRoleData,
-          }).toMatchSnapshot({ response: { body: { id: expect.any(String) } } });
+            response: { status: response.status, body: response.body },
+            state: { database: storedRoleData },
+          }).toEqual({
+            response: {
+              status: HttpStatus.CREATED,
+              body: {
+                id: expect.stringMatching(/^\d+$/),
+                name: 'auditor',
+                permissionCodes: ['ledger:read', 'order:read'],
+              },
+            },
+            state: {
+              database: {
+                staff_role: [{ name: 'auditor' }],
+                staff_role_permissions: [{ code: 'ledger:read' }, { code: 'order:read' }],
+              },
+            },
+          });
         } finally {
           await removeRole();
         }
@@ -66,15 +130,22 @@ export class RoleE2E {
           const response = await request(this.ctx.app.getHttpServer())
             .post('/api/access/roles')
             .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send({ name: 'auditor', permissionCodes: [] })
-            .expect(HttpStatus.CREATED);
+            .send({ name: 'auditor', permissionCodes: [] });
 
           const storedRoleData = await storedOf(response.body.id);
 
           expect({
-            response: { body: response.body },
-            db: storedRoleData,
-          }).toMatchSnapshot({ response: { body: { id: expect.any(String) } } });
+            response: { status: response.status, body: response.body },
+            state: { database: storedRoleData },
+          }).toEqual({
+            response: {
+              status: HttpStatus.CREATED,
+              body: { id: expect.stringMatching(/^\d+$/), name: 'auditor', permissionCodes: [] },
+            },
+            state: {
+              database: { staff_role: [{ name: 'auditor' }], staff_role_permissions: [] },
+            },
+          });
         } finally {
           await removeRole();
         }
@@ -84,10 +155,19 @@ export class RoleE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/access/roles')
           .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ name: 'admin', permissionCodes: [] })
-          .expect(HttpStatus.CONFLICT);
+          .send({ name: 'admin', permissionCodes: [] });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual({
+          response: {
+            status: HttpStatus.CONFLICT,
+            body: {
+              code: 'AUTH_ROLE_NAME_TAKEN',
+              details: null,
+              message: 'Role name admin is already taken',
+              statusCode: HttpStatus.CONFLICT,
+            },
+          },
+        });
       });
     });
   }
@@ -95,33 +175,51 @@ export class RoleE2E {
   public reassignPermissions(): void {
     describe('PUT /api/access/roles/:roleId/permissions', () => {
       it('should reassign the permissions and refuse the same token at once', async () => {
-        try {
-          const beforeResponse = await request(this.ctx.app.getHttpServer())
+        const getLedger = () =>
+          request(this.ctx.app.getHttpServer())
             .get('/api/ledger')
-            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
-            .expect(HttpStatus.OK);
+            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+        const arrangedLedgerResponse = await getLedger();
 
+        try {
           const response = await request(this.ctx.app.getHttpServer())
             .put('/api/access/roles/3/permissions')
             .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send({ permissionCodes: ['product:write'] })
-            .expect(HttpStatus.OK);
+            .send({ permissionCodes: ['product:write'] });
 
-          const ledgerResponse = await request(this.ctx.app.getHttpServer())
-            .get('/api/ledger')
-            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' })
-            .expect(HttpStatus.FORBIDDEN);
-
+          const ledgerResponse = await getLedger();
           const staffRolePermissionsData = await this.ctx.dataSource.query(
             'SELECT * FROM staff_role_permissions WHERE role_id = 3 ORDER BY code',
           );
 
           expect({
-            before: { status: beforeResponse.status },
-            response: { body: response.body },
-            ledger: ledgerResponse.body,
-            db: { staff_role_permissions: staffRolePermissionsData },
-          }).toMatchSnapshot();
+            arranged: { ledgerResponse: { status: arrangedLedgerResponse.status } },
+            response: { status: response.status, body: response.body },
+            state: {
+              responses: { ledger: { status: ledgerResponse.status, body: ledgerResponse.body } },
+              database: { staff_role_permissions: staffRolePermissionsData },
+            },
+          }).toEqual({
+            arranged: { ledgerResponse: { status: HttpStatus.OK } },
+            response: {
+              status: HttpStatus.OK,
+              body: { id: '3', name: 'viewer', permissionCodes: ['product:write'] },
+            },
+            state: {
+              responses: {
+                ledger: {
+                  status: HttpStatus.FORBIDDEN,
+                  body: {
+                    code: 'FORBIDDEN',
+                    details: null,
+                    message: 'Insufficient permissions',
+                    statusCode: HttpStatus.FORBIDDEN,
+                  },
+                },
+              },
+              database: { staff_role_permissions: [{ role_id: '3', code: 'product:write' }] },
+            },
+          });
         } finally {
           await this.ctx.dataSource.query('DELETE FROM staff_role_permissions WHERE role_id = 3');
           await this.ctx.dataSource.query(
@@ -134,10 +232,19 @@ export class RoleE2E {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/access/roles/99/permissions')
           .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ permissionCodes: ['ledger:read'] })
-          .expect(HttpStatus.NOT_FOUND);
+          .send({ permissionCodes: ['ledger:read'] });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual({
+          response: {
+            status: HttpStatus.NOT_FOUND,
+            body: {
+              code: 'AUTH_ROLE_NOT_FOUND',
+              details: null,
+              message: 'Role 99 was not found',
+              statusCode: HttpStatus.NOT_FOUND,
+            },
+          },
+        });
       });
 
       it('should clear the permissions of the role for an empty list', async () => {
@@ -145,17 +252,22 @@ export class RoleE2E {
           const response = await request(this.ctx.app.getHttpServer())
             .put('/api/access/roles/3/permissions')
             .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send({ permissionCodes: [] })
-            .expect(HttpStatus.OK);
+            .send({ permissionCodes: [] });
 
           const staffRolePermissionsData = await this.ctx.dataSource.query(
             'SELECT * FROM staff_role_permissions WHERE role_id = 3 ORDER BY code',
           );
 
           expect({
-            response: { body: response.body },
-            db: { staff_role_permissions: staffRolePermissionsData },
-          }).toMatchSnapshot();
+            response: { status: response.status, body: response.body },
+            state: { database: { staff_role_permissions: staffRolePermissionsData } },
+          }).toEqual({
+            response: {
+              status: HttpStatus.OK,
+              body: { id: '3', name: 'viewer', permissionCodes: [] },
+            },
+            state: { database: { staff_role_permissions: [] } },
+          });
         } finally {
           await this.ctx.dataSource.query(
             "INSERT INTO staff_role_permissions (role_id, code) VALUES (3, 'ledger:read'), (3, 'product:read'), (3, 'order:read'), (3, 'queue:read'), (3, 'tag:read')",
