@@ -59,7 +59,10 @@ export const e2eFilesOf = (controller: string): string[] => {
 
   const [, app, modulePath, name] = match;
 
-  return [`${APPS}/${app}/test/${modulePath}/${name}.e2e.ts`, `${SHARED_SECTIONS}/${name}.e2e.ts`];
+  return [
+    `${APPS}/${app}/test/${modulePath}/${name}.e2e.ts`,
+    `${SHARED_SECTIONS}/${name}/${name}.e2e.ts`,
+  ];
 };
 
 const camelOf = (className: string): string =>

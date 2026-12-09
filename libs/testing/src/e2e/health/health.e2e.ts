@@ -1,7 +1,7 @@
 import request from 'supertest';
 
 import { HealthE2EExpected } from './health.e2e.expected';
-import type { E2EContext } from './e2e.context';
+import type { E2EContext } from '../e2e.context';
 
 export class HealthE2E {
   private constructor(private readonly ctx: E2EContext) {}

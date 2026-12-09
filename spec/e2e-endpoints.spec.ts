@@ -54,14 +54,14 @@ describe('e2e endpoints', () => {
         'apps/x/test/features/stock/modules/item/item.e2e.ts',
       ],
     ])('mirrors the path of %s into the test of its app', (_case, controller, e2eFile) => {
-      expect(e2eFilesOf(controller)).toEqual([e2eFile, 'libs/testing/src/e2e/item.e2e.ts']);
+      expect(e2eFilesOf(controller)).toEqual([e2eFile, 'libs/testing/src/e2e/item/item.e2e.ts']);
     });
 
     it.each([
       [
         'no e2e class',
         {},
-        'apps/x/src/features/item/shell/item.controller.ts has no apps/x/test/features/item/item.e2e.ts or libs/testing/src/e2e/item.e2e.ts',
+        'apps/x/src/features/item/shell/item.controller.ts has no apps/x/test/features/item/item.e2e.ts or libs/testing/src/e2e/item/item.e2e.ts',
       ],
       [
         'no method for the endpoint',
@@ -107,7 +107,7 @@ describe('e2e endpoints', () => {
 
     it.each([
       ['a section of the app', 'apps/x/test/features/item/item.e2e.ts'],
-      ['a section shared by every app', 'libs/testing/src/e2e/item.e2e.ts'],
+      ['a section shared by every app', 'libs/testing/src/e2e/item/item.e2e.ts'],
     ])('accepts an endpoint run from %s', (_case, e2eFile) => {
       const files: Record<string, string> = {
         [e2eFile]:
