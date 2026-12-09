@@ -391,7 +391,7 @@ The context `apps/<app>/test/app/app.e2e-context.ts` gives the test cases everyt
 - tokens of seed users, signed directly with `JwtService`, no login: `accessTokenAsAdmin`, `accessTokenAsEditor` and `accessTokenAsViewer` in `staff-app` (staff 1, 2 and 3), `accessTokenAnn`, `accessTokenBob` and `accessTokenCarol` in `customer-app` (customers 101, 102 and 103);
 - the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `extractQueueData()` takes the data of the jobs in the queue it's given and drains it. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
 
-A test case is four groups of lines separated by blank lines: preparation, the `supertest` request, collecting the state, and the check. The check is one `toEqual` of an object with everything the request changed: the response status and body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
+A test case has up to four groups of lines separated by blank lines: preparation, the `supertest` request, collecting the state, and the check. The check is one `toEqual` of an object with everything the request changed: the response status and body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
 
 ```ts
 // apps/staff-app/test/features/catalog/modules/product/product.e2e.ts
@@ -550,7 +550,7 @@ export class ProductE2E {
 }
 ```
 
-**What goes into the object.** `response` is the answer to the test case's request: `status` and `body`, and `headers` when the test case checks them. `state` is what the test case read after the request: `database` with rows under table names, `queues` with job data, `cache` with keys, `responses` with the answers to the test case's other requests (`me` after a login), and other values under the name of their variable, such as `jwtPayload`. A request the test case sends more than once becomes a function in the preparation. Replaying an order calls `placeOrder()` twice with the same `Idempotency-Key`: the first answer goes into `arranged`, and a separate check compares the response with it, `expect(response.body).toEqual(arrangedOrderResponse.body)`. A race sends the same request several times at once, and since the answers come in any order, they're sorted by status inside `expect`.
+**What goes into the object.** `response` is the answer to the test case's request: `status` and `body`, and `headers` when the test case checks them. `state` is what the test case read after the request: `database` with rows under table names, `queues` with job data, `cache` with keys (and a key's value and TTL when the test case reads them), `responses` with the answers to the test case's other requests (`me` after a login), and other values under the name of their variable, such as `jwtPayload`. A request the test case sends more than once becomes a function in the preparation. Replaying an order calls `placeOrder()` twice with the same `Idempotency-Key`: the first answer goes into `arranged`, and a separate check compares the response with it, `expect(response.body).toEqual(arrangedOrderResponse.body)`. A race sends the same request several times at once, and since the answers come in any order, they're sorted by status inside `expect`.
 
 When a route's behavior changes, its test case fails with the diff between the object and the constant. If the change is intended, update the constant and review its diff as carefully as code: it is the route's changed behavior.
 
@@ -707,6 +707,7 @@ export class E2EContext {
       return [route, isPublic ? 'public' : (permission ?? 'authenticated')];
     });
   }
+  /*...*/
 }
 ```
 
@@ -4905,7 +4906,7 @@ export class BullSetupModule {
 - `backoff: { type: 'exponential', delay: 1000 }` doubles the pause before a retry with every failure: 1000 ms after the first, 2000 ms after the second. That's where "the second one after a second, the third after two" comes from. With more attempts, the fourth would wait 4 seconds and the fifth 8.
 - `removeOnComplete: true` deletes a completed job from Redis right away.
 
-The apps don't change these settings when they add a job, so they're the same for every queue. The only exception is the `staff-app` e2e: the context adds a ledger job with `attempts: 1` so that it lands among the failed ones right away. Why this is a constant and not an environment variable is covered in [Queue settings](#queue-settings).
+The apps don't change these settings when they add a job, so they're the same for every queue. The only exceptions are in the tests: the `staff-app` e2e context, the `processor-app` e2e and the `staff-app` system suite add a ledger job with `attempts: 1` so that it lands among the failed ones right away. Why this is a constant and not an environment variable is covered in [Queue settings](#queue-settings).
 
 ```mermaid
 stateDiagram-v2
