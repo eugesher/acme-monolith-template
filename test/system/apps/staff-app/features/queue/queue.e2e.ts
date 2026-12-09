@@ -1,7 +1,7 @@
-import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import { QueueE2EExpected } from './queue.e2e.expected';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class QueueE2E {
   private constructor(private readonly ctx: AppE2EContext) {}
@@ -26,34 +26,29 @@ export class QueueE2E {
           },
           { attempts: 1 },
         );
-
         await this.ctx.pollUntil(
           () => job.isFailed(),
           (failed) => failed,
         );
         await job.updateData({ ...job.data, subjectType: 'product' });
 
-        await request(this.ctx.app.getHttpServer())
+        const response = await request(this.ctx.app.getHttpServer())
           .post(`/api/queues/ledger-append/jobs/failed/${job.id}/retry`)
-          .auth(this.ctx.adminToken, { type: 'bearer' })
-          .expect(HttpStatus.NO_CONTENT);
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
 
-        const ledgerEntries = await this.ctx.pollUntil<Record<string, unknown>[]>(
+        const ledgerEntryData = await this.ctx.pollUntil<Record<string, unknown>[]>(
           () =>
             this.ctx.dataSource.query('SELECT * FROM ledger_entry WHERE operation_key = ?', [
               'e2e-system-queue:1',
             ]),
           (rows) => rows.length >= 1,
         );
-
         const ledgerAppendQueueFailedCount = await this.ctx.ledgerAppendQueue.getFailedCount();
 
         expect({
-          db: { ledger_entry: ledgerEntries },
-          failed: ledgerAppendQueueFailedCount,
-        }).toMatchSnapshot({
-          db: { ledger_entry: [{ id: expect.any(String), recorded_at: expect.any(Date) }] },
-        });
+          response: { status: response.status, body: response.body },
+          state: { database: { ledger_entry: ledgerEntryData }, ledgerAppendQueueFailedCount },
+        }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_SUCCESS);
       });
     });
   }

@@ -1,0 +1,125 @@
+import { HttpStatus } from '@nestjs/common';
+
+export class RoleE2EExpected {
+  public static readonly GET_MANY_SUCCESS = {
+    response: {
+      status: HttpStatus.OK,
+      body: [
+        {
+          id: '1',
+          name: 'admin',
+          permissionCodes: [
+            'access:manage',
+            'ledger:read',
+            'order:read',
+            'order:write',
+            'product:archive',
+            'product:read',
+            'product:restock',
+            'product:write',
+            'queue:delete',
+            'queue:read',
+            'queue:retry',
+            'tag:read',
+            'tag:write',
+          ],
+        },
+        {
+          id: '2',
+          name: 'editor',
+          permissionCodes: [
+            'ledger:read',
+            'order:read',
+            'order:write',
+            'product:archive',
+            'product:read',
+            'product:restock',
+            'product:write',
+            'tag:read',
+            'tag:write',
+          ],
+        },
+        {
+          id: '3',
+          name: 'viewer',
+          permissionCodes: ['ledger:read', 'order:read', 'product:read', 'queue:read', 'tag:read'],
+        },
+      ],
+    },
+  };
+  public static readonly CREATE_SUCCESS = {
+    response: {
+      status: HttpStatus.CREATED,
+      body: {
+        id: expect.stringMatching(/^\d+$/),
+        name: 'auditor',
+        permissionCodes: ['ledger:read', 'order:read'],
+      },
+    },
+    state: {
+      database: {
+        staff_role: [{ name: 'auditor' }],
+        staff_role_permissions: [{ code: 'ledger:read' }, { code: 'order:read' }],
+      },
+    },
+  };
+  public static readonly CREATE_EMPTY_PERMISSIONS = {
+    response: {
+      status: HttpStatus.CREATED,
+      body: { id: expect.stringMatching(/^\d+$/), name: 'auditor', permissionCodes: [] },
+    },
+    state: {
+      database: { staff_role: [{ name: 'auditor' }], staff_role_permissions: [] },
+    },
+  };
+  public static readonly CREATE_NAME_TAKEN = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'AUTH_ROLE_NAME_TAKEN',
+        details: null,
+        message: 'Role name admin is already taken',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+  };
+  public static readonly REASSIGN_PERMISSIONS_SUCCESS = {
+    arranged: { ledgerResponse: { status: HttpStatus.OK } },
+    response: {
+      status: HttpStatus.OK,
+      body: { id: '3', name: 'viewer', permissionCodes: ['product:write'] },
+    },
+    state: {
+      responses: {
+        ledger: {
+          status: HttpStatus.FORBIDDEN,
+          body: {
+            code: 'FORBIDDEN',
+            details: null,
+            message: 'Insufficient permissions',
+            statusCode: HttpStatus.FORBIDDEN,
+          },
+        },
+      },
+      database: { staff_role_permissions: [{ role_id: '3', code: 'product:write' }] },
+    },
+  };
+  public static readonly REASSIGN_PERMISSIONS_UNKNOWN_ROLE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'AUTH_ROLE_NOT_FOUND',
+        details: null,
+        message: 'Role 99 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly REASSIGN_PERMISSIONS_EMPTY = {
+    response: {
+      status: HttpStatus.OK,
+      body: { id: '3', name: 'viewer', permissionCodes: [] },
+    },
+    state: { database: { staff_role_permissions: [] } },
+  };
+}

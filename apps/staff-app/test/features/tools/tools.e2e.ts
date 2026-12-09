@@ -1,6 +1,6 @@
-import { NoteE2E } from './modules/note.e2e';
-import { TagE2E } from './modules/tag.e2e';
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import { NoteE2E } from './modules/note/note.e2e';
+import { TagE2E } from './modules/tag/tag.e2e';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class ToolsE2E {
   private constructor(

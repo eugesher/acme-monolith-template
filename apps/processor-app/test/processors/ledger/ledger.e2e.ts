@@ -1,4 +1,5 @@
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import { LedgerE2EExpected } from './ledger.e2e.expected';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class LedgerE2E {
   private constructor(private readonly ctx: AppE2EContext) {}
@@ -19,7 +20,6 @@ export class LedgerE2E {
           occurredAt: '2026-01-05T08:00:00.000Z',
           correlationId: 'e2e00000-0000-4000-8000-000000000006',
         });
-
         await this.ctx.waitForLedgerAppendQueue();
 
         const ledgerEntryData = await this.ctx.dataSource.query(
@@ -27,9 +27,9 @@ export class LedgerE2E {
           ['e2e-record:1'],
         );
 
-        expect({ db: { ledger_entry: ledgerEntryData } }).toMatchSnapshot({
-          db: { ledger_entry: [{ id: expect.any(String), recorded_at: expect.any(Date) }] },
-        });
+        expect({ state: { database: { ledger_entry: ledgerEntryData } } }).toEqual(
+          LedgerE2EExpected.PROCESS_SUCCESS,
+        );
       });
 
       it('should append a record replayed under the same operation key only once', async () => {
@@ -52,7 +52,9 @@ export class LedgerE2E {
           ['e2e-record:2'],
         );
 
-        expect({ db: { ledger_entry: ledgerEntryData } }).toMatchSnapshot();
+        expect({ state: { database: { ledger_entry: ledgerEntryData } } }).toEqual(
+          LedgerE2EExpected.PROCESS_REPLAYED_RECORD,
+        );
       });
 
       it('should keep a record that fails its last attempt among the failed jobs', async () => {
@@ -80,9 +82,11 @@ export class LedgerE2E {
           const ledgerAppendQueueFailedJobs = await this.ctx.ledgerAppendQueue.getFailed();
 
           expect({
-            db: { ledger_entry: ledgerEntryData },
-            failed: ledgerAppendQueueFailedJobs.map((failed) => failed.data),
-          }).toMatchSnapshot();
+            state: {
+              database: { ledger_entry: ledgerEntryData },
+              ledgerAppendQueueFailedJobs: ledgerAppendQueueFailedJobs.map(({ data }) => data),
+            },
+          }).toEqual(LedgerE2EExpected.PROCESS_FAILED_RECORD);
         } finally {
           await job.remove();
         }

@@ -1,5 +1,10 @@
 export const e2e = {
-  files: ['apps/*/test/**/*.ts', 'test/system/**/*.ts', 'libs/testing/src/**/*.e2e.ts'],
+  files: [
+    'apps/*/test/**/*.ts',
+    'test/system/**/*.ts',
+    'libs/testing/src/**/*.e2e.ts',
+    'libs/testing/src/**/*.e2e.expected.ts',
+  ],
   rules: {
     '@typescript-eslint/no-unsafe-argument': 'off',
     '@typescript-eslint/no-unsafe-assignment': 'off',

@@ -44,8 +44,8 @@ describe('core queues (@acme-core/queues)', () => {
     'apps/staff-app/src/features/queue/infrastructure/queue/queue-registry.adapter.ts',
     'core/modules/src/ledger/infrastructure/queue/ledger-core-queue.adapter.ts',
     'apps/processor-app/src/processors/ledger-append/shell/ledger-append.processor.ts',
-    'apps/staff-app/test/context/app-e2e.context.ts',
-    'test/system/apps/staff-app/context/app-e2e.context.ts',
+    'apps/staff-app/test/app/app.e2e-context.ts',
+    'test/system/apps/staff-app/app/app.e2e-context.ts',
   ])('%s MAY take the name of a queue of the core queues', async (file) => {
     await expect({
       file,

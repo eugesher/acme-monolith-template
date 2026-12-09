@@ -1,4 +1,5 @@
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import { ProductStockE2EExpected } from './product-stock.e2e.expected';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class ProductStockE2E {
   private constructor(private readonly ctx: AppE2EContext) {}
@@ -14,7 +15,6 @@ export class ProductStockE2E {
           productIds: ['106'],
           correlationId: 'e2e00000-0000-4000-8000-000000000004',
         });
-
         await this.ctx.waitForPostSubtractQueue();
         await this.ctx.waitForLedgerAppendQueue();
 
@@ -26,7 +26,9 @@ export class ProductStockE2E {
           ['106'],
         );
 
-        expect({ db: { product: productData, ledger_entry: ledgerEntryData } }).toMatchSnapshot();
+        expect({
+          state: { database: { product: productData, ledger_entry: ledgerEntryData } },
+        }).toEqual(ProductStockE2EExpected.PROCESS_SOLD_OUT_PRODUCT);
       });
 
       it('should leave a published product with stock and a draft without stock as they are', async () => {
@@ -34,7 +36,6 @@ export class ProductStockE2E {
           productIds: ['100', '102'],
           correlationId: 'e2e00000-0000-4000-8000-000000000005',
         });
-
         await this.ctx.waitForPostSubtractQueue();
         await this.ctx.waitForLedgerAppendQueue();
 
@@ -46,7 +47,9 @@ export class ProductStockE2E {
           ['e2e00000-0000-4000-8000-000000000005'],
         );
 
-        expect({ db: { product: productData, ledger_entry: ledgerEntryData } }).toMatchSnapshot();
+        expect({
+          state: { database: { product: productData, ledger_entry: ledgerEntryData } },
+        }).toEqual(ProductStockE2EExpected.PROCESS_PRODUCTS_KEPT);
       });
 
       it('should complete without a write when every product keeps stock, as after most orders', async () => {
@@ -54,7 +57,6 @@ export class ProductStockE2E {
           productIds: ['100'],
           correlationId: 'e2e00000-0000-4000-8000-000000000027',
         });
-
         await this.ctx.waitForPostSubtractQueue();
         await this.ctx.waitForLedgerAppendQueue();
 
@@ -69,9 +71,11 @@ export class ProductStockE2E {
           await this.ctx.productStockPostSubtractQueue.getFailedCount();
 
         expect({
-          db: { product: productData, ledger_entry: ledgerEntryData },
-          failed: productStockPostSubtractQueueFailedCount,
-        }).toMatchSnapshot();
+          state: {
+            database: { product: productData, ledger_entry: ledgerEntryData },
+            productStockPostSubtractQueueFailedCount,
+          },
+        }).toEqual(ProductStockE2EExpected.PROCESS_STOCK_KEPT);
       });
     });
   }

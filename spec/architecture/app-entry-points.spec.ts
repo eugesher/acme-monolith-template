@@ -58,7 +58,7 @@ describe('app entry points', () => {
       '../../processors/ledger/shell/ledger.module',
     ],
     ['apps/__entry-fixture__/src/main.ts', './app/shell/app.module'],
-    ['apps/__entry-fixture__/test/context/__fixture__.ts', '../../src/app/shell/app.module'],
+    ['apps/__entry-fixture__/test/app/__fixture__.ts', '../../src/app/shell/app.module'],
     [
       'apps/__entry-fixture__/src/features/product/shell/__fixture__.module.ts',
       '../../../app/setup/config/config-setup.module',
@@ -76,7 +76,7 @@ describe('app entry points', () => {
 
   it.each([
     ['apps/__entry-fixture__/src/main.ts', './app'],
-    ['apps/__entry-fixture__/test/context/__fixture__.ts', '../../src/app'],
+    ['apps/__entry-fixture__/test/app/__fixture__.ts', '../../src/app'],
   ])('%s MAY import the AppModule of its own app by %s', async (file, source) => {
     await expect({
       file,
@@ -86,10 +86,7 @@ describe('app entry points', () => {
 
   it.each([
     ['apps/__entry-fixture__/src/main.ts', '../../__other-entry-fixture__/src/app'],
-    [
-      'apps/__entry-fixture__/test/context/__fixture__.ts',
-      '../../../__other-entry-fixture__/src/app',
-    ],
+    ['apps/__entry-fixture__/test/app/__fixture__.ts', '../../../__other-entry-fixture__/src/app'],
   ])('%s may NOT import the AppModule of another app by %s', async (file, source) => {
     await expect({
       file,
@@ -312,8 +309,8 @@ describe('app entry points', () => {
 
   it.each([
     'apps/processor-app/src/processors/ledger-append/shell/ledger-append.processor.ts',
-    'apps/staff-app/test/context/app-e2e.context.ts',
-    'apps/customer-app/test/context/app-e2e.context.ts',
+    'apps/staff-app/test/app/app.e2e-context.ts',
+    'apps/customer-app/test/app/app.e2e-context.ts',
   ])('%s MAY import the ledger record payload of the core ledger', async (file) => {
     await expect({
       file,

@@ -9,7 +9,7 @@ describe('e2e sections', () => {
       'core/contracts/src/__ledger-fixture__/index.ts',
       'core/entities/src/index.ts',
       'apps/__e2e-fixture__/test/features/index.ts',
-      'apps/__e2e-fixture__/test/context/app-e2e.context.ts',
+      'apps/__e2e-fixture__/test/app/app.e2e-context.ts',
     ]);
   });
 
@@ -33,7 +33,7 @@ describe('e2e sections', () => {
     'typeorm',
   ])('the e2e code MAY import %s', async (source) => {
     await expect({
-      file: 'apps/customer-app/test/context/__fixture__.ts',
+      file: 'apps/customer-app/test/app/__fixture__.ts',
       code: `import { x } from "${source}";`,
     }).toPassArchitectureLint();
   });
@@ -42,7 +42,7 @@ describe('e2e sections', () => {
     'the e2e code may NOT import %s',
     async (source) => {
       await expect({
-        file: 'apps/customer-app/test/context/__fixture__.ts',
+        file: 'apps/customer-app/test/app/__fixture__.ts',
         code: `import * as x from "${source}";`,
       }).toBreakRule('boundaries/dependencies');
     },
@@ -57,14 +57,14 @@ describe('e2e sections', () => {
 
   it('the e2e context MAY use the testing lib', async () => {
     await expect({
-      file: 'apps/customer-app/test/context/__fixture__.ts',
+      file: 'apps/customer-app/test/app/__fixture__.ts',
       code: 'import { E2EContext } from "@acme-libs/testing";\nimport { CACHE_REDIS_CLIENT_TOKEN } from "@acme-libs/testing";',
     }).toPassArchitectureLint();
   });
 
   it('the e2e context MAY read a queue contract of core', async () => {
     await expect({
-      file: 'apps/processor-app/test/context/__fixture__.ts',
+      file: 'apps/processor-app/test/app/__fixture__.ts',
       code: 'import { x } from "@acme-core/contracts/__ledger-fixture__";',
     }).toPassArchitectureLint();
   });
@@ -79,7 +79,7 @@ describe('e2e sections', () => {
   it('an e2e spec MAY mount the e2e sections and the context of its app', async () => {
     await expect({
       file: 'apps/__e2e-fixture__/test/app/__fixture__.e2e-spec.ts',
-      code: 'import { AuthE2E } from "../features";import { AppE2EContext } from "../context/app-e2e.context";',
+      code: 'import { AuthE2E } from "../features";import { AppE2EContext } from "./app.e2e-context";',
     }).toPassArchitectureLint();
   });
 

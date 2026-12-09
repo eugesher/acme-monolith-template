@@ -1,8 +1,8 @@
-import { HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import { AuthE2EExpected } from './auth.e2e.expected';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class AuthE2E {
   private constructor(private readonly ctx: AppE2EContext) {}
@@ -16,29 +16,26 @@ export class AuthE2E {
       it('should issue an access token of the subject alone, valid for the lifetime of this app', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
-          .send({ email: 'editor@example.com', password: 'editor-password-please-change' })
-          .expect(HttpStatus.OK);
+          .send({ email: 'editor@example.com', password: 'editor-password-please-change' });
 
-        const me = await request(this.ctx.app.getHttpServer())
+        const meResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/auth/me')
-          .auth(response.body.accessToken, { type: 'bearer' })
-          .expect(HttpStatus.OK);
-
-        const payload = this.ctx.jwtService.verify<{ aud: string; iat: number; exp: number }>(
-          response.body.accessToken,
-        );
-        const claims = Object.keys(payload).sort();
-        const lifetime = payload.exp - payload.iat;
+          .auth(response.body.accessToken, { type: 'bearer' });
+        const jwtPayload = this.ctx.jwtService.verify<{
+          sub: string;
+          aud: string;
+          iat: number;
+          exp: number;
+        }>(response.body.accessToken);
 
         expect({
-          response: { body: response.body },
-          me: me.body,
-          claims,
-          audience: payload.aud,
-          lifetime,
-        }).toMatchSnapshot({
-          response: { body: { accessToken: expect.any(String) } },
-        });
+          response: { status: response.status, body: response.body },
+          state: {
+            responses: { me: { status: meResponse.status, body: meResponse.body } },
+            jwtPayload,
+          },
+        }).toEqual(AuthE2EExpected.LOGIN_SUCCESS);
+        expect(jwtPayload.exp - jwtPayload.iat).toEqual(43_200);
       });
 
       it.each([
@@ -50,28 +47,31 @@ export class AuthE2E {
       ])('should refuse %s with the same 401', async (_, body) => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
-          .send(body)
-          .expect(HttpStatus.UNAUTHORIZED);
+          .send(body);
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.LOGIN_INVALID_CREDENTIALS,
+        );
       });
 
       it('should refuse a disabled user with 403', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
-          .send({ email: 'disabled@example.com', password: 'disabled-password-please-change' })
-          .expect(HttpStatus.FORBIDDEN);
+          .send({ email: 'disabled@example.com', password: 'disabled-password-please-change' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.LOGIN_USER_DISABLED,
+        );
       });
 
       it('should refuse an empty body with 400 from validation', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
-          .send({})
-          .expect(HttpStatus.BAD_REQUEST);
+          .send({});
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.LOGIN_EMPTY_BODY,
+        );
       });
 
       it('should answer 429 to an address that spends the auth limit and keep serving another address', async () => {
@@ -79,30 +79,29 @@ export class AuthE2E {
           .get(ConfigService)
           .getOrThrow<number>('THROTTLE_AUTH_LIMIT');
         const body = { email: 'nobody@example.com', password: 'editor-password-please-change' };
-
-        for (let attempt = 0; attempt < limit; attempt++) {
-          await request(this.ctx.app.getHttpServer())
+        const login = (ip: string) =>
+          request(this.ctx.app.getHttpServer())
             .post('/api/auth/login')
-            .set('X-Forwarded-For', '203.0.113.10')
+            .set('X-Forwarded-For', ip)
             .send(body);
+        for (let attempt = 0; attempt < limit; attempt++) {
+          await login('203.0.113.10');
         }
 
-        const blocked = await request(this.ctx.app.getHttpServer())
-          .post('/api/auth/login')
-          .set('X-Forwarded-For', '203.0.113.10')
-          .send(body)
-          .expect(HttpStatus.TOO_MANY_REQUESTS);
-        const other = await request(this.ctx.app.getHttpServer())
-          .post('/api/auth/login')
-          .set('X-Forwarded-For', '203.0.113.11')
-          .send(body)
-          .expect(HttpStatus.UNAUTHORIZED);
+        const response = await login('203.0.113.10');
+
+        const servedResponse = await login('203.0.113.11');
 
         expect({
-          blocked: { body: blocked.body, retryAfter: blocked.headers['retry-after-auth'] },
-          other: { body: other.body },
-        }).toMatchSnapshot({ blocked: { retryAfter: expect.stringMatching(/^\d+$/) } });
-        expect(Number(blocked.headers['retry-after-auth'])).toBeGreaterThan(0);
+          response: {
+            status: response.status,
+            body: response.body,
+            retryAfter: response.headers['retry-after-auth'],
+          },
+          state: {
+            responses: { served: { status: servedResponse.status, body: servedResponse.body } },
+          },
+        }).toEqual(AuthE2EExpected.LOGIN_THROTTLED);
       });
     });
   }
@@ -110,7 +109,7 @@ export class AuthE2E {
   public me(): void {
     describe('GET /api/auth/me', () => {
       it('should take the roles from the database, not from the token claims', async () => {
-        const forged = this.ctx.jwtService.sign({
+        const forgedToken = this.ctx.jwtService.sign({
           sub: '3',
           roles: ['admin'],
           permissions: ['access:manage'],
@@ -118,23 +117,26 @@ export class AuthE2E {
 
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/auth/me')
-          .auth(forged, { type: 'bearer' })
-          .expect(HttpStatus.OK);
+          .auth(forgedToken, { type: 'bearer' });
 
-        const roles = await request(this.ctx.app.getHttpServer())
+        const rolesResponse = await request(this.ctx.app.getHttpServer())
           .get('/api/access/roles')
-          .auth(forged, { type: 'bearer' })
-          .expect(HttpStatus.FORBIDDEN);
+          .auth(forgedToken, { type: 'bearer' });
 
-        expect({ response: { body: response.body }, roles: roles.body }).toMatchSnapshot();
+        expect({
+          response: { status: response.status, body: response.body },
+          state: {
+            responses: { roles: { status: rolesResponse.status, body: rolesResponse.body } },
+          },
+        }).toEqual(AuthE2EExpected.ME_ROLES_FROM_DATABASE);
       });
 
       it('should refuse a caller without a token', async () => {
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/auth/me')
-          .expect(HttpStatus.UNAUTHORIZED);
+        const response = await request(this.ctx.app.getHttpServer()).get('/api/auth/me');
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.ME_UNAUTHORIZED,
+        );
       });
 
       it('should refuse the token of a disabled user', async () => {
@@ -142,10 +144,11 @@ export class AuthE2E {
 
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/auth/me')
-          .auth(token, { type: 'bearer' })
-          .expect(HttpStatus.UNAUTHORIZED);
+          .auth(token, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.ME_UNAUTHORIZED,
+        );
       });
 
       it('should refuse the token of a customer signed with the secret of this app', async () => {
@@ -153,10 +156,11 @@ export class AuthE2E {
 
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/auth/me')
-          .auth(token, { type: 'bearer' })
-          .expect(HttpStatus.UNAUTHORIZED);
+          .auth(token, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.ME_UNAUTHORIZED,
+        );
       });
 
       it('should refuse the token of a staff user issued for the customer audience', async () => {
@@ -164,10 +168,11 @@ export class AuthE2E {
 
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/auth/me')
-          .auth(token, { type: 'bearer' })
-          .expect(HttpStatus.UNAUTHORIZED);
+          .auth(token, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.ME_UNAUTHORIZED,
+        );
       });
     });
   }

@@ -1,0 +1,125 @@
+import request from 'supertest';
+
+import { HealthE2EExpected } from './health.e2e.expected';
+import type { E2EContext } from '../e2e-context';
+
+export class HealthE2E {
+  private constructor(private readonly ctx: E2EContext) {}
+
+  public static of(ctx: E2EContext): HealthE2E {
+    return new HealthE2E(ctx);
+  }
+
+  public liveness(): void {
+    describe('GET /api/health', () => {
+      it('should report liveness and mint a correlation id', async () => {
+        const response = await request(this.ctx.app.getHttpServer()).get('/api/health');
+
+        expect({
+          response: {
+            status: response.status,
+            headers: { 'x-correlation-id': response.headers['x-correlation-id'] },
+            body: response.body,
+          },
+        }).toEqual(HealthE2EExpected.LIVENESS_SUCCESS);
+        expect(response.body.app).toEqual(this.ctx.appName);
+      });
+
+      it('should echo an inbound correlation id', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/health')
+          .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000001');
+
+        expect({
+          response: {
+            status: response.status,
+            headers: { 'x-correlation-id': response.headers['x-correlation-id'] },
+          },
+        }).toEqual(HealthE2EExpected.LIVENESS_INBOUND_CORRELATION_ID);
+      });
+
+      it('should replace an inbound correlation id that is not a UUID and warn on the root logger', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/health')
+          .set('x-correlation-id', 'e2e-correlation-id');
+
+        const rootLoggerWarnCalls = this.ctx.extractRootLoggerWarnCalls();
+
+        expect({
+          response: {
+            status: response.status,
+            headers: { 'x-correlation-id': response.headers['x-correlation-id'] },
+          },
+          state: { rootLoggerWarnCalls },
+        }).toEqual(HealthE2EExpected.LIVENESS_MALFORMED_CORRELATION_ID);
+        expect(rootLoggerWarnCalls[0][0]).toHaveProperty(
+          'correlationId',
+          response.headers['x-correlation-id'],
+        );
+      });
+
+      it('should set the security headers of helmet', async () => {
+        const response = await request(this.ctx.app.getHttpServer()).get('/api/health');
+
+        expect({
+          response: {
+            status: response.status,
+            headers: {
+              'content-security-policy': response.headers['content-security-policy'],
+              'strict-transport-security': response.headers['strict-transport-security'],
+              'x-content-type-options': response.headers['x-content-type-options'],
+              'x-frame-options': response.headers['x-frame-options'],
+              'x-powered-by': response.headers['x-powered-by'],
+            },
+          },
+        }).toEqual(HealthE2EExpected.LIVENESS_SECURITY_HEADERS);
+      });
+
+      it('should answer the preflight of an origin of HTTP_CORS_ORIGINS', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .options('/api/health')
+          .set('origin', 'https://app.example.test')
+          .set('access-control-request-method', 'GET');
+
+        expect({
+          response: {
+            status: response.status,
+            headers: {
+              'access-control-allow-origin': response.headers['access-control-allow-origin'],
+              'access-control-allow-methods': response.headers['access-control-allow-methods'],
+              'access-control-expose-headers': response.headers['access-control-expose-headers'],
+            },
+          },
+        }).toEqual(HealthE2EExpected.LIVENESS_CORS_PREFLIGHT);
+      });
+
+      it('should not allow an origin outside HTTP_CORS_ORIGINS', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/health')
+          .set('origin', 'https://evil.example.test');
+
+        expect({
+          response: {
+            status: response.status,
+            headers: {
+              'access-control-allow-origin': response.headers['access-control-allow-origin'],
+            },
+          },
+        }).toEqual(HealthE2EExpected.LIVENESS_FOREIGN_ORIGIN);
+      });
+    });
+  }
+
+  public readiness(): void {
+    describe('GET /api/health/ready', () => {
+      it('should report readiness of the database and the cache', async () => {
+        const response = await request(this.ctx.app.getHttpServer()).get('/api/health/ready');
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          HealthE2EExpected.READINESS_SUCCESS,
+        );
+        expect(response.body.app).toEqual(this.ctx.appName);
+      });
+    });
+  }
+}

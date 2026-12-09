@@ -8,7 +8,6 @@ interface IJestReport {
   numPassedTests: number;
   numFailedTests: number;
   numTotalTests: number;
-  snapshot: { matched: number; total: number };
 }
 
 interface ISuiteResult {
@@ -16,7 +15,6 @@ interface ISuiteResult {
   status: string;
   tests: string;
   failed: number;
-  snapshots: string;
   seconds: number;
 }
 
@@ -35,30 +33,28 @@ const runSuite = (suite: string, directory: string): ISuiteResult => {
   const report = readReport(outputFile);
 
   if (!report) {
-    return { suite, status: 'not run', tests: '-', failed: 0, snapshots: '-', seconds };
+    return { suite, status: 'not run', tests: '-', failed: 0, seconds };
   }
 
   const passed = run.status === 0 && report.success;
-  const { numPassedTests, numFailedTests, numTotalTests, snapshot } = report;
+  const { numPassedTests, numFailedTests, numTotalTests } = report;
 
   return {
     suite,
     status: passed ? 'passed' : 'failed',
     tests: `${numPassedTests}/${numTotalTests}`,
     failed: numFailedTests,
-    snapshots: `${snapshot.matched}/${snapshot.total}`,
     seconds,
   };
 };
 
 const formatTable = (rows: ISuiteResult[]): string => {
-  const header = ['suite', 'status', 'tests', 'failed', 'snapshots', 'seconds'];
+  const header = ['suite', 'status', 'tests', 'failed', 'seconds'];
   const cells = rows.map((row) => [
     row.suite,
     row.status,
     row.tests,
     String(row.failed),
-    row.snapshots,
     String(row.seconds),
   ]);
   const widths = header.map((title, column) =>

@@ -46,7 +46,7 @@ describe('an app that requires a permission mounts AuthPermissionModule', () => 
         ],
         ['apps/aliased/src/features/x/x.module.ts', 'export class XModule {}'],
         [
-          'apps/aliased/test/context/auth.ts',
+          'apps/aliased/test/app/auth.ts',
           'import { AuthPermissionModule } from "@acme-libs/auth";',
         ],
         ['apps/empty/README.md', ''],

@@ -1,5 +1,5 @@
-import { AppE2EContext } from '../context/app-e2e.context';
 import { AuthE2E, OrderE2E } from '../features';
+import { AppE2EContext } from './app.e2e-context';
 
 describe('App', () => {
   jest.setTimeout(90000);
@@ -14,7 +14,7 @@ describe('App', () => {
   });
 
   afterEach(() => {
-    expect(ctx.takeRootWarnings()).toEqual([]);
+    expect(ctx.extractRootLoggerWarnCalls()).toEqual([]);
   });
 
   afterAll(async () => {

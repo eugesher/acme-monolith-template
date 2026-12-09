@@ -247,7 +247,7 @@ yarn migration:create AddProductSku
 
 **[:arrow_up: Getting started](#getting-started)**
 
-There are three kinds of tests. Unit tests check [cases](#terms) and the rest of the code with logic, without infrastructure: [ports](#terms) are replaced with mocks, and the coverage threshold is checked for every file. Each app has its own e2e suite: it brings up the real app, connected to MySQL and Redis from the test infrastructure, and a test case snapshots everything the request changed. System suites run an API app together with `processor-app` and check the request's path end to end: from the API to what the [processor](#terms) did with the job from the queue. First come the commands to run them, then how each kind of test is built, the helpers, and the recipes.
+There are three kinds of tests. Unit tests check [cases](#terms) and the rest of the code with logic, without infrastructure: [ports](#terms) are replaced with mocks, and the coverage threshold is checked for every file. Each app has its own e2e suite: it brings up the real app, connected to MySQL and Redis from the test infrastructure, and a test case compares everything the request changed with its expectations. System suites run an API app together with `processor-app` and check the request's path end to end: from the API to what the [processor](#terms) did with the job from the queue. First come the commands to run them, then how each kind of test is built, the helpers, and the recipes.
 
 1. [Unit tests](#unit-tests)
 2. [E2E tests](#e2e-tests)
@@ -379,58 +379,56 @@ flowchart TD
     CTX -.-> M
 ```
 
-1. The app's `jest-e2e.config.js` takes the shared config `jest/jest-common.e2e.config.js`: variables from `env/apps/<app>/.env.test` and the `America/New_York` time zone. Unit tests run in UTC. Code that uses the process's zone instead of UTC gets the right answer in UTC but is off by 4 or 5 hours in New York, so e2e catches it on any machine. For example, without `timezone: 'Z'` in [`OrmModule`](#database-at-startup), mysql2 reads a `TIMESTAMP` as local time. Order 601 from the seed was created at `2026-01-01 00:00:00` UTC, and `GET /api/orders` in the `customer-app` suite would return its `createdAt` as `2026-01-01T05:00:00.000Z` instead of the snapshot's `2026-01-01T00:00:00.000Z`, so the test case fails.
+1. The app's `jest-e2e.config.js` takes the shared config `jest/jest-common.e2e.config.js`: variables from `env/apps/<app>/.env.test` and the `America/New_York` time zone. Unit tests run in UTC. Code that uses the process's zone instead of UTC gets the right answer in UTC but is off by 4 or 5 hours in New York, so e2e catches it on any machine. For example, without `timezone: 'Z'` in [`OrmModule`](#database-at-startup), mysql2 reads a `TIMESTAMP` as local time. Order 601 from the seed was created at `2026-01-01 00:00:00` UTC, and `GET /api/orders` in the `customer-app` suite would return its `createdAt` as `2026-01-01T05:00:00.000Z` instead of the expected `2026-01-01T00:00:00.000Z`, so the test case fails.
 2. `app.e2e-spec.ts` creates the app context, and in `beforeAll` it brings up the real app: it builds the whole `AppModule` and starts it with the same `AppBootstrap` as `main.ts`. The app connects to MySQL and Redis from the test infrastructure, which are already running by then.
 3. First the suite checks the app as a whole: the [route tables](#route-table-in-e2e) with access and DTOs match the running controllers. The `staff-app` suite, which knows every entity (`core/entities` and its own), also checks that the migrations give the same schema the entities describe.
 4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's test cases.
 5. After each test case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a [`correlationId`](#correlation-id) outside a context or a request brings a non-UUID one. A warning means the test case hit something that shouldn't happen.
 
-The context `apps/<app>/test/context/app-e2e.context.ts` gives the test cases everything they need:
+The context `apps/<app>/test/app/app.e2e-context.ts` gives the test cases everything they need:
 
 - `app` for `supertest`, `dataSource` for SQL queries to the database, and a Redis client for cache keys;
-- tokens of seed users, signed directly with `JwtService`, no login: `adminToken`, `editorToken` and `viewerToken` in `staff-app` (staff 1, 2 and 3), `annToken`, `bobToken` and `carolToken` in `customer-app` (customers 101, 102 and 103);
-- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `getQueueData()` takes the data of the jobs in the queue it's given and drains it. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
+- tokens of seed users, signed directly with `JwtService`, no login: `accessTokenAsAdmin`, `accessTokenAsEditor` and `accessTokenAsViewer` in `staff-app` (staff 1, 2 and 3), `accessTokenAnn`, `accessTokenBob` and `accessTokenCarol` in `customer-app` (customers 101, 102 and 103);
+- the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `extractQueueData()` takes the data of the jobs in the queue it's given and drains it. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
 
-A test case is a `supertest` request and one snapshot of everything the request changed: the response body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
+A test case has up to four groups of lines separated by blank lines: preparation, the `supertest` request, collecting the state, and the check. The check is one `toEqual` of an object with everything the request changed: the response status and body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
 
 ```ts
-// apps/staff-app/test/features/catalog/modules/product.e2e.ts
-import { HttpStatus } from '@nestjs/common';
+// apps/staff-app/test/features/catalog/modules/product/product.e2e.ts
 import request from 'supertest';
 
 import { LedgerAppendQueue } from '@acme-core/queues';
 import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+
+import { ProductE2EExpected } from './product.e2e.expected';
 
 export class ProductE2E {
   /*...*/
   public archive(): void {
     describe('POST /api/catalog/products/:productId/archive', () => {
       it('should archive, queue one ledger record under the correlation id and drop the cached customer catalog', async () => {
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
         await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/103/archive')
           .set('If-Match', '1')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000015')
-          .auth(this.ctx.editorToken, { type: 'bearer' })
-          .expect(HttpStatus.OK);
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
 
         expect({
-          response: { body: response.body },
-          db: { product: productData },
-          ledgerAppendQueue: ledgerAppendQueueData,
-          cache: { keys: catalogCacheKeys },
-        }).toMatchSnapshot({
-          response: { body: { updatedAt: expect.any(String) } },
-          db: { product: [{ updated_at: expect.any(Date) }] },
-          ledgerAppendQueue: [{ occurredAt: expect.any(String) }],
-        });
+          response: { status: response.status, body: response.body },
+          state: {
+            database: { product: productData },
+            queues: { ledgerAppend: ledgerAppendQueueData },
+            cache: { keys: catalogCacheKeys },
+          },
+        }).toEqual(ProductE2EExpected.ARCHIVE_SUCCESS);
       });
       /*...*/
     });
@@ -439,16 +437,122 @@ export class ProductE2E {
 }
 ```
 
-Fields that change from run to run (times, generated ids) go into the second argument as `expect.any(...)`, and the rest is matched exactly. Snapshots live in `apps/<app>/test/app/__snapshots__/` next to the suite.
+The preparation drains the queue the test case reads, so only the job of its own request is there, and puts a catalog page into the cache for the archive to invalidate.
 
-The e2e scripts run Jest with `--ci`, so a new snapshot won't be written automatically, and a test case without a snapshot fails. Snapshots are written and updated explicitly with the `-u` flag, after resetting the data:
+The expectations live next to the e2e class, in `product.e2e.expected.ts`:
 
-```bash
-yarn test:e2e:infra:reseed
-yarn test:e2e:staff:run -u
+```ts
+// apps/staff-app/test/features/catalog/modules/product/product.e2e.expected.ts
+import { HttpStatus } from '@nestjs/common';
+
+export class ProductE2EExpected {
+  /*...*/
+  public static readonly ARCHIVE_SUCCESS = {
+    response: {
+      status: HttpStatus.OK,
+      body: {
+        id: '103',
+        sku: 'SKU-0004',
+        name: 'Product to archive',
+        status: 'archived',
+        version: 2,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: expect.any(String),
+      },
+    },
+    state: {
+      database: {
+        product: [
+          {
+            id: '103',
+            sku: 'SKU-0004',
+            name: 'Product to archive',
+            status: 'archived',
+            version: 2,
+            created_at: new Date('2026-01-01T00:00:00.000Z'),
+            updated_at: expect.any(Date),
+          },
+        ],
+      },
+      queues: {
+        ledgerAppend: [
+          {
+            operationKey: 'product-archived:103:2',
+            subjectType: 'product',
+            subjectId: '103',
+            action: 'ProductArchived',
+            payload: { sku: 'SKU-0004', previousStatus: 'active' },
+            occurredAt: expect.any(String),
+            correlationId: 'e2e00000-0000-4000-8000-000000000015',
+          },
+        ],
+      },
+      cache: { keys: [] },
+    },
+  };
+  /*...*/
+}
 ```
 
-Review a changed snapshot in the diff as carefully as code: it is the route's changed behavior.
+`ProductE2EExpected` has one constant per test case, named after the method and what the test case checks (`ARCHIVE_SUCCESS`, `ARCHIVE_ARCHIVED_PRODUCT`), in the order of the test cases. Test cases that expect the same thing share a constant. Statuses are `HttpStatus` values. A field that changes from run to run is a matcher, and the rest is matched exactly: a time is `expect.any(String)` in a body and `expect.any(Date)` in a row, and a generated id is `expect.stringMatching(/^\d+$/)`.
+
+A matcher checks only the format, so after `toEqual` a generated value gets exact checks, one `expect` each, with the value from the response on the right. Creating a product reads `MAX(id)` before the request, finds the new row by a greater `id` and compares the row and the queue job with the response:
+
+```ts
+// apps/staff-app/test/features/catalog/modules/product/product.e2e.ts
+import request from 'supertest';
+
+import { LedgerAppendQueue } from '@acme-core/queues';
+import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+
+import { ProductE2EExpected } from './product.e2e.expected';
+
+export class ProductE2E {
+  /*...*/
+  public create(): void {
+    describe('POST /api/catalog/products', () => {
+      it('should create a draft and queue the ledger record under the correlation id', async () => {
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
+        const [{ lastId }] = await this.ctx.dataSource.query(
+          'SELECT MAX(id) AS lastId FROM product',
+        );
+
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/catalog/products')
+          .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000014')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({ sku: 'E2E-0001', name: 'Created product' });
+
+        const productData = await this.ctx.dataSource.query(
+          'SELECT * FROM product WHERE id > ? ORDER BY id',
+          [lastId],
+        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: {
+            database: { product: productData },
+            queues: { ledgerAppend: ledgerAppendQueueData },
+          },
+        }).toEqual(ProductE2EExpected.CREATE_SUCCESS);
+        expect(productData[0].id).toEqual(response.body.id);
+        expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
+        expect(ledgerAppendQueueData[0].operationKey).toEqual(
+          `product-created:${response.body.id}`,
+        );
+      });
+      /*...*/
+    });
+  }
+  /*...*/
+}
+```
+
+**What goes into the object.** `response` is the answer to the test case's request: `status` and `body`, and `headers` when the test case checks them. `state` is what the test case read after the request: `database` with rows under table names, `queues` with job data, `cache` with keys (and a key's value and TTL when the test case reads them), `responses` with the answers to the test case's other requests (`me` after a login), and other values under the name of their variable, such as `jwtPayload`. A request the test case sends more than once becomes a function in the preparation. Replaying an order calls `placeOrder()` twice with the same `Idempotency-Key`: the first answer goes into `arranged`, and a separate check compares the response with it, `expect(response.body).toEqual(arrangedOrderResponse.body)`. A race sends the same request several times at once, and since the answers come in any order, they're sorted by status inside `expect`.
+
+When a route's behavior changes, its test case fails with the diff between the object and the constant. If the change is intended, update the constant and review its diff as carefully as code: it is the route's changed behavior.
 
 Before a suite, the database is recreated and filled with the [seed](#test-data): one SQL file per table in `test/infra/seed/data`. The database isn't cleaned between test cases. Test cases use different seed rows (archiving uses product 103, publishing uses 101) so they don't get in each other's way, and where one test case relies on another's result, the call order in the suite matters. A new test case usually needs its own seed row.
 
@@ -468,12 +572,11 @@ The processor's result doesn't show up right away, and a test case waits for it 
 
 **[:arrow_up: Tests](#tests)**
 
-What tests of all apps share lives in `libs/testing`. [An app's context](#how-an-e2e-suite-is-built), `apps/<app>/test/context/app-e2e.context.ts`, extends one of the two base contexts and adds its own: tokens for seed users, a Redis client, queues.
+What tests of all apps share lives in `libs/testing`. [An app's context](#how-an-e2e-suite-is-built), `apps/<app>/test/app/app.e2e-context.ts`, extends the base context `E2EContext` and adds its own: tokens for seed users, a Redis client, queues.
 
 | What | What for |
 | --- | --- |
-| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data, watches root logger warnings, reads the running app's routes |
-| `AuthE2EContext` | extends `E2EContext` for `staff-app` and `customer-app`: signs tokens and reads each route's access |
+| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data and drains queues, watches root logger warnings, reads the running app's routes and their access, signs tokens for `staff-app` and `customer-app` |
 | `HealthE2E` | `/api/health` and `/api/health/ready` test cases shared by the three apps |
 | `makePinoLoggerMock` | a `PinoLogger` mock for unit specs: a `jest.fn()` for each logger method |
 | `CACHE_REDIS_CLIENT_TOKEN` | the token the app keeps the cache Redis client under |
@@ -482,15 +585,17 @@ What tests of all apps share lives in `libs/testing`. [An app's context](#how-an
 
 - `app`: the running Nest app. `supertest` sends requests to its HTTP server: `request(ctx.app.getHttpServer())`.
 - `moduleFixture`: the built module (`TestingModule`), where you get any of the app's providers by class or token: `ConfigService`, a queue, the Redis client. For example, the auth limit test case gets `THROTTLE_AUTH_LIMIT` through `moduleFixture.get(ConfigService)`.
-- `dataSource`: the app's TypeORM `DataSource`, the same MySQL connection. Test cases use it to read rows to compare against the snapshot: `ctx.dataSource.query('SELECT …')`.
+- `dataSource`: the app's TypeORM `DataSource`, the same MySQL connection. Test cases use it to read rows to compare against the expectations: `ctx.dataSource.query('SELECT …')`.
 
-You can't read the fields before `init()`: the context throws. `init()` runs in `beforeAll`, and Jest runs a `describe` body earlier, while it's only collecting test cases. So the fields are read only inside `it()` and Jest hooks (`beforeAll`, `beforeEach`, `afterEach`, `afterAll`), not right in a `describe` body or in an e2e class method outside `it()`.
+You can't read the fields before `init()`: the context throws. The check is `assertInitialized()`, and the app contexts call it in their getters too. `init()` runs in `beforeAll`, and Jest runs a `describe` body earlier, while it's only collecting test cases. So the fields are read only inside `it()` and Jest hooks (`beforeAll`, `beforeEach`, `afterEach`, `afterAll`), not right in a `describe` body or in an e2e class method outside `it()`.
 
 ```ts
-// libs/testing/src/e2e/e2e.context.ts
+// libs/testing/src/e2e/e2e-context.ts
 import { PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { INestApplication } from '@nestjs/common';
+
+import type { Maybe } from '@acme-libs/toolkit';
 
 export class E2EContext {
   public get app(): INestApplication {
@@ -498,9 +603,7 @@ export class E2EContext {
   }
   /*...*/
   private get e2eContextState(): IE2EContextState {
-    if (!this._e2eContextState) {
-      throw new Error('The e2e context is read before init(): use it inside it() and hooks');
-    }
+    this.assertInitialized(this._e2eContextState);
 
     return this._e2eContextState;
   }
@@ -509,25 +612,34 @@ export class E2EContext {
     const moduleFixture = await E2EContext.compile(this.appModule);
     const dataSource = moduleFixture.get(DataSource);
     const app = await E2EContext.start(moduleFixture, this.appName);
+    const jwtService = this.audience
+      ? E2EContext.jwtServiceOf(moduleFixture, this.audience)
+      : undefined;
     const rootLoggerWarn = jest.spyOn(PinoLogger.root, 'warn');
 
-    this._e2eContextState = { app, moduleFixture, dataSource, rootLoggerWarn };
+    this._e2eContextState = { app, moduleFixture, dataSource, jwtService, rootLoggerWarn };
+  }
+  /*...*/
+  protected assertInitialized<T>(value: Maybe<T>): asserts value is T {
+    if (value === undefined) {
+      throw new Error('The e2e context is read before init(): use it inside it() and hooks');
+    }
   }
   /*...*/
 }
 ```
 
-**Root logger warnings.** The root logger (`PinoLogger.root`) writes a warning in two cases: code calls `CorrelationContextHelper.current()` outside a context, or a request brings something that isn't a UUID in [`x-correlation-id`](#correlation-id). The first means the entry point didn't open a context, and test cases don't do the second, except one that checks it on purpose. `init()` puts a `jest.spyOn` spy on `PinoLogger.root.warn`, and `takeRootWarnings()` returns the collected calls and clears them. Pino child loggers inherit the root's `warn`, so the spy sees their calls too, but `takeRootWarnings()` keeps only the ones the root logger made itself. Every app's `app.e2e-spec.ts` and both system suites expect an empty list in `afterEach`, so a test case that leaves a warning behind fails. That one test case (a non-UUID `x-correlation-id` in `HealthE2E`) takes its own warning with `takeRootWarnings()` and checks it.
+**Root logger warnings.** The root logger (`PinoLogger.root`) writes a warning in two cases: code calls `CorrelationContextHelper.current()` outside a context, or a request brings something that isn't a UUID in [`x-correlation-id`](#correlation-id). The first means the entry point didn't open a context, and test cases don't do the second, except one that checks it on purpose. `init()` puts a `jest.spyOn` spy on `PinoLogger.root.warn`, and `extractRootLoggerWarnCalls()` returns the collected calls and clears them. Pino child loggers inherit the root's `warn`, so the spy sees their calls too, but `extractRootLoggerWarnCalls()` keeps only the ones the root logger made itself. Every app's `app.e2e-spec.ts` and both system suites expect an empty list in `afterEach`, so a test case that leaves a warning behind fails. That one test case (a non-UUID `x-correlation-id` in `HealthE2E`) takes its own warning with `extractRootLoggerWarnCalls()` and checks it.
 
 The check doesn't depend on the [log level](#logs). `.env.test` has `fatal`, and for every level below the set one pino replaces the logger's method with an empty function, so `warn` prints nothing. The spy is put on in `init()` after the app has started, on top of that empty function: the code still calls `PinoLogger.root.warn(...)`, the spy records the call and only then passes it on. That holds while nothing sets `level` after `init()`: any assignment to `level` on a pino logger, even of the same value, reassigns its methods and drops the spy.
 
 ```ts
-// libs/testing/src/e2e/e2e.context.ts
+// libs/testing/src/e2e/e2e-context.ts
 import { PinoLogger } from 'nestjs-pino';
 
 export class E2EContext {
   /*...*/
-  public takeRootWarnings(): unknown[][] {
+  public extractRootLoggerWarnCalls(): unknown[][] {
     const { calls, contexts } = this.e2eContextState.rootLoggerWarn.mock;
     const warnings = calls.filter((_, index) => contexts[index] === PinoLogger.root);
 
@@ -539,10 +651,10 @@ export class E2EContext {
 }
 ```
 
-**Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `getQueueData()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue. The payload type is the type argument: `getQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME)`. A test case that doesn't check the jobs still calls it, so the next test case starts with an empty queue.
+**Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `extractQueueData()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue with `drainQueue()`. The payload type is the type argument: `extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME)`. A test case that reads a queue first calls `drainQueue()`, so it sees only the jobs of its own request: test cases that don't check the jobs leave them in the queue.
 
 ```ts
-// libs/testing/src/e2e/e2e.context.ts
+// libs/testing/src/e2e/e2e-context.ts
 import { getQueueToken } from '@nestjs/bullmq';
 import type { Job, Queue } from 'bullmq';
 
@@ -550,30 +662,34 @@ import type { QueueNameEnum } from '@acme-libs/kernel';
 
 export class E2EContext {
   /*...*/
-  public async getQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
+  public async extractQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
     const queue = this.moduleFixture.get<Queue<Job<TPayload>>>(getQueueToken(name));
     const jobs = await queue.getWaiting();
 
-    await queue.drain();
+    await this.drainQueue(name);
 
     return jobs.map((job) => job.data);
+  }
+
+  public async drainQueue(name: QueueNameEnum): Promise<void> {
+    const queue = this.moduleFixture.get<Queue>(getQueueToken(name));
+
+    await queue.drain();
   }
   /*...*/
 }
 ```
 
-**Routes and their DTOs.** `E2EContext` walks the running app's controllers and builds a `METHOD /path` string for each handler, with the `API_PREFIX` prefix. `mountedRoutes()` returns the list of routes, `routeDtos()` returns each route with the DTO classes of its path params, query and body. `AuthE2EContext.routeAccess()` adds each route's access: `public` for `@Public()`, the permission code from `@RequiresPermission(...)`, otherwise `authenticated`. The first test cases of `app.e2e-spec.ts` compare the result with the [route table](#route-table-in-e2e): it's written right in that spec as `[route, access]` and `[route, ...DTOs]` arrays. `processor-app` has no auth, so its suite checks only `mountedRoutes()`: the two health routes.
+**Routes and their DTOs.** `E2EContext` walks the running app's controllers and builds a `METHOD /path` string for each handler, with the `API_PREFIX` prefix. `mountedRoutes()` returns the list of routes, `routeDtos()` returns each route with the DTO classes of its path params, query and body. `routeAccess()` adds each route's access: `public` for `@Public()`, the permission code from `@RequiresPermission(...)`, otherwise `authenticated`. The first test cases of `app.e2e-spec.ts` compare the result with the [route table](#route-table-in-e2e): it's written right in that spec as `[route, access]` and `[route, ...DTOs]` arrays. `processor-app` has no auth, so its suite checks only `mountedRoutes()`: the two health routes.
 
 ```ts
-// libs/testing/src/e2e/auth-e2e.context.ts
+// libs/testing/src/e2e/e2e-context.ts
 import { Reflector } from '@nestjs/core';
 
 import { AuthMetadataKeyEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
-import { E2EContext } from './e2e.context';
-
-export class AuthE2EContext extends E2EContext {
+export class E2EContext {
   /*...*/
   public routeAccess(): [string, string][] {
     const reflector = this.app.get(Reflector);
@@ -591,6 +707,7 @@ export class AuthE2EContext extends E2EContext {
       return [route, isPublic ? 'public' : (permission ?? 'authenticated')];
     });
   }
+  /*...*/
 }
 ```
 
@@ -598,7 +715,7 @@ In `customer-app` the access table looks like this:
 
 ```ts
 // apps/customer-app/test/app/app.e2e-spec.ts
-import { AppE2EContext } from '../context/app-e2e.context';
+import { AppE2EContext } from './app.e2e-context';
 
 describe('App', () => {
   /*...*/
@@ -623,55 +740,75 @@ describe('App', () => {
 
 This isn't coverage: a [structure spec](#structure-specs) checks that every handler has its own test case. The table catches mistakes in the API surface that route test cases easily miss, since they send requests as the role the route is written for. A forgotten `@RequiresPermission(...)` in `staff-app` lets any staff user with a token into the route, and the table shows `authenticated` instead of a permission code. A forgotten `@Public()` locks a route that should be open. A param declared as a primitive (`@Param('id') id: string`) instead of a DTO isn't checked by [`StrictValidationPipe`](#input-validation), and the table shows `String` where the DTO should be. The table also shows a route added or removed by accident. Any of these changes the table, so the test case fails until someone fixes the table by hand, and every such change shows up in the review diff.
 
-**Tokens.** After `init()`, `AuthE2EContext` creates a `JwtService` with the app's `JWT_SECRET`, the `HS256` algorithm and the app's [audience](#users-and-tokens): `staff` or `customer`. The app contexts use it to sign tokens for seed users without a login request.
+**Tokens.** The `staff-app` and `customer-app` contexts pass the app's [audience](#users-and-tokens) to the constructor: `staff` or `customer`. Then `init()` creates a `JwtService` with the app's `JWT_SECRET`, the `HS256` algorithm and that audience, and the app contexts use it to sign tokens for seed users without a login request. `processor-app` has no auth and no `JWT_SECRET`, so its context passes no audience, and reading `jwtService` there throws.
 
 ```ts
-// libs/testing/src/e2e/auth-e2e.context.ts
+// libs/testing/src/e2e/e2e-context.ts
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import type { TestingModule } from '@nestjs/testing';
 
-import { AuthTokenAlgorithmEnum } from '@acme-libs/kernel';
+import { AuthTokenAlgorithmEnum, type AuthAudienceEnum } from '@acme-libs/kernel';
 
-import { E2EContext } from './e2e.context';
-
-export class AuthE2EContext extends E2EContext {
+export class E2EContext {
   /*...*/
-  public override async init(): Promise<void> {
-    await super.init();
+  public get jwtService(): JwtService {
+    const { jwtService } = this.e2eContextState;
 
-    const config = this.moduleFixture.get(ConfigService);
+    if (!jwtService) {
+      throw new Error('The e2e context has no audience: pass it to the constructor to sign tokens');
+    }
+
+    return jwtService;
+  }
+  /*...*/
+  private static jwtServiceOf(
+    moduleFixture: TestingModule,
+    audience: AuthAudienceEnum,
+  ): JwtService {
+    const config = moduleFixture.get(ConfigService);
     const secret = config.getOrThrow<string>('JWT_SECRET');
     const algorithm = AuthTokenAlgorithmEnum.HS256;
 
-    this._jwtService = new JwtService({
-      secret,
-      signOptions: { algorithm, audience: this.audience },
-    });
+    return new JwtService({ secret, signOptions: { algorithm, audience } });
   }
   /*...*/
 }
 ```
 
-**Redis client.** Cache test cases need to read keys in the same Redis the app writes to. The context doesn't create its own client, it takes the app's: `moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN)`. It has the same address, password and TLS from the app's `.env.test`, and it closes together with the app in `ctx.close()`. A client of your own would need its own setup from the same variables and its own close, or the open connection would keep Jest from exiting. Here's the `staff-app` context, with the Redis client and the tokens:
+**Redis client.** Cache test cases need to read keys in the same Redis the app writes to. The context doesn't create its own client, it takes the app's: `moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN)`. It has the same address, password and TLS from the app's `.env.test`, and it closes together with the app in `ctx.close()`. A client of your own would need its own setup from the same variables and its own close, or the open connection would keep Jest from exiting. Here's the `staff-app` context, with the Redis client and the tokens: `init()` assigns private fields, and the getters check them with `assertInitialized()`:
 
 ```ts
-// apps/staff-app/test/context/app-e2e.context.ts
+// apps/staff-app/test/app/app.e2e-context.ts
 import type { Redis } from 'ioredis';
 
+import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
 import { CACHE_REDIS_CLIENT_TOKEN } from '@acme-libs/testing';
-import { AuthE2EContext } from '@acme-libs/testing';
+import { E2EContext } from '@acme-libs/testing';
+import { AppModule } from '@acme-staff/app';
+import type { Maybe } from '@acme-libs/toolkit';
 
-export class AppE2EContext extends AuthE2EContext {
+export class AppE2EContext extends E2EContext {
+  public get redis(): Redis {
+    this.assertInitialized(this._redis);
+
+    return this._redis;
+  }
   /*...*/
+  private _redis: Maybe<Redis>;
+  /*...*/
+  constructor() {
+    super(AppModule, AppNameEnum.STAFF_APP, AuthAudienceEnum.STAFF);
+  }
+
   public override async init(): Promise<void> {
     await super.init();
 
-    const redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
+    this._redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
     /*...*/
-    const adminToken = this.jwtService.sign({ sub: '1' });
-    const editorToken = this.jwtService.sign({ sub: '2' });
-    const viewerToken = this.jwtService.sign({ sub: '3' });
-    /*...*/
+    this._accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });
+    this._accessTokenAsEditor = this.jwtService.sign({ sub: '2' });
+    this._accessTokenAsViewer = this.jwtService.sign({ sub: '3' });
   }
   /*...*/
 }
@@ -684,11 +821,11 @@ export class AppE2EContext extends AuthE2EContext {
 **[:arrow_up: Tests](#tests)**
 
 1. Write unit specs for the case, the [models](#terms) and DTOs with validation in `spec/` next to each file, up to the coverage threshold.
-2. Put the e2e class at the controller's path. A [feature](#terms) controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a [group](#terms) feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>.e2e.ts`.
-3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` test cases.
+2. Put the e2e class at the controller's path. A [feature](#terms) controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a [group](#terms) feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>/<feature>.e2e.ts`.
+3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` test cases. Put the expectations into `<feature>.e2e.expected.ts` next to the class, one constant per test case.
 4. Call the method from the group class or from `app.e2e-spec.ts`.
 5. If the test case needs its own data, add rows to the seed SQL.
-6. Update the route tables in `app.e2e-spec.ts`, run the suite with `-u` and review the new snapshots in the diff.
+6. Update the route tables in `app.e2e-spec.ts` and run the app's suite, for example `yarn test:e2e:staff`.
 
 You can't skip steps 2–4: a [structure spec](#structure-specs) checks that every handler has a method with a test case in the e2e class and that the suite calls that method.
 
@@ -702,7 +839,7 @@ You can't skip steps 2–4: a [structure spec](#structure-specs) checks that eve
 
 - Change the `Product created` log text in `ProductCreateCase` and run `yarn test:unit apps/staff-app/src/features/catalog`: the case's spec fails.
 - Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
-- Remove a field from `toSnapshot()` in `ProductAggregate`, for example `updatedAt`, and run `yarn test:e2e:staff`: the snapshots of the product routes' test cases show the diff. The response is what `toSnapshot()` returns; `ProductResponseDto` only describes it for the types and OpenAPI, so removing a field from the DTO changes no snapshot.
+- Remove a field from `toSnapshot()` in `ProductAggregate`, for example `updatedAt`, and run `yarn test:e2e:staff`: the product routes' test cases fail with a diff against the `ProductE2EExpected` constants. The response is what `toSnapshot()` returns; `ProductResponseDto` only describes it for the types and OpenAPI, so removing a field from the DTO fails no test case.
 
 **[:grey_question: Task index](#task-index)**
 
@@ -855,7 +992,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 
 | What you see | Why | What to do | More |
 | --- | --- | --- | --- |
-| an e2e test case fails with `New snapshot was not written` | the e2e scripts run with `--ci`, so a new snapshot isn't written automatically | run the suite with `-u` and review the snapshot in the diff | [How an e2e suite is built](#how-an-e2e-suite-is-built) |
+| an e2e test case fails with a diff between its object and a constant from `*.e2e.expected.ts` | the route answers or writes something other than the constant says | if the change is intended, update the constant and review its diff | [How an e2e suite is built](#how-an-e2e-suite-is-built) |
 | `yarn lint:all` says a file doesn't fall into any category | the file is in a folder the architecture lint doesn't know | put it in an existing [layer](#terms) or add a category | [Architecture lint](#architecture-lint) |
 | `yarn test:unit:coverage` fails on the threshold | some file is covered below the threshold | add specs for the uncovered branches from the `coverage/unit` report | [How unit tests are built](#how-unit-tests-are-built) |
 
@@ -4769,7 +4906,7 @@ export class BullSetupModule {
 - `backoff: { type: 'exponential', delay: 1000 }` doubles the pause before a retry with every failure: 1000 ms after the first, 2000 ms after the second. That's where "the second one after a second, the third after two" comes from. With more attempts, the fourth would wait 4 seconds and the fifth 8.
 - `removeOnComplete: true` deletes a completed job from Redis right away.
 
-The apps don't change these settings when they add a job, so they're the same for every queue. The only exception is the `staff-app` e2e: the context adds a ledger job with `attempts: 1` so that it lands among the failed ones right away. Why this is a constant and not an environment variable is covered in [Queue settings](#queue-settings).
+The apps don't change these settings when they add a job, so they're the same for every queue. The only exceptions are in the tests: the `staff-app` e2e context, the `processor-app` e2e and the `staff-app` system suite add a ledger job with `attempts: 1` so that it lands among the failed ones right away. Why this is a constant and not an environment variable is covered in [Queue settings](#queue-settings).
 
 ```mermaid
 stateDiagram-v2

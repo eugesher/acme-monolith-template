@@ -1,10 +1,10 @@
-import { HttpStatus } from '@nestjs/common';
 import request from 'supertest';
 
-import { LedgerAppendQueue } from '@acme-core/queues';
+import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/queues';
 import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
 
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import { QueueE2EExpected } from './queue.e2e.expected';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class QueueE2E {
   private constructor(private readonly ctx: AppE2EContext) {}
@@ -16,12 +16,16 @@ export class QueueE2E {
   public getMany(): void {
     describe('GET /api/queues', () => {
       it('should list the queues with their job counts', async () => {
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
+        await this.ctx.drainQueue(ProductStockPostSubtractQueue.NAME);
+
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/queues')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
-          .expect(HttpStatus.OK);
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          QueueE2EExpected.GET_MANY_SUCCESS,
+        );
       });
     });
   }
@@ -43,30 +47,12 @@ export class QueueE2E {
           const response = await request(this.ctx.app.getHttpServer())
             .get('/api/queues/ledger-append/jobs/failed')
             .query({ page: 1, limit: 10 })
-            .auth(this.ctx.viewerToken, { type: 'bearer' })
-            .expect(HttpStatus.OK);
+            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-          expect({ response: { body: response.body } }).toMatchSnapshot({
-            response: {
-              body: {
-                data: [
-                  {
-                    id: expect.stringMatching(/^\d+$/),
-                    createdAt: expect.stringMatching(
-                      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
-                    ),
-                    processedAt: expect.stringMatching(
-                      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
-                    ),
-                    failedAt: expect.stringMatching(
-                      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
-                    ),
-                    stacktrace: [expect.any(String)],
-                  },
-                ],
-              },
-            },
-          });
+          expect({ response: { status: response.status, body: response.body } }).toEqual(
+            QueueE2EExpected.GET_FAILED_JOBS_SUCCESS,
+          );
+          expect(response.body.data[0].id).toEqual(job.id);
         } finally {
           await job.remove();
         }
@@ -75,10 +61,11 @@ export class QueueE2E {
       it('should refuse an unknown queue with 404 QUEUE_NOT_FOUND', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/queues/unknown/jobs/failed')
-          .auth(this.ctx.viewerToken, { type: 'bearer' })
-          .expect(HttpStatus.NOT_FOUND);
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          QueueE2EExpected.GET_FAILED_JOBS_UNKNOWN_QUEUE,
+        );
       });
     });
   }
@@ -86,6 +73,7 @@ export class QueueE2E {
   public retryFailedJob(): void {
     describe('POST /api/queues/:queueName/jobs/failed/:jobId/retry', () => {
       it('should return a failed record to the queue', async () => {
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
         const job = await this.ctx.failLedgerRecord({
           operationKey: 'e2e-queue:2',
           subjectType: 'product',
@@ -96,22 +84,23 @@ export class QueueE2E {
           correlationId: 'e2e00000-0000-4000-8000-000000000010',
         });
 
-        await request(this.ctx.app.getHttpServer())
+        const response = await request(this.ctx.app.getHttpServer())
           .post(`/api/queues/ledger-append/jobs/failed/${job.id}/retry`)
-          .auth(this.ctx.adminToken, { type: 'bearer' })
-          .expect(HttpStatus.NO_CONTENT);
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
 
         const jobState = await job.getState();
         const ledgerAppendQueueFailedCount = await this.ctx.ledgerAppendQueue.getFailedCount();
-        const ledgerAppendQueueData = await this.ctx.getQueueData<ILedgerAppendProcessorPayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const ledgerAppendQueueData =
+          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
 
         expect({
-          state: jobState,
-          failed: ledgerAppendQueueFailedCount,
-          records: ledgerAppendQueueData,
-        }).toMatchSnapshot();
+          response: { status: response.status, body: response.body },
+          state: {
+            jobState,
+            ledgerAppendQueueFailedCount,
+            queues: { ledgerAppend: ledgerAppendQueueData },
+          },
+        }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_SUCCESS);
       });
 
       it('should refuse a job that is not failed with 409 QUEUE_JOB_NOT_FAILED', async () => {
@@ -132,18 +121,14 @@ export class QueueE2E {
         try {
           const response = await request(this.ctx.app.getHttpServer())
             .post(`/api/queues/ledger-append/jobs/failed/${job.id}/retry`)
-            .auth(this.ctx.adminToken, { type: 'bearer' })
-            .expect(HttpStatus.CONFLICT);
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
 
-          expect({ response: { body: response.body } }).toMatchSnapshot({
-            response: {
-              body: {
-                message: expect.stringMatching(
-                  /^Job \S+ of queue ledger-append is delayed, not failed$/,
-                ),
-              },
-            },
-          });
+          expect({ response: { status: response.status, body: response.body } }).toEqual(
+            QueueE2EExpected.RETRY_FAILED_JOB_NOT_FAILED,
+          );
+          expect(response.body.message).toEqual(
+            `Job ${job.id} of queue ledger-append is delayed, not failed`,
+          );
         } finally {
           await job.remove();
         }
@@ -152,19 +137,21 @@ export class QueueE2E {
       it('should refuse an unknown job with 404 QUEUE_JOB_NOT_FOUND', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/queues/ledger-append/jobs/failed/999999/retry')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
-          .expect(HttpStatus.NOT_FOUND);
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          QueueE2EExpected.RETRY_FAILED_JOB_UNKNOWN_JOB,
+        );
       });
 
       it('should refuse an unknown queue with 404 QUEUE_NOT_FOUND', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/queues/unknown/jobs/failed/1/retry')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
-          .expect(HttpStatus.NOT_FOUND);
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          QueueE2EExpected.RETRY_FAILED_JOB_UNKNOWN_QUEUE,
+        );
       });
     });
   }
@@ -182,24 +169,27 @@ export class QueueE2E {
           correlationId: 'e2e00000-0000-4000-8000-000000000012',
         });
 
-        await request(this.ctx.app.getHttpServer())
+        const response = await request(this.ctx.app.getHttpServer())
           .delete(`/api/queues/ledger-append/jobs/failed/${job.id}`)
-          .auth(this.ctx.adminToken, { type: 'bearer' })
-          .expect(HttpStatus.NO_CONTENT);
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
 
         const jobState = await job.getState();
         const ledgerAppendQueueFailedCount = await this.ctx.ledgerAppendQueue.getFailedCount();
 
-        expect({ state: jobState, failed: ledgerAppendQueueFailedCount }).toMatchSnapshot();
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { jobState, ledgerAppendQueueFailedCount },
+        }).toEqual(QueueE2EExpected.DELETE_FAILED_JOB_SUCCESS);
       });
 
       it('should refuse an unknown job with 404 QUEUE_JOB_NOT_FOUND', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .delete('/api/queues/ledger-append/jobs/failed/999999')
-          .auth(this.ctx.adminToken, { type: 'bearer' })
-          .expect(HttpStatus.NOT_FOUND);
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
 
-        expect({ response: { body: response.body } }).toMatchSnapshot();
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          QueueE2EExpected.DELETE_FAILED_JOB_UNKNOWN_JOB,
+        );
       });
     });
   }

@@ -1,4 +1,5 @@
-import type { AppE2EContext } from '../../context/app-e2e.context';
+import { IdempotencyE2EExpected } from './idempotency.e2e.expected';
+import type { AppE2EContext } from '../../app/app.e2e-context';
 
 export class IdempotencyE2E {
   private constructor(private readonly ctx: AppE2EContext) {}
@@ -10,11 +11,16 @@ export class IdempotencyE2E {
   public onApplicationBootstrap(): void {
     describe('start of the app', () => {
       it('should register one job scheduler of the purge every five minutes', async () => {
-        const schedulers = await this.ctx.idempotencyPurgeQueue.getJobSchedulers();
+        const idempotencyPurgeQueueJobSchedulers =
+          await this.ctx.idempotencyPurgeQueue.getJobSchedulers();
 
-        expect(schedulers.map(({ key, pattern }) => ({ key, pattern }))).toEqual([
-          { key: 'idempotency-purge', pattern: '*/5 * * * *' },
-        ]);
+        expect({
+          state: {
+            idempotencyPurgeQueueJobSchedulers: idempotencyPurgeQueueJobSchedulers.map(
+              ({ key, pattern }) => ({ key, pattern }),
+            ),
+          },
+        }).toEqual(IdempotencyE2EExpected.ON_APPLICATION_BOOTSTRAP_PURGE_SCHEDULER);
       });
     });
   }
@@ -29,7 +35,6 @@ export class IdempotencyE2E {
         );
 
         await this.ctx.idempotencyPurgeQueue.add('idempotency-purge', {});
-
         await this.ctx.waitFor('the expired key to be purged', async () => {
           const [{ expired }] = await this.ctx.dataSource.query(
             'SELECT COUNT(*) AS expired FROM idempotency_key WHERE idempotency_key = ?',
@@ -44,7 +49,9 @@ export class IdempotencyE2E {
           ['e2e-purge-%'],
         );
 
-        expect({ db: { idempotency_key: idempotencyKeyData } }).toMatchSnapshot();
+        expect({ state: { database: { idempotency_key: idempotencyKeyData } } }).toEqual(
+          IdempotencyE2EExpected.PROCESS_EXPIRED_KEYS,
+        );
       });
 
       it('should purge the in-flight keys older than the in-flight TTL and keep the rest', async () => {
@@ -56,7 +63,6 @@ export class IdempotencyE2E {
         );
 
         await this.ctx.idempotencyPurgeQueue.add('idempotency-purge', {});
-
         await this.ctx.waitFor('the stuck in-flight key to be purged', async () => {
           const [{ stuck }] = await this.ctx.dataSource.query(
             'SELECT COUNT(*) AS stuck FROM idempotency_key WHERE idempotency_key = ?',
@@ -71,7 +77,9 @@ export class IdempotencyE2E {
           ['e2e-stuck-%'],
         );
 
-        expect({ db: { idempotency_key: idempotencyKeyData } }).toMatchSnapshot();
+        expect({ state: { database: { idempotency_key: idempotencyKeyData } } }).toEqual(
+          IdempotencyE2EExpected.PROCESS_STUCK_IN_FLIGHT_KEYS,
+        );
       });
     });
   }
