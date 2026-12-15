@@ -16,13 +16,17 @@ export class IdempotencyCoreCompleteCase {
   ) {}
 
   public async execute(command: IIdempotencyCoreCompleteCommand): Promise<void> {
-    const { scope, key, response } = command;
+    const { scope, key, claimId, response } = command;
     const completeUpdatePayload = IdempotencyCoreCompleteModel.toUpdatePayload({
-      scope,
-      key,
+      claimId,
       response,
     });
+    const isCompleted = await this.repository.complete(completeUpdatePayload);
 
-    await this.repository.complete(completeUpdatePayload);
+    if (!isCompleted) {
+      throw new Error(
+        `Idempotency key ${key} of ${scope} is no longer claimed by this request: the work is rolled back`,
+      );
+    }
   }
 }

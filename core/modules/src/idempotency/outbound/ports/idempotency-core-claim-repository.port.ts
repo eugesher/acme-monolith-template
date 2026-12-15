@@ -1,14 +1,13 @@
 import type { Nullable } from '@acme-libs/toolkit';
 
 import type {
-  IdempotencyCoreClaimInsertOutcomeEnum,
   IIdempotencyCoreClaimFindByKeyQuery,
   IIdempotencyCoreClaimInsertQuery,
   IIdempotencyCoreClaimRecord,
 } from '../types';
 
 export interface IIdempotencyCoreClaimRepositoryPort {
-  insert(query: IIdempotencyCoreClaimInsertQuery): Promise<IdempotencyCoreClaimInsertOutcomeEnum>;
+  insert(query: IIdempotencyCoreClaimInsertQuery): Promise<Nullable<string>>;
   findByKey(
     query: IIdempotencyCoreClaimFindByKeyQuery,
   ): Promise<Nullable<IIdempotencyCoreClaimRecord>>;

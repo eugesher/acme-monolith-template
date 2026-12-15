@@ -1,5 +1,4 @@
 export interface IIdempotencyCoreCompleteUpdatePayload {
-  readonly scope: string;
-  readonly key: string;
+  readonly claimId: string;
   readonly responseBody: string;
 }

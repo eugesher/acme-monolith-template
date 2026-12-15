@@ -65,7 +65,8 @@ export class ProductStockAddCase {
       throw new ProductStockIdempotencyKeyReusedException(idempotencyKey);
     }
 
-    const writeResult = await this.write(command);
+    const { claimId } = idempotencyClaim;
+    const writeResult = await this.write(command, claimId);
     const { stockOnHand, productStockId, productStockLedgerPayload } = writeResult;
 
     await this.ledger.appendAdded(productStockLedgerPayload);
@@ -81,19 +82,25 @@ export class ProductStockAddCase {
     return stockOnHand;
   }
 
-  private async write(command: IProductStockAddCommand): Promise<IProductStockAddWriteView> {
+  private async write(
+    command: IProductStockAddCommand,
+    claimId: string,
+  ): Promise<IProductStockAddWriteView> {
     const { staffUserId, idempotencyKey } = command;
 
     try {
-      return await this.transaction.run(() => this.persist(command));
+      return await this.transaction.run(() => this.persist(command, claimId));
     } catch (error) {
-      await this.idempotency.release({ staffUserId, key: idempotencyKey });
+      await this.idempotency.release({ staffUserId, key: idempotencyKey, claimId });
 
       throw error;
     }
   }
 
-  private async persist(command: IProductStockAddCommand): Promise<IProductStockAddWriteView> {
+  private async persist(
+    command: IProductStockAddCommand,
+    claimId: string,
+  ): Promise<IProductStockAddWriteView> {
     const { productId, quantity, staffUserId, idempotencyKey } = command;
 
     await this.movement.lock({ productId });
@@ -113,7 +120,12 @@ export class ProductStockAddCase {
     const stockOnHand = productStock.toOnHandSnapshot(added.quantity);
     const productStockLedgerPayload = productStock.toLedgerPayload({ productStockId, createdAt });
 
-    await this.idempotency.complete({ staffUserId, key: idempotencyKey, response: stockOnHand });
+    await this.idempotency.complete({
+      staffUserId,
+      key: idempotencyKey,
+      claimId,
+      response: stockOnHand,
+    });
 
     return { stockOnHand, productStockId, productStockLedgerPayload };
   }

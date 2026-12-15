@@ -2,7 +2,8 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import {
   OrderIdempotencyOutcomeEnum,
-  type IOrderIdempotencyOutcomeView,
+  type IOrderIdempotencyInFlightView,
+  type IOrderIdempotencyMismatchView,
   type IOrderIdempotencyPort,
   type IOrderLedgerPort,
   type IOrderPlaceRepositoryPort,
@@ -76,7 +77,7 @@ describe('OrderPlaceCase', () => {
     idempotency.claim.mockImplementation(() => {
       calls.push('claim');
 
-      return Promise.resolve({ outcome: OrderIdempotencyOutcomeEnum.CLAIMED });
+      return Promise.resolve({ outcome: OrderIdempotencyOutcomeEnum.CLAIMED, claimId: '7' });
     });
     idempotency.complete.mockImplementation(() => {
       calls.push('complete');
@@ -156,6 +157,7 @@ describe('OrderPlaceCase', () => {
       expect(idempotency.complete).toHaveBeenCalledWith({
         customerId: 'customer-1',
         key: 'key-1',
+        claimId: '7',
         response: view,
       });
       expect(calls).toEqual([
@@ -230,7 +232,9 @@ describe('OrderPlaceCase', () => {
       );
     });
 
-    it.each<[IOrderIdempotencyOutcomeView['outcome'], string, string]>([
+    it.each<
+      [(IOrderIdempotencyInFlightView | IOrderIdempotencyMismatchView)['outcome'], string, string]
+    >([
       [
         OrderIdempotencyOutcomeEnum.IN_FLIGHT,
         'IDEMPOTENT_REQUEST_IN_FLIGHT',
@@ -267,7 +271,11 @@ describe('OrderPlaceCase', () => {
         message: 'Product 103 has 3 in stock, 4 requested',
       });
       expect(calls).toEqual(['claim', 'begin', 'lock', 'findActiveMany', 'release']);
-      expect(idempotency.release).toHaveBeenCalledWith({ customerId: 'customer-1', key: 'key-1' });
+      expect(idempotency.release).toHaveBeenCalledWith({
+        customerId: 'customer-1',
+        key: 'key-1',
+        claimId: '7',
+      });
     });
 
     it('releases the key when the transaction fails and rethrows', async () => {
@@ -280,7 +288,11 @@ describe('OrderPlaceCase', () => {
           idempotencyKey: 'key-1',
         }),
       ).rejects.toThrow('lock wait timeout');
-      expect(idempotency.release).toHaveBeenCalledWith({ customerId: 'customer-1', key: 'key-1' });
+      expect(idempotency.release).toHaveBeenCalledWith({
+        customerId: 'customer-1',
+        key: 'key-1',
+        claimId: '7',
+      });
       expect(ledger.appendPlaced).not.toHaveBeenCalled();
     });
 

@@ -8,10 +8,9 @@ import {
   type IIdempotencyCoreClaimView,
 } from '@acme-core/contracts/idempotency';
 
-import { IdempotencyCoreClaimModel, type IIdempotencyCoreClaimCandidate } from '../../domain';
+import { IdempotencyCoreClaimModel } from '../../domain';
 import {
   IDEMPOTENCY_CORE_CLAIM_REPOSITORY_PORT,
-  IdempotencyCoreClaimInsertOutcomeEnum,
   type IIdempotencyCoreClaimRepositoryPort,
 } from '../../outbound';
 
@@ -32,10 +31,10 @@ export class IdempotencyCoreClaimCase {
       key,
       requestFingerprint,
     });
-    const insertOutcome = await this.insert(keyCandidate);
+    const claimId = await this.repository.insert(keyCandidate);
 
-    if (insertOutcome) {
-      return { outcome: IdempotencyCoreClaimOutcomeEnum.CLAIMED, storedResponse: undefined };
+    if (claimId !== null) {
+      return { outcome: IdempotencyCoreClaimOutcomeEnum.CLAIMED, claimId };
     }
 
     const keyRecord = await this.repository.findByKey({ scope, key });
@@ -54,7 +53,7 @@ export class IdempotencyCoreClaimCase {
         'Idempotency key reused with another body, the request is refused',
       );
 
-      return { outcome: IdempotencyCoreClaimOutcomeEnum.MISMATCH, storedResponse: undefined };
+      return { outcome: IdempotencyCoreClaimOutcomeEnum.MISMATCH };
     }
 
     if (existingKey.isCompleted()) {
@@ -71,12 +70,6 @@ export class IdempotencyCoreClaimCase {
 
     this.logger.info(keyLoggerPayload, 'Idempotency key is in flight, the request is refused');
 
-    return { outcome: IdempotencyCoreClaimOutcomeEnum.IN_FLIGHT, storedResponse: undefined };
-  }
-
-  private async insert(candidate: IIdempotencyCoreClaimCandidate): Promise<boolean> {
-    const insertOutcome = await this.repository.insert(candidate);
-
-    return insertOutcome === IdempotencyCoreClaimInsertOutcomeEnum.INSERTED;
+    return { outcome: IdempotencyCoreClaimOutcomeEnum.IN_FLIGHT };
   }
 }

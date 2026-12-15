@@ -1,11 +1,8 @@
 import { IdempotencyStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
-import {
-  IdempotencyCoreClaimInsertOutcomeEnum,
-  type IIdempotencyCoreClaimRepositoryPort,
-} from '../../../outbound';
 import { IdempotencyCoreClaimCase } from '../idempotency-core-claim.case';
+import type { IIdempotencyCoreClaimRepositoryPort } from '../../../outbound';
 
 describe('IdempotencyCoreClaimCase', () => {
   let repository: jest.Mocked<IIdempotencyCoreClaimRepositoryPort>;
@@ -14,13 +11,13 @@ describe('IdempotencyCoreClaimCase', () => {
 
   beforeEach(() => {
     repository = { insert: jest.fn(), findByKey: jest.fn() };
-    repository.insert.mockResolvedValue(IdempotencyCoreClaimInsertOutcomeEnum.INSERTED);
+    repository.insert.mockResolvedValue('7');
     logger = makePinoLoggerMock();
     claimCase = new IdempotencyCoreClaimCase(repository, logger);
   });
 
   describe('execute', () => {
-    it('claims a new key in the scope with the fingerprint of the body', async () => {
+    it('claims a new key in the scope with the fingerprint of the body and answers its id', async () => {
       const claim = await claimCase.execute({
         scope: 'customer:101',
         key: 'key-1',
@@ -28,7 +25,7 @@ describe('IdempotencyCoreClaimCase', () => {
       });
       const [command] = repository.insert.mock.calls[0];
 
-      expect(claim).toEqual({ outcome: 'claimed', storedResponse: undefined });
+      expect(claim).toEqual({ outcome: 'claimed', claimId: '7' });
       expect(command).toEqual({
         scope: 'customer:101',
         idempotencyKey: 'key-1',
@@ -41,7 +38,7 @@ describe('IdempotencyCoreClaimCase', () => {
     });
 
     it('replays the stored response of a completed key with the same body', async () => {
-      repository.insert.mockResolvedValue(IdempotencyCoreClaimInsertOutcomeEnum.DUPLICATE);
+      repository.insert.mockResolvedValue(null);
       repository.findByKey.mockResolvedValue({
         id: '7',
         requestFingerprint: '3cb0b58ca4059f9bd12b3a2586f5b6a27ce031d03f37b2031f01bfe8910c8727',
@@ -60,7 +57,7 @@ describe('IdempotencyCoreClaimCase', () => {
     });
 
     it('answers in-flight while the first request with the same body still runs', async () => {
-      repository.insert.mockResolvedValue(IdempotencyCoreClaimInsertOutcomeEnum.DUPLICATE);
+      repository.insert.mockResolvedValue(null);
       repository.findByKey.mockResolvedValue({
         id: '7',
         requestFingerprint: '3cb0b58ca4059f9bd12b3a2586f5b6a27ce031d03f37b2031f01bfe8910c8727',
@@ -74,7 +71,7 @@ describe('IdempotencyCoreClaimCase', () => {
         body: { sku: 'A-1', name: 'Lamp' },
       });
 
-      expect(claim).toEqual({ outcome: 'in-flight', storedResponse: undefined });
+      expect(claim).toEqual({ outcome: 'in-flight' });
       expect(logger.info).toHaveBeenCalledWith(
         { scope: 'customer:101', idempotencyKey: 'key-1' },
         'Idempotency key is in flight, the request is refused',
@@ -95,7 +92,7 @@ describe('IdempotencyCoreClaimCase', () => {
     });
 
     it('answers mismatch when the key was used with another body', async () => {
-      repository.insert.mockResolvedValue(IdempotencyCoreClaimInsertOutcomeEnum.DUPLICATE);
+      repository.insert.mockResolvedValue(null);
       repository.findByKey.mockResolvedValue({
         id: '7',
         requestFingerprint: '2c06d97387e13f416a552edbb480d44fed3f91e1ca2133c16b567fee8bffb2f4',
@@ -109,7 +106,7 @@ describe('IdempotencyCoreClaimCase', () => {
         body: { sku: 'A-1', name: 'Lamp' },
       });
 
-      expect(claim).toEqual({ outcome: 'mismatch', storedResponse: undefined });
+      expect(claim).toEqual({ outcome: 'mismatch' });
       expect(logger.info).toHaveBeenCalledWith(
         { scope: 'customer:101', idempotencyKey: 'key-1' },
         'Idempotency key reused with another body, the request is refused',
@@ -117,7 +114,7 @@ describe('IdempotencyCoreClaimCase', () => {
     });
 
     it('answers in-flight when the holder released the key between the insert and the read', async () => {
-      repository.insert.mockResolvedValue(IdempotencyCoreClaimInsertOutcomeEnum.DUPLICATE);
+      repository.insert.mockResolvedValue(null);
       repository.findByKey.mockResolvedValue(null);
 
       const claim = await claimCase.execute({
@@ -126,7 +123,7 @@ describe('IdempotencyCoreClaimCase', () => {
         body: { sku: 'A-1', name: 'Lamp' },
       });
 
-      expect(claim).toEqual({ outcome: 'in-flight', storedResponse: undefined });
+      expect(claim).toEqual({ outcome: 'in-flight' });
       expect(logger.info).toHaveBeenCalledWith(
         { scope: 'customer:101', idempotencyKey: 'key-1' },
         'Idempotency key is in flight, the request is refused',

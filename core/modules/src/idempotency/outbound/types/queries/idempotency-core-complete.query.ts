@@ -1,5 +1,4 @@
 export interface IIdempotencyCoreCompleteQuery {
-  scope: string;
-  key: string;
+  claimId: string;
   responseBody: string;
 }

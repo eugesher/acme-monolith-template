@@ -7,10 +7,12 @@ export interface IProductStockIdempotencyClaimCommand {
 export interface IProductStockIdempotencyCompleteCommand {
   staffUserId: string;
   key: string;
+  claimId: string;
   response: object;
 }
 
 export interface IProductStockIdempotencyReleaseCommand {
   staffUserId: string;
   key: string;
+  claimId: string;
 }

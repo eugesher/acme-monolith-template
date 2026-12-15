@@ -1,5 +1,4 @@
 export interface IIdempotencyCoreCompleteUpdatePayloadBuild {
-  scope: string;
-  key: string;
+  claimId: string;
   response: object;
 }

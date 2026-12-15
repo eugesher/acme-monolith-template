@@ -1,7 +1,9 @@
 import type {
   IOrderIdempotencyClaimCommand,
+  IOrderIdempotencyClaimedView,
   IOrderIdempotencyCompleteCommand,
-  IOrderIdempotencyOutcomeView,
+  IOrderIdempotencyInFlightView,
+  IOrderIdempotencyMismatchView,
   IOrderIdempotencyReleaseCommand,
   IOrderIdempotencyReplayView,
 } from '../types';
@@ -9,7 +11,12 @@ import type {
 export interface IOrderIdempotencyPort {
   claim<T>(
     command: IOrderIdempotencyClaimCommand,
-  ): Promise<IOrderIdempotencyOutcomeView | IOrderIdempotencyReplayView<T>>;
+  ): Promise<
+    | IOrderIdempotencyClaimedView
+    | IOrderIdempotencyInFlightView
+    | IOrderIdempotencyMismatchView
+    | IOrderIdempotencyReplayView<T>
+  >;
   complete(command: IOrderIdempotencyCompleteCommand): Promise<void>;
   release(command: IOrderIdempotencyReleaseCommand): Promise<void>;
 }
