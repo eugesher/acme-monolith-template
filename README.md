@@ -1448,12 +1448,14 @@ erDiagram
     staff_user ||--o{ staff_user_roles : "roles"
     staff_role ||--o{ staff_user_roles : "held by"
     staff_role ||--o{ staff_role_permissions : "permission codes"
+    staff_user ||--o{ note : "author"
+    staff_user ||--o{ note_revision : "editor"
     note ||--o{ note_revision : "edits"
     tag ||--o{ tag_subject : "attached to"
 ```
 
 - `staff_user`, `staff_role`, `staff_user_roles` and `staff_role_permissions`: staff, roles and the roles' [permission codes](#staff-permissions).
-- `note`: staff notes about any object, also through `subject_type` and `subject_id`; `note_revision`: the history of their updates.
+- `note`: staff notes about any object, also through `subject_type` and `subject_id`; `note_revision`: the history of their updates. The note's author (`author_id`) and the revision's editor (`editor_id`) are staff users with a foreign key, so a staff user who wrote notes can't be deleted.
 - `tag`: tags; `tag_subject`: which product or order a tag is attached to.
 
 Each app [lists only its own tables](#where-things-live): `customer-app` doesn't know about the ledger and the staff tables, `processor-app` doesn't know about the staff tables.
@@ -3202,7 +3204,7 @@ Login and registration are throttled harder than the other routes, and passwords
 
 1. The password is at least 12 characters, otherwise 400 `AUTH_PASSWORD_TOO_WEAK`.
 2. The password is hashed and the email checked (a broken one: 400 `AUTH_EMAIL_INVALID`).
-3. The customer is inserted into `customer`. The email has a unique index, so a taken email gives 409 `AUTH_EMAIL_TAKEN`, even if two registrations came in at the same time.
+3. The customer is inserted into `customer`. The email has a unique index, so a taken email gives 409 `AUTH_EMAIL_TAKEN`, even if two registrations came in at the same time. The column ignores case but not accents (`utf8mb4_0900_as_ci`), the same in `staff_user`: `josé@example.com` and `jose@example.com` are two addresses.
 4. The response is 201 `{ id, email }` without a token: the customer then [logs in](#login) the regular way. A `customer-registered` entry goes to the ledger.
 
 Staff users don't register this way: only an administrator creates them through `POST /api/access/users`.
@@ -4080,7 +4082,7 @@ The key is required on two routes that must not run twice:
 | `POST /api/orders` | `customer-app` | the customer's, `customer:<id>` |
 | `POST /api/warehouse/product-stock/:productId/add` | `staff-app` | the staff user's, `staff:<id>` |
 
-The key comes in the `Idempotency-Key` HTTP header: any string up to 128 characters, usually a UUID the client app generates for each operation. If the header is missing, you get 400 `IDEMPOTENCY_KEY_REQUIRED`; if it's longer than 128 characters, 400 `IDEMPOTENCY_KEY_INVALID`.
+The key comes in the `Idempotency-Key` HTTP header: any string up to 128 characters, compared byte for byte (`abc` and `ABC` are two keys), usually a UUID the client app generates for each operation. If the header is missing, you get 400 `IDEMPOTENCY_KEY_REQUIRED`; if it's longer than 128 characters, 400 `IDEMPOTENCY_KEY_INVALID`.
 
 A key lives in the scope of its user: `customer:101` and `customer:102` can send the same key, and those will be two different orders. You can't get someone else's response with your key.
 
@@ -4098,7 +4100,7 @@ Take an order:
    - `scope` and `idempotency_key`: the scope and the key itself, for example `customer:101` and `5f0c6a2e-…`;
    - `request_fingerprint`: the body fingerprint, a SHA-256 of the operation's content. It later tells whether the same request came with this key or a different one (more in [Body fingerprint](#body-fingerprint));
    - `status`: `in_flight` while the operation runs, `completed` once it's done;
-   - `response_body`: the operation's response, empty until it's done.
+   - `response_body`: the operation's response, empty until it's done. It's a `MEDIUMTEXT` (up to 16 MB), so even an order of 100 units with long names fits.
 
    The "scope + key" pair has a unique index, so out of two simultaneous inserts only one goes through. The insert happens separately, before the order's transaction, and commits right away, so every parallel request sees it.
 
