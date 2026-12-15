@@ -8,8 +8,10 @@ import {
 } from '../../domain';
 import {
   PRODUCT_STATUS_PORT,
+  PRODUCT_TRANSACTION_PORT,
   ProductStatusArchiveOutcomeEnum,
   type IProductStatusPort,
+  type IProductTransactionPort,
 } from '../../outbound';
 import { ProductAccessService } from '../services/product-access.service';
 import type { IProductArchiveCommand, IProductView } from '../types';
@@ -20,9 +22,17 @@ export class ProductArchiveCase {
     private readonly accessService: ProductAccessService,
     @Inject(PRODUCT_STATUS_PORT)
     private readonly status: IProductStatusPort,
+    @Inject(PRODUCT_TRANSACTION_PORT)
+    private readonly transaction: IProductTransactionPort,
   ) {}
 
   public async execute(command: IProductArchiveCommand): Promise<IProductView> {
+    const product = await this.transaction.run(() => this.archive(command));
+
+    return product.toSnapshot();
+  }
+
+  private async archive(command: IProductArchiveCommand): Promise<ProductGetOneModel> {
     const { productId, expectedVersion } = command;
     const archiveResult = await this.status.archive({ productId, expectedVersion });
     const { outcome, currentVersion } = archiveResult;
@@ -39,8 +49,6 @@ export class ProductArchiveCase {
       throw new ProductAlreadyArchivedException(productId);
     }
 
-    const product = await this.accessService.load({ productId }, ProductGetOneModel.reconstitute);
-
-    return product.toSnapshot();
+    return await this.accessService.load({ productId }, ProductGetOneModel.reconstitute);
   }
 }

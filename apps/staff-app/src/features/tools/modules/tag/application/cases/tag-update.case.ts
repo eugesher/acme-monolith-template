@@ -3,8 +3,10 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import { TagNameTakenException, TagUpdateModel } from '../../domain';
 import {
+  TAG_TRANSACTION_PORT,
   TAG_UPDATE_REPOSITORY_PORT,
   TagUpdateOutcomeEnum,
+  type ITagTransactionPort,
   type ITagUpdateRepositoryPort,
 } from '../../outbound';
 import { TagAccessService } from '../services/tag-access.service';
@@ -16,6 +18,8 @@ export class TagUpdateCase {
     private readonly accessService: TagAccessService,
     @Inject(TAG_UPDATE_REPOSITORY_PORT)
     private readonly repository: ITagUpdateRepositoryPort,
+    @Inject(TAG_TRANSACTION_PORT)
+    private readonly transaction: ITagTransactionPort,
     @InjectPinoLogger(TagUpdateCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -31,15 +35,20 @@ export class TagUpdateCase {
       return tag.toSnapshot();
     }
 
-    await this.update(tag);
-
-    const updated = await this.accessService.load({ tagId }, TagUpdateModel.reconstitute);
-
+    const updated = await this.transaction.run(() => this.save(tag));
     const tagLoggerPayload = updated.toLoggerPayload();
 
     this.logger.info(tagLoggerPayload, 'Tag updated');
 
     return updated.toSnapshot();
+  }
+
+  private async save(tag: TagUpdateModel): Promise<TagUpdateModel> {
+    const { id: tagId } = tag;
+
+    await this.update(tag);
+
+    return await this.accessService.load({ tagId }, TagUpdateModel.reconstitute);
   }
 
   private async update(tag: TagUpdateModel): Promise<void> {

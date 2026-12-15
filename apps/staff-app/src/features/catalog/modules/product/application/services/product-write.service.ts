@@ -8,11 +8,14 @@ import {
   ProductVersionConflictException,
   ProductVersionMismatchException,
   type IProductReconstitute,
+  type IProductUpdatePayload,
   type ProductAggregate,
 } from '../../domain';
 import {
   PRODUCT_OCC_RETRY_ATTEMPTS_TOKEN,
+  PRODUCT_TRANSACTION_PORT,
   PRODUCT_WRITE_REPOSITORY_PORT,
+  type IProductTransactionPort,
   type IProductWriteRepositoryPort,
 } from '../../outbound';
 import { ProductWriteConflictError } from '../errors/product-write-conflict.error';
@@ -27,6 +30,8 @@ export class ProductWriteService {
     private readonly repository: IProductWriteRepositoryPort,
     @Inject(PRODUCT_OCC_RETRY_ATTEMPTS_TOKEN)
     private readonly occRetryAttempts: number,
+    @Inject(PRODUCT_TRANSACTION_PORT)
+    private readonly transaction: IProductTransactionPort,
     @InjectPinoLogger(ProductWriteService.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -80,6 +85,18 @@ export class ProductWriteService {
     }
 
     const productUpdatePayload = product.toUpdatePayload(versionAsRead);
+    const savedProduct = await this.transaction.run(() =>
+      this.save(productUpdatePayload, reconstitute),
+    );
+
+    return { product: savedProduct, answer };
+  }
+
+  private async save<TProduct extends ProductAggregate>(
+    productUpdatePayload: IProductUpdatePayload,
+    reconstitute: (record: IProductReconstitute) => TProduct,
+  ): Promise<TProduct> {
+    const { id: productId } = productUpdatePayload;
     const isUpdated = await this.repository.update(productUpdatePayload);
 
     if (!isUpdated) {
@@ -88,9 +105,7 @@ export class ProductWriteService {
       throw new ProductWriteConflictError(productId, currentProduct.version);
     }
 
-    const savedProduct = await this.load(productId, reconstitute);
-
-    return { product: savedProduct, answer };
+    return await this.load(productId, reconstitute);
   }
 
   private async load<TProduct>(

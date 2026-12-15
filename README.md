@@ -320,13 +320,18 @@ A case is built with `new`, without Nest: each [port](#terms) is an object of `j
 // apps/staff-app/src/features/catalog/modules/product/application/cases/spec/product-create.case.spec.ts
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
+import {
+  ProductCreateInsertOutcomeEnum,
+  type IProductCreateRepositoryPort,
+} from '../../../outbound';
 import { ProductCreateCase } from '../product-create.case';
-import type { IProductCreateRepositoryPort } from '../../../outbound';
-import type { IProductLedgerPort } from '../../../outbound';
+import type { IProductLedgerPort, IProductTransactionPort } from '../../../outbound';
 
 describe('ProductCreateCase', () => {
   let repository: jest.Mocked<IProductCreateRepositoryPort>;
   let ledger: jest.Mocked<IProductLedgerPort>;
+  let transaction: jest.Mocked<IProductTransactionPort>;
+  let calls: string[];
   let logger: PinoLoggerMock;
   let createCase: ProductCreateCase;
 
@@ -336,13 +341,16 @@ describe('ProductCreateCase', () => {
     ledger = { appendCreated: jest.fn(), appendPublished: jest.fn() };
     /*...*/
     logger = makePinoLoggerMock();
-    createCase = new ProductCreateCase(repository, ledger, logger);
+    calls = [];
+    transaction = { run: jest.fn() };
+    /*...*/
+    createCase = new ProductCreateCase(repository, ledger, transaction, logger);
   });
   /*...*/
 });
 ```
 
-A spec checks what the case passed to its ports and what it returned, the call order where it matters (write first, then the ledger), and every error branch. The config turns on `restoreMocks`, so mocks reset before each test. Unit tests run in the UTC time zone.
+A spec checks what the case passed to its ports and what it returned, the call order where it matters (the write and the reread in the transaction, then the ledger), and every error branch. The config turns on `restoreMocks`, so mocks reset before each test. Unit tests run in the UTC time zone.
 
 The coverage threshold applies to each file on its own, not on average: a file that falls short of it fails `yarn test:unit:coverage` and CI. The threshold lives in `coverageThreshold` in `jest/jest-unit.config.js`. It's four numbers for lines, branches, functions and statements, all 100 out of the box. To loosen or tighten the requirement, change them there. Coverage leaves out what has no logic or what e2e checks:
 
@@ -2265,10 +2273,11 @@ The product feature in `staff-app` is `apps/staff-app/src/features/catalog/modul
 | `presentation` | `dto/params/product-id.param.dto.ts`, `dto/responses/product.response.dto.ts` | `productId` validation, the response shape |
 | `presentation` | `filters/product-http-exception.filter.ts` | the module's error codes → HTTP statuses |
 | `application` | `cases/product-publish.case.ts` | the scenario: write, invalidate the catalog cache, send an entry to the ledger |
-| `application` | `services/product-write.service.ts` | the write shared by updating and publishing: read, version check, `UPDATE` with OCC and retries |
+| `application` | `services/product-write.service.ts` | the write shared by updating and publishing: read, version check, `UPDATE` with OCC and a reread in one transaction, retries |
 | `domain` | `models/product-publish.model.ts` built on `aggregates/product.aggregate.ts` | the rule: an active product stays as it is, others become `active`, the version goes up |
-| `outbound` | `ports/product-write-repository.port.ts`, `product-catalog-cache.port.ts`, `product-ledger.port.ts` | what the case needs from outside, in its own terms |
+| `outbound` | `ports/product-write-repository.port.ts`, `product-transaction.port.ts`, `product-catalog-cache.port.ts`, `product-ledger.port.ts` | what the case needs from outside, in its own terms |
 | `infrastructure` | `persistence/repositories/product-write.repository.ts` | `UPDATE product ... WHERE id = ? AND version = ?` |
+| `infrastructure` | `persistence/transaction/product-transaction.adapter.ts` | the transaction through `TRANSACTION_PORT` from `libs/local-storage` |
 | `infrastructure` | `cache/product-catalog-cache.adapter.ts` | invalidating the catalog cache through `CACHE_PORT` from `libs/cache` |
 | `infrastructure` | `core-adapters/product-ledger-core.adapter.ts` | the operation key and the `LEDGER_CORE_PORT.appendEnqueue` command |
 
@@ -2276,7 +2285,7 @@ How the request goes:
 
 1. Guards check the token and the `product:write` permission, the pipe checks `productId` ([HTTP on a request](#http-on-a-request)).
 2. The controller reads `If-Match` and calls `ProductPublishCase` with `productId` and `expectedVersion`.
-3. The case hands `ProductWriteService` two functions: how to build the model (`ProductPublishModel.reconstitute`) and what to do with it (`product.publish()`). The service reads the product, checks the version, applies the change and writes it through the repository port with a [version check](#row-version).
+3. The case hands `ProductWriteService` two functions: how to build the model (`ProductPublishModel.reconstitute`) and what to do with it (`product.publish()`). The service reads the product, checks the version, applies the change, then writes it through the repository port with a [version check](#row-version) and rereads it in one transaction.
 4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no ledger entry.
 5. The case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and, if the status changed, sends `ProductPublished` through `PRODUCT_LEDGER_PORT`.
 6. The controller returns the model's `toSnapshot()` as `ProductResponseDto`. If a module exception is thrown along the way, [`ProductHttpExceptionFilter`](#domain-model) turns it into a status: 404, 409 or 412.
@@ -2306,7 +2315,7 @@ export class ProductController {
   @RequiresPermission(PermissionCodeEnum.PRODUCT_WRITE)
   @ApiIfMatchHeader()
   @ApiOperation({
-    summary: 'Publish a draft product to the customer catalog (optimistic concurrency)',
+    summary: 'Publish a draft or archived product to the customer catalog (optimistic concurrency)',
   })
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
@@ -3589,7 +3598,9 @@ export class OrderTransactionAdapter implements IOrderTransactionPort {
 }
 ```
 
-A nested `run` doesn't open a new transaction, it joins the one already open. For example, the product core module calls `run` when archiving: from `staff-app` that's a transaction of its own, and from `processor-app` the archive joins the transaction of the stock check.
+A nested `run` doesn't open a new transaction, it joins the one already open. For example, the product core module calls `run` when archiving: from `staff-app` the archive joins the transaction of `ProductArchiveCase`, and from `processor-app` it joins the transaction of the stock check.
+
+A write that answers with the row it wrote rereads the row in the same transaction: creating a product, a tag or a note, updating a tag, and updating, publishing or archiving a product, updating or resolving a note. After `INSERT` or `UPDATE` the row stays locked until the commit, so the reread sees this write and not a later one, and the response and a [ledger entry](#ledger-entries) built from the reread get this write's version.
 
 The stock movement calls `run` too. The order and the restock call it inside their own transactions, and it joins them. Without an outer transaction it opens its own, so locking the products, writing the movements and summing the stock still go in one transaction, and the `FOR UPDATE` locks hold until it commits.
 
@@ -3879,17 +3890,19 @@ An update of a product, `PATCH /api/catalog/products/:productId` in `staff-app`,
 1. The service reads the product and compares its version with `If-Match`. If it doesn't match, you get 412 `VERSION_MISMATCH` with the current version in the response, and nothing is written to the database.
 2. The model applies the update. If nothing changed (the same name, already published), the version doesn't grow, the `UPDATE` doesn't run, and the product is returned as is.
 3. `UPDATE product SET ..., version = <read + 1> WHERE id = ? AND version = <read>`. It's one atomic query: if someone changed the row between the read and the `UPDATE`, the `WHERE` doesn't find it and zero rows get updated.
-4. One row updated: the service rereads the product and returns it with the new version. Zero rows: another request changed the row first; no retry, 412 `VERSION_MISMATCH` right away with the current version.
+4. One row updated: the service rereads the product in the same transaction and returns it with the new version. Zero rows: another request changed the row first; no retry, 412 `VERSION_MISMATCH` right away with the current version.
 
 **Without `If-Match`** the client app doesn't care which version it writes over, so the service resolves the conflict itself:
 
 1. The service reads the product and remembers its version.
 2. The model applies the update. If nothing changed, it goes as above: no `UPDATE`.
 3. The same `UPDATE ... WHERE id = ? AND version = <read>`.
-4. One row updated: the service rereads the product and returns it with the new version.
+4. One row updated: the service rereads the product in the same transaction and returns it with the new version.
 5. Zero rows: the service starts again from step 1, rereading the product and applying the update to the fresh version. Up to `OCC_RETRY_ATTEMPTS` attempts in total (5 in the examples). Every retry is logged at `info`, and once the attempts run out, a `warn` and 409 `VERSION_CONFLICT`.
 
 Both variants are one piece of code: the service gets one attempt when `If-Match` came and `OCC_RETRY_ATTEMPTS` when it didn't, and the repository writes with the version condition.
+
+The `UPDATE` and the reread go in one transaction through `PRODUCT_TRANSACTION_PORT`. The `UPDATE` holds the row lock until the commit, so the reread sees exactly this change. Without the transaction another request could change the product between the two queries, and the response and the [ledger entry](#ledger-entries) would get its version: `ProductPublished` has the operation key `product-published:<id>:<version>`, so two publications could end up with one key, and the ledger would drop one of them.
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/application/services/product-write.service.ts
@@ -3899,6 +3912,7 @@ import {
   ProductVersionConflictException,
   ProductVersionMismatchException,
   type IProductReconstitute,
+  type IProductUpdatePayload,
   type ProductAggregate,
 } from '../../domain';
 import { ProductWriteConflictError } from '../errors/product-write-conflict.error';
@@ -3955,6 +3969,18 @@ export class ProductWriteService {
     }
 
     const productUpdatePayload = product.toUpdatePayload(versionAsRead);
+    const savedProduct = await this.transaction.run(() =>
+      this.save(productUpdatePayload, reconstitute),
+    );
+
+    return { product: savedProduct, answer };
+  }
+
+  private async save<TProduct extends ProductAggregate>(
+    productUpdatePayload: IProductUpdatePayload,
+    reconstitute: (record: IProductReconstitute) => TProduct,
+  ): Promise<TProduct> {
+    const { id: productId } = productUpdatePayload;
     const isUpdated = await this.repository.update(productUpdatePayload);
 
     if (!isUpdated) {
@@ -3963,9 +3989,7 @@ export class ProductWriteService {
       throw new ProductWriteConflictError(productId, currentProduct.version);
     }
 
-    const savedProduct = await this.load(productId, reconstitute);
-
-    return { product: savedProduct, answer };
+    return await this.load(productId, reconstitute);
   }
   /*...*/
 }
@@ -3995,7 +4019,7 @@ export class ProductWriteRepository
 
 `If-Match` takes the number as is or in quotes (`3` or `"3"`). An empty header counts as missing, and anything else, weak ETags like `W/"3"` included, gets 400 `IF_MATCH_INVALID`.
 
-Notes work the same way, except a note's update and its revision row are written in one transaction.
+Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, and a note's update also writes its revision row in that transaction.
 
 **OCC and a lock together.** Archiving a product takes `If-Match` too, but it doesn't catch a conflict by zero rows, it rules it out: first it takes `FOR UPDATE` on the row, then it compares the version. While the lock is held the version can't change, so there are no retries there.
 
@@ -4028,7 +4052,7 @@ When every connection in the pool is busy, new queries wait in a queue. If that'
 2. Add the entity to `app/setup/entities` of every app that works with it.
 3. Write a migration: `yarn migration:create Create<Name>Schema`, with the SQL by hand.
 4. In the module, add a repository getter to `<Module>PersistenceHost`, a builder in `infrastructure/persistence/builders` and a repository for your case.
-5. If the write touches several tables, add a transaction port to the module with an adapter over `TRANSACTION_PORT`.
+5. If the write touches several tables or rereads the row it wrote, add a transaction port to the module with an adapter over `TRANSACTION_PORT`.
 
 The `staff-app` e2e compares the schema after the migrations with the entities: forget a column in a migration and the test fails.
 

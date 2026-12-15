@@ -4,8 +4,10 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { TagCreateModel, TagNameTakenException, type ITagCreateCandidate } from '../../domain';
 import {
   TAG_CREATE_REPOSITORY_PORT,
+  TAG_TRANSACTION_PORT,
   TagCreateInsertOutcomeEnum,
   type ITagCreateRepositoryPort,
+  type ITagTransactionPort,
 } from '../../outbound';
 import type { ITagCreateCommand, ITagView } from '../types';
 
@@ -14,6 +16,8 @@ export class TagCreateCase {
   constructor(
     @Inject(TAG_CREATE_REPOSITORY_PORT)
     private readonly repository: ITagCreateRepositoryPort,
+    @Inject(TAG_TRANSACTION_PORT)
+    private readonly transaction: ITagTransactionPort,
     @InjectPinoLogger(TagCreateCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -21,14 +25,19 @@ export class TagCreateCase {
   public async execute(command: ITagCreateCommand): Promise<ITagView> {
     const { name } = command;
     const tagCandidate = TagCreateModel.initCandidate({ name });
-    const tagId = await this.insert(tagCandidate);
-    const tagRecord = await this.repository.findInserted(tagId);
-    const createdTag = TagCreateModel.reconstitute(tagRecord);
+    const createdTag = await this.transaction.run(() => this.create(tagCandidate));
     const tagLoggerPayload = createdTag.toLoggerPayload();
 
     this.logger.info(tagLoggerPayload, 'Tag created');
 
     return createdTag.toSnapshot();
+  }
+
+  private async create(candidate: ITagCreateCandidate): Promise<TagCreateModel> {
+    const tagId = await this.insert(candidate);
+    const tagRecord = await this.repository.findInserted(tagId);
+
+    return TagCreateModel.reconstitute(tagRecord);
   }
 
   private async insert(candidate: ITagCreateCandidate): Promise<string> {

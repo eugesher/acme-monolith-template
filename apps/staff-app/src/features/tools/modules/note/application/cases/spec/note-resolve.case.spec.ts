@@ -3,11 +3,16 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 import { NoteAccessService } from '../../services/note-access.service';
 import { NoteWriteService } from '../../services/note-write.service';
 import { NoteResolveCase } from '../note-resolve.case';
-import type { INoteAccessRepositoryPort, INoteResolveRepositoryPort } from '../../../outbound';
+import type {
+  INoteAccessRepositoryPort,
+  INoteResolveRepositoryPort,
+  INoteTransactionPort,
+} from '../../../outbound';
 
 describe('NoteResolveCase', () => {
   let accessRepository: jest.Mocked<INoteAccessRepositoryPort>;
   let repository: jest.Mocked<INoteResolveRepositoryPort>;
+  let transaction: jest.Mocked<INoteTransactionPort>;
   let logger: PinoLoggerMock;
   let resolveCase: NoteResolveCase;
 
@@ -44,12 +49,14 @@ describe('NoteResolveCase', () => {
       );
     repository = { update: jest.fn() };
     repository.update.mockResolvedValue(true);
+    transaction = { run: jest.fn() };
+    transaction.run.mockImplementation((work) => work());
     logger = makePinoLoggerMock();
 
     const accessService = new NoteAccessService(accessRepository);
 
     resolveCase = new NoteResolveCase(
-      new NoteWriteService(accessService, 3, logger),
+      new NoteWriteService(accessService, 3, transaction, logger),
       repository,
       logger,
     );

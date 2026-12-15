@@ -1,13 +1,19 @@
 import { ProductStatusEnum } from '@acme-libs/kernel';
 
 import { ProductGetOneModel } from '../../../domain';
-import { ProductStatusArchiveOutcomeEnum, type IProductStatusPort } from '../../../outbound';
+import {
+  ProductStatusArchiveOutcomeEnum,
+  type IProductStatusPort,
+  type IProductTransactionPort,
+} from '../../../outbound';
 import { ProductArchiveCase } from '../product-archive.case';
 import type { ProductAccessService } from '../../services/product-access.service';
 
 describe('ProductArchiveCase', () => {
   let accessService: jest.Mocked<Pick<ProductAccessService, 'load'>>;
   let status: jest.Mocked<IProductStatusPort>;
+  let transaction: jest.Mocked<IProductTransactionPort>;
+  let calls: string[];
   let archiveCase: ProductArchiveCase;
 
   beforeEach(() => {
@@ -28,7 +34,22 @@ describe('ProductArchiveCase', () => {
       outcome: ProductStatusArchiveOutcomeEnum.ARCHIVED,
       currentVersion: 4,
     });
-    archiveCase = new ProductArchiveCase(accessService as unknown as ProductAccessService, status);
+    calls = [];
+    transaction = { run: jest.fn() };
+    transaction.run.mockImplementation(async (work) => {
+      calls.push('begin');
+
+      const result = await work();
+
+      calls.push('commit');
+
+      return result;
+    });
+    archiveCase = new ProductArchiveCase(
+      accessService as unknown as ProductAccessService,
+      status,
+      transaction,
+    );
   });
 
   describe('execute', () => {
@@ -52,6 +73,37 @@ describe('ProductArchiveCase', () => {
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-03T00:00:00.000Z',
       });
+    });
+
+    it('archives and reads the product back inside one transaction', async () => {
+      status.archive.mockImplementation(() => {
+        calls.push('archive');
+
+        return Promise.resolve({
+          outcome: ProductStatusArchiveOutcomeEnum.ARCHIVED,
+          currentVersion: 4,
+        });
+      });
+      accessService.load.mockImplementation(() => {
+        calls.push('load');
+
+        return Promise.resolve(
+          ProductGetOneModel.reconstitute({
+            id: '12',
+            sku: 'SKU-0001',
+            name: 'Lamp',
+            status: ProductStatusEnum.ARCHIVED,
+            version: 4,
+            createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            updatedAt: new Date('2026-01-03T00:00:00.000Z'),
+          }),
+        );
+      });
+
+      await archiveCase.execute({ productId: '12', expectedVersion: 3 });
+
+      expect(transaction.run).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['begin', 'archive', 'load', 'commit']);
     });
 
     it('refuses an unknown product with PRODUCT_NOT_FOUND', async () => {

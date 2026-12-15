@@ -12,6 +12,7 @@ import {
   TagCreateRepository,
   TagDeleteRepository,
   TagGetManyRepository,
+  TagTransactionAdapter,
   TagUpdateRepository,
 } from '../infrastructure';
 import { TagController } from './tag.controller';
@@ -29,6 +30,7 @@ import { TagController } from './tag.controller';
     TagDeleteRepository.PROVIDER,
     TagGetManyRepository.PROVIDER,
     TagUpdateRepository.PROVIDER,
+    TagTransactionAdapter.PROVIDER,
   ],
 })
 export class TagModule {}

@@ -128,7 +128,7 @@ export class ProductController {
   @RequiresPermission(PermissionCodeEnum.PRODUCT_WRITE)
   @ApiIfMatchHeader()
   @ApiOperation({
-    summary: 'Publish a draft product to the customer catalog (optimistic concurrency)',
+    summary: 'Publish a draft or archived product to the customer catalog (optimistic concurrency)',
   })
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
