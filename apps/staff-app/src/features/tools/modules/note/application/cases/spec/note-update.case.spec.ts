@@ -80,15 +80,14 @@ describe('NoteUpdateCase', () => {
     const accessService = new NoteAccessService(accessRepository);
 
     updateCase = new NoteUpdateCase(
-      new NoteWriteService(accessService, 3, logger),
+      new NoteWriteService(accessService, 3, transaction, logger),
       repository,
-      transaction,
       logger,
     );
   });
 
   describe('execute', () => {
-    it('reads the note, saves it and appends its revision in one transaction, then answers the note read after the commit', async () => {
+    it('reads the note, then saves it, appends its revision and reads it back in one transaction', async () => {
       const view = await CorrelationContextHelper.run(
         () =>
           updateCase.execute({
@@ -108,8 +107,8 @@ describe('NoteUpdateCase', () => {
         'begin',
         'update',
         'appendRevision',
-        'commit',
         'findOwned',
+        'commit',
       ]);
       expect(command.versionAsRead).toBe(2);
       expect(command.body).toBe('Supplier confirmed');

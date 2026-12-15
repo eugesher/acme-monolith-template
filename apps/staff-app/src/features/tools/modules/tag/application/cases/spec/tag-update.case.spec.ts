@@ -1,13 +1,19 @@
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { TagUpdateModel } from '../../../domain';
-import { TagUpdateOutcomeEnum, type ITagUpdateRepositoryPort } from '../../../outbound';
+import {
+  TagUpdateOutcomeEnum,
+  type ITagTransactionPort,
+  type ITagUpdateRepositoryPort,
+} from '../../../outbound';
 import { TagUpdateCase } from '../tag-update.case';
 import type { TagAccessService } from '../../services/tag-access.service';
 
 describe('TagUpdateCase', () => {
   let accessService: jest.Mocked<Pick<TagAccessService, 'load'>>;
   let repository: jest.Mocked<ITagUpdateRepositoryPort>;
+  let transaction: jest.Mocked<ITagTransactionPort>;
+  let calls: string[];
   let logger: PinoLoggerMock;
   let updateCase: TagUpdateCase;
 
@@ -32,10 +38,22 @@ describe('TagUpdateCase', () => {
       );
     repository = { update: jest.fn() };
     repository.update.mockResolvedValue(TagUpdateOutcomeEnum.UPDATED);
+    calls = [];
+    transaction = { run: jest.fn() };
+    transaction.run.mockImplementation(async (work) => {
+      calls.push('begin');
+
+      const result = await work();
+
+      calls.push('commit');
+
+      return result;
+    });
     logger = makePinoLoggerMock();
     updateCase = new TagUpdateCase(
       accessService as unknown as TagAccessService,
       repository,
+      transaction,
       logger,
     );
   });
@@ -65,6 +83,45 @@ describe('TagUpdateCase', () => {
         { id: '300', name: 'handle-with-care' },
         'Tag updated',
       );
+    });
+
+    it('updates and reads the tag back inside one transaction', async () => {
+      accessService.load.mockReset();
+      accessService.load
+        .mockImplementationOnce(() => {
+          calls.push('load');
+
+          return Promise.resolve(
+            TagUpdateModel.reconstitute({
+              id: '300',
+              name: 'fragile',
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+              updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            }),
+          );
+        })
+        .mockImplementationOnce(() => {
+          calls.push('load');
+
+          return Promise.resolve(
+            TagUpdateModel.reconstitute({
+              id: '300',
+              name: 'handle-with-care',
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+              updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+            }),
+          );
+        });
+      repository.update.mockImplementation(() => {
+        calls.push('update');
+
+        return Promise.resolve(TagUpdateOutcomeEnum.UPDATED);
+      });
+
+      await updateCase.execute({ tagId: '300', name: 'handle-with-care' });
+
+      expect(transaction.run).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['load', 'begin', 'update', 'load', 'commit']);
     });
 
     it('writes nothing when the name does not change', async () => {

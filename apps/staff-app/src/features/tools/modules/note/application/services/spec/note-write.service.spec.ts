@@ -2,11 +2,14 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { NoteUpdateModel, type INoteReconstitute } from '../../../domain';
 import { NoteWriteService } from '../note-write.service';
+import type { INoteTransactionPort } from '../../../outbound';
 import type { NoteAccessService } from '../note-access.service';
 
 describe('NoteWriteService', () => {
   let accessService: jest.Mocked<Pick<NoteAccessService, 'loadOwned'>>;
   let save: jest.Mock;
+  let transaction: jest.Mocked<INoteTransactionPort>;
+  let calls: string[];
   let logger: PinoLoggerMock;
   let service: NoteWriteService;
 
@@ -14,8 +17,10 @@ describe('NoteWriteService', () => {
     accessService = { loadOwned: jest.fn() };
     accessService.loadOwned
       .mockImplementationOnce(
-        (_command: unknown, reconstitute: (record: INoteReconstitute) => unknown) =>
-          Promise.resolve(
+        (_command: unknown, reconstitute: (record: INoteReconstitute) => unknown) => {
+          calls.push('loadOwned');
+
+          return Promise.resolve(
             reconstitute({
               id: '7',
               subjectType: 'product',
@@ -28,11 +33,14 @@ describe('NoteWriteService', () => {
               createdAt: new Date('2026-01-01T00:00:00.000Z'),
               updatedAt: new Date('2026-01-01T00:00:00.000Z'),
             }),
-          ),
+          );
+        },
       )
       .mockImplementation(
-        (_command: unknown, reconstitute: (record: INoteReconstitute) => unknown) =>
-          Promise.resolve(
+        (_command: unknown, reconstitute: (record: INoteReconstitute) => unknown) => {
+          calls.push('loadOwned');
+
+          return Promise.resolve(
             reconstitute({
               id: '7',
               subjectType: 'product',
@@ -45,11 +53,28 @@ describe('NoteWriteService', () => {
               createdAt: new Date('2026-01-01T00:00:00.000Z'),
               updatedAt: new Date('2026-01-03T00:00:00.000Z'),
             }),
-          ),
+          );
+        },
       );
     save = jest.fn().mockResolvedValue(true);
+    calls = [];
+    transaction = { run: jest.fn() };
+    transaction.run.mockImplementation(async (work) => {
+      calls.push('begin');
+
+      const result = await work();
+
+      calls.push('commit');
+
+      return result;
+    });
     logger = makePinoLoggerMock();
-    service = new NoteWriteService(accessService as unknown as NoteAccessService, 5, logger);
+    service = new NoteWriteService(
+      accessService as unknown as NoteAccessService,
+      5,
+      transaction,
+      logger,
+    );
   });
 
   describe('write', () => {
@@ -85,6 +110,29 @@ describe('NoteWriteService', () => {
       expect(logger.info).not.toHaveBeenCalled();
     });
 
+    it('saves the change and reads the stored note back inside one transaction', async () => {
+      save.mockImplementation(() => {
+        calls.push('save');
+
+        return Promise.resolve(true);
+      });
+
+      await service.write(
+        { noteId: '7', authorId: 'admin-1', expectedVersion: undefined },
+        NoteUpdateModel.reconstitute,
+        (note) => {
+          calls.push('mutate');
+
+          return note.update('Supplier confirmed', undefined);
+        },
+        save,
+      );
+
+      expect(transaction.run).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['loadOwned', 'mutate', 'begin', 'save', 'loadOwned', 'commit']);
+      expect(accessService.loadOwned).toHaveBeenCalledTimes(2);
+    });
+
     it('saves nothing when the change leaves the version as read', async () => {
       const written = await service.write(
         { noteId: '7', authorId: 'admin-1', expectedVersion: 3 },
@@ -94,6 +142,7 @@ describe('NoteWriteService', () => {
       );
 
       expect(save).not.toHaveBeenCalled();
+      expect(transaction.run).not.toHaveBeenCalled();
       expect(accessService.loadOwned).toHaveBeenCalledTimes(1);
       expect(written.note.version).toBe(3);
       expect(written.answer).toBe(false);

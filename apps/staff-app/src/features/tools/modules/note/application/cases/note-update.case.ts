@@ -4,12 +4,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { CorrelationContextHelper } from '@acme-libs/observability';
 
 import { NoteUpdateModel } from '../../domain';
-import {
-  NOTE_TRANSACTION_PORT,
-  NOTE_UPDATE_REPOSITORY_PORT,
-  type INoteTransactionPort,
-  type INoteUpdateRepositoryPort,
-} from '../../outbound';
+import { NOTE_UPDATE_REPOSITORY_PORT, type INoteUpdateRepositoryPort } from '../../outbound';
 import { NoteWriteService } from '../services/note-write.service';
 import type { INoteUpdateCommand, INoteUpdateSaveCommand, INoteView } from '../types';
 
@@ -19,8 +14,6 @@ export class NoteUpdateCase {
     private readonly writeService: NoteWriteService,
     @Inject(NOTE_UPDATE_REPOSITORY_PORT)
     private readonly repository: INoteUpdateRepositoryPort,
-    @Inject(NOTE_TRANSACTION_PORT)
-    private readonly transaction: INoteTransactionPort,
     @InjectPinoLogger(NoteUpdateCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -31,7 +24,7 @@ export class NoteUpdateCase {
       { noteId, authorId: editorId, expectedVersion },
       NoteUpdateModel.reconstitute,
       (note) => note.update(body, title),
-      (saveCommand) => this.transaction.run(() => this.save({ ...saveCommand, editorId })),
+      (saveCommand) => this.save({ ...saveCommand, editorId }),
     );
     const { note, answer: isUpdated } = writeResult;
     const message = isUpdated ? 'Note updated' : 'Note update was a no-op';

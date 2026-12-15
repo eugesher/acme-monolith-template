@@ -6,11 +6,13 @@ import {
   type IProductCreateRepositoryPort,
 } from '../../../outbound';
 import { ProductCreateCase } from '../product-create.case';
-import type { IProductLedgerPort } from '../../../outbound';
+import type { IProductLedgerPort, IProductTransactionPort } from '../../../outbound';
 
 describe('ProductCreateCase', () => {
   let repository: jest.Mocked<IProductCreateRepositoryPort>;
   let ledger: jest.Mocked<IProductLedgerPort>;
+  let transaction: jest.Mocked<IProductTransactionPort>;
+  let calls: string[];
   let logger: PinoLoggerMock;
   let createCase: ProductCreateCase;
 
@@ -32,7 +34,18 @@ describe('ProductCreateCase', () => {
     ledger = { appendCreated: jest.fn(), appendPublished: jest.fn() };
     ledger.appendCreated.mockResolvedValue(undefined);
     logger = makePinoLoggerMock();
-    createCase = new ProductCreateCase(repository, ledger, logger);
+    calls = [];
+    transaction = { run: jest.fn() };
+    transaction.run.mockImplementation(async (work) => {
+      calls.push('begin');
+
+      const result = await work();
+
+      calls.push('commit');
+
+      return result;
+    });
+    createCase = new ProductCreateCase(repository, ledger, transaction, logger);
   });
 
   describe('execute', () => {
@@ -55,6 +68,37 @@ describe('ProductCreateCase', () => {
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
       });
+    });
+
+    it('inserts and reads the product back inside one transaction and enqueues the record after the commit', async () => {
+      repository.insert.mockImplementation(() => {
+        calls.push('insert');
+
+        return Promise.resolve({ outcome: ProductCreateInsertOutcomeEnum.INSERTED, id: '12' });
+      });
+      repository.findInserted.mockImplementation(() => {
+        calls.push('findInserted');
+
+        return Promise.resolve({
+          id: '12',
+          sku: 'SKU-0001',
+          name: 'Lamp',
+          status: ProductStatusEnum.DRAFT,
+          version: 1,
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        });
+      });
+      ledger.appendCreated.mockImplementation(() => {
+        calls.push('appendCreated');
+
+        return Promise.resolve();
+      });
+
+      await createCase.execute({ sku: 'SKU-0001', name: 'Lamp' });
+
+      expect(transaction.run).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['begin', 'insert', 'findInserted', 'commit', 'appendCreated']);
     });
 
     it('enqueues the creation record under the stored id and logs it', async () => {

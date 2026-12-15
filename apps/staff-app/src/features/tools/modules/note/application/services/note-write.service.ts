@@ -9,10 +9,19 @@ import {
   type INoteReconstitute,
   type NoteAggregate,
 } from '../../domain';
-import { NOTE_OCC_RETRY_ATTEMPTS_TOKEN } from '../../outbound';
+import {
+  NOTE_OCC_RETRY_ATTEMPTS_TOKEN,
+  NOTE_TRANSACTION_PORT,
+  type INoteTransactionPort,
+} from '../../outbound';
 import { NoteWriteConflictError } from '../errors/note-write-conflict.error';
 import { NoteAccessService } from './note-access.service';
-import type { INoteWriteCommand, INoteWriteSaveCommand, INoteWriteView } from '../types';
+import type {
+  INoteAccessLoadOwnedCommand,
+  INoteWriteCommand,
+  INoteWriteSaveCommand,
+  INoteWriteView,
+} from '../types';
 
 @Injectable()
 export class NoteWriteService {
@@ -20,6 +29,8 @@ export class NoteWriteService {
     private readonly accessService: NoteAccessService,
     @Inject(NOTE_OCC_RETRY_ATTEMPTS_TOKEN)
     private readonly occRetryAttempts: number,
+    @Inject(NOTE_TRANSACTION_PORT)
+    private readonly transaction: INoteTransactionPort,
     @InjectPinoLogger(NoteWriteService.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -69,13 +80,26 @@ export class NoteWriteService {
       return { note, answer };
     }
 
-    const isSaved = await save({ note, versionAsRead });
-    const savedNote = await this.accessService.loadOwned({ noteId, authorId }, reconstitute);
+    const savedNote = await this.transaction.run(() =>
+      this.persist({ noteId, authorId }, reconstitute, () => save({ note, versionAsRead })),
+    );
+
+    return { note: savedNote, answer };
+  }
+
+  private async persist<TNote extends NoteAggregate>(
+    command: INoteAccessLoadOwnedCommand,
+    reconstitute: (record: INoteReconstitute) => TNote,
+    save: () => Promise<boolean>,
+  ): Promise<TNote> {
+    const { noteId } = command;
+    const isSaved = await save();
+    const savedNote = await this.accessService.loadOwned(command, reconstitute);
 
     if (!isSaved) {
       throw new NoteWriteConflictError(noteId, savedNote.version);
     }
 
-    return { note: savedNote, answer };
+    return savedNote;
   }
 }

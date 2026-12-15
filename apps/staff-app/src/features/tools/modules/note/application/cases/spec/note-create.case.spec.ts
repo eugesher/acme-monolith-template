@@ -2,10 +2,12 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { NoteCreateCase } from '../note-create.case';
 import type { INoteCreateCandidate } from '../../../domain';
-import type { INoteCreateRepositoryPort } from '../../../outbound';
+import type { INoteCreateRepositoryPort, INoteTransactionPort } from '../../../outbound';
 
 describe('NoteCreateCase', () => {
   let repository: jest.Mocked<INoteCreateRepositoryPort>;
+  let transaction: jest.Mocked<INoteTransactionPort>;
+  let calls: string[];
   let logger: PinoLoggerMock;
   let createCase: NoteCreateCase;
 
@@ -25,7 +27,18 @@ describe('NoteCreateCase', () => {
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     });
     logger = makePinoLoggerMock();
-    createCase = new NoteCreateCase(repository, logger);
+    calls = [];
+    transaction = { run: jest.fn() };
+    transaction.run.mockImplementation(async (work) => {
+      calls.push('begin');
+
+      const result = await work();
+
+      calls.push('commit');
+
+      return result;
+    });
+    createCase = new NoteCreateCase(repository, transaction, logger);
   });
 
   describe('execute', () => {
@@ -59,6 +72,41 @@ describe('NoteCreateCase', () => {
         { id: '7', subjectType: 'product', subjectId: '42', authorId: 'admin-1' },
         'Note created',
       );
+    });
+
+    it('inserts and reads the note back inside one transaction', async () => {
+      repository.insert.mockImplementation(() => {
+        calls.push('insert');
+
+        return Promise.resolve('7');
+      });
+      repository.findInserted.mockImplementation(() => {
+        calls.push('findInserted');
+
+        return Promise.resolve({
+          id: '7',
+          subjectType: 'product',
+          subjectId: '42',
+          title: 'Customer call',
+          body: 'Check the supplier',
+          authorId: 'admin-1',
+          resolved: false,
+          version: 1,
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        });
+      });
+
+      await createCase.execute({
+        subjectType: 'product',
+        subjectId: '42',
+        title: 'Customer call',
+        body: 'Check the supplier',
+        authorId: 'admin-1',
+      });
+
+      expect(transaction.run).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['begin', 'insert', 'findInserted', 'commit']);
     });
 
     it('refuses an invalid note before storing anything', async () => {

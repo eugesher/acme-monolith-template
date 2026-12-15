@@ -1,8 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
-import { NoteCreateModel } from '../../domain';
-import { NOTE_CREATE_REPOSITORY_PORT, type INoteCreateRepositoryPort } from '../../outbound';
+import { NoteCreateModel, type INoteCreateCandidate } from '../../domain';
+import {
+  NOTE_CREATE_REPOSITORY_PORT,
+  NOTE_TRANSACTION_PORT,
+  type INoteCreateRepositoryPort,
+  type INoteTransactionPort,
+} from '../../outbound';
 import type { INoteCreateCommand, INoteView } from '../types';
 
 @Injectable()
@@ -10,6 +15,8 @@ export class NoteCreateCase {
   constructor(
     @Inject(NOTE_CREATE_REPOSITORY_PORT)
     private readonly repository: INoteCreateRepositoryPort,
+    @Inject(NOTE_TRANSACTION_PORT)
+    private readonly transaction: INoteTransactionPort,
     @InjectPinoLogger(NoteCreateCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -23,13 +30,18 @@ export class NoteCreateCase {
       body,
       authorId,
     });
-    const noteId = await this.repository.insert(noteCandidate);
-    const noteRecord = await this.repository.findInserted(noteId);
-    const createdNote = NoteCreateModel.reconstitute(noteRecord);
+    const createdNote = await this.transaction.run(() => this.create(noteCandidate));
     const noteLoggerPayload = createdNote.toLoggerPayload();
 
     this.logger.info(noteLoggerPayload, 'Note created');
 
     return createdNote.toSnapshot();
+  }
+
+  private async create(candidate: INoteCreateCandidate): Promise<NoteCreateModel> {
+    const noteId = await this.repository.insert(candidate);
+    const noteRecord = await this.repository.findInserted(noteId);
+
+    return NoteCreateModel.reconstitute(noteRecord);
   }
 }
