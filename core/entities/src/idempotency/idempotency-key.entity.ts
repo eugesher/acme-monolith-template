@@ -11,7 +11,7 @@ export class IdempotencyKey {
   @Column({ type: 'varchar', length: 64 })
   public readonly scope: string;
 
-  @Column({ type: 'varchar', length: 128 })
+  @Column({ type: 'varchar', length: 128, collation: 'utf8mb4_bin' })
   public readonly idempotencyKey: string;
 
   @Column({ type: 'char', length: 64 })
@@ -20,7 +20,7 @@ export class IdempotencyKey {
   @Column({ type: 'varchar', length: 16, default: IdempotencyStatusEnum.IN_FLIGHT })
   public readonly status: IdempotencyStatusEnum;
 
-  @Column({ type: 'text', nullable: true })
+  @Column({ type: 'mediumtext', nullable: true })
   public readonly responseBody: string | null;
 
   @Index('idx_idempotency_created_at')

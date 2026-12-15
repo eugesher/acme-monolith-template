@@ -1,6 +1,12 @@
 import { DataSource, type SelectQueryBuilder } from 'typeorm';
 
-import { Note } from '@acme-staff/common/entities';
+import {
+  Note,
+  StaffRole,
+  StaffRolePermission,
+  StaffUser,
+  StaffUserRole,
+} from '@acme-staff/common/entities';
 
 import { NotePersistenceBuilder } from '../note-persistence.builder';
 
@@ -12,7 +18,7 @@ describe('NotePersistenceBuilder', () => {
     dataSource = new DataSource({
       type: 'mysql',
       database: 'acme',
-      entities: [Note],
+      entities: [Note, StaffRole, StaffRolePermission, StaffUser, StaffUserRole],
     });
     jest.spyOn(dataSource.driver, 'connect').mockResolvedValue();
     jest.spyOn(dataSource.driver, 'afterConnect').mockResolvedValue();

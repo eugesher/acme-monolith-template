@@ -4,10 +4,14 @@ import {
   DeleteDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
   VersionColumn,
 } from 'typeorm';
+
+import { StaffUser } from '../staff/staff-user.entity';
 
 @Entity({ name: 'note' })
 @Index('idx_note_subject', ['subjectType', 'subjectId'])
@@ -30,6 +34,10 @@ export class Note {
   @Index('idx_note_author')
   @Column({ type: 'bigint', unsigned: true })
   public readonly authorId: string;
+
+  @ManyToOne(() => StaffUser, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'author_id', foreignKeyConstraintName: 'fk_note_author' })
+  public readonly author: StaffUser;
 
   @Column({ type: 'boolean', default: false })
   public readonly resolved: boolean;

@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { StaffUser } from '../staff/staff-user.entity';
 import { Note } from './note.entity';
 
 @Entity({ name: 'note_revision' })
@@ -38,8 +39,13 @@ export class NoteRevision {
   @Column({ type: 'text' })
   public readonly bodyAfter: string;
 
+  @Index('idx_note_revision_editor')
   @Column({ type: 'bigint', unsigned: true })
   public readonly editorId: string;
+
+  @ManyToOne(() => StaffUser, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'editor_id', foreignKeyConstraintName: 'fk_note_revision_editor' })
+  public readonly editor: StaffUser;
 
   @Index('idx_note_revision_correlation')
   @Column({ type: 'varchar', length: 64, default: '' })

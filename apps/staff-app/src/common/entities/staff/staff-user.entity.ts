@@ -17,7 +17,7 @@ export class StaffUser {
   public readonly id: string;
 
   @Index('uq_staff_user_email', { unique: true })
-  @Column({ type: 'varchar', length: 255 })
+  @Column({ type: 'varchar', length: 255, collation: 'utf8mb4_0900_as_ci' })
   public readonly email: string;
 
   @Column({ type: 'varchar', length: 255 })
