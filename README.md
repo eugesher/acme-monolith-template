@@ -3553,13 +3553,13 @@ import type { IOrderPlaceCommand } from '../types';
 
 export class OrderPlaceCase {
   /*...*/
-  private async write(command: IOrderPlaceCommand): Promise<OrderPlaceModel> {
+  private async write(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
     const { customerId, idempotencyKey } = command;
 
     try {
-      return await this.transaction.run(() => this.persist(command));
+      return await this.transaction.run(() => this.persist(command, claimId));
     } catch (error) {
-      await this.idempotency.release({ customerId, key: idempotencyKey });
+      await this.idempotency.release({ customerId, key: idempotencyKey, claimId });
 
       throw error;
     }
@@ -4102,9 +4102,9 @@ Take an order:
    - `status`: `in_flight` while the operation runs, `completed` once it's done;
    - `response_body`: the operation's response, empty until it's done. It's a `MEDIUMTEXT` (up to 16 MB), so even an order of 100 units with long names fits.
 
-   The "scope + key" pair has a unique index, so out of two simultaneous inserts only one goes through. The insert happens separately, before the order's transaction, and commits right away, so every parallel request sees it.
+   The "scope + key" pair has a unique index, so out of two simultaneous inserts only one goes through. The insert happens separately, before the order's transaction, and commits right away, so every parallel request sees it. `claim` answers the id of the inserted row, `claimId`: by it the case later completes or releases exactly its own row.
 
-2. **The insert went through**: the key is ours. The case opens a transaction, writes the order, and in the same transaction moves the key to `completed` and stores the response in `response_body`. The order and the stored response commit together: there's never an order without a response or a response without an order.
+2. **The insert went through**: the key is ours. The case opens a transaction, writes the order, and in the same transaction moves its row (by `claimId`, and only while it's `in_flight`) to `completed` and stores the response in `response_body`. The order and the stored response commit together: there's never an order without a response or a response without an order. If no row is updated, the key isn't this request's anymore (more in [Stuck and old keys](#stuck-and-old-keys)): `complete` throws, and the order rolls back.
 3. **The insert hit the unique index**: the key already exists. The case reads that key's row and decides what to answer (below).
 
 After the commit, as usual, an `order-placed` entry goes to the [ledger](#ledger-entries). Here's how `OrderPlaceCase` does it:
@@ -4143,7 +4143,8 @@ export class OrderPlaceCase {
       throw new OrderIdempotencyKeyReusedException(idempotencyKey);
     }
 
-    const order = await this.write(command);
+    const { claimId } = idempotencyClaim;
+    const order = await this.write(command, claimId);
     const orderLedgerPayload = order.toLedgerPayload();
     const orderLoggerPayload = order.toLoggerPayload();
 
@@ -4154,14 +4155,19 @@ export class OrderPlaceCase {
     return order.toSnapshot();
   }
   /*...*/
-  private async persist(command: IOrderPlaceCommand): Promise<OrderPlaceModel> {
+  private async persist(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
     const { customerId, productIds, idempotencyKey } = command;
     /*...*/
     await this.productStock.withdraw({ movements });
 
     const orderView = order.toSnapshot();
 
-    await this.idempotency.complete({ customerId, key: idempotencyKey, response: orderView });
+    await this.idempotency.complete({
+      customerId,
+      key: idempotencyKey,
+      claimId,
+      response: orderView,
+    });
 
     return order;
   }
@@ -4227,7 +4233,7 @@ This protects against a client app mistake: if it sends a different order with t
 
 **[:arrow_up: Idempotency](#idempotency)**
 
-If the operation throws (not enough stock, the product isn't active, the database is down), the transaction rolls back and the case deletes the key's row while it's still `in_flight`. The key is released, and the client app can retry with the same key: it runs again, like the first time. Only successful responses are stored.
+If the operation throws (not enough stock, the product isn't active, the database is down), the transaction rolls back and the case deletes its row (by `claimId`) while it's still `in_flight`. The key is released, and the client app can retry with the same key: it runs again, like the first time. Only successful responses are stored.
 
 ---
 
@@ -4253,7 +4259,7 @@ If the process dies between claiming the key and the commit, the row stays `in_f
 
 Once deleted, the key can be used again, and a request with it runs as a new one. So the key protects against retries for a day, not forever.
 
-The `in_flight` timeout has to be longer than the slowest operation with a key, lock waits included. Otherwise the purge deletes the key of a live request, a retry claims it, and the operation runs twice.
+The `in_flight` timeout should be longer than the slowest operation with a key, lock waits included. Otherwise the purge deletes the key of a live request, and that request can't finish: `complete` finds no `in_flight` row with its `claimId` and throws, the transaction rolls back, and the client app gets 500. The operation doesn't run twice. If a retry claimed the key again in the meantime, its row has another `claimId`, and neither `complete` nor `release` of the slow request touches it.
 
 ---
 
@@ -4262,8 +4268,8 @@ The `in_flight` timeout has to be longer than the slowest operation with a key, 
 **[:arrow_up: Idempotency](#idempotency)**
 
 1. In the controller, read the key with the `@IdempotencyKey()` decorator of `libs/http` and add `@ApiIdempotencyKeyHeader()` for OpenAPI.
-2. In the module's `outbound`, add an idempotency port with `claim`, `complete` and `release`, and in `infrastructure/core-adapters` an adapter over `IDEMPOTENCY_CORE_PORT` that builds the key's scope (`<who>:<id>`).
-3. In the case, do what [`OrderPlaceCase`](#how-a-request-with-a-key-goes) does: `claim` before the transaction, `complete` with the response inside it, `release` in a `catch` around it. On `REPLAY` return the stored response; on `IN_FLIGHT` and `MISMATCH` throw your own exceptions and map them to 409 and 422 in the module's filter.
+2. In the module's `outbound`, add an idempotency port with `claim`, `complete` and `release`, and in `infrastructure/core-adapters` an adapter over `IDEMPOTENCY_CORE_PORT` that builds the key's scope (`<who>:<id>`). On `CLAIMED` the adapter passes on the `claimId`.
+3. In the case, do what [`OrderPlaceCase`](#how-a-request-with-a-key-goes) does: `claim` before the transaction, `complete` with the response inside it, `release` in a `catch` around it; pass the `claimId` from `claim` to both. On `REPLAY` return the stored response; on `IN_FLIGHT` and `MISMATCH` throw your own exceptions and map them to 409 and 422 in the module's filter.
 4. Put into the fingerprint what defines the operation, not the whole body as is: service fields would turn a retry with the same meaning into "a different request".
 
 **[:grey_question: Task index](#task-index)**

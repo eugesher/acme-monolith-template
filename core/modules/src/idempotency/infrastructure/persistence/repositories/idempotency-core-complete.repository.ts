@@ -19,12 +19,13 @@ export class IdempotencyCoreCompleteRepository
     useClass: IdempotencyCoreCompleteRepository,
   };
 
-  public async complete(query: IIdempotencyCoreCompleteQuery): Promise<void> {
-    const { scope, key, responseBody } = query;
-
-    await this.idempotencyKeyRepository.update(
-      { scope, idempotencyKey: key },
+  public async complete(query: IIdempotencyCoreCompleteQuery): Promise<boolean> {
+    const { claimId, responseBody } = query;
+    const updateResult = await this.idempotencyKeyRepository.update(
+      { id: claimId, status: IdempotencyStatusEnum.IN_FLIGHT },
       { status: IdempotencyStatusEnum.COMPLETED, responseBody },
     );
+
+    return updateResult.affected === 1;
   }
 }

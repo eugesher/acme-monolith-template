@@ -19,9 +19,9 @@ export class IdempotencyCoreReleaseCase {
   ) {}
 
   public async execute(command: IIdempotencyCoreReleaseCommand): Promise<void> {
-    const { scope, key } = command;
+    const { scope, key, claimId } = command;
 
-    await this.repository.deleteInFlight({ scope, key });
+    await this.repository.deleteInFlight({ claimId });
 
     const keyLoggerPayload = IdempotencyCoreReleaseModel.toLoggerPayload({ scope, key });
 

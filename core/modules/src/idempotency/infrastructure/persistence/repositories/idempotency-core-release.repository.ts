@@ -20,11 +20,10 @@ export class IdempotencyCoreReleaseRepository
   };
 
   public async deleteInFlight(query: IIdempotencyCoreReleaseDeleteInFlightQuery): Promise<void> {
-    const { scope, key } = query;
+    const { claimId } = query;
 
     await this.idempotencyKeyRepository.delete({
-      scope,
-      idempotencyKey: key,
+      id: claimId,
       status: IdempotencyStatusEnum.IN_FLIGHT,
     });
   }

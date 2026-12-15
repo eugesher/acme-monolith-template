@@ -1,7 +1,9 @@
 import type {
   IProductStockIdempotencyClaimCommand,
+  IProductStockIdempotencyClaimedView,
   IProductStockIdempotencyCompleteCommand,
-  IProductStockIdempotencyOutcomeView,
+  IProductStockIdempotencyInFlightView,
+  IProductStockIdempotencyMismatchView,
   IProductStockIdempotencyReleaseCommand,
   IProductStockIdempotencyReplayView,
 } from '../types';
@@ -9,7 +11,12 @@ import type {
 export interface IProductStockIdempotencyPort {
   claim<T>(
     command: IProductStockIdempotencyClaimCommand,
-  ): Promise<IProductStockIdempotencyOutcomeView | IProductStockIdempotencyReplayView<T>>;
+  ): Promise<
+    | IProductStockIdempotencyClaimedView
+    | IProductStockIdempotencyInFlightView
+    | IProductStockIdempotencyMismatchView
+    | IProductStockIdempotencyReplayView<T>
+  >;
   complete(command: IProductStockIdempotencyCompleteCommand): Promise<void>;
   release(command: IProductStockIdempotencyReleaseCommand): Promise<void>;
 }

@@ -4,7 +4,6 @@ import { MysqlErrorHelper, type Nullable } from '@acme-libs/toolkit';
 
 import {
   IDEMPOTENCY_CORE_CLAIM_REPOSITORY_PORT,
-  IdempotencyCoreClaimInsertOutcomeEnum,
   type IIdempotencyCoreClaimFindByKeyQuery,
   type IIdempotencyCoreClaimInsertQuery,
   type IIdempotencyCoreClaimRecord,
@@ -22,18 +21,10 @@ export class IdempotencyCoreClaimRepository
     useClass: IdempotencyCoreClaimRepository,
   };
 
-  public async insert(
-    query: IIdempotencyCoreClaimInsertQuery,
-  ): Promise<IdempotencyCoreClaimInsertOutcomeEnum> {
-    const insertResult = await MysqlErrorHelper.catchDuplicateKey(() =>
-      this.idempotencyKeyRepository.insert(query),
+  public async insert(query: IIdempotencyCoreClaimInsertQuery): Promise<Nullable<string>> {
+    return await MysqlErrorHelper.catchDuplicateKey(() =>
+      this.idempotencyKeyRepository.insertOne(query),
     );
-
-    if (insertResult === null) {
-      return IdempotencyCoreClaimInsertOutcomeEnum.DUPLICATE;
-    }
-
-    return IdempotencyCoreClaimInsertOutcomeEnum.INSERTED;
   }
 
   public async findByKey(

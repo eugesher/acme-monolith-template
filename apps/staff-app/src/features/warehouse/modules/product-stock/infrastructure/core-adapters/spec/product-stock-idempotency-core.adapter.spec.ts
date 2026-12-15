@@ -1,6 +1,7 @@
 import {
   IdempotencyCoreClaimOutcomeEnum,
   type IIdempotencyCorePort,
+  type IIdempotencyCoreRefusedView,
 } from '@acme-core/contracts/idempotency';
 
 import { ProductStockIdempotencyCoreAdapter } from '../product-stock-idempotency-core.adapter';
@@ -15,10 +16,10 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
   });
 
   describe('claim', () => {
-    it('claims the key in the scope of the owner on the logical body', async () => {
+    it('claims the key in the scope of the owner on the logical body and answers the claim id', async () => {
       idempotency.claim.mockResolvedValue({
         outcome: IdempotencyCoreClaimOutcomeEnum.CLAIMED,
-        storedResponse: undefined,
+        claimId: '7',
       });
 
       const outcome = await adapter.claim({
@@ -27,7 +28,7 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
         body: { productId: '12', quantity: 5 },
       });
 
-      expect(outcome).toEqual({ outcome: 'claimed' });
+      expect(outcome).toEqual({ outcome: 'claimed', claimId: '7' });
       expect(idempotency.claim).toHaveBeenCalledWith({
         scope: 'staff:staff-1',
         key: 'key-1',
@@ -35,11 +36,11 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
       });
     });
 
-    it.each([
+    it.each<[IIdempotencyCoreRefusedView['outcome'], string]>([
       [IdempotencyCoreClaimOutcomeEnum.IN_FLIGHT, 'in-flight'],
       [IdempotencyCoreClaimOutcomeEnum.MISMATCH, 'mismatch'],
     ])('answers %s as %s without a stored response', async (core, outcome) => {
-      idempotency.claim.mockResolvedValue({ outcome: core, storedResponse: undefined });
+      idempotency.claim.mockResolvedValue({ outcome: core });
 
       const result = await adapter.claim({ staffUserId: 'staff-1', key: 'key-1', body: {} });
 
@@ -62,18 +63,20 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
   });
 
   describe('complete', () => {
-    it('stores the response under the key in the scope of the owner', async () => {
+    it('stores the response in the claim of the key in the scope of the owner', async () => {
       idempotency.complete.mockResolvedValue(undefined);
 
       await adapter.complete({
         staffUserId: 'staff-1',
         key: 'key-1',
+        claimId: '7',
         response: { productId: '12' },
       });
 
       expect(idempotency.complete).toHaveBeenCalledWith({
         scope: 'staff:staff-1',
         key: 'key-1',
+        claimId: '7',
         response: { productId: '12' },
       });
     });
@@ -81,21 +84,27 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
     it('lets a failed write reject', async () => {
       idempotency.complete.mockRejectedValue(new Error('connection lost'));
 
-      const complete = adapter.complete({ staffUserId: 'staff-1', key: 'key-1', response: {} });
+      const complete = adapter.complete({
+        staffUserId: 'staff-1',
+        key: 'key-1',
+        claimId: '7',
+        response: {},
+      });
 
       await expect(complete).rejects.toThrow('connection lost');
     });
   });
 
   describe('release', () => {
-    it('releases the key in the scope of the owner', async () => {
+    it('releases the claim of the key in the scope of the owner', async () => {
       idempotency.release.mockResolvedValue(undefined);
 
-      await adapter.release({ staffUserId: 'staff-1', key: 'key-1' });
+      await adapter.release({ staffUserId: 'staff-1', key: 'key-1', claimId: '7' });
 
       expect(idempotency.release).toHaveBeenCalledWith({
         scope: 'staff:staff-1',
         key: 'key-1',
+        claimId: '7',
       });
     });
   });

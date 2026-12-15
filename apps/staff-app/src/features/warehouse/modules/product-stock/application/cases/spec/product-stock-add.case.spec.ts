@@ -3,7 +3,8 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 import {
   ProductStockIdempotencyOutcomeEnum,
   type IProductStockAddRepositoryPort,
-  type IProductStockIdempotencyOutcomeView,
+  type IProductStockIdempotencyInFlightView,
+  type IProductStockIdempotencyMismatchView,
   type IProductStockIdempotencyPort,
   type IProductStockLedgerPort,
   type IProductStockMovementPort,
@@ -48,7 +49,7 @@ describe('ProductStockAddCase', () => {
     idempotency.claim.mockImplementation(() => {
       calls.push('claim');
 
-      return Promise.resolve({ outcome: ProductStockIdempotencyOutcomeEnum.CLAIMED });
+      return Promise.resolve({ outcome: ProductStockIdempotencyOutcomeEnum.CLAIMED, claimId: '7' });
     });
     idempotency.complete.mockImplementation(() => {
       calls.push('complete');
@@ -108,6 +109,7 @@ describe('ProductStockAddCase', () => {
       expect(idempotency.complete).toHaveBeenCalledWith({
         staffUserId: 'staff-1',
         key: 'key-1',
+        claimId: '7',
         response: view,
       });
       expect(calls).toEqual([
@@ -165,7 +167,13 @@ describe('ProductStockAddCase', () => {
       );
     });
 
-    it.each<[IProductStockIdempotencyOutcomeView['outcome'], string, string]>([
+    it.each<
+      [
+        (IProductStockIdempotencyInFlightView | IProductStockIdempotencyMismatchView)['outcome'],
+        string,
+        string,
+      ]
+    >([
       [
         ProductStockIdempotencyOutcomeEnum.IN_FLIGHT,
         'IDEMPOTENT_REQUEST_IN_FLIGHT',
@@ -206,7 +214,11 @@ describe('ProductStockAddCase', () => {
         message: 'Product 999 was not found',
       });
       expect(movement.add).not.toHaveBeenCalled();
-      expect(idempotency.release).toHaveBeenCalledWith({ staffUserId: 'staff-1', key: 'key-1' });
+      expect(idempotency.release).toHaveBeenCalledWith({
+        staffUserId: 'staff-1',
+        key: 'key-1',
+        claimId: '7',
+      });
     });
 
     it('releases the key when the transaction fails and rethrows', async () => {
@@ -220,7 +232,11 @@ describe('ProductStockAddCase', () => {
           idempotencyKey: 'key-1',
         }),
       ).rejects.toThrow('lock wait timeout');
-      expect(idempotency.release).toHaveBeenCalledWith({ staffUserId: 'staff-1', key: 'key-1' });
+      expect(idempotency.release).toHaveBeenCalledWith({
+        staffUserId: 'staff-1',
+        key: 'key-1',
+        claimId: '7',
+      });
       expect(ledger.appendAdded).not.toHaveBeenCalled();
     });
 

@@ -4,14 +4,17 @@ import {
   IDEMPOTENCY_CORE_PORT,
   IdempotencyCoreClaimOutcomeEnum,
   type IIdempotencyCorePort,
+  type IIdempotencyCoreRefusedView,
 } from '@acme-core/contracts/idempotency';
 
 import {
   ORDER_IDEMPOTENCY_PORT,
   OrderIdempotencyOutcomeEnum,
   type IOrderIdempotencyClaimCommand,
+  type IOrderIdempotencyClaimedView,
   type IOrderIdempotencyCompleteCommand,
-  type IOrderIdempotencyOutcomeView,
+  type IOrderIdempotencyInFlightView,
+  type IOrderIdempotencyMismatchView,
   type IOrderIdempotencyPort,
   type IOrderIdempotencyReleaseCommand,
   type IOrderIdempotencyReplayView,
@@ -25,10 +28,9 @@ export class OrderIdempotencyCoreAdapter implements IOrderIdempotencyPort {
   };
 
   private static readonly OUTCOMES: Record<
-    Exclude<IdempotencyCoreClaimOutcomeEnum, IdempotencyCoreClaimOutcomeEnum.REPLAY>,
-    IOrderIdempotencyOutcomeView['outcome']
+    IIdempotencyCoreRefusedView['outcome'],
+    (IOrderIdempotencyInFlightView | IOrderIdempotencyMismatchView)['outcome']
   > = {
-    [IdempotencyCoreClaimOutcomeEnum.CLAIMED]: OrderIdempotencyOutcomeEnum.CLAIMED,
     [IdempotencyCoreClaimOutcomeEnum.IN_FLIGHT]: OrderIdempotencyOutcomeEnum.IN_FLIGHT,
     [IdempotencyCoreClaimOutcomeEnum.MISMATCH]: OrderIdempotencyOutcomeEnum.MISMATCH,
   };
@@ -41,31 +43,42 @@ export class OrderIdempotencyCoreAdapter implements IOrderIdempotencyPort {
 
   public async claim<T>(
     command: IOrderIdempotencyClaimCommand,
-  ): Promise<IOrderIdempotencyOutcomeView | IOrderIdempotencyReplayView<T>> {
+  ): Promise<
+    | IOrderIdempotencyClaimedView
+    | IOrderIdempotencyInFlightView
+    | IOrderIdempotencyMismatchView
+    | IOrderIdempotencyReplayView<T>
+  > {
     const { customerId, key, body } = command;
     const scope = OrderIdempotencyCoreAdapter.toScope(customerId);
     const coreClaim = await this.idempotency.claim({ scope, key, body });
-    const { outcome, storedResponse } = coreClaim;
 
-    if (outcome === IdempotencyCoreClaimOutcomeEnum.REPLAY) {
-      return { outcome: OrderIdempotencyOutcomeEnum.REPLAY, storedResponse: storedResponse as T };
+    if (coreClaim.outcome === IdempotencyCoreClaimOutcomeEnum.CLAIMED) {
+      return { outcome: OrderIdempotencyOutcomeEnum.CLAIMED, claimId: coreClaim.claimId };
     }
 
-    return { outcome: OrderIdempotencyCoreAdapter.OUTCOMES[outcome] };
+    if (coreClaim.outcome === IdempotencyCoreClaimOutcomeEnum.REPLAY) {
+      return {
+        outcome: OrderIdempotencyOutcomeEnum.REPLAY,
+        storedResponse: coreClaim.storedResponse as T,
+      };
+    }
+
+    return { outcome: OrderIdempotencyCoreAdapter.OUTCOMES[coreClaim.outcome] };
   }
 
   public async complete(command: IOrderIdempotencyCompleteCommand): Promise<void> {
-    const { customerId, key, response } = command;
+    const { customerId, key, claimId, response } = command;
     const scope = OrderIdempotencyCoreAdapter.toScope(customerId);
 
-    await this.idempotency.complete({ scope, key, response });
+    await this.idempotency.complete({ scope, key, claimId, response });
   }
 
   public async release(command: IOrderIdempotencyReleaseCommand): Promise<void> {
-    const { customerId, key } = command;
+    const { customerId, key, claimId } = command;
     const scope = OrderIdempotencyCoreAdapter.toScope(customerId);
 
-    await this.idempotency.release({ scope, key });
+    await this.idempotency.release({ scope, key, claimId });
   }
 
   private static toScope(customerId: string): string {

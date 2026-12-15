@@ -61,7 +61,8 @@ export class OrderPlaceCase {
       throw new OrderIdempotencyKeyReusedException(idempotencyKey);
     }
 
-    const order = await this.write(command);
+    const { claimId } = idempotencyClaim;
+    const order = await this.write(command, claimId);
     const orderLedgerPayload = order.toLedgerPayload();
     const orderLoggerPayload = order.toLoggerPayload();
 
@@ -72,19 +73,19 @@ export class OrderPlaceCase {
     return order.toSnapshot();
   }
 
-  private async write(command: IOrderPlaceCommand): Promise<OrderPlaceModel> {
+  private async write(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
     const { customerId, idempotencyKey } = command;
 
     try {
-      return await this.transaction.run(() => this.persist(command));
+      return await this.transaction.run(() => this.persist(command, claimId));
     } catch (error) {
-      await this.idempotency.release({ customerId, key: idempotencyKey });
+      await this.idempotency.release({ customerId, key: idempotencyKey, claimId });
 
       throw error;
     }
   }
 
-  private async persist(command: IOrderPlaceCommand): Promise<OrderPlaceModel> {
+  private async persist(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
     const { customerId, productIds, idempotencyKey } = command;
     const orderCandidate = OrderCandidateModel.create({ customerId, productIds });
 
@@ -112,7 +113,12 @@ export class OrderPlaceCase {
 
     const orderView = order.toSnapshot();
 
-    await this.idempotency.complete({ customerId, key: idempotencyKey, response: orderView });
+    await this.idempotency.complete({
+      customerId,
+      key: idempotencyKey,
+      claimId,
+      response: orderView,
+    });
 
     return order;
   }

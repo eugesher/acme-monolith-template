@@ -7,10 +7,12 @@ export interface IOrderIdempotencyClaimCommand {
 export interface IOrderIdempotencyCompleteCommand {
   customerId: string;
   key: string;
+  claimId: string;
   response: object;
 }
 
 export interface IOrderIdempotencyReleaseCommand {
   customerId: string;
   key: string;
+  claimId: string;
 }
