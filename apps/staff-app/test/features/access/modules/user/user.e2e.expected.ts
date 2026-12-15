@@ -112,6 +112,18 @@ export class UserE2EExpected {
       },
     },
   };
+  public static readonly REASSIGN_ROLES_LAST_ACCESS_MANAGER = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'AUTH_ACCESS_MANAGER_REQUIRED',
+        details: null,
+        message: 'At least one active user must keep access:manage',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: { database: { staff_user_roles: [{ user_id: '1', role_id: '1' }] } },
+  };
   public static readonly REASSIGN_ROLES_UNKNOWN_USER = {
     response: {
       status: HttpStatus.NOT_FOUND,

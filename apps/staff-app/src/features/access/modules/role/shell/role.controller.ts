@@ -52,7 +52,10 @@ export class RoleController {
   @ApiOkResponse({ type: RoleResponseDto })
   @ApiErrorResponses({
     filterStatus: RoleHttpExceptionFilter.STATUS,
-    codes: [IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND],
+    codes: [
+      IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
+      IdentityExceptionCodeEnum.AUTH_ACCESS_MANAGER_REQUIRED,
+    ],
   })
   public async reassignPermissions(
     @Param() params: RoleIdParamDto,

@@ -199,6 +199,20 @@ export class UserE2E {
         }).toEqual(UserE2EExpected.REASSIGN_ROLES_UNKNOWN_ROLE);
       });
 
+      it('should refuse to take access:manage from its last active holder with 409 and change nothing', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .put('/api/access/users/1/roles')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+          .send({ roleIds: ['2'] });
+
+        const staffUserRolesData = await staffUserRolesOf('1');
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { staff_user_roles: staffUserRolesData } },
+        }).toEqual(UserE2EExpected.REASSIGN_ROLES_LAST_ACCESS_MANAGER);
+      });
+
       it('should answer 404 for an unknown user', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/access/users/99/roles')

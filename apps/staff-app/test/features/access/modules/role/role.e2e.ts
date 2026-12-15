@@ -139,6 +139,26 @@ export class RoleE2E {
         );
       });
 
+      it('should refuse to take access:manage from the role of its last active holder with 409 and change nothing', async () => {
+        const staffRolePermissionsOf = async (): Promise<unknown> =>
+          await this.ctx.dataSource.query(
+            'SELECT * FROM staff_role_permissions WHERE role_id = 1 ORDER BY code',
+          );
+        const arrangedStaffRolePermissionsData = await staffRolePermissionsOf();
+
+        const response = await request(this.ctx.app.getHttpServer())
+          .put('/api/access/roles/1/permissions')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+          .send({ permissionCodes: ['ledger:read'] });
+
+        const staffRolePermissionsData = await staffRolePermissionsOf();
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          RoleE2EExpected.REASSIGN_PERMISSIONS_LAST_ACCESS_MANAGER,
+        );
+        expect(staffRolePermissionsData).toEqual(arrangedStaffRolePermissionsData);
+      });
+
       it('should clear the permissions of the role for an empty list', async () => {
         try {
           const response = await request(this.ctx.app.getHttpServer())

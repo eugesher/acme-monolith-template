@@ -51,6 +51,7 @@ export class UserController {
     filterStatus: UserHttpExceptionFilter.STATUS,
     codes: [
       IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND,
+      IdentityExceptionCodeEnum.AUTH_ACCESS_MANAGER_REQUIRED,
       IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
     ],
   })

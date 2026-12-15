@@ -1,10 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
-import { UserNotFoundException, UserStaffUserReassignRolesModel } from '../../domain';
 import {
+  UserAccessManagerRequiredException,
+  UserNotFoundException,
+  UserStaffUserReassignRolesModel,
+} from '../../domain';
+import {
+  USER_ACCESS_PORT,
   USER_REASSIGN_ROLES_REPOSITORY_PORT,
   USER_TRANSACTION_PORT,
+  type IUserAccessPort,
   type IUserReassignRolesRepositoryPort,
   type IUserTransactionPort,
 } from '../../outbound';
@@ -15,6 +21,8 @@ export class UserReassignRolesCase {
   constructor(
     @Inject(USER_REASSIGN_ROLES_REPOSITORY_PORT)
     private readonly repository: IUserReassignRolesRepositoryPort,
+    @Inject(USER_ACCESS_PORT)
+    private readonly access: IUserAccessPort,
     @Inject(USER_TRANSACTION_PORT)
     private readonly transaction: IUserTransactionPort,
     @InjectPinoLogger(UserReassignRolesCase.name)
@@ -50,7 +58,14 @@ export class UserReassignRolesCase {
     const { userId, roleIds } = command;
     const userRoleInsertQueries = userRoles.getUserRoles();
 
+    await this.access.lock();
     await this.repository.deleteUserRolesExcept({ userId, roleIds });
     await this.repository.insertUserRolesIgnore(userRoleInsertQueries);
+
+    const isAccessManaged = await this.access.existsManager();
+
+    if (!isAccessManaged) {
+      throw new UserAccessManagerRequiredException();
+    }
   }
 }

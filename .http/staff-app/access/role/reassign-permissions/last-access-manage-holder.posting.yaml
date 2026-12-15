@@ -1,0 +1,24 @@
+name: Last access:manage holder
+description: |-
+  Takes access:manage from the admin role, the only one that grants it.
+
+  Expect: 409 Conflict, code AUTH_ACCESS_MANAGER_REQUIRED
+  User: admin@example.com, token signed by scripts.py
+method: PUT
+url: $STAFF_APP_BASE_URL/access/roles/1/permissions
+body:
+  content: |-
+    {
+      "permissionCodes": [
+        "ledger:read"
+      ]
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

@@ -990,6 +990,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | --- | --- | --- | --- |
 | 401 on requests with a token | the token expired, was issued by another app (`aud`), or the user is disabled | log in again in the right app | [Authorization on a request](#authorization-on-a-request) |
 | 403 `Insufficient permissions` | the staff user's roles don't have the route's permission | give them a role with that permission through `/api/access` | [Staff permissions](#staff-permissions) |
+| 409 `AUTH_ACCESS_MANAGER_REQUIRED` | after this change no active staff user would have `access:manage` | give the permission to another active staff user first | [Staff permissions](#staff-permissions) |
 | 412 `VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
 | 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
 | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation | a new action needs a new key | [What retries get back](#what-retries-get-back) |
@@ -3174,7 +3175,7 @@ Permissions are a fixed list in `PermissionCodeEnum` (`libs/kernel`); there's no
 
 Notes (`/api/tools/notes`) don't need a permission of their own: any logged-in staff user can use them.
 
-Permissions are given to roles, and roles to staff users: a staff user has every permission of every one of their roles. That's stored in `staff_role`, `staff_role_permission` and `staff_user_role`, and managed through `/api/access` with `access:manage`:
+Permissions are given to roles, and roles to staff users: a staff user has every permission of every one of their roles. That's stored in `staff_role`, `staff_role_permissions` and `staff_user_roles`, and managed through `/api/access` with `access:manage`:
 
 | Route                                       | What it does                             |
 | ------------------------------------------- | ---------------------------------------- |
@@ -3186,6 +3187,8 @@ Permissions are given to roles, and roles to staff users: a staff user has every
 | `PUT /api/access/users/:userId/roles`       | replaces a staff user's roles as a whole |
 
 The first administrator, who has `access:manage`, is created by the [`admin-create` script](#first-administrator), and the rest by that administrator through `/api/access`.
+
+At least one active staff user always keeps `access:manage`. If replacing a staff user's roles or a role's permissions would leave nobody with it, the answer is 409 `AUTH_ACCESS_MANAGER_REQUIRED` and nothing changes. Disabled staff users don't count: they can't log in. The check lives in the common module `AuthCommonModule`: both cases take a [lock](#row-locks) on the `access:manage` rows before writing and look for a remaining holder after it, in the same transaction, so two simultaneous requests can't take the permission from the last two holders.
 
 ---
 
@@ -3811,6 +3814,7 @@ FOR SHARE;
 | archiving a product | the product row | `FOR UPDATE` |
 | replacing the tags of a product or order | the product or order row | `FOR UPDATE` |
 | the same | the chosen tags | `FOR SHARE` |
+| replacing a staff user's roles or a role's permissions | the `access:manage` rows of `staff_role_permissions`, in ascending role id order | `FOR UPDATE` |
 
 **Stock.** Stock isn't stored anywhere: it's the sum of the `product_stock` rows, and every movement is a new row with `+n` or `-n`. So there's no "stock" to lock, and the product row in the `product` table plays the role of the lock. An order in `customer-app` goes like this:
 

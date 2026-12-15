@@ -115,6 +115,17 @@ export class RoleE2EExpected {
       },
     },
   };
+  public static readonly REASSIGN_PERMISSIONS_LAST_ACCESS_MANAGER = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'AUTH_ACCESS_MANAGER_REQUIRED',
+        details: null,
+        message: 'At least one active user must keep access:manage',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+  };
   public static readonly REASSIGN_PERMISSIONS_EMPTY = {
     response: {
       status: HttpStatus.OK,

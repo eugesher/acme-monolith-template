@@ -3,6 +3,7 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { RoleReassignPermissionsCase } from '../role-reassign-permissions.case';
 import type {
+  IRoleAccessPort,
   IRoleReassignPermissionsRepositoryPort,
   IRoleTransactionPort,
 } from '../../../outbound';
@@ -10,6 +11,7 @@ import type {
 describe('RoleReassignPermissionsCase', () => {
   let calls: string[];
   let repository: jest.Mocked<IRoleReassignPermissionsRepositoryPort>;
+  let access: jest.Mocked<IRoleAccessPort>;
   let transaction: jest.Mocked<IRoleTransactionPort>;
   let logger: PinoLoggerMock;
   let reassignPermissionsCase: RoleReassignPermissionsCase;
@@ -40,6 +42,17 @@ describe('RoleReassignPermissionsCase', () => {
 
       return Promise.resolve();
     });
+    access = { lock: jest.fn(), existsManager: jest.fn() };
+    access.lock.mockImplementation(() => {
+      calls.push('lock');
+
+      return Promise.resolve();
+    });
+    access.existsManager.mockImplementation(() => {
+      calls.push('existsManager');
+
+      return Promise.resolve(true);
+    });
     transaction = { run: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
@@ -51,7 +64,12 @@ describe('RoleReassignPermissionsCase', () => {
       return result;
     });
     logger = makePinoLoggerMock();
-    reassignPermissionsCase = new RoleReassignPermissionsCase(repository, transaction, logger);
+    reassignPermissionsCase = new RoleReassignPermissionsCase(
+      repository,
+      access,
+      transaction,
+      logger,
+    );
   });
 
   it('reassigns the permissions of the role in one transaction', async () => {
@@ -72,9 +90,11 @@ describe('RoleReassignPermissionsCase', () => {
     ]);
     expect(calls).toEqual([
       'begin',
+      'lock',
       'findRole',
       'deleteRolePermissions',
       'insertRolePermissions',
+      'existsManager',
       'commit',
     ]);
     expect(logger.info).toHaveBeenCalledWith(
@@ -84,6 +104,22 @@ describe('RoleReassignPermissionsCase', () => {
       },
       'Role permissions reassigned',
     );
+  });
+
+  it('rolls the change back when it leaves no active user with access:manage', async () => {
+    access.existsManager.mockResolvedValue(false);
+
+    const reassign = reassignPermissionsCase.execute({
+      roleId: '2',
+      permissionCodes: [PermissionCodeEnum.PRODUCT_READ],
+    });
+
+    await expect(reassign).rejects.toMatchObject({
+      code: IdentityExceptionCodeEnum.AUTH_ACCESS_MANAGER_REQUIRED,
+      message: 'At least one active user must keep access:manage',
+    });
+    expect(calls).not.toContain('commit');
+    expect(logger.info).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown role', async () => {

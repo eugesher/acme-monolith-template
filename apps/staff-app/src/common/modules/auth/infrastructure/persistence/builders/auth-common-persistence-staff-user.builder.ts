@@ -1,6 +1,6 @@
 import { SelectQueryBuilder } from 'typeorm';
 
-import { UserStatusEnum } from '@acme-libs/kernel';
+import { UserStatusEnum, type PermissionCodeEnum } from '@acme-libs/kernel';
 import {
   StaffRole,
   StaffRolePermission,
@@ -26,6 +26,17 @@ export class AuthCommonPersistenceStaffUserBuilder extends SelectQueryBuilder<St
       ])
       .where(`${this.alias}.id = :id`, { id })
       .andWhere(`${this.alias}.status = :status`, { status: UserStatusEnum.ACTIVE });
+
+    return this;
+  }
+
+  public forActivePermission(code: PermissionCodeEnum): this {
+    this.select([`${this.alias}.id`])
+      .innerJoin(`${this.alias}.userRoles`, this.staffUserRoleAlias)
+      .innerJoin(`${this.staffUserRoleAlias}.role`, this.staffRoleAlias)
+      .innerJoin(`${this.staffRoleAlias}.rolePermissions`, this.staffRolePermissionAlias)
+      .where(`${this.alias}.status = :status`, { status: UserStatusEnum.ACTIVE })
+      .andWhere(`${this.staffRolePermissionAlias}.code = :code`, { code });
 
     return this;
   }

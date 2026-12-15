@@ -4,6 +4,7 @@ import { HttpExceptionFilter } from '@acme-libs/http';
 import { makePinoLoggerMock } from '@acme-libs/testing';
 
 import {
+  UserAccessManagerRequiredException,
   UserEmailInvalidException,
   UserEmailTakenException,
   UserNotFoundException,
@@ -43,6 +44,7 @@ describe('UserHttpExceptionFilter', () => {
     ['AUTH_PASSWORD_TOO_WEAK', 400, new UserPasswordTooWeakException(12, 'domain message')],
     ['AUTH_USER_NOT_FOUND', 404, new UserNotFoundException('1', 'domain message')],
     ['AUTH_EMAIL_TAKEN', 409, new UserEmailTakenException('domain message')],
+    ['AUTH_ACCESS_MANAGER_REQUIRED', 409, new UserAccessManagerRequiredException('domain message')],
     ['AUTH_ROLE_NOT_FOUND', 422, new UserRoleNotFoundException('admin', 'domain message')],
   ])(
     'maps %s to %i with the code and the domain message in the body',

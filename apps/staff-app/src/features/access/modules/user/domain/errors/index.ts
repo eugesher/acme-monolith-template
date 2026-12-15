@@ -1,4 +1,5 @@
 export * from './exceptions/base/user-base.exception';
+export * from './exceptions/user-access-manager-required.exception';
 export * from './exceptions/user-email-invalid.exception';
 export * from './exceptions/user-email-taken.exception';
 export * from './exceptions/user-not-found.exception';
