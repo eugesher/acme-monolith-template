@@ -2276,7 +2276,7 @@ How the request goes:
 
 1. Guards check the token and the `product:write` permission, the pipe checks `productId` ([HTTP on a request](#http-on-a-request)).
 2. The controller reads `If-Match` and calls `ProductPublishCase` with `productId` and `expectedVersion`.
-3. The case hands `ProductWriteService` two functions: how to build the model (`ProductPublishModel.reconstitute`) and what to do with it (`product.publish()`). The service reads the product, checks the version, applies the change and writes it through the repository port with a [version check](#row-version).
+3. The case hands `ProductWriteService` two functions: how to build the model (`ProductPublishModel.reconstitute`) and what to do with it (`product.publish()`). The service reads the product, checks the version, applies the change, then writes it through the repository port with a [version check](#row-version) and rereads it in one transaction.
 4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no ledger entry.
 5. The case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and, if the status changed, sends `ProductPublished` through `PRODUCT_LEDGER_PORT`.
 6. The controller returns the model's `toSnapshot()` as `ProductResponseDto`. If a module exception is thrown along the way, [`ProductHttpExceptionFilter`](#domain-model) turns it into a status: 404, 409 or 412.
@@ -2306,7 +2306,7 @@ export class ProductController {
   @RequiresPermission(PermissionCodeEnum.PRODUCT_WRITE)
   @ApiIfMatchHeader()
   @ApiOperation({
-    summary: 'Publish a draft product to the customer catalog (optimistic concurrency)',
+    summary: 'Publish a draft or archived product to the customer catalog (optimistic concurrency)',
   })
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
@@ -3879,17 +3879,19 @@ An update of a product, `PATCH /api/catalog/products/:productId` in `staff-app`,
 1. The service reads the product and compares its version with `If-Match`. If it doesn't match, you get 412 `VERSION_MISMATCH` with the current version in the response, and nothing is written to the database.
 2. The model applies the update. If nothing changed (the same name, already published), the version doesn't grow, the `UPDATE` doesn't run, and the product is returned as is.
 3. `UPDATE product SET ..., version = <read + 1> WHERE id = ? AND version = <read>`. It's one atomic query: if someone changed the row between the read and the `UPDATE`, the `WHERE` doesn't find it and zero rows get updated.
-4. One row updated: the service rereads the product and returns it with the new version. Zero rows: another request changed the row first; no retry, 412 `VERSION_MISMATCH` right away with the current version.
+4. One row updated: the service rereads the product in the same transaction and returns it with the new version. Zero rows: another request changed the row first; no retry, 412 `VERSION_MISMATCH` right away with the current version.
 
 **Without `If-Match`** the client app doesn't care which version it writes over, so the service resolves the conflict itself:
 
 1. The service reads the product and remembers its version.
 2. The model applies the update. If nothing changed, it goes as above: no `UPDATE`.
 3. The same `UPDATE ... WHERE id = ? AND version = <read>`.
-4. One row updated: the service rereads the product and returns it with the new version.
+4. One row updated: the service rereads the product in the same transaction and returns it with the new version.
 5. Zero rows: the service starts again from step 1, rereading the product and applying the update to the fresh version. Up to `OCC_RETRY_ATTEMPTS` attempts in total (5 in the examples). Every retry is logged at `info`, and once the attempts run out, a `warn` and 409 `VERSION_CONFLICT`.
 
 Both variants are one piece of code: the service gets one attempt when `If-Match` came and `OCC_RETRY_ATTEMPTS` when it didn't, and the repository writes with the version condition.
+
+The `UPDATE` and the reread go in one transaction through `PRODUCT_TRANSACTION_PORT`. The `UPDATE` holds the row lock until the commit, so the reread sees exactly this change. Without the transaction another request could change the product between the two queries, and the response and the [ledger entry](#ledger-entries) would get its version: `ProductPublished` has the operation key `product-published:<id>:<version>`, so two publications could end up with one key, and the ledger would drop one of them.
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/application/services/product-write.service.ts
@@ -3899,6 +3901,7 @@ import {
   ProductVersionConflictException,
   ProductVersionMismatchException,
   type IProductReconstitute,
+  type IProductUpdatePayload,
   type ProductAggregate,
 } from '../../domain';
 import { ProductWriteConflictError } from '../errors/product-write-conflict.error';
@@ -3955,6 +3958,18 @@ export class ProductWriteService {
     }
 
     const productUpdatePayload = product.toUpdatePayload(versionAsRead);
+    const savedProduct = await this.transaction.run(() =>
+      this.save(productUpdatePayload, reconstitute),
+    );
+
+    return { product: savedProduct, answer };
+  }
+
+  private async save<TProduct extends ProductAggregate>(
+    productUpdatePayload: IProductUpdatePayload,
+    reconstitute: (record: IProductReconstitute) => TProduct,
+  ): Promise<TProduct> {
+    const { id: productId } = productUpdatePayload;
     const isUpdated = await this.repository.update(productUpdatePayload);
 
     if (!isUpdated) {
@@ -3963,9 +3978,7 @@ export class ProductWriteService {
       throw new ProductWriteConflictError(productId, currentProduct.version);
     }
 
-    const savedProduct = await this.load(productId, reconstitute);
-
-    return { product: savedProduct, answer };
+    return await this.load(productId, reconstitute);
   }
   /*...*/
 }

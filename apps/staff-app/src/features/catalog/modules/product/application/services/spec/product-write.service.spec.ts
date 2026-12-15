@@ -3,12 +3,14 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { ProductUpdateModel, type IProductReconstitute } from '../../../domain';
 import { ProductWriteService } from '../product-write.service';
-import type { IProductWriteRepositoryPort } from '../../../outbound';
+import type { IProductTransactionPort, IProductWriteRepositoryPort } from '../../../outbound';
 import type { ProductAccessService } from '../product-access.service';
 
 describe('ProductWriteService', () => {
   let accessService: jest.Mocked<Pick<ProductAccessService, 'load'>>;
   let repository: jest.Mocked<IProductWriteRepositoryPort>;
+  let transaction: jest.Mocked<IProductTransactionPort>;
+  let calls: string[];
   let logger: PinoLoggerMock;
   let service: ProductWriteService;
 
@@ -39,11 +41,23 @@ describe('ProductWriteService', () => {
       updatedAt: new Date('2026-01-03T00:00:00.000Z'),
     });
     repository.update.mockResolvedValue(true);
+    calls = [];
+    transaction = { run: jest.fn() };
+    transaction.run.mockImplementation(async (work) => {
+      calls.push('begin');
+
+      const result = await work();
+
+      calls.push('commit');
+
+      return result;
+    });
     logger = makePinoLoggerMock();
     service = new ProductWriteService(
       accessService as unknown as ProductAccessService,
       repository,
       5,
+      transaction,
       logger,
     );
   });
@@ -76,6 +90,36 @@ describe('ProductWriteService', () => {
       expect(logger.info).not.toHaveBeenCalled();
     });
 
+    it('saves the change and reads the stored product back inside one transaction', async () => {
+      repository.update.mockImplementation(() => {
+        calls.push('update');
+
+        return Promise.resolve(true);
+      });
+      repository.findOne.mockImplementation(() => {
+        calls.push('findOne');
+
+        return Promise.resolve({
+          id: '12',
+          sku: 'SKU-0001',
+          name: 'Desk lamp',
+          status: ProductStatusEnum.ACTIVE,
+          version: 4,
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2026-01-03T00:00:00.000Z'),
+        });
+      });
+
+      await service.write(
+        { productId: '12', expectedVersion: undefined },
+        ProductUpdateModel.reconstitute,
+        (product) => product.update({ name: 'Desk lamp' }),
+      );
+
+      expect(transaction.run).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['begin', 'update', 'findOne', 'commit']);
+    });
+
     it('writes nothing when the change leaves the version as read', async () => {
       const written = await service.write(
         { productId: '12', expectedVersion: 3 },
@@ -85,6 +129,7 @@ describe('ProductWriteService', () => {
 
       expect(repository.update).not.toHaveBeenCalled();
       expect(repository.findOne).not.toHaveBeenCalled();
+      expect(transaction.run).not.toHaveBeenCalled();
       expect(written.product.version).toBe(3);
       expect(written.answer).toBeUndefined();
     });
