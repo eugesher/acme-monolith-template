@@ -61,7 +61,7 @@ services:
       args:
         APP_NAME: customer-app
     ports:
-      - '3001:3001'
+      - '127.0.0.1:3001:3001'
     depends_on:
       migrations:
         condition: service_completed_successfully
@@ -85,7 +85,7 @@ services:
       args:
         APP_NAME: staff-app
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     depends_on:
       migrations:
         condition: service_completed_successfully
@@ -109,7 +109,7 @@ services:
       args:
         APP_NAME: processor-app
     ports:
-      - '3002:3002'
+      - '127.0.0.1:3002:3002'
     depends_on:
       migrations:
         condition: service_completed_successfully
