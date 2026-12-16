@@ -35,8 +35,22 @@ export class ConfigSchema {
       .required(),
     ENQUEUE_RETRY_ATTEMPTS: Joi.number().integer().min(1).required(),
   };
+
+  private static readonly EXAMPLE_JWT_SECRETS = [
+    'customer-e2e-secret-at-least-32-characters',
+    'e2e-secret-at-least-32-characters-long',
+  ];
   public static readonly CREDENTIALS: Joi.SchemaMap = {
-    JWT_SECRET: Joi.string().min(32).required(),
+    JWT_SECRET: Joi.string()
+      .min(32)
+      .when('NODE_ENV', {
+        is: 'production',
+        then: Joi.invalid(...ConfigSchema.EXAMPLE_JWT_SECRETS),
+      })
+      .messages({
+        'any.invalid': '{{#label}} is the published secret of .env.example: set your own',
+      })
+      .required(),
     JWT_EXPIRES_IN: Joi.string()
       .pattern(/^[1-9]\d*[smhdwy]$/)
       .required(),
