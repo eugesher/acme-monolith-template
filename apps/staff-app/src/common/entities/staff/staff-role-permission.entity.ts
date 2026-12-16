@@ -1,4 +1,5 @@
 import { Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
+import type { Relation } from 'typeorm';
 
 import { PermissionCodeEnum } from '@acme-libs/kernel';
 
@@ -14,5 +15,5 @@ export class StaffRolePermission {
 
   @ManyToOne(() => StaffRole, (role) => role.rolePermissions, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'role_id', foreignKeyConstraintName: 'fk_staff_role_permissions_role' })
-  public readonly role: StaffRole;
+  public readonly role: Relation<StaffRole>;
 }

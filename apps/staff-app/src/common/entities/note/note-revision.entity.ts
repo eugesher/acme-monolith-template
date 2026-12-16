@@ -7,6 +7,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 
 import { StaffUser } from '../staff/staff-user.entity';
 import { Note } from './note.entity';
@@ -22,7 +23,7 @@ export class NoteRevision {
 
   @ManyToOne(() => Note, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'note_id', foreignKeyConstraintName: 'fk_note_revision_note' })
-  public readonly note: Note;
+  public readonly note: Relation<Note>;
 
   @Column({ type: 'int' })
   public readonly noteVersion: number;
@@ -45,7 +46,7 @@ export class NoteRevision {
 
   @ManyToOne(() => StaffUser, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'editor_id', foreignKeyConstraintName: 'fk_note_revision_editor' })
-  public readonly editor: StaffUser;
+  public readonly editor: Relation<StaffUser>;
 
   @Index('idx_note_revision_correlation')
   @Column({ type: 'varchar', length: 64, default: '' })
