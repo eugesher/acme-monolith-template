@@ -4,6 +4,7 @@ import { HealthModule } from '@acme-processor/features';
 import {
   IdempotencyPurgeModule,
   LedgerAppendModule,
+  ProductSoldOutArchiveModule,
   ProductStockPostSubtractModule,
 } from '@acme-processor/processors';
 
@@ -15,6 +16,7 @@ import { AppSetupModule } from '../setup/app-setup.module';
     HealthModule,
     IdempotencyPurgeModule,
     LedgerAppendModule,
+    ProductSoldOutArchiveModule,
     ProductStockPostSubtractModule,
   ],
 })

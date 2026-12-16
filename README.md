@@ -1329,10 +1329,11 @@ export class CacheStoreAdapter implements ICacheStorePort, OnApplicationShutdown
 
 The shutdown has no timeout of its own: a long request or job holds it up. The environment limits it: `docker stop` waits 10 seconds and then kills the process with `SIGKILL`, and an orchestrator has its own deadline.
 
-If the process is killed in the middle of work, nothing is lost for good:
+If the process is killed in the middle of work, the outcome depends on the moment:
 
 - **A job.** BullMQ holds a lock on a running job and renews it while the processor is alive. When the lock expires without renewal (after 30 seconds by default, the template doesn't change these settings), the job goes back to the queue and runs again on any copy; a job that stalls like this a second time goes to the [failed ones](#when-a-job-fails). Running it again is safe: the ledger doesn't write an entry with the same [operation key](#ledger-entries) twice, and the stock check only archives products that are still active.
 - **A request.** A transaction without a commit rolls back in MySQL. If the request had an [idempotency key](#idempotency), the key stays `in_flight`, and retries get 409 until the [purge](#stuck-and-old-keys) removes it.
+- **Between the commit and the queue.** Jobs go into the queue after the commit, and the database keeps no record that they still have to be added. If the process dies in this window, the write stays, but its jobs are lost without an error in the log. A retry with the same idempotency key gets the stored response and adds no jobs. A lost stock check is made up for by the [scheduled archiving](#scheduled-jobs) of sold-out products, while nothing restores a lost ledger entry.
 
 ---
 
@@ -1351,7 +1352,7 @@ Any of the three apps can run in several copies: the shared state lives in MySQL
 | [idempotency keys](#idempotency) | shared, in MySQL |
 | [row locks](#row-locks) and [row version](#row-version) | work across copies: MySQL holds them |
 | [queue jobs](#how-a-job-runs) | each job is taken by one copy of `processor-app` |
-| scheduled key purge | one [schedule](#scheduled-jobs), each run is done by one copy |
+| key purge and sold-out archiving | one [schedule](#scheduled-jobs) each, each run is done by one copy |
 | merging identical cache requests | within a copy only: two copies each go to the database once ([Cache on a request](#cache-on-a-request)) |
 | limit on concurrent argon2 hashes | each copy has its own: `AUTH_ARGON2_MAX_CONCURRENCY` is counted in the process |
 
@@ -1511,9 +1512,9 @@ stateDiagram-v2
 
 A staff user creates a product: `POST /api/catalog/products` with a `sku` and a name. A new product is a `draft`, and customers don't see it. If the `sku` is already taken, you get 409.
 
-- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too, and it becomes active again. An already active product stays as it is: no new version and no ledger entry.
+- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too, and it becomes active again. An already active product stays as it is: no new version and no ledger entry. Restock before publishing: the schedule archives an active product with no stock, even if nobody has ordered it yet.
 - **Updating** `PATCH /api/catalog/products/:productId` changes the name in any status.
-- **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale; archiving an archived product gives 409. The same product [core module](#terms) archives it from `processor-app` when an [order](#customer-order) brings the stock down to zero.
+- **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale; archiving an archived product gives 409. The same product [core module](#terms) archives it from `processor-app` when the stock is zero or less: right after the [order](#customer-order) that took the last unit, and [on a schedule](#scheduled-jobs) every 5 minutes.
 
 Every status or name change bumps the row version. Updating, publishing and archiving accept [`If-Match`](#row-version) with the version, and if someone has already changed the product, you get 412. After them the customer catalog [cache is invalidated](#invalidation-after-a-write), while creating doesn't touch the cache: a draft isn't in the catalog. Creating, publishing and archiving write `ProductCreated`, `ProductPublished` and `ProductArchived` to the [ledger](#ledger-entries), updating doesn't.
 
@@ -1578,6 +1579,8 @@ sequenceDiagram
 - The ledger entry goes into `ledger_entry` unless an entry with that [operation key](#ledger-entries) is already there.
 - The stock check, in one transaction, locks the rows of the order's products, sums their stock and, through the product core module, archives those that are still active but have zero or less on hand. After the commit, the catalog cache is invalidated and `ProductArchived` goes to the ledger. That way the last product sold drops out of the catalog by itself, with no staff involved.
 
+The jobs are added after the commit, so if `customer-app` dies between the commit and the queue, the order stays but its jobs don't: there's no `OrderPlaced` in the ledger and no stock check, and a retry with the same key returns the stored order and adds nothing. The sold-out products of such an order are archived by the [scheduled job](#scheduled-jobs), and the ledger entry stays lost.
+
 ---
 
 ---
@@ -1610,12 +1613,12 @@ The ledger answers "what happened to an object, when, and who did it". An entry 
 | `OrderPlaced` | order, `customer-app` | `order-placed:<id>` |
 | `ProductCreated` | product creation, `staff-app` | `product-created:<id>` |
 | `ProductPublished` | product publishing, `staff-app` | `product-published:<id>:<version>` |
-| `ProductArchived` | archiving: by staff in `staff-app` or by stock in `processor-app` | `product-archived:<id>:<version>` |
+| `ProductArchived` | archiving: by staff in `staff-app`, by stock after an order or on a schedule in `processor-app` | `product-archived:<id>:<version>` |
 | `ProductRestocked` | restock, `staff-app` | `product-restocked:<movement id>` |
 
 The operation key is unique, so an event won't get into the ledger twice even if its job [runs again](#how-a-job-gets-into-a-queue). Publishing and archiving have the product version in the key: a product can be archived and published again, and each such transition is a separate entry.
 
-`actorType` is `staff-user` for a staff user and `customer` for a customer. The type sits next to the id because the two live in different tables and their ids can match. When `processor-app` archives a product that ran out, the user in the entry is the customer whose order started the stock check: the job carries them along with the products.
+`actorType` is `staff-user` for a staff user, `customer` for a customer and `system` for the app itself. The type sits next to the id because staff users and customers live in different tables and their ids can match. When `processor-app` archives a product that ran out after an order, the user in the entry is the customer whose order started the stock check: the job carries them along with the products. When the [schedule](#scheduled-jobs) archives it, there's no user behind the entry: `actorType` is `system` and `actorId` is `null`.
 
 Name updates, notes, tags and anything done to staff and roles don't go to the ledger.
 
@@ -1646,6 +1649,7 @@ Staff tools in `staff-app`, shared across different objects:
 | Product | `staff-app`: `features/catalog/modules/product` | `product` (archiving), `ledger` | `acme:queue:ledger-append` |
 | Restocking | `staff-app`: `features/warehouse/modules/product-stock` | `idempotency`, `product-stock`, `ledger` | `acme:queue:ledger-append` |
 | Key purge | none | none | `acme:queue:idempotency-purge` |
+| Sold-out archiving on a schedule | none | `product-stock`, `product` (archiving), `ledger` | `acme:queue:product-sold-out-archive`, `acme:queue:ledger-append` |
 | Notes and tags | `staff-app`: `features/tools/modules/{note,tag}`, the `tag` [common module](#terms) | none | none |
 
 ---
@@ -1703,6 +1707,8 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
    curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/archive" \
      -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
    ```
+
+   The new product has no stock. If `processor-app` is running and its [schedule](#scheduled-jobs) fires between the publish and the archive, the product is archived already, and the last request gets 409.
 
 **[:grey_question: Task index](#task-index)**
 
@@ -3617,7 +3623,7 @@ export class OrderTransactionAdapter implements IOrderTransactionPort {
 }
 ```
 
-A nested `run` doesn't open a new transaction, it joins the one already open. For example, the product core module calls `run` when archiving: from `staff-app` the archive joins the transaction of `ProductArchiveCase`, and from `processor-app` it joins the transaction of the stock check.
+A nested `run` doesn't open a new transaction, it joins the one already open. For example, the product core module calls `run` when archiving: from `staff-app` the archive joins the transaction of `ProductArchiveCase`, and from `processor-app` it joins the transaction of the stock check or of the scheduled archiving.
 
 A write that answers with the row it wrote rereads the row in the same transaction: creating a product, a tag or a note, updating a tag, and updating, publishing or archiving a product, updating or resolving a note. After `INSERT` or `UPDATE` the row stays locked until the commit, so the reread sees this write and not a later one, and the response and a [ledger entry](#ledger-entries) built from the reread get this write's version.
 
@@ -4605,7 +4611,7 @@ The catalog is read in `customer-app` but changed in other apps, so they're the 
 | --- | --- | --- |
 | updating and publishing a product | the catalog feature in `staff-app` | after the write |
 | archiving a product | the `product` core module (`staff-app`) | after the commit |
-| archiving after a stock withdrawal | the `product` core module (`processor-app`) | after the commit |
+| archiving by stock, after an order or on a schedule | the `product` core module (`processor-app`) | after the commit |
 
 Every page goes at once, not just the changed ones: one write can shift products across all pages and change the `total` of each. If the write fails, the cache is left alone.
 
@@ -4772,10 +4778,11 @@ Queues are BullMQ on top of the same Redis as the cache. The apps use them to ha
 | `acme:queue:ledger-append` | all three apps, after a write | writes an entry to the ledger (table `ledger_entry`) |
 | `acme:queue:product-stock-post-subtract` | `customer-app`, after an order | archives products whose stock dropped to zero |
 | `acme:queue:idempotency-purge` | BullMQ, every 5 min on a [schedule](#scheduled-jobs) that `processor-app` registers on startup | deletes old and stuck idempotency keys |
+| `acme:queue:product-sold-out-archive` | BullMQ, every 5 min on a [schedule](#scheduled-jobs) that `processor-app` registers on startup | archives active products with zero or less in stock |
 
-The ledger gets customer registrations, orders, product creation, publishing and archiving, and restocks. Archiving a product that ran out of stock after an order (`processor-app` does it through the product core module) lands in the ledger as a regular `product-archived` with the order's [`correlationId`](#correlation-id).
+The ledger gets customer registrations, orders, product creation, publishing and archiving, and restocks. Archiving a product that ran out of stock after an order (`processor-app` does it through the product core module) lands in the ledger as a regular `product-archived` with the order's [`correlationId`](#correlation-id). The scheduled archiving writes the same entry with the `correlationId` of its own run.
 
-The shared queues (`acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract`) are defined in `core/queues`, and the shape of their jobs in `@acme-core/contracts`, where every app can see them. A queue that only one processor knows about lives in that processor's `queues/` folder, like `acme:queue:idempotency-purge`.
+The shared queues (`acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract`) are defined in `core/queues`, and the shape of their jobs in `@acme-core/contracts`, where every app can see them. A queue that only one processor knows about lives in that processor's `queues/` folder, like `acme:queue:idempotency-purge` and `acme:queue:product-sold-out-archive`.
 
 ---
 
@@ -4787,7 +4794,7 @@ The shared queues (`acme:queue:ledger-append`, `acme:queue:product-stock-post-su
 
 Only `processor-app` has workers (`@Processor`), so only it takes jobs. `customer-app` only adds jobs, and `staff-app` also reads the queues through [`/api/queues`](#when-a-job-fails), but neither runs jobs. If `processor-app` isn't running, jobs just pile up in Redis and run once it's back.
 
-At startup `processor-app` also registers the schedule of the idempotency key purge. If that fails, the app doesn't start.
+At startup `processor-app` also registers two schedules: the idempotency key purge and the archiving of sold-out products. If that fails, the app doesn't start.
 
 ---
 
@@ -4804,6 +4811,8 @@ Take an order, `POST /api/orders` in `customer-app`:
 A job is added only after the commit: if the transaction rolls back, no job ends up in the queue for a write that never happened. Where the feature opens the transaction itself, the job is added on the next line after it; where a core module writes inside a transaction it didn't open, the job goes through [`afterCommit`](#after-commit-hooks).
 
 Unlike the cache, the queue client waits for Redis while it's down. So that the request doesn't hang, each add is capped at `REDIS_COMMAND_TIMEOUT_MS` and retried up to `ENQUEUE_RETRY_ATTEMPTS` times. If that doesn't work, the write stays in the database, and an error goes to the log with the `correlationId` and what you need to add the job again by hand: the subject, the operation key and the user for the ledger, the products and the user for the stock check.
+
+The error gets logged only while the process is alive. If it dies between the commit and the add, the job is lost without a trace: the database keeps no list of jobs still to be added, and a retry of the request with the same [idempotency key](#idempotency) returns the stored response without adding them. A missed stock check is covered by the [scheduled archiving](#scheduled-jobs), a missed ledger entry isn't covered by anything. If your project can't lose ledger entries, write the job to a table in the same transaction and add it to the queue from there.
 
 A ledger job is deduplicated by its [operation key](#ledger-entries) (for example, `order-placed:<id>`): while a job with that key is waiting or running, a second identical one doesn't get into the queue. And if one does get in later, the ledger won't write the entry twice.
 
@@ -5021,7 +5030,7 @@ Failed jobs are looked at and handled through `/api/queues` in `staff-app`:
 
 In `:queueName` the queue goes without the prefix: `ledger-append`, not `acme:queue:ledger-append`. With the prefix the route answers 404 `QUEUE_NOT_FOUND`.
 
-Returning a job gives it one more attempt, not three new ones: if it fails again, it's back among the failed ones. Deleting logs the job's data: for a ledger entry, that's the last place it can be restored from. `acme:queue:idempotency-purge` isn't on the list: its failures don't fail the job, more on that in [Scheduled jobs](#scheduled-jobs).
+Returning a job gives it one more attempt, not three new ones: if it fails again, it's back among the failed ones. Deleting logs the job's data: for a ledger entry, that's the last place it can be restored from. `acme:queue:idempotency-purge` and `acme:queue:product-sold-out-archive` aren't on the list: their failures don't fail the job, more on that in [Scheduled jobs](#scheduled-jobs).
 
 ---
 
@@ -5029,7 +5038,7 @@ Returning a job gives it one more attempt, not three new ones: if it fails again
 
 **[:arrow_up: Queues](#queues)**
 
-The idempotency key purge is started by BullMQ, not by a timer in the process. At startup every copy of `processor-app` registers the schedule `*/5 * * * *` under the same id, so Redis holds one schedule no matter how many copies there are, and every 5 minutes exactly one of them runs the purge.
+Two jobs run on a schedule: the idempotency key purge and the archiving of sold-out products. They're started by BullMQ, not by a timer in the process. At startup every copy of `processor-app` registers the schedule `*/5 * * * *` of each job under the same id, so Redis holds one schedule per job no matter how many copies there are, and every 5 minutes exactly one of them runs the job. Here's how the purge registers its schedule; the archiving does the same in `processors/product-sold-out-archive`:
 
 ```ts
 // apps/processor-app/src/processors/idempotency-purge/application/cases/idempotency-purge-schedule.case.ts
@@ -5069,6 +5078,29 @@ export class IdempotencyPurgeScheduleQueueAdapter implements IIdempotencyPurgeSc
 ```
 
 The purge deletes keys older than `IDEMPOTENCY_KEY_TTL_HOURS` and keys stuck "in flight" longer than `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` (their holder died before it could release them). If the purge fails, it logs a warning and completes anyway: the next one tries again in 5 minutes.
+
+The archiving finds active products with zero or less in stock, products with no movements at all included, and handles them one by one, each in its own transaction:
+
+```ts
+// apps/processor-app/src/processors/product-sold-out-archive/application/cases/product-sold-out-archive-process.case.ts
+export class ProductSoldOutArchiveProcessCase {
+  /*...*/
+  private async archiveOne(productId: string): Promise<boolean> {
+    const stockOnHand = await this.onHand.lock({ productIds: [productId] });
+    const isInStock = stockOnHand.some((row) => row.quantity > 0);
+
+    if (isInStock) {
+      return false;
+    }
+
+    const archiveResult = await this.product.archive({ productId });
+
+    return archiveResult.archived;
+  }
+}
+```
+
+The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. The product core module archives it, invalidates the catalog cache and sends `product-archived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a lost or failed job, or a product published with no stock. If a run fails, it logs a warning and completes anyway; products archived before the failure stay archived, and the rest wait for the next run.
 
 ---
 
@@ -5233,7 +5265,7 @@ It's a UUID for one action: the request, the jobs it added, and how they ran in 
 
 - An incoming request can bring its own id in the `x-correlation-id` header. Only a UUID is taken: with no header, a new id is made, and with something that isn't a UUID, a new one is made too, and a warning goes to the log with the length of what came in (the value itself isn't logged).
 - The id goes back to the client app in the same response header and lives in the request context (`nestjs-cls`), where the logger and the cases pick it up.
-- Every queue job carries the `correlationId`, and `processor-app` runs the job in a context with it. The idempotency key purge has no request behind it, so each run gets a new id.
+- Every queue job carries the `correlationId`, and `processor-app` runs the job in a context with it. The [scheduled jobs](#scheduled-jobs) have no request behind them, so each run gets a new id.
 - The id is saved in the database too: in the `ledger_entry` ledger table and in note revisions. The ledger in `staff-app` can filter by it.
 - If code calls `CorrelationContextHelper.current()` outside a context, the helper makes a new id and logs a warning: that means the entry point didn't open a context.
 

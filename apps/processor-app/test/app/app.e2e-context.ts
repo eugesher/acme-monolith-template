@@ -1,5 +1,5 @@
 import { getQueueToken } from '@nestjs/bullmq';
-import type { Queue } from 'bullmq';
+import type { JobSchedulerJson, Queue } from 'bullmq';
 
 import { AppNameEnum } from '@acme-libs/kernel';
 import { E2EContext } from '@acme-libs/testing';
@@ -22,6 +22,18 @@ export class AppE2EContext extends E2EContext {
     return this._productStockPostSubtractQueue;
   }
 
+  public get productSoldOutArchiveQueue(): Queue {
+    this.assertInitialized(this._productSoldOutArchiveQueue);
+
+    return this._productSoldOutArchiveQueue;
+  }
+
+  public get productSoldOutArchiveQueueJobSchedulers(): JobSchedulerJson[] {
+    this.assertInitialized(this._productSoldOutArchiveQueueJobSchedulers);
+
+    return this._productSoldOutArchiveQueueJobSchedulers;
+  }
+
   public get idempotencyPurgeQueue(): Queue {
     this.assertInitialized(this._idempotencyPurgeQueue);
 
@@ -33,6 +45,8 @@ export class AppE2EContext extends E2EContext {
 
   private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendProcessorPayload>>;
   private _productStockPostSubtractQueue: Maybe<Queue<IProductStockPostSubtractPayload>>;
+  private _productSoldOutArchiveQueue: Maybe<Queue>;
+  private _productSoldOutArchiveQueueJobSchedulers: Maybe<JobSchedulerJson[]>;
   private _idempotencyPurgeQueue: Maybe<Queue>;
 
   constructor() {
@@ -48,7 +62,12 @@ export class AppE2EContext extends E2EContext {
     this._productStockPostSubtractQueue = this.moduleFixture.get<
       Queue<IProductStockPostSubtractPayload>
     >(getQueueToken(ProductStockPostSubtractQueue.NAME));
+    this._productSoldOutArchiveQueue = this.moduleFixture.get<Queue>(
+      getQueueToken('product-sold-out-archive'),
+    );
     this._idempotencyPurgeQueue = this.moduleFixture.get<Queue>(getQueueToken('idempotency-purge'));
+
+    await this.stopProductSoldOutArchiveSchedule();
   }
 
   public async waitFor(description: string, settled: () => Promise<boolean>): Promise<void> {
@@ -77,5 +96,20 @@ export class AppE2EContext extends E2EContext {
 
       return counts.waiting + counts.active + counts.delayed === 0;
     });
+  }
+
+  public async waitForProductSoldOutArchiveQueue(): Promise<void> {
+    await this.waitFor('the product-sold-out-archive queue to drain', async () => {
+      const counts = await this.productSoldOutArchiveQueue.getJobCounts();
+
+      return counts.waiting + counts.active + counts.delayed === 0;
+    });
+  }
+
+  private async stopProductSoldOutArchiveSchedule(): Promise<void> {
+    this._productSoldOutArchiveQueueJobSchedulers =
+      await this.productSoldOutArchiveQueue.getJobSchedulers();
+
+    await this.productSoldOutArchiveQueue.removeJobScheduler('product-sold-out-archive');
   }
 }
