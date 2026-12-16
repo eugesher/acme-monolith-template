@@ -950,6 +950,8 @@ The hooks are set up automatically on `yarn install`: the `postinstall` script i
 4. `yarn test:unit:coverage` with the coverage threshold;
 5. `yarn test:e2e`, which brings up the test infrastructure right in the runner, and then [`yarn test:build`](#build) on the same infrastructure.
 
+One more job, `image`, starts after `yarn build`, alongside the unit tests. It writes [production env files](#production-env-files) with passwords generated on the spot, builds the migrations and `staff-app` images, and starts them with MySQL and Redis from the root [`docker-compose.yml`](#with-compose). The job fails and prints the container logs if the migrations exit with a non-zero code or `staff-app` doesn't answer 200 to [`GET /api/health/ready`](#health). The `Dockerfile` is the same for all three apps, so the other two images aren't built, and `yarn test:build` checks that all three builds start.
+
 It's worth running the same locally before a push: if CI fails at step three, it never gets to the tests.
 
 ---
@@ -1237,9 +1239,11 @@ Then start the apps, each with its own env file and port:
 ```bash
 docker run --rm \
   --volume "$PWD/env/apps/staff-app/.env:/app/env/apps/staff-app/.env:ro" \
-  --publish 3000:3000 \
+  --publish 127.0.0.1:3000:3000 \
   acme-staff-app
 ```
+
+The port opens only from the machine itself, as with [Compose](#with-compose), and the same rules apply for opening an app to other machines: a proxy on the same machine, or `--publish 3000:3000` with `HTTP_TRUST_PROXY_HOPS=0`.
 
 ---
 
