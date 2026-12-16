@@ -5415,6 +5415,81 @@ Traces rest on two tools with different roles. OpenTelemetry is there to write t
 - Spans go over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. OTLP (OpenTelemetry Protocol) is OpenTelemetry's standard protocol for sending traces, metrics and logs, and both the collector and Jaeger speak it. It has two transports: HTTP on port 4318, which the apps use via `@opentelemetry/exporter-trace-otlp-http`, and gRPC on port 4317. The OpenTelemetry Collector (`otel-collector.config.yaml`) receives the spans, batches them once a second and forwards them to Jaeger, also over OTLP, but via gRPC.
 - In Jaeger, the service is named after `OTEL_SERVICE_NAME`, and the environment comes from `OTEL_RESOURCE_ATTRIBUTES`.
 - A trace doesn't continue through a queue: the job holds only the [`correlationId`](#correlation-id), not the trace context. So what `processor-app` does won't show up inside the request's trace. You can tie them together by `correlationId` in the logs.
+- Values stay out of the spans. A MySQL query is recorded with `?` in place of its values, and a Redis command by its name alone: the arguments of `evalsha` would hold the data of a queue job.
+- The text of a MySQL error stays out too, because for a duplicate key it holds the value itself, like an email. The span keeps its error status, and a recorded exception keeps the stack and the code, like `ER_DUP_ENTRY`. The name of the key is in the [log](#what-stays-inside), under the same `traceId`.
+
+The instrumentation settings hide the values, and `RedactingTraceExporter` passes every span through `SpanRedactHelper` before sending it:
+
+```ts
+// libs/observability/src/tracer/helpers/tracer.helper.ts
+import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
+import { NodeSDK } from '@opentelemetry/sdk-node';
+
+import { RedactingTraceExporter } from '../exporters/redacting-trace.exporter';
+
+export class TracerHelper {
+  public static start(): NodeSDK | null {
+    /*...*/
+    const traceExporter = new RedactingTraceExporter();
+    const autoInstrumentations = getNodeAutoInstrumentations({
+      '@opentelemetry/instrumentation-mysql2': { maskStatement: true },
+      '@opentelemetry/instrumentation-ioredis': {
+        dbStatementSerializer: (commandName) => commandName,
+      },
+    });
+    /*...*/
+  }
+}
+```
+
+```ts
+// libs/observability/src/tracer/helpers/span-redact.helper.ts
+import {
+  ATTR_DB_SYSTEM_NAME,
+  ATTR_EXCEPTION_MESSAGE,
+  ATTR_EXCEPTION_STACKTRACE,
+  ATTR_EXCEPTION_TYPE,
+  DB_SYSTEM_NAME_VALUE_MYSQL,
+} from '@opentelemetry/semantic-conventions';
+import type { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+
+type ExportedSpan = Parameters<OTLPTraceExporter['export']>[0][number];
+type EventAttributes = ExportedSpan['events'][number]['attributes'];
+
+export class SpanRedactHelper {
+  private static readonly MYSQL_CODE_PATTERN = /^ER_/;
+
+  public static redact(span: ExportedSpan): void {
+    const isMysqlSpan = span.attributes[ATTR_DB_SYSTEM_NAME] === DB_SYSTEM_NAME_VALUE_MYSQL;
+    const mysqlFailures = span.events
+      .map(({ attributes }) => attributes)
+      .filter((attributes) => SpanRedactHelper.isMysqlFailure(attributes));
+
+    mysqlFailures.forEach((attributes) => SpanRedactHelper.redactFailure(attributes));
+
+    if (isMysqlSpan || mysqlFailures.length > 0) {
+      delete span.status.message;
+    }
+  }
+
+  private static isMysqlFailure(
+    attributes: EventAttributes,
+  ): attributes is NonNullable<EventAttributes> {
+    const code = attributes?.[ATTR_EXCEPTION_TYPE];
+
+    return typeof code === 'string' && SpanRedactHelper.MYSQL_CODE_PATTERN.test(code);
+  }
+
+  private static redactFailure(attributes: NonNullable<EventAttributes>): void {
+    const code = String(attributes[ATTR_EXCEPTION_TYPE]);
+    const message = String(attributes[ATTR_EXCEPTION_MESSAGE]);
+    const stack = String(attributes[ATTR_EXCEPTION_STACKTRACE]);
+
+    attributes[ATTR_EXCEPTION_MESSAGE] = code;
+    attributes[ATTR_EXCEPTION_STACKTRACE] = stack.replaceAll(message, () => code);
+  }
+}
+```
 
 ---
 

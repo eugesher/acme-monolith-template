@@ -1,6 +1,8 @@
 import { diag, DiagConsoleLogger } from '@opentelemetry/api';
+import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 
+import { RedactingTraceExporter } from '../../exporters/redacting-trace.exporter';
 import { TracerHelper } from '../tracer.helper';
 
 jest.mock('@opentelemetry/sdk-node', () => ({
@@ -67,6 +69,32 @@ describe('TracerHelper', () => {
         'deployment.environment.name': 'production',
       });
       expect(options.instrumentations).toEqual([['http-instrumentation']]);
+    });
+
+    it('keeps the values of queries and commands out of the spans', () => {
+      process.env.OTEL_SDK_DISABLED = 'false';
+
+      TracerHelper.start();
+
+      const [[options]] = (NodeSDK as unknown as jest.Mock).mock.calls as [
+        [{ traceExporter: unknown }],
+      ];
+      const [[instrumentations]] = (getNodeAutoInstrumentations as jest.Mock).mock.calls as [
+        [
+          {
+            '@opentelemetry/instrumentation-mysql2': { maskStatement: boolean };
+            '@opentelemetry/instrumentation-ioredis': {
+              dbStatementSerializer: (commandName: string, commandArgs: string[]) => string;
+            };
+          },
+        ],
+      ];
+      const mysql = instrumentations['@opentelemetry/instrumentation-mysql2'];
+      const redis = instrumentations['@opentelemetry/instrumentation-ioredis'];
+
+      expect(options.traceExporter).toBeInstanceOf(RedactingTraceExporter);
+      expect(mysql).toEqual({ maskStatement: true });
+      expect(redis.dbStatementSerializer('evalsha', ['job data'])).toBe('evalsha');
     });
 
     it('leaves the process signals to the shutdown hooks of Nest', () => {
