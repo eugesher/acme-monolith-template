@@ -32,7 +32,9 @@ describe('OrmModule', () => {
     connect = jest.spyOn(driver, 'connect').mockResolvedValue();
     jest.spyOn(driver, 'afterConnect').mockResolvedValue();
     jest.spyOn(driver, 'disconnect').mockResolvedValue();
-    tlsOptions = jest.spyOn(TlsHelper, 'options').mockReturnValue({ ca: 'database-ca' });
+    tlsOptions = jest
+      .spyOn(TlsHelper, 'mysqlOptions')
+      .mockReturnValue({ ca: 'database-ca', verifyIdentity: true });
 
     @Global()
     @Module({
@@ -90,7 +92,7 @@ describe('OrmModule', () => {
         username: 'acme',
         password: 'database-password',
         database: 'acme',
-        ssl: { ca: 'database-ca' },
+        ssl: { ca: 'database-ca', verifyIdentity: true },
         logging: false,
         synchronize: false,
         timezone: 'Z',

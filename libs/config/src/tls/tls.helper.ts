@@ -12,4 +12,10 @@ export class TlsHelper {
 
     return { ca };
   }
+
+  public static mysqlOptions(caPath: string): Maybe<{ ca: string; verifyIdentity: boolean }> {
+    const options = TlsHelper.options(caPath);
+
+    return options && { ...options, verifyIdentity: true };
+  }
 }
