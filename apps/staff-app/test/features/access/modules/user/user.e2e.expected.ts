@@ -146,4 +146,66 @@ export class UserE2EExpected {
       },
     },
   };
+  public static readonly DISABLE_SUCCESS = {
+    response: { status: HttpStatus.OK, body: { id: '3', status: 'disabled' } },
+    state: {
+      responses: {
+        meBefore: { status: HttpStatus.OK },
+        meAfter: { status: HttpStatus.UNAUTHORIZED },
+      },
+      database: { staff_user: [{ id: '3', status: 'disabled' }] },
+    },
+  };
+  public static readonly DISABLE_DISABLED = {
+    response: { status: HttpStatus.OK, body: { id: '4', status: 'disabled' } },
+    state: { database: { staff_user: [{ id: '4', status: 'disabled' }] } },
+  };
+  public static readonly DISABLE_SELF = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'AUTH_SELF_DISABLE',
+        details: null,
+        message: 'You cannot disable yourself',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: { database: { staff_user: [{ id: '1', status: 'active' }] } },
+  };
+  public static readonly DISABLE_UNKNOWN_USER = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'AUTH_USER_NOT_FOUND',
+        details: null,
+        message: 'User 99 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly ENABLE_SUCCESS = {
+    response: { status: HttpStatus.OK, body: { id: '3', status: 'active' } },
+    state: {
+      responses: {
+        meBefore: { status: HttpStatus.UNAUTHORIZED },
+        meAfter: { status: HttpStatus.OK },
+      },
+      database: { staff_user: [{ id: '3', status: 'active' }] },
+    },
+  };
+  public static readonly ENABLE_ACTIVE = {
+    response: { status: HttpStatus.OK, body: { id: '2', status: 'active' } },
+    state: { database: { staff_user: [{ id: '2', status: 'active' }] } },
+  };
+  public static readonly ENABLE_UNKNOWN_USER = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'AUTH_USER_NOT_FOUND',
+        details: null,
+        message: 'User 99 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
 }

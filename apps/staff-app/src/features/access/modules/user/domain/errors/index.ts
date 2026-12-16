@@ -5,3 +5,4 @@ export * from './exceptions/user-not-found.exception';
 export * from './exceptions/user-own-access-lost.exception';
 export * from './exceptions/user-password-too-weak.exception';
 export * from './exceptions/user-role-not-found.exception';
+export * from './exceptions/user-self-disable.exception';

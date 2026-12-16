@@ -1,0 +1,16 @@
+name: Viewer
+description: |-
+  Disables the viewer.
+
+  Expect: 200 OK, user 3 with the status disabled
+  Send it again: the same answer.
+  auth/me/role-claims-in-the-token, sent by the viewer too, then answers 401 until access/user/enable/viewer.
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/access/users/3/disable
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin

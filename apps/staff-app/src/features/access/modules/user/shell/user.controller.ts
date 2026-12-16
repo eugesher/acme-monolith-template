@@ -1,4 +1,13 @@
-import { Body, Controller, Param, Post, Put, UseFilters } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+  UseFilters,
+} from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
@@ -6,7 +15,12 @@ import { ApiErrorResponses } from '@acme-libs/http';
 import { IdentityExceptionCodeEnum, PermissionCodeEnum } from '@acme-libs/kernel';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
-import { UserReassignRolesCase, UserRegisterCase } from '../application';
+import {
+  UserDisableCase,
+  UserEnableCase,
+  UserReassignRolesCase,
+  UserRegisterCase,
+} from '../application';
 import {
   UserHttpExceptionFilter,
   UserIdParamDto,
@@ -14,6 +28,7 @@ import {
   UserResponseDto,
   UserRolesReassignRequestDto,
   UserRolesResponseDto,
+  UserStatusResponseDto,
 } from '../presentation';
 
 @ApiTags('Access/User')
@@ -23,6 +38,8 @@ export class UserController {
   constructor(
     private readonly registerCase: UserRegisterCase,
     private readonly reassignRolesCase: UserReassignRolesCase,
+    private readonly disableCase: UserDisableCase,
+    private readonly enableCase: UserEnableCase,
   ) {}
 
   @Post()
@@ -66,5 +83,42 @@ export class UserController {
     const { id: actorId } = user;
 
     return await this.reassignRolesCase.execute({ userId, roleIds, actorId });
+  }
+
+  @Post(':userId/disable')
+  @HttpCode(HttpStatus.OK)
+  @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
+  @ApiOperation({ summary: 'Disable a principal; their token stops working at once' })
+  @ApiOkResponse({ type: UserStatusResponseDto })
+  @ApiErrorResponses({
+    filterStatus: UserHttpExceptionFilter.STATUS,
+    codes: [
+      IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND,
+      IdentityExceptionCodeEnum.AUTH_SELF_DISABLE,
+    ],
+  })
+  public async disable(
+    @Param() params: UserIdParamDto,
+    @CurrentUser() user: IAuthCurrentUserView,
+  ): Promise<UserStatusResponseDto> {
+    const { userId } = params;
+    const { id: actorId } = user;
+
+    return await this.disableCase.execute({ userId, actorId });
+  }
+
+  @Post(':userId/enable')
+  @HttpCode(HttpStatus.OK)
+  @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
+  @ApiOperation({ summary: 'Enable a disabled principal' })
+  @ApiOkResponse({ type: UserStatusResponseDto })
+  @ApiErrorResponses({
+    filterStatus: UserHttpExceptionFilter.STATUS,
+    codes: [IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND],
+  })
+  public async enable(@Param() params: UserIdParamDto): Promise<UserStatusResponseDto> {
+    const { userId } = params;
+
+    return await this.enableCase.execute({ userId });
   }
 }
