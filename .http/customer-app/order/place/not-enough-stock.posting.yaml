@@ -1,8 +1,8 @@
 name: Not enough stock
 description: |-
-  Orders product 100 and product 106, which has none left.
+  Orders product 100 and four units of product 103, which has 3.
 
-  Expect: 409 Conflict, code ORDER_STOCK_INSUFFICIENT, details for product 106: 1 requested, 0 available; no order, and the key is free again
+  Expect: 409 Conflict, code ORDER_STOCK_INSUFFICIENT, details for product 103: 4 requested, 3 available; no order, and the key is free again
   User: ann@example.com, token signed by scripts.py
 method: POST
 url: $CUSTOMER_APP_BASE_URL/orders
@@ -11,7 +11,10 @@ body:
     {
       "productIds": [
         "100",
-        "106"
+        "103",
+        "103",
+        "103",
+        "103"
       ]
     }
 auth:

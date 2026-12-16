@@ -1,6 +1,6 @@
 import { HealthE2E } from '@acme-libs/testing';
 
-import { IdempotencyE2E, LedgerE2E, ProductStockE2E } from '../processors';
+import { IdempotencyE2E, LedgerE2E, ProductE2E, ProductStockE2E } from '../processors';
 import { AppE2EContext } from './app.e2e-context';
 
 describe('App', () => {
@@ -11,6 +11,7 @@ describe('App', () => {
   const healthE2E = HealthE2E.of(ctx);
   const ledgerE2E = LedgerE2E.of(ctx);
   const idempotencyE2E = IdempotencyE2E.of(ctx);
+  const productE2E = ProductE2E.of(ctx);
   const productStockE2E = ProductStockE2E.of(ctx);
 
   beforeAll(async () => {
@@ -45,5 +46,10 @@ describe('App', () => {
 
   describe('ProductStock', () => {
     productStockE2E.process();
+  });
+
+  describe('Product', () => {
+    productE2E.onApplicationBootstrap();
+    productE2E.process();
   });
 });

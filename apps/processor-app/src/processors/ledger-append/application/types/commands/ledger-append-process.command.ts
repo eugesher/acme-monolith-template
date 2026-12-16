@@ -1,10 +1,12 @@
+import type { Nullable } from '@acme-libs/toolkit';
+
 export interface ILedgerAppendProcessCommand {
   operationKey: string;
   subjectType: string;
   subjectId: string;
   action: string;
   actorType: string;
-  actorId: string;
+  actorId: Nullable<string>;
   payload: Record<string, unknown>;
   occurredAt: string;
 }
