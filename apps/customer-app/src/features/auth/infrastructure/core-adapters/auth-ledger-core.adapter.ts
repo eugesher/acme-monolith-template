@@ -1,6 +1,6 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
-import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import {
@@ -22,13 +22,15 @@ export class AuthLedgerCoreAdapter implements IAuthLedgerPort {
   ) {}
 
   public async appendRegistered(command: IAuthLedgerAppendRegisteredCommand): Promise<void> {
-    const { subjectId, occurredAt } = command;
+    const { subjectId, actorId, occurredAt } = command;
 
     await this.ledger.appendEnqueue({
       operationKey: `customer-registered:${subjectId}`,
       subjectType: LedgerSubjectTypeEnum.CUSTOMER,
       subjectId,
       action: LedgerActionEnum.CUSTOMER_REGISTERED,
+      actorType: LedgerActorTypeEnum.CUSTOMER,
+      actorId,
       payload: {},
       occurredAt,
     });

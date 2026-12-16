@@ -17,6 +17,7 @@ describe('ProductLedgerCoreAdapter', () => {
     it('enqueues a creation under the stored id', async () => {
       await adapter.appendCreated({
         subjectId: '12',
+        actorId: '2',
         occurredAt: '2026-01-05T08:00:00.000Z',
         payload: { sku: 'SKU-0001', name: 'Lamp' },
       });
@@ -26,6 +27,8 @@ describe('ProductLedgerCoreAdapter', () => {
         subjectType: 'product',
         subjectId: '12',
         action: 'ProductCreated',
+        actorType: 'staff-user',
+        actorId: '2',
         payload: { sku: 'SKU-0001', name: 'Lamp' },
         occurredAt: '2026-01-05T08:00:00.000Z',
       });
@@ -37,6 +40,7 @@ describe('ProductLedgerCoreAdapter', () => {
       await adapter.appendPublished({
         subjectId: '12',
         version: 6,
+        actorId: '2',
         occurredAt: '2026-01-05T08:00:00.000Z',
         payload: { sku: 'SKU-0001', previousStatus: ProductStatusEnum.DRAFT },
       });
@@ -46,6 +50,8 @@ describe('ProductLedgerCoreAdapter', () => {
         subjectType: 'product',
         subjectId: '12',
         action: 'ProductPublished',
+        actorType: 'staff-user',
+        actorId: '2',
         payload: { sku: 'SKU-0001', previousStatus: 'draft' },
         occurredAt: '2026-01-05T08:00:00.000Z',
       });

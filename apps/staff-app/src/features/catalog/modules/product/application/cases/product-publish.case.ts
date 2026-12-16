@@ -24,7 +24,7 @@ export class ProductPublishCase {
   ) {}
 
   public async execute(command: IProductPublishCommand): Promise<IProductView> {
-    const { productId, expectedVersion } = command;
+    const { productId, expectedVersion, actorId } = command;
     const writeResult = await this.writeService.write(
       { productId, expectedVersion },
       ProductPublishModel.reconstitute,
@@ -35,7 +35,7 @@ export class ProductPublishCase {
     await this.catalogCache.invalidate();
 
     if (previousStatus) {
-      const productLedgerPayload = product.toLedgerPayload(previousStatus);
+      const productLedgerPayload = product.toLedgerPayload(previousStatus, actorId);
 
       await this.ledger.appendPublished(productLedgerPayload);
     }

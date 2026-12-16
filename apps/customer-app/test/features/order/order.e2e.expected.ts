@@ -68,6 +68,8 @@ export class OrderE2EExpected {
         ledgerAppend: [
           {
             action: 'OrderPlaced',
+            actorType: 'customer',
+            actorId: '101',
             subjectType: 'order',
             subjectId: expect.stringMatching(/^\d+$/),
             operationKey: expect.stringMatching(/^order-placed:\d+$/),
@@ -83,7 +85,12 @@ export class OrderE2EExpected {
           },
         ],
         productStockPostSubtract: [
-          { correlationId: 'e2e00000-0000-4000-8000-000000000003', productIds: ['100'] },
+          {
+            correlationId: 'e2e00000-0000-4000-8000-000000000003',
+            productIds: ['100'],
+            actorType: 'customer',
+            actorId: '101',
+          },
         ],
       },
     },
@@ -123,6 +130,8 @@ export class OrderE2EExpected {
         ledgerAppend: [
           {
             action: 'OrderPlaced',
+            actorType: 'customer',
+            actorId: '103',
             subjectType: 'order',
             subjectId: expect.stringMatching(/^\d+$/),
             operationKey: expect.stringMatching(/^order-placed:\d+$/),
@@ -180,6 +189,8 @@ export class OrderE2EExpected {
         ledgerAppend: [
           {
             action: 'OrderPlaced',
+            actorType: 'customer',
+            actorId: '103',
             subjectType: 'order',
             subjectId: expect.stringMatching(/^\d+$/),
             operationKey: expect.stringMatching(/^order-placed:\d+$/),

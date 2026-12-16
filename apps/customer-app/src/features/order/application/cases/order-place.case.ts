@@ -109,7 +109,7 @@ export class OrderPlaceCase {
     const order = OrderPlaceModel.reconstitute(orderRecord);
     const movements = order.getProductStockMovements();
 
-    await this.productStock.withdraw({ movements });
+    await this.productStock.withdraw({ movements, customerId });
 
     const orderView = order.toSnapshot();
 

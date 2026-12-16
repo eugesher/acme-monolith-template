@@ -42,7 +42,7 @@ describe('ProductPublishCase', () => {
 
   describe('execute', () => {
     it('publishes, records the publication of the stored product in the ledger and answers it', async () => {
-      const view = await publishCase.execute({ productId: '12', expectedVersion: 1 });
+      const view = await publishCase.execute({ productId: '12', expectedVersion: 1, actorId: '2' });
 
       expect(writeService.write).toHaveBeenCalledWith(
         { productId: '12', expectedVersion: 1 },
@@ -52,6 +52,7 @@ describe('ProductPublishCase', () => {
       expect(ledger.appendPublished).toHaveBeenCalledWith({
         subjectId: '12',
         version: 2,
+        actorId: '2',
         occurredAt: '2026-01-03T00:00:00.000Z',
         payload: { sku: 'SKU-0001', previousStatus: 'draft' },
       });
@@ -81,13 +82,13 @@ describe('ProductPublishCase', () => {
         answer: undefined,
       });
 
-      await publishCase.execute({ productId: '12', expectedVersion: 2 });
+      await publishCase.execute({ productId: '12', expectedVersion: 2, actorId: '2' });
 
       expect(ledger.appendPublished).not.toHaveBeenCalled();
     });
 
     it('invalidates the customer catalog after the write and before the ledger', async () => {
-      await publishCase.execute({ productId: '12', expectedVersion: undefined });
+      await publishCase.execute({ productId: '12', expectedVersion: undefined, actorId: '2' });
 
       expect(catalogCache.invalidate).toHaveBeenCalledTimes(1);
       expect(writeService.write.mock.invocationCallOrder[0]).toBeLessThan(
@@ -102,7 +103,7 @@ describe('ProductPublishCase', () => {
       writeService.write.mockRejectedValue(new Error('PRODUCT_ALREADY_ARCHIVED'));
 
       await expect(
-        publishCase.execute({ productId: '12', expectedVersion: undefined }),
+        publishCase.execute({ productId: '12', expectedVersion: undefined, actorId: '2' }),
       ).rejects.toThrow('PRODUCT_ALREADY_ARCHIVED');
       expect(catalogCache.invalidate).not.toHaveBeenCalled();
       expect(ledger.appendPublished).not.toHaveBeenCalled();
@@ -112,7 +113,7 @@ describe('ProductPublishCase', () => {
       catalogCache.invalidate.mockRejectedValue(new Error('redis is down'));
 
       await expect(
-        publishCase.execute({ productId: '12', expectedVersion: undefined }),
+        publishCase.execute({ productId: '12', expectedVersion: undefined, actorId: '2' }),
       ).rejects.toThrow('redis is down');
       expect(ledger.appendPublished).not.toHaveBeenCalled();
     });
@@ -128,7 +129,7 @@ describe('ProductPublishCase', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       });
 
-      await publishCase.execute({ productId: '12', expectedVersion: 1 });
+      await publishCase.execute({ productId: '12', expectedVersion: 1, actorId: '2' });
 
       const [, , mutate] = writeService.write.mock.calls[0] as [
         unknown,

@@ -32,6 +32,8 @@ export class OrderE2EExpected {
             subject_type: 'order',
             subject_id: expect.stringMatching(/^\d+$/),
             action: 'OrderPlaced',
+            actor_type: 'customer',
+            actor_id: '101',
             payload: {
               customerId: '101',
               orderProducts: [
@@ -50,6 +52,8 @@ export class OrderE2EExpected {
             subject_type: 'product',
             subject_id: '103',
             action: 'ProductArchived',
+            actor_type: 'customer',
+            actor_id: '101',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },
             correlation_id: 'e2e00000-0000-4000-8000-000000000024',
             occurred_at: expect.any(Date),

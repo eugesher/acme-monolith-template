@@ -2,6 +2,7 @@ import type { ProductStatusEnum } from '@acme-libs/kernel';
 
 export interface IProductLedgerAppendCreatedCommand {
   subjectId: string;
+  actorId: string;
   occurredAt: string;
   payload: {
     sku: string;
@@ -12,6 +13,7 @@ export interface IProductLedgerAppendCreatedCommand {
 export interface IProductLedgerAppendPublishedCommand {
   subjectId: string;
   version: number;
+  actorId: string;
   occurredAt: string;
   payload: {
     sku: string;

@@ -15,6 +15,8 @@ export class AuthE2EExpected {
             subject_type: 'customer',
             subject_id: expect.stringMatching(/^\d+$/),
             action: 'CustomerRegistered',
+            actor_type: 'customer',
+            actor_id: expect.stringMatching(/^\d+$/),
             payload: {},
             correlation_id: 'e2e00000-0000-4000-8000-000000000023',
             occurred_at: expect.any(Date),

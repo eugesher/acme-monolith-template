@@ -18,8 +18,17 @@ export class LedgerAppendProcessor extends WorkerHost {
 
   public async process(job: Job<ILedgerAppendProcessorPayload>): Promise<void> {
     const { data } = job;
-    const { operationKey, subjectType, subjectId, action, payload, occurredAt, correlationId } =
-      data;
+    const {
+      operationKey,
+      subjectType,
+      subjectId,
+      action,
+      actorType,
+      actorId,
+      payload,
+      occurredAt,
+      correlationId,
+    } = data;
 
     await CorrelationContextHelper.run(
       () =>
@@ -28,6 +37,8 @@ export class LedgerAppendProcessor extends WorkerHost {
           subjectType,
           subjectId,
           action,
+          actorType,
+          actorId,
           payload,
           occurredAt,
         }),

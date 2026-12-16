@@ -6,6 +6,8 @@ export type ILedgerAppendProcessEntryInsertQuery = Pick<
   | 'subjectType'
   | 'subjectId'
   | 'action'
+  | 'actorType'
+  | 'actorId'
   | 'payload'
   | 'correlationId'
   | 'occurredAt'

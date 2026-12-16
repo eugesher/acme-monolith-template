@@ -26,10 +26,14 @@ export class ProductPublishModel extends ProductAggregate {
     return previousStatus;
   }
 
-  public toLedgerPayload(previousStatus: ProductStatusEnum): IProductPublishLedgerPayload {
+  public toLedgerPayload(
+    previousStatus: ProductStatusEnum,
+    actorId: string,
+  ): IProductPublishLedgerPayload {
     return {
       subjectId: this.id,
       version: this.version,
+      actorId,
       occurredAt: this.updatedAt.toISOString(),
       payload: { sku: this.sku, previousStatus },
     };

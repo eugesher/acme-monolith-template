@@ -1,3 +1,4 @@
+import { LedgerActorTypeEnum } from '@acme-libs/kernel';
 import { ProductCoreArchiveOutcomeEnum, type IProductCorePort } from '@acme-core/contracts/product';
 
 import { ProductStockPostSubtractArchiveCoreAdapter } from '../product-stock-post-subtract-archive-core.adapter';
@@ -18,11 +19,17 @@ describe('ProductStockPostSubtractArchiveCoreAdapter', () => {
         currentVersion: 2,
       });
 
-      const view = await adapter.archive({ productId: '106' });
+      const view = await adapter.archive({
+        productId: '106',
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
+      });
 
       expect(product.archive).toHaveBeenCalledWith({
         productId: '106',
         expectedVersion: undefined,
+        actorType: 'customer',
+        actorId: '101',
       });
       expect(view).toEqual({ archived: true });
     });
@@ -34,7 +41,11 @@ describe('ProductStockPostSubtractArchiveCoreAdapter', () => {
     ])('answers not archived for %s', async (outcome) => {
       product.archive.mockResolvedValue({ outcome, currentVersion: 2 });
 
-      const view = await adapter.archive({ productId: '106' });
+      const view = await adapter.archive({
+        productId: '106',
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
+      });
 
       expect(view).toEqual({ archived: false });
     });

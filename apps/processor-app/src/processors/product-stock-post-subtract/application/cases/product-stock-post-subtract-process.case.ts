@@ -33,7 +33,7 @@ export class ProductStockPostSubtractProcessCase {
   }
 
   private async archiveOutOfStock(command: IProductStockPostSubtractProcessCommand): Promise<void> {
-    const { productIds } = command;
+    const { productIds, actorType, actorId } = command;
     const stockOnHand = await this.onHand.lock({ productIds });
     const outOfStockProductIds = stockOnHand
       .filter((row) => row.quantity <= 0)
@@ -42,7 +42,7 @@ export class ProductStockPostSubtractProcessCase {
     const activeIds = active.map((product) => product.id);
 
     for (const productId of activeIds) {
-      const archiveResult = await this.archive.archive({ productId });
+      const archiveResult = await this.archive.archive({ productId, actorType, actorId });
 
       if (archiveResult.archived) {
         this.logger.info({ productId }, 'Out-of-stock product archived');

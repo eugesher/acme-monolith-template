@@ -12,6 +12,8 @@ export class QueueE2EExpected {
             subject_type: 'product',
             subject_id: '201',
             action: 'ProductArchived',
+            actor_type: 'staff-user',
+            actor_id: '2',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },
             correlation_id: 'e2e00000-0000-4000-8000-000000000025',
             occurred_at: new Date('2026-01-06T09:00:00.000Z'),

@@ -1,5 +1,6 @@
 import type { Queue } from 'bullmq';
 
+import { LedgerActorTypeEnum } from '@acme-libs/kernel';
 import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
 
 import { ProductStockCorePostSubtractQueueAdapter } from '../product-stock-core-post-subtract-queue.adapter';
@@ -23,12 +24,16 @@ describe('ProductStockCorePostSubtractQueueAdapter', () => {
     it('adds the products with the correlation id as one job', async () => {
       await adapter.enqueue({
         productIds: ['100', '106'],
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
         correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         timeoutMs: 500,
       });
 
       expect(add).toHaveBeenCalledWith('product-stock-post-subtract', {
         productIds: ['100', '106'],
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
         correlationId: 'c0ffee00-0000-4000-8000-000000000001',
       });
     });
@@ -38,6 +43,8 @@ describe('ProductStockCorePostSubtractQueueAdapter', () => {
 
       const enqueueing = adapter.enqueue({
         productIds: ['100'],
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
         correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         timeoutMs: 500,
       });
@@ -51,6 +58,8 @@ describe('ProductStockCorePostSubtractQueueAdapter', () => {
 
       const enqueueing = adapter.enqueue({
         productIds: ['100'],
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
         correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         timeoutMs: 500,
       });
@@ -65,6 +74,8 @@ describe('ProductStockCorePostSubtractQueueAdapter', () => {
 
       await adapter.enqueue({
         productIds: ['100'],
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
         correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         timeoutMs: 500,
       });

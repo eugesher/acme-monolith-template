@@ -71,13 +71,20 @@ export class ProductStockCoreMoveCase {
     const stockOnHand = onHand.toSnapshot();
 
     if (kind === ProductStockCoreMovementKindEnum.SUBTRACT) {
+      const { actorType, actorId } = command;
       const correlationId = CorrelationContextHelper.current(ProductStockCoreMoveCase.name);
 
       const postSubtractLoggerPayload = stockMovements.toPostSubtractLoggerPayload();
 
       this.transaction.afterCommit(() =>
         this.announceSubtract(
-          { productIds, correlationId, timeoutMs: this.postSubtractTimeoutMs },
+          {
+            productIds,
+            actorType,
+            actorId,
+            correlationId,
+            timeoutMs: this.postSubtractTimeoutMs,
+          },
           postSubtractLoggerPayload,
         ),
       );
@@ -90,14 +97,14 @@ export class ProductStockCoreMoveCase {
     command: IProductStockCorePostSubtractEnqueueCommand,
     loggerPayload: IProductStockCoreMovementsPostSubtractLoggerPayload,
   ): Promise<void> {
-    const { correlationId } = command;
+    const { actorType, actorId, correlationId } = command;
 
     await ReplayRetryHelper.run(() => this.postSubtract.enqueue(command), {
       maxAttempts: this.postSubtractRetryAttempts,
       logger: this.logger,
       correlationId,
       label: 'Post-subtract enqueue',
-      context: loggerPayload,
+      context: { ...loggerPayload, actorType, actorId },
       replayMessage:
         'Post-subtract enqueue failed permanently: the out-of-stock check of these products did not run, replay it',
     });

@@ -31,10 +31,10 @@ export class ProductCreateCase {
   ) {}
 
   public async execute(command: IProductCreateCommand): Promise<IProductView> {
-    const { sku, name } = command;
+    const { sku, name, actorId } = command;
     const productCandidate = ProductCreateModel.initCandidate({ sku, name });
     const product = await this.transaction.run(() => this.create(productCandidate));
-    const productLedgerPayload = product.toLedgerPayload();
+    const productLedgerPayload = product.toLedgerPayload(actorId);
     const productLoggerPayload = product.toLoggerPayload();
 
     await this.ledger.appendCreated(productLedgerPayload);

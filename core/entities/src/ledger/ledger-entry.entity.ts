@@ -19,6 +19,12 @@ export class LedgerEntry {
   @Column({ type: 'varchar', length: 64 })
   public readonly action: string;
 
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  public readonly actorType: string | null;
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  public readonly actorId: string | null;
+
   @Column({ type: 'json' })
   public readonly payload: Record<string, unknown>;
 

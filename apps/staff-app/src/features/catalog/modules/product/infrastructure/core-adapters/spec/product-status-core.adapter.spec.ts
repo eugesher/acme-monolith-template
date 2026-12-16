@@ -18,9 +18,14 @@ describe('ProductStatusCoreAdapter', () => {
         currentVersion: 4,
       });
 
-      const view = await adapter.archive({ productId: '12', expectedVersion: 3 });
+      const view = await adapter.archive({ productId: '12', expectedVersion: 3, actorId: '2' });
 
-      expect(product.archive).toHaveBeenCalledWith({ productId: '12', expectedVersion: 3 });
+      expect(product.archive).toHaveBeenCalledWith({
+        productId: '12',
+        expectedVersion: 3,
+        actorType: 'staff-user',
+        actorId: '2',
+      });
       expect(view).toEqual({ outcome: 'archived', currentVersion: 4 });
     });
 
@@ -31,7 +36,11 @@ describe('ProductStatusCoreAdapter', () => {
     ])('turns the core outcome %s into %s', async (outcome, expected) => {
       product.archive.mockResolvedValue({ outcome, currentVersion: 5 });
 
-      const view = await adapter.archive({ productId: '12', expectedVersion: undefined });
+      const view = await adapter.archive({
+        productId: '12',
+        expectedVersion: undefined,
+        actorId: '2',
+      });
 
       expect(view).toEqual({ outcome: expected, currentVersion: 5 });
     });

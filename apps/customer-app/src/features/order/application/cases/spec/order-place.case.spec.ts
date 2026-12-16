@@ -153,6 +153,7 @@ describe('OrderPlaceCase', () => {
           { productId: '103', orderProductId: '621' },
           { productId: '100', orderProductId: '622' },
         ],
+        customerId: 'customer-1',
       });
       expect(idempotency.complete).toHaveBeenCalledWith({
         customerId: 'customer-1',
@@ -184,6 +185,7 @@ describe('OrderPlaceCase', () => {
 
       expect(ledger.appendPlaced).toHaveBeenCalledWith({
         subjectId: '610',
+        actorId: 'customer-1',
         occurredAt: '2026-01-05T08:00:00.000Z',
         payload: {
           customerId: 'customer-1',

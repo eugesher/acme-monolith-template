@@ -26,14 +26,33 @@ export class LedgerCoreQueueAdapter implements ILedgerCoreQueuePort {
 
   public async add(command: ILedgerCoreQueueAddCommand): Promise<void> {
     const { record, timeoutMs } = command;
-    const { operationKey, subjectType, subjectId, action, payload, occurredAt, correlationId } =
-      record;
+    const {
+      operationKey,
+      subjectType,
+      subjectId,
+      action,
+      actorType,
+      actorId,
+      payload,
+      occurredAt,
+      correlationId,
+    } = record;
 
     await DeadlineHelper.race(
       () =>
         this.queue.add(
           LedgerAppendQueue.NAME,
-          { operationKey, subjectType, subjectId, action, payload, occurredAt, correlationId },
+          {
+            operationKey,
+            subjectType,
+            subjectId,
+            action,
+            actorType,
+            actorId,
+            payload,
+            occurredAt,
+            correlationId,
+          },
           { deduplication: { id: operationKey } },
         ),
       { timeoutMs, message: `Enqueue timed out after ${timeoutMs} ms` },

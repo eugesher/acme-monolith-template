@@ -3,6 +3,7 @@ import { ProductStatusEnum } from '@acme-libs/kernel';
 
 import type {
   IProductCoreArchiveLedgerPayload,
+  IProductCoreArchiveLedgerPayloadBuild,
   IProductCoreArchiveReconstitute,
   IProductCoreArchiveUpdatePayload,
 } from '../types';
@@ -45,9 +46,15 @@ export class ProductCoreArchiveModel extends VersionedEntity {
     return { id: this.id, versionAsRead, status: this.status, version: this.version };
   }
 
-  public toLedgerPayload(previousStatus: ProductStatusEnum): IProductCoreArchiveLedgerPayload {
+  public toLedgerPayload(
+    params: IProductCoreArchiveLedgerPayloadBuild,
+  ): IProductCoreArchiveLedgerPayload {
+    const { previousStatus, actorType, actorId } = params;
+
     return {
       subjectId: this.id,
+      actorType,
+      actorId,
       version: this.version,
       occurredAt: this.updatedAt.toISOString(),
       payload: { sku: this.sku, previousStatus },

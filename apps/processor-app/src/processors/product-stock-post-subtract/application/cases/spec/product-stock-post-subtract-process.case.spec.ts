@@ -1,3 +1,4 @@
+import { LedgerActorTypeEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { ProductStockPostSubtractProcessCase } from '../product-stock-post-subtract-process.case';
@@ -66,7 +67,11 @@ describe('ProductStockPostSubtractProcessCase', () => {
 
   describe('execute', () => {
     it('locks the products and sums their stock before it reads their status', async () => {
-      await processCase.execute({ productIds: ['100', '102', '106', '107'] });
+      await processCase.execute({
+        productIds: ['100', '102', '106', '107'],
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
+      });
 
       expect(onHand.lock).toHaveBeenCalledWith({ productIds: ['100', '102', '106', '107'] });
       expect(repository.findActiveMany).toHaveBeenCalledWith(['102', '106', '107']);
@@ -74,9 +79,16 @@ describe('ProductStockPostSubtractProcessCase', () => {
     });
 
     it('archives the published products that have no stock left and logs each one', async () => {
-      await processCase.execute({ productIds: ['100', '102', '106', '107'] });
+      await processCase.execute({
+        productIds: ['100', '102', '106', '107'],
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
+      });
 
-      expect(archive.archive.mock.calls).toEqual([[{ productId: '106' }], [{ productId: '107' }]]);
+      expect(archive.archive.mock.calls).toEqual([
+        [{ productId: '106', actorType: 'customer', actorId: '101' }],
+        [{ productId: '107', actorType: 'customer', actorId: '101' }],
+      ]);
       expect(logger.info).toHaveBeenCalledWith(
         { productId: '106' },
         'Out-of-stock product archived',
@@ -90,7 +102,11 @@ describe('ProductStockPostSubtractProcessCase', () => {
     it('leaves a draft without stock as it is', async () => {
       onHand.lock.mockResolvedValue([{ productId: '102', quantity: 0 }]);
 
-      await processCase.execute({ productIds: ['102'] });
+      await processCase.execute({
+        productIds: ['102'],
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
+      });
 
       expect(archive.archive).not.toHaveBeenCalled();
     });
@@ -98,7 +114,11 @@ describe('ProductStockPostSubtractProcessCase', () => {
     it('logs nothing for a product the core module did not archive', async () => {
       archive.archive.mockResolvedValue({ archived: false });
 
-      await processCase.execute({ productIds: ['106'] });
+      await processCase.execute({
+        productIds: ['106'],
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
+      });
 
       expect(logger.info).not.toHaveBeenCalled();
     });

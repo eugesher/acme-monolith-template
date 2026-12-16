@@ -1,4 +1,4 @@
-import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
@@ -26,6 +26,8 @@ describe('LedgerCoreAppendEnqueueCase', () => {
             subjectType: LedgerSubjectTypeEnum.PRODUCT,
             subjectId: '7',
             action: LedgerActionEnum.PRODUCT_CREATED,
+            actorType: LedgerActorTypeEnum.STAFF_USER,
+            actorId: '2',
             payload: { name: 'Lamp' },
             occurredAt: '2026-01-05T08:00:00.000Z',
           }),
@@ -39,6 +41,8 @@ describe('LedgerCoreAppendEnqueueCase', () => {
           subjectType: LedgerSubjectTypeEnum.PRODUCT,
           subjectId: '7',
           action: LedgerActionEnum.PRODUCT_CREATED,
+          actorType: LedgerActorTypeEnum.STAFF_USER,
+          actorId: '2',
           payload: { name: 'Lamp' },
           occurredAt: '2026-01-05T08:00:00.000Z',
           correlationId: 'c0ffee00-0000-4000-8000-000000000001',
@@ -61,6 +65,8 @@ describe('LedgerCoreAppendEnqueueCase', () => {
             subjectType: LedgerSubjectTypeEnum.PRODUCT,
             subjectId: '7',
             action: LedgerActionEnum.PRODUCT_CREATED,
+            actorType: LedgerActorTypeEnum.STAFF_USER,
+            actorId: '2',
             payload: {},
             occurredAt: '2026-01-05T08:00:00.000Z',
           }),
@@ -75,6 +81,8 @@ describe('LedgerCoreAppendEnqueueCase', () => {
           attempt: 1,
           subjectType: 'product',
           subjectId: '7',
+          actorType: 'staff-user',
+          actorId: '2',
           operationKey: 'product-created:7',
         },
         'Ledger enqueue failed — retrying',
@@ -92,6 +100,8 @@ describe('LedgerCoreAppendEnqueueCase', () => {
             subjectType: LedgerSubjectTypeEnum.PRODUCT,
             subjectId: '7',
             action: LedgerActionEnum.PRODUCT_CREATED,
+            actorType: LedgerActorTypeEnum.STAFF_USER,
+            actorId: '2',
             payload: {},
             occurredAt: '2026-01-05T08:00:00.000Z',
           }),
@@ -106,6 +116,8 @@ describe('LedgerCoreAppendEnqueueCase', () => {
           correlationId: 'c0ffee00-0000-4000-8000-000000000001',
           subjectType: 'product',
           subjectId: '7',
+          actorType: 'staff-user',
+          actorId: '2',
           operationKey: 'product-created:7',
         },
         'Ledger enqueue failed permanently: the record may be absent from the queue and the ledger, replay this record',

@@ -1,6 +1,6 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
-import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import {
@@ -22,13 +22,15 @@ export class ProductStockLedgerCoreAdapter implements IProductStockLedgerPort {
   ) {}
 
   public async appendAdded(command: IProductStockLedgerAppendAddedCommand): Promise<void> {
-    const { productStockId, subjectId, occurredAt, payload } = command;
+    const { productStockId, subjectId, actorId, occurredAt, payload } = command;
 
     await this.ledger.appendEnqueue({
       operationKey: `product-restocked:${productStockId}`,
       subjectType: LedgerSubjectTypeEnum.PRODUCT,
       subjectId,
       action: LedgerActionEnum.PRODUCT_RESTOCKED,
+      actorType: LedgerActorTypeEnum.STAFF_USER,
+      actorId,
       payload,
       occurredAt,
     });

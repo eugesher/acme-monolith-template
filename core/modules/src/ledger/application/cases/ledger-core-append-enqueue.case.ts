@@ -29,10 +29,10 @@ export class LedgerCoreAppendEnqueueCase {
   ) {}
 
   public async execute(command: ILedgerCoreAppendEnqueueCommand): Promise<void> {
-    const { operationKey, subjectType, subjectId } = command;
+    const { operationKey, subjectType, subjectId, actorType, actorId } = command;
     const correlationId = CorrelationContextHelper.current(LedgerCoreAppendEnqueueCase.name);
     const ledgerRecord = { ...command, correlationId };
-    const context = { subjectType, subjectId, operationKey };
+    const context = { subjectType, subjectId, actorType, actorId, operationKey };
 
     await ReplayRetryHelper.run(() => this.enqueueOne(ledgerRecord), {
       maxAttempts: this.enqueueRetryAttempts,

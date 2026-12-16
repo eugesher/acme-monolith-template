@@ -1,5 +1,6 @@
 export interface IOrderLedgerAppendPlacedCommand {
   subjectId: string;
+  actorId: string;
   occurredAt: string;
   payload: {
     customerId: string;

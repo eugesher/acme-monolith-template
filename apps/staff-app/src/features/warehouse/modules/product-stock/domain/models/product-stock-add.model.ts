@@ -47,11 +47,12 @@ export class ProductStockAddModel extends Entity {
   public toLedgerPayload(
     params: IProductStockAddLedgerPayloadBuild,
   ): IProductStockAddLedgerPayload {
-    const { productStockId, createdAt } = params;
+    const { productStockId, createdAt, actorId } = params;
 
     return {
       productStockId,
       subjectId: this.id,
+      actorId,
       occurredAt: createdAt,
       payload: { sku: this.sku, quantity: this.addedQuantity },
     };

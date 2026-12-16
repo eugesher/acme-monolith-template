@@ -7,6 +7,8 @@ export class ProductStockE2EExpected {
           {
             operation_key: 'product-archived:106:2',
             action: 'ProductArchived',
+            actor_type: 'customer',
+            actor_id: '101',
             payload: { sku: 'SKU-0007', previousStatus: 'active' },
             correlation_id: 'e2e00000-0000-4000-8000-000000000004',
           },

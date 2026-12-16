@@ -7,6 +7,8 @@ export type ILedgerGetManyRecordItem = Pick<
   | 'subjectType'
   | 'subjectId'
   | 'action'
+  | 'actorType'
+  | 'actorId'
   | 'payload'
   | 'correlationId'
   | 'occurredAt'

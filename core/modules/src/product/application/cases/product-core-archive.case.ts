@@ -47,7 +47,7 @@ export class ProductCoreArchiveCase {
   }
 
   private async archive(command: IProductCoreArchiveCommand): Promise<IProductCoreArchiveView> {
-    const { productId, expectedVersion } = command;
+    const { productId, expectedVersion, actorType, actorId } = command;
     const productRecord = await this.repository.lockOne(productId);
 
     if (!productRecord) {
@@ -81,7 +81,11 @@ export class ProductCoreArchiveCase {
 
     const archivedRecord = await this.repository.findOne(productId);
     const archivedProduct = ProductCoreArchiveModel.reconstitute(archivedRecord);
-    const archiveLedgerPayload = archivedProduct.toLedgerPayload(previousStatus);
+    const archiveLedgerPayload = archivedProduct.toLedgerPayload({
+      previousStatus,
+      actorType,
+      actorId,
+    });
 
     this.transaction.afterCommit(() => this.catalogCache.invalidate());
     this.transaction.afterCommit(() => this.ledger.appendArchived(archiveLedgerPayload));

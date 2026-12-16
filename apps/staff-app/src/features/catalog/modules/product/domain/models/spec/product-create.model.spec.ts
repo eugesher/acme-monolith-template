@@ -55,8 +55,9 @@ describe('ProductCreateModel', () => {
         updatedAt: new Date('2026-01-02T00:00:00.000Z'),
       });
 
-      expect(product.toLedgerPayload()).toEqual({
+      expect(product.toLedgerPayload('2')).toEqual({
         subjectId: '12',
+        actorId: '2',
         occurredAt: '2026-01-01T00:00:00.000Z',
         payload: { sku: 'SKU-0001', name: 'Lamp' },
       });

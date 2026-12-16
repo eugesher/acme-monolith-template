@@ -16,6 +16,7 @@ describe('OrderLedgerCoreAdapter', () => {
     it('enqueues the placed order under its operation key with the payload of the order', async () => {
       await adapter.appendPlaced({
         subjectId: '610',
+        actorId: 'customer-1',
         occurredAt: '2026-01-05T08:00:00.000Z',
         payload: {
           customerId: 'customer-1',
@@ -32,6 +33,8 @@ describe('OrderLedgerCoreAdapter', () => {
         subjectType: 'order',
         subjectId: '610',
         action: 'OrderPlaced',
+        actorType: 'customer',
+        actorId: 'customer-1',
         payload: {
           customerId: 'customer-1',
           orderProducts: [

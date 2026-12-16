@@ -1,7 +1,7 @@
 import { ApiResponseProperty } from '@nestjs/swagger';
 
 import { PageResponseType } from '@acme-libs/http';
-import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 
 class LedgerEntryPageResponseItemDto {
   @ApiResponseProperty({ example: '4210' })
@@ -18,6 +18,12 @@ class LedgerEntryPageResponseItemDto {
 
   @ApiResponseProperty({ example: LedgerActionEnum.PRODUCT_ARCHIVED })
   public action: string;
+
+  @ApiResponseProperty({ type: String, example: LedgerActorTypeEnum.STAFF_USER })
+  public actorType: string | null;
+
+  @ApiResponseProperty({ type: String, example: '2' })
+  public actorId: string | null;
 
   @ApiResponseProperty({ example: { title: 'Lamp' } })
   public payload: Record<string, unknown>;

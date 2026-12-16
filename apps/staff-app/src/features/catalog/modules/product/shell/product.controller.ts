@@ -13,10 +13,11 @@ import {
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { RequiresPermission } from '@acme-libs/auth';
+import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses, ApiIfMatchHeader, IfMatch } from '@acme-libs/http';
 import { PermissionCodeEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
+import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import {
   ProductArchiveCase,
@@ -68,10 +69,14 @@ export class ProductController {
       ProductExceptionCodeEnum.PRODUCT_SKU_TAKEN,
     ],
   })
-  public async create(@Body() body: ProductCreateRequestDto): Promise<ProductResponseDto> {
+  public async create(
+    @Body() body: ProductCreateRequestDto,
+    @CurrentUser() user: IAuthCurrentUserView,
+  ): Promise<ProductResponseDto> {
     const { sku, name } = body;
+    const { id: actorId } = user;
 
-    return await this.createCase.execute({ sku, name });
+    return await this.createCase.execute({ sku, name, actorId });
   }
 
   @Get()
@@ -141,11 +146,13 @@ export class ProductController {
   })
   public async publish(
     @Param() params: ProductIdParamDto,
+    @CurrentUser() user: IAuthCurrentUserView,
     @IfMatch() expectedVersion: Maybe<number>,
   ): Promise<ProductResponseDto> {
     const { productId } = params;
+    const { id: actorId } = user;
 
-    return await this.publishCase.execute({ productId, expectedVersion });
+    return await this.publishCase.execute({ productId, expectedVersion, actorId });
   }
 
   @Post(':productId/archive')
@@ -164,11 +171,13 @@ export class ProductController {
   })
   public async archive(
     @Param() params: ProductIdParamDto,
+    @CurrentUser() user: IAuthCurrentUserView,
     @IfMatch() expectedVersion: Maybe<number>,
   ): Promise<ProductResponseDto> {
     const { productId } = params;
+    const { id: actorId } = user;
 
-    return await this.archiveCase.execute({ productId, expectedVersion });
+    return await this.archiveCase.execute({ productId, expectedVersion, actorId });
   }
 
   @Get(':productId/tags')

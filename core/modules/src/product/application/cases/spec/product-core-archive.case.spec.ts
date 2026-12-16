@@ -1,4 +1,4 @@
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { LedgerActorTypeEnum, ProductStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { ProductCoreArchiveCase } from '../product-core-archive.case';
@@ -83,7 +83,12 @@ describe('ProductCoreArchiveCase', () => {
 
   describe('execute', () => {
     it('archives the locked product, bumps its version and answers archived', async () => {
-      const view = await archiveCase.execute({ productId: '12', expectedVersion: 3 });
+      const view = await archiveCase.execute({
+        productId: '12',
+        expectedVersion: 3,
+        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorId: '2',
+      });
 
       expect(view).toEqual({ outcome: 'archived', currentVersion: 4 });
       expect(repository.lockOne).toHaveBeenCalledWith('12');
@@ -97,7 +102,12 @@ describe('ProductCoreArchiveCase', () => {
     });
 
     it('drops the cached catalog and records the archive at the time of the update only after the commit', async () => {
-      await archiveCase.execute({ productId: '12', expectedVersion: undefined });
+      await archiveCase.execute({
+        productId: '12',
+        expectedVersion: undefined,
+        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorId: '2',
+      });
 
       expect(calls).toEqual([
         'begin',
@@ -112,6 +122,8 @@ describe('ProductCoreArchiveCase', () => {
       expect(ledger.appendArchived).toHaveBeenCalledWith({
         subjectId: '12',
         version: 4,
+        actorType: 'staff-user',
+        actorId: '2',
         occurredAt: '2026-01-05T08:00:00.000Z',
         payload: { sku: 'SKU-0001', previousStatus: 'active' },
       });
@@ -120,7 +132,12 @@ describe('ProductCoreArchiveCase', () => {
     it('answers not-found for an unknown product and writes nothing', async () => {
       repository.lockOne.mockResolvedValue(null);
 
-      const view = await archiveCase.execute({ productId: '99', expectedVersion: undefined });
+      const view = await archiveCase.execute({
+        productId: '99',
+        expectedVersion: undefined,
+        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorId: '2',
+      });
 
       expect(view).toEqual({ outcome: 'not-found', currentVersion: undefined });
       expect(repository.update).not.toHaveBeenCalled();
@@ -128,7 +145,12 @@ describe('ProductCoreArchiveCase', () => {
     });
 
     it('answers version-mismatch with the current version for a stale expected version', async () => {
-      const view = await archiveCase.execute({ productId: '12', expectedVersion: 2 });
+      const view = await archiveCase.execute({
+        productId: '12',
+        expectedVersion: 2,
+        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorId: '2',
+      });
 
       expect(view).toEqual({ outcome: 'version-mismatch', currentVersion: 3 });
       expect(repository.update).not.toHaveBeenCalled();
@@ -144,7 +166,12 @@ describe('ProductCoreArchiveCase', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       });
 
-      const view = await archiveCase.execute({ productId: '12', expectedVersion: undefined });
+      const view = await archiveCase.execute({
+        productId: '12',
+        expectedVersion: undefined,
+        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorId: '2',
+      });
 
       expect(view).toEqual({ outcome: 'already-archived', currentVersion: 5 });
       expect(repository.update).not.toHaveBeenCalled();
