@@ -10,6 +10,7 @@ import {
   UpdateDateColumn,
   VersionColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 
 import { StaffUser } from '../staff/staff-user.entity';
 
@@ -37,7 +38,7 @@ export class Note {
 
   @ManyToOne(() => StaffUser, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'author_id', foreignKeyConstraintName: 'fk_note_author' })
-  public readonly author: StaffUser;
+  public readonly author: Relation<StaffUser>;
 
   @Column({ type: 'boolean', default: false })
   public readonly resolved: boolean;

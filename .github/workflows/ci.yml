@@ -74,3 +74,4 @@ jobs:
           cache: yarn
       - run: yarn install --immutable
       - run: yarn test:e2e
+      - run: yarn test:build

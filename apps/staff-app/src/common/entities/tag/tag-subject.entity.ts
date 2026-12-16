@@ -1,4 +1,5 @@
 import { CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
+import type { Relation } from 'typeorm';
 
 import { Tag } from './tag.entity';
 
@@ -16,7 +17,7 @@ export class TagSubject {
 
   @ManyToOne(() => Tag, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'tag_id', foreignKeyConstraintName: 'fk_tag_subject_tag' })
-  public readonly tag: Tag;
+  public readonly tag: Relation<Tag>;
 
   @CreateDateColumn({ type: 'timestamp', precision: 0, default: () => 'CURRENT_TIMESTAMP' })
   public readonly createdAt: Date;

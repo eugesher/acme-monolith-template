@@ -901,6 +901,16 @@ One at a time: `yarn build:staff-app`, `yarn build:customer-app` and `yarn build
 
 `yarn start:prod:<app>` runs the build output; it's just `node dist/apps/<app>/main.js`, with no `--env-file` flag. [`ConfigSetupModule`](#configuration-at-startup) still reads the settings from `env/apps/<app>/.env`, but the [tracer starts before Nest](#observability-at-startup) and sees only the process environment: without `OTEL_SDK_DISABLED=false` in the environment, there are no traces. The [Docker image](#run-in-production) from the `Dockerfile` runs `node --env-file-if-exists=env/apps/<app>/.env`, so it doesn't have this problem.
 
+Check that the build output starts:
+
+```bash
+yarn test:build
+```
+
+The command builds the three apps, resets the test infrastructure's data and starts `dist/apps/<app>/main.js` one app at a time with the settings from `env/apps/<app>/.env.test`. It waits up to 30 seconds for a 200 from [`GET /api/health/ready`](#health), then stops the app. If an app exits early, doesn't become ready or doesn't stop, the command fails and prints the app's output. `yarn test:build:run` does the same with the existing build and no data reset.
+
+Unit tests and e2e don't replace this check: they run the sources through `ts-jest`, not the build. In the build, two classes that import each other can crash the app before it even reads its settings: `ReferenceError: Cannot access '<class>' before initialization`.
+
 ---
 
 #### Test data
@@ -938,7 +948,7 @@ The hooks are set up automatically on `yarn install`: the `postinstall` script i
 2. `yarn typecheck`;
 3. `yarn build`;
 4. `yarn test:unit:coverage` with the coverage threshold;
-5. `yarn test:e2e`, which brings up the test infrastructure right in the runner.
+5. `yarn test:e2e`, which brings up the test infrastructure right in the runner, and then [`yarn test:build`](#build) on the same infrastructure.
 
 It's worth running the same locally before a push: if CI fails at step three, it never gets to the tests.
 
@@ -952,6 +962,7 @@ It's worth running the same locally before a push: if CI fails at step three, it
 | --- | --- |
 | `scripts/bash/start-dev.sh` | `yarn start:dev` and `yarn start:debug`: starts the three apps together and stops all three on `Ctrl+C` or when one of the `yarn start:<mode>:<app>` processes exits; if an app itself crashes, `nest start --watch` restarts it after the next file change, and the other two keep running |
 | `scripts/node/e2e-run.ts` | `yarn test:e2e:run`: runs the suites one by one and prints one results table |
+| `scripts/node/build-check.ts` | `yarn test:build:run`: starts the [build](#build) of each app and waits until it's ready |
 | `scripts/node/migration-create.ts` | `yarn migration:create <Name>`: an empty migration with `up` and `down` in `migrations/snapshots` |
 | `scripts/node/admin-create.ts` | creates the [first admin](#first-administrator) |
 
@@ -975,6 +986,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | startup fails with `Config validation error:` | a variable is missing or its value fails the schema, like a `JWT_SECRET` shorter than 32 characters | compare the env file with `.env.example`; the error lists all the variables at once | [Configuration at startup](#configuration-at-startup) |
 | the local run's data is gone after e2e | the local run and e2e share the database, and the reset before a suite recreates it with the seed, and the test cases write on top | get a clean seed back: `yarn test:e2e:infra:reseed` | [E2E tests](#e2e-tests) |
 | local traces aren't in Jaeger | you're looking at the wrong Jaeger: the test infrastructure's is on port 16687 | open <http://localhost:16687> | [Start](#start) |
+| the build crashes with `ReferenceError: Cannot access '<class>' before initialization` | classes import each other, and one is read before it's created; with entities, it's the type of a `@ManyToOne` field | wrap the field's type in `Relation<>` from `typeorm` | [Build](#build) |
 | no traces after `yarn start:prod:<app>` | `start:prod` runs without `--env-file`, so the tracer doesn't see `OTEL_*` from the file | pass `OTEL_*` through the process environment or run the Docker image | [Build](#build) |
 | `GET /api/health/ready` answers 503 | MySQL or Redis didn't answer within a second | check that they're running and the addresses in the env file are right | [Health](#health) |
 
@@ -4080,7 +4092,7 @@ When every connection in the pool is busy, new queries wait in a queue. If that'
 
 **[:arrow_up: Database and transactions](#database-and-transactions)**
 
-1. Describe the entity: in `core/entities` if several apps need the table, or in `apps/staff-app/src/common/entities` if only `staff-app` does.
+1. Describe the entity: in `core/entities` if several apps need the table, or in `apps/staff-app/src/common/entities` if only `staff-app` does. Wrap the type of a `@ManyToOne` field in `Relation<>` from `typeorm`, for example `Relation<StaffUser>`: otherwise entities that import each other can crash the [build](#build) at startup.
 2. Add the entity to `app/setup/entities` of every app that works with it.
 3. Write a migration: `yarn migration:create Create<Name>Schema`, with the SQL by hand.
 4. In the module, add a repository getter to `<Module>PersistenceHost`, a builder in `infrastructure/persistence/builders` and a repository for your case.
