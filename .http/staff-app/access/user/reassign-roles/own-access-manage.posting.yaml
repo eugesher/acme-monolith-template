@@ -1,16 +1,16 @@
-name: Last access:manage holder
+name: Own access:manage
 description: |-
-  Takes access:manage from the admin role, the only one that grants it.
+  The administrator gives themselves the editor role instead of admin and would lose access:manage.
 
-  Expect: 409 Conflict, code AUTH_ACCESS_MANAGER_REQUIRED
+  Expect: 409 Conflict, code AUTH_OWN_ACCESS_LOST
   User: admin@example.com, token signed by scripts.py
 method: PUT
-url: $STAFF_APP_BASE_URL/access/roles/1/permissions
+url: $STAFF_APP_BASE_URL/access/users/1/roles
 body:
   content: |-
     {
-      "permissionCodes": [
-        "ledger:read"
+      "roleIds": [
+        "2"
       ]
     }
 auth:

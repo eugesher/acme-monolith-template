@@ -1,3 +1,4 @@
+import { PermissionCodeEnum } from '@acme-libs/kernel';
 import type { IAuthCommonPort } from '@acme-staff/contracts/auth';
 
 import { UserAccessCommonAdapter } from '../user-access-common.adapter';
@@ -7,25 +8,37 @@ describe('UserAccessCommonAdapter', () => {
   let adapter: UserAccessCommonAdapter;
 
   beforeEach(() => {
-    authCommon = { findSubject: jest.fn(), lockAccess: jest.fn(), existsAccessManager: jest.fn() };
+    authCommon = { findSubject: jest.fn() };
     adapter = new UserAccessCommonAdapter(authCommon);
   });
 
-  describe('lock', () => {
-    it('takes the access lock of the auth common module', async () => {
-      await adapter.lock();
+  describe('isManager', () => {
+    it.each([
+      [true, [PermissionCodeEnum.LEDGER_READ, PermissionCodeEnum.ACCESS_MANAGE]],
+      [false, [PermissionCodeEnum.LEDGER_READ]],
+    ])(
+      'answers %s for an active user with the permissions %j',
+      async (expected, permissionCodes) => {
+        authCommon.findSubject.mockResolvedValue({
+          id: 'admin-1',
+          email: 'admin@example.com',
+          roles: ['admin'],
+          permissionCodes,
+        });
 
-      expect(authCommon.lockAccess).toHaveBeenCalledTimes(1);
-    });
-  });
+        const isManager = await adapter.isManager('admin-1');
 
-  describe('existsManager', () => {
-    it.each([true, false])('answers %s as the auth common module does', async (isManaged) => {
-      authCommon.existsAccessManager.mockResolvedValue(isManaged);
+        expect(isManager).toBe(expected);
+        expect(authCommon.findSubject).toHaveBeenCalledWith({ userId: 'admin-1' });
+      },
+    );
 
-      const exists = await adapter.existsManager();
+    it('answers false when no active user matches', async () => {
+      authCommon.findSubject.mockResolvedValue(null);
 
-      expect(exists).toBe(isManaged);
+      const isManager = await adapter.isManager('ghost');
+
+      expect(isManager).toBe(false);
     });
   });
 });

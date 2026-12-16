@@ -139,7 +139,7 @@ export class RoleE2E {
         );
       });
 
-      it('should refuse to take access:manage from the role of its last active holder with 409 and change nothing', async () => {
+      it('should refuse an admin who would take access:manage from themselves with 409 and change nothing', async () => {
         const staffRolePermissionsOf = async (): Promise<unknown> =>
           await this.ctx.dataSource.query(
             'SELECT * FROM staff_role_permissions WHERE role_id = 1 ORDER BY code',
@@ -154,7 +154,7 @@ export class RoleE2E {
         const staffRolePermissionsData = await staffRolePermissionsOf();
 
         expect({ response: { status: response.status, body: response.body } }).toEqual(
-          RoleE2EExpected.REASSIGN_PERMISSIONS_LAST_ACCESS_MANAGER,
+          RoleE2EExpected.REASSIGN_PERMISSIONS_OWN_ACCESS_LOST,
         );
         expect(staffRolePermissionsData).toEqual(arrangedStaffRolePermissionsData);
       });

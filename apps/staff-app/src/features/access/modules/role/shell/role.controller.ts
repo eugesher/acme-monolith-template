@@ -1,9 +1,10 @@
 import { Body, Controller, Get, Param, Post, Put, UseFilters } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { RequiresPermission } from '@acme-libs/auth';
+import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses } from '@acme-libs/http';
 import { IdentityExceptionCodeEnum, PermissionCodeEnum } from '@acme-libs/kernel';
+import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import { RoleCreateCase, RoleGetManyCase, RoleReassignPermissionsCase } from '../application';
 import {
@@ -54,16 +55,18 @@ export class RoleController {
     filterStatus: RoleHttpExceptionFilter.STATUS,
     codes: [
       IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
-      IdentityExceptionCodeEnum.AUTH_ACCESS_MANAGER_REQUIRED,
+      IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST,
     ],
   })
   public async reassignPermissions(
     @Param() params: RoleIdParamDto,
     @Body() body: RolePermissionsReassignRequestDto,
+    @CurrentUser() user: IAuthCurrentUserView,
   ): Promise<RoleResponseDto> {
     const { roleId } = params;
     const { permissionCodes } = body;
+    const { id: actorId } = user;
 
-    return await this.reassignPermissionsCase.execute({ roleId, permissionCodes });
+    return await this.reassignPermissionsCase.execute({ roleId, permissionCodes, actorId });
   }
 }

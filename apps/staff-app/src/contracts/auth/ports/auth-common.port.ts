@@ -4,8 +4,6 @@ import type { IAuthCommonFindSubjectCommand, IAuthCommonSubjectView } from '../t
 
 export interface IAuthCommonPort {
   findSubject(command: IAuthCommonFindSubjectCommand): Promise<Nullable<IAuthCommonSubjectView>>;
-  lockAccess(): Promise<void>;
-  existsAccessManager(): Promise<boolean>;
 }
 
 export const AUTH_COMMON_PORT = Symbol('AUTH_COMMON_PORT');

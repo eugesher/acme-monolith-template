@@ -2,8 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import {
-  RoleAccessManagerRequiredException,
   RoleNotFoundException,
+  RoleOwnAccessLostException,
   RoleReassignPermissionsModel,
 } from '../../domain';
 import {
@@ -41,10 +41,7 @@ export class RoleReassignPermissionsCase {
   private async reassign(
     command: IRoleReassignPermissionsCommand,
   ): Promise<RoleReassignPermissionsModel> {
-    const { roleId, permissionCodes } = command;
-
-    await this.access.lock();
-
+    const { roleId, permissionCodes, actorId } = command;
     const roleRecord = await this.repository.findRole(roleId);
 
     if (!roleRecord) {
@@ -60,10 +57,10 @@ export class RoleReassignPermissionsCase {
     await this.repository.deleteRolePermissions(role.id);
     await this.repository.insertRolePermissions(rolePermissions);
 
-    const isAccessManaged = await this.access.existsManager();
+    const isActorManager = await this.access.isManager(actorId);
 
-    if (!isAccessManaged) {
-      throw new RoleAccessManagerRequiredException();
+    if (!isActorManager) {
+      throw new RoleOwnAccessLostException();
     }
 
     return role;

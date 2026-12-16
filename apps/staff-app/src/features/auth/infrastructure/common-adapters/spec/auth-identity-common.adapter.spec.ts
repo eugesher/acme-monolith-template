@@ -8,7 +8,7 @@ describe('AuthIdentityCommonAdapter', () => {
   let adapter: AuthIdentityCommonAdapter;
 
   beforeEach(() => {
-    authCommon = { findSubject: jest.fn(), lockAccess: jest.fn(), existsAccessManager: jest.fn() };
+    authCommon = { findSubject: jest.fn() };
     adapter = new AuthIdentityCommonAdapter(authCommon);
   });
 

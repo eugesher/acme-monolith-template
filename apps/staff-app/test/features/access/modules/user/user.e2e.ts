@@ -199,7 +199,7 @@ export class UserE2E {
         }).toEqual(UserE2EExpected.REASSIGN_ROLES_UNKNOWN_ROLE);
       });
 
-      it('should refuse to take access:manage from its last active holder with 409 and change nothing', async () => {
+      it('should refuse an admin who would take access:manage from themselves with 409 and change nothing', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/access/users/1/roles')
           .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
@@ -210,7 +210,27 @@ export class UserE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: { database: { staff_user_roles: staffUserRolesData } },
-        }).toEqual(UserE2EExpected.REASSIGN_ROLES_LAST_ACCESS_MANAGER);
+        }).toEqual(UserE2EExpected.REASSIGN_ROLES_OWN_ACCESS_LOST);
+      });
+
+      it('should let an admin change their own roles while access:manage stays', async () => {
+        try {
+          const response = await request(this.ctx.app.getHttpServer())
+            .put('/api/access/users/1/roles')
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+            .send({ roleIds: ['1', '2'] });
+
+          const staffUserRolesData = await staffUserRolesOf('1');
+
+          expect({
+            response: { status: response.status, body: response.body },
+            state: { database: { staff_user_roles: staffUserRolesData } },
+          }).toEqual(UserE2EExpected.REASSIGN_ROLES_OWN_ACCESS_KEPT);
+        } finally {
+          await this.ctx.dataSource.query(
+            'DELETE FROM staff_user_roles WHERE user_id = 1 AND role_id = 2',
+          );
+        }
       });
 
       it('should answer 404 for an unknown user', async () => {

@@ -1,5 +1,6 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
+import { PermissionCodeEnum } from '@acme-libs/kernel';
 import { AUTH_COMMON_PORT, type IAuthCommonPort } from '@acme-staff/contracts/auth';
 
 import { USER_ACCESS_PORT, type IUserAccessPort } from '../../outbound';
@@ -16,11 +17,9 @@ export class UserAccessCommonAdapter implements IUserAccessPort {
     private readonly authCommon: IAuthCommonPort,
   ) {}
 
-  public async lock(): Promise<void> {
-    await this.authCommon.lockAccess();
-  }
+  public async isManager(userId: string): Promise<boolean> {
+    const subject = await this.authCommon.findSubject({ userId });
 
-  public async existsManager(): Promise<boolean> {
-    return await this.authCommon.existsAccessManager();
+    return subject?.permissionCodes.includes(PermissionCodeEnum.ACCESS_MANAGE) ?? false;
   }
 }

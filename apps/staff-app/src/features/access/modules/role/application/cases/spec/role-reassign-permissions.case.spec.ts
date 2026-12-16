@@ -42,14 +42,9 @@ describe('RoleReassignPermissionsCase', () => {
 
       return Promise.resolve();
     });
-    access = { lock: jest.fn(), existsManager: jest.fn() };
-    access.lock.mockImplementation(() => {
-      calls.push('lock');
-
-      return Promise.resolve();
-    });
-    access.existsManager.mockImplementation(() => {
-      calls.push('existsManager');
+    access = { isManager: jest.fn() };
+    access.isManager.mockImplementation(() => {
+      calls.push('isManager');
 
       return Promise.resolve(true);
     });
@@ -76,6 +71,7 @@ describe('RoleReassignPermissionsCase', () => {
     const view = await reassignPermissionsCase.execute({
       roleId: '2',
       permissionCodes: [PermissionCodeEnum.ACCESS_MANAGE, PermissionCodeEnum.PRODUCT_READ],
+      actorId: 'admin-1',
     });
 
     expect(view).toEqual({
@@ -90,11 +86,10 @@ describe('RoleReassignPermissionsCase', () => {
     ]);
     expect(calls).toEqual([
       'begin',
-      'lock',
       'findRole',
       'deleteRolePermissions',
       'insertRolePermissions',
-      'existsManager',
+      'isManager',
       'commit',
     ]);
     expect(logger.info).toHaveBeenCalledWith(
@@ -106,18 +101,20 @@ describe('RoleReassignPermissionsCase', () => {
     );
   });
 
-  it('rolls the change back when it leaves no active user with access:manage', async () => {
-    access.existsManager.mockResolvedValue(false);
+  it('rolls the change back when it takes access:manage from its own author', async () => {
+    access.isManager.mockResolvedValue(false);
 
     const reassign = reassignPermissionsCase.execute({
       roleId: '2',
       permissionCodes: [PermissionCodeEnum.PRODUCT_READ],
+      actorId: 'admin-1',
     });
 
     await expect(reassign).rejects.toMatchObject({
-      code: IdentityExceptionCodeEnum.AUTH_ACCESS_MANAGER_REQUIRED,
-      message: 'At least one active user must keep access:manage',
+      code: IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST,
+      message: 'This change would leave you without access:manage',
     });
+    expect(access.isManager).toHaveBeenCalledWith('admin-1');
     expect(calls).not.toContain('commit');
     expect(logger.info).not.toHaveBeenCalled();
   });
@@ -125,7 +122,11 @@ describe('RoleReassignPermissionsCase', () => {
   it('rejects an unknown role', async () => {
     repository.findRole.mockResolvedValue(null);
 
-    const reassign = reassignPermissionsCase.execute({ roleId: '1', permissionCodes: [] });
+    const reassign = reassignPermissionsCase.execute({
+      roleId: '1',
+      permissionCodes: [],
+      actorId: 'admin-1',
+    });
 
     await expect(reassign).rejects.toMatchObject({
       code: IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
@@ -140,6 +141,7 @@ describe('RoleReassignPermissionsCase', () => {
     const reassign = reassignPermissionsCase.execute({
       roleId: '2',
       permissionCodes: [PermissionCodeEnum.PRODUCT_READ],
+      actorId: 'admin-1',
     });
 
     await expect(reassign).rejects.toThrow('deadlock');

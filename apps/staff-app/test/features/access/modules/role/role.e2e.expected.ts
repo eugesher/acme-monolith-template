@@ -115,13 +115,13 @@ export class RoleE2EExpected {
       },
     },
   };
-  public static readonly REASSIGN_PERMISSIONS_LAST_ACCESS_MANAGER = {
+  public static readonly REASSIGN_PERMISSIONS_OWN_ACCESS_LOST = {
     response: {
       status: HttpStatus.CONFLICT,
       body: {
-        code: 'AUTH_ACCESS_MANAGER_REQUIRED',
+        code: 'AUTH_OWN_ACCESS_LOST',
         details: null,
-        message: 'At least one active user must keep access:manage',
+        message: 'This change would leave you without access:manage',
         statusCode: HttpStatus.CONFLICT,
       },
     },

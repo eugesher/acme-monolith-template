@@ -7,31 +7,15 @@ import type {
   IAuthCommonSubjectView,
 } from '@acme-staff/contracts/auth';
 
-import {
-  AuthCommonExistsAccessManagerCase,
-  AuthCommonFindSubjectCase,
-  AuthCommonLockAccessCase,
-} from '../application';
+import { AuthCommonFindSubjectCase } from '../application';
 
 @Injectable()
 export class AuthCommonFacade implements IAuthCommonPort {
-  constructor(
-    private readonly findSubjectCase: AuthCommonFindSubjectCase,
-    private readonly lockAccessCase: AuthCommonLockAccessCase,
-    private readonly existsAccessManagerCase: AuthCommonExistsAccessManagerCase,
-  ) {}
+  constructor(private readonly findSubjectCase: AuthCommonFindSubjectCase) {}
 
   public async findSubject(
     command: IAuthCommonFindSubjectCommand,
   ): Promise<Nullable<IAuthCommonSubjectView>> {
     return await this.findSubjectCase.execute(command);
-  }
-
-  public async lockAccess(): Promise<void> {
-    await this.lockAccessCase.execute();
-  }
-
-  public async existsAccessManager(): Promise<boolean> {
-    return await this.existsAccessManagerCase.execute();
   }
 }

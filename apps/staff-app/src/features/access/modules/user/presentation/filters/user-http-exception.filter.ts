@@ -12,7 +12,7 @@ export class UserHttpExceptionFilter extends DomainHttpExceptionFilter<UserBaseE
     [IdentityExceptionCodeEnum.AUTH_PASSWORD_TOO_WEAK]: HttpStatus.BAD_REQUEST,
     [IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND]: HttpStatus.NOT_FOUND,
     [IdentityExceptionCodeEnum.AUTH_EMAIL_TAKEN]: HttpStatus.CONFLICT,
-    [IdentityExceptionCodeEnum.AUTH_ACCESS_MANAGER_REQUIRED]: HttpStatus.CONFLICT,
+    [IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST]: HttpStatus.CONFLICT,
     [IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND]: HttpStatus.UNPROCESSABLE_ENTITY,
   };
 

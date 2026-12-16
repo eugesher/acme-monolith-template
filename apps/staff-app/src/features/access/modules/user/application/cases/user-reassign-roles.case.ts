@@ -2,8 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import {
-  UserAccessManagerRequiredException,
   UserNotFoundException,
+  UserOwnAccessLostException,
   UserStaffUserReassignRolesModel,
 } from '../../domain';
 import {
@@ -55,17 +55,16 @@ export class UserReassignRolesCase {
     userRoles: UserStaffUserReassignRolesModel,
     command: IUserReassignRolesCommand,
   ): Promise<void> {
-    const { userId, roleIds } = command;
+    const { userId, roleIds, actorId } = command;
     const userRoleInsertQueries = userRoles.getUserRoles();
 
-    await this.access.lock();
     await this.repository.deleteUserRolesExcept({ userId, roleIds });
     await this.repository.insertUserRolesIgnore(userRoleInsertQueries);
 
-    const isAccessManaged = await this.access.existsManager();
+    const isActorManager = await this.access.isManager(actorId);
 
-    if (!isAccessManaged) {
-      throw new UserAccessManagerRequiredException();
+    if (!isActorManager) {
+      throw new UserOwnAccessLostException();
     }
   }
 }
