@@ -1,6 +1,6 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
-import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import {
@@ -23,26 +23,30 @@ export class ProductLedgerCoreAdapter implements IProductLedgerPort {
   ) {}
 
   public async appendCreated(command: IProductLedgerAppendCreatedCommand): Promise<void> {
-    const { subjectId, occurredAt, payload } = command;
+    const { subjectId, actorId, occurredAt, payload } = command;
 
     await this.ledger.appendEnqueue({
       operationKey: `product-created:${subjectId}`,
       subjectType: LedgerSubjectTypeEnum.PRODUCT,
       subjectId,
       action: LedgerActionEnum.PRODUCT_CREATED,
+      actorType: LedgerActorTypeEnum.STAFF_USER,
+      actorId,
       payload,
       occurredAt,
     });
   }
 
   public async appendPublished(command: IProductLedgerAppendPublishedCommand): Promise<void> {
-    const { subjectId, version, occurredAt, payload } = command;
+    const { subjectId, version, actorId, occurredAt, payload } = command;
 
     await this.ledger.appendEnqueue({
       operationKey: `product-published:${subjectId}:${version}`,
       subjectType: LedgerSubjectTypeEnum.PRODUCT,
       subjectId,
       action: LedgerActionEnum.PRODUCT_PUBLISHED,
+      actorType: LedgerActorTypeEnum.STAFF_USER,
+      actorId,
       payload,
       occurredAt,
     });

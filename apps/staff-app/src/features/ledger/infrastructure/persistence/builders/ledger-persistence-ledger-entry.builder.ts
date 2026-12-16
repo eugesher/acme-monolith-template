@@ -14,6 +14,8 @@ export class LedgerPersistenceLedgerEntryBuilder extends SelectQueryBuilder<Ledg
       `${this.alias}.subjectType`,
       `${this.alias}.subjectId`,
       `${this.alias}.action`,
+      `${this.alias}.actorType`,
+      `${this.alias}.actorId`,
       `${this.alias}.payload`,
       `${this.alias}.correlationId`,
       `${this.alias}.occurredAt`,

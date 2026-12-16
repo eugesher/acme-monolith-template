@@ -20,6 +20,8 @@ export class QueueE2E {
             subjectType: 'p'.repeat(65),
             subjectId: '201',
             action: 'ProductArchived',
+            actorType: 'staff-user',
+            actorId: '2',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },
             occurredAt: '2026-01-06T09:00:00.000Z',
             correlationId: 'e2e00000-0000-4000-8000-000000000025',

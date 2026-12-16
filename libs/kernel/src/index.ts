@@ -17,6 +17,7 @@ export * from './identity/identity-exception-code.enum';
 export * from './identity/user-status.enum';
 
 export * from './ledger/ledger-action.enum';
+export * from './ledger/ledger-actor-type.enum';
 export * from './ledger/ledger-subject-type.enum';
 
 export * from './queue/queue-name.enum';

@@ -2,6 +2,7 @@ import type { IOrderProductReferenceSnapshot } from './order-product-reference-s
 
 export interface IOrderPlaceLedgerPayload {
   readonly subjectId: string;
+  readonly actorId: string;
   readonly occurredAt: string;
   readonly payload: {
     readonly customerId: string;

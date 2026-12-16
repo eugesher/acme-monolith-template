@@ -1,6 +1,6 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
-import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import {
@@ -22,13 +22,15 @@ export class OrderLedgerCoreAdapter implements IOrderLedgerPort {
   ) {}
 
   public async appendPlaced(command: IOrderLedgerAppendPlacedCommand): Promise<void> {
-    const { subjectId, occurredAt, payload } = command;
+    const { subjectId, actorId, occurredAt, payload } = command;
 
     await this.ledger.appendEnqueue({
       operationKey: `order-placed:${subjectId}`,
       subjectType: LedgerSubjectTypeEnum.ORDER,
       subjectId,
       action: LedgerActionEnum.ORDER_PLACED,
+      actorType: LedgerActorTypeEnum.CUSTOMER,
+      actorId,
       payload,
       occurredAt,
     });

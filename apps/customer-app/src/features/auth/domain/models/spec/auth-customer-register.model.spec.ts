@@ -23,6 +23,7 @@ describe('AuthCustomerRegisterModel', () => {
 
       expect(customer.toLedgerPayload()).toEqual({
         subjectId: '105',
+        actorId: '105',
         occurredAt: '2026-01-05T08:00:00.000Z',
       });
     });

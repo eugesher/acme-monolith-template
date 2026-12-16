@@ -31,6 +31,7 @@ describe('OrderPlaceModel', () => {
 
       expect(order.toLedgerPayload()).toEqual({
         subjectId: '600',
+        actorId: 'customer-1',
         occurredAt: '2026-01-03T00:00:00.000Z',
         payload: {
           customerId: 'customer-1',

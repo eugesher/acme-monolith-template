@@ -1,3 +1,4 @@
+import { LedgerActorTypeEnum } from '@acme-libs/kernel';
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 import { ProductStockCoreMovementKindEnum } from '@acme-core/contracts/product-stock';
@@ -70,6 +71,8 @@ describe('ProductStockCoreMoveCase', () => {
     it('subtracts as negative rows', async () => {
       await moveCase.execute({
         kind: ProductStockCoreMovementKindEnum.SUBTRACT,
+        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorId: '101',
         movements: [
           { productId: '100', quantity: 1, orderProductId: '620' },
           { productId: '103', quantity: 1, orderProductId: '621' },
@@ -150,6 +153,8 @@ describe('ProductStockCoreMoveCase', () => {
         () =>
           moveCase.execute({
             kind: ProductStockCoreMovementKindEnum.SUBTRACT,
+            actorType: LedgerActorTypeEnum.CUSTOMER,
+            actorId: '101',
             movements: [
               { productId: '100', quantity: 1, orderProductId: '620' },
               { productId: '100', quantity: 1, orderProductId: '621' },
@@ -166,6 +171,8 @@ describe('ProductStockCoreMoveCase', () => {
 
       expect(postSubtract.enqueue).toHaveBeenCalledWith({
         productIds: ['100'],
+        actorType: 'customer',
+        actorId: '101',
         correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         timeoutMs: 500,
       });
@@ -178,6 +185,8 @@ describe('ProductStockCoreMoveCase', () => {
         () =>
           moveCase.execute({
             kind: ProductStockCoreMovementKindEnum.SUBTRACT,
+            actorType: LedgerActorTypeEnum.CUSTOMER,
+            actorId: '101',
             movements: [{ productId: '100', quantity: 1, orderProductId: '620' }],
           }),
         'c0ffee00-0000-4000-8000-000000000001',
@@ -193,6 +202,8 @@ describe('ProductStockCoreMoveCase', () => {
           err: new Error('redis is down'),
           correlationId: 'c0ffee00-0000-4000-8000-000000000001',
           products: [{ id: '100' }],
+          actorType: 'customer',
+          actorId: '101',
         },
         'Post-subtract enqueue failed permanently: the out-of-stock check of these products did not run, replay it',
       );

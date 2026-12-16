@@ -1,3 +1,5 @@
+import { LedgerActorTypeEnum } from '@acme-libs/kernel';
+
 import { ProductStockE2EExpected } from './product-stock.e2e.expected';
 import type { AppE2EContext } from '../../app/app.e2e-context';
 
@@ -13,6 +15,8 @@ export class ProductStockE2E {
       it('should archive a published product without stock and record the archive in the ledger under the correlation id', async () => {
         await this.ctx.productStockPostSubtractQueue.add('product-stock-post-subtract', {
           productIds: ['106'],
+          actorType: LedgerActorTypeEnum.CUSTOMER,
+          actorId: '101',
           correlationId: 'e2e00000-0000-4000-8000-000000000004',
         });
         await this.ctx.waitForPostSubtractQueue();
@@ -22,7 +26,7 @@ export class ProductStockE2E {
           'SELECT id, status, version FROM product WHERE id = 106',
         );
         const ledgerEntryData = await this.ctx.dataSource.query(
-          'SELECT operation_key, action, payload, correlation_id FROM ledger_entry WHERE subject_id = ? ORDER BY id',
+          'SELECT operation_key, action, actor_type, actor_id, payload, correlation_id FROM ledger_entry WHERE subject_id = ? ORDER BY id',
           ['106'],
         );
 
@@ -34,6 +38,8 @@ export class ProductStockE2E {
       it('should leave a published product with stock and a draft without stock as they are', async () => {
         await this.ctx.productStockPostSubtractQueue.add('product-stock-post-subtract', {
           productIds: ['100', '102'],
+          actorType: LedgerActorTypeEnum.CUSTOMER,
+          actorId: '101',
           correlationId: 'e2e00000-0000-4000-8000-000000000005',
         });
         await this.ctx.waitForPostSubtractQueue();
@@ -55,6 +61,8 @@ export class ProductStockE2E {
       it('should complete without a write when every product keeps stock, as after most orders', async () => {
         await this.ctx.productStockPostSubtractQueue.add('product-stock-post-subtract', {
           productIds: ['100'],
+          actorType: LedgerActorTypeEnum.CUSTOMER,
+          actorId: '101',
           correlationId: 'e2e00000-0000-4000-8000-000000000027',
         });
         await this.ctx.waitForPostSubtractQueue();

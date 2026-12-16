@@ -14,8 +14,17 @@ export class LedgerAppendEntryModel {
   public static initCandidate(
     proposal: ILedgerAppendEntryCandidateInit,
   ): ILedgerAppendEntryCandidate {
-    const { operationKey, subjectType, subjectId, action, payload, correlationId, occurredAt } =
-      proposal;
+    const {
+      operationKey,
+      subjectType,
+      subjectId,
+      action,
+      actorType,
+      actorId,
+      payload,
+      correlationId,
+      occurredAt,
+    } = proposal;
     const key = operationKey.trim();
     const verb = action.trim();
 
@@ -45,6 +54,8 @@ export class LedgerAppendEntryModel {
       subjectType,
       subjectId,
       action: verb,
+      actorType,
+      actorId,
       payload,
       correlationId,
       occurredAt: instant.toDate(),

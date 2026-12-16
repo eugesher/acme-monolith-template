@@ -28,10 +28,12 @@ export class ProductStockPostSubtractArchiveCoreAdapter implements IProductStock
   public async archive(
     command: IProductStockPostSubtractArchiveCommand,
   ): Promise<IProductStockPostSubtractArchiveView> {
-    const { productId } = command;
+    const { productId, actorType, actorId } = command;
     const archiveResult = await this.product.archive({
       productId,
       expectedVersion: undefined,
+      actorType,
+      actorId,
     });
     const { outcome } = archiveResult;
 

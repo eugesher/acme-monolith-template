@@ -21,7 +21,16 @@ export class LedgerAppendProcessCase {
   ) {}
 
   public async execute(command: ILedgerAppendProcessCommand): Promise<void> {
-    const { operationKey, subjectType, subjectId, action, payload, occurredAt } = command;
+    const {
+      operationKey,
+      subjectType,
+      subjectId,
+      action,
+      actorType,
+      actorId,
+      payload,
+      occurredAt,
+    } = command;
     this.logger.info({ operationKey, action }, 'Ledger record received');
 
     const correlationId = CorrelationContextHelper.current(LedgerAppendProcessCase.name);
@@ -30,6 +39,8 @@ export class LedgerAppendProcessCase {
       subjectType,
       subjectId,
       action,
+      actorType,
+      actorId,
       payload,
       correlationId,
       occurredAt,

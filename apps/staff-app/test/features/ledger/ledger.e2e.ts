@@ -1,6 +1,6 @@
 import request from 'supertest';
 
-import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import { LedgerAppendQueue } from '@acme-core/queues';
 import {
@@ -74,6 +74,8 @@ export class LedgerE2E {
           subjectType: LedgerSubjectTypeEnum.PRODUCT,
           subjectId: '100',
           action: LedgerActionEnum.PRODUCT_CREATED,
+          actorType: LedgerActorTypeEnum.STAFF_USER,
+          actorId: '2',
           payload: { name: 'Twice' },
           occurredAt: '2026-01-05T08:00:00.000Z',
         };

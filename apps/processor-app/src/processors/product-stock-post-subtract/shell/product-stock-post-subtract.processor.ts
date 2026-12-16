@@ -21,10 +21,10 @@ export class ProductStockPostSubtractProcessor extends WorkerHost {
 
   public async process(job: Job<IProductStockPostSubtractPayload>): Promise<void> {
     const { data } = job;
-    const { productIds, correlationId } = data;
+    const { productIds, actorType, actorId, correlationId } = data;
 
     await CorrelationContextHelper.run(
-      () => this.processCase.execute({ productIds }),
+      () => this.processCase.execute({ productIds, actorType, actorId }),
       correlationId,
     );
   }

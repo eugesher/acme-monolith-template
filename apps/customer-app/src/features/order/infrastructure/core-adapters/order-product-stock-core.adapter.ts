@@ -1,5 +1,6 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
+import { LedgerActorTypeEnum } from '@acme-libs/kernel';
 import {
   PRODUCT_STOCK_CORE_PORT,
   ProductStockCoreMovementKindEnum,
@@ -35,7 +36,7 @@ export class OrderProductStockCoreAdapter implements IOrderProductStockPort {
   }
 
   public async withdraw(command: IOrderProductStockWithdrawCommand): Promise<void> {
-    const { movements } = command;
+    const { movements, customerId } = command;
     const lines = movements.map((movement) => ({
       productId: movement.productId,
       quantity: OrderProductStockCoreAdapter.UNITS_PER_LINE,
@@ -45,6 +46,8 @@ export class OrderProductStockCoreAdapter implements IOrderProductStockPort {
     await this.productStock.move({
       kind: ProductStockCoreMovementKindEnum.SUBTRACT,
       movements: lines,
+      actorType: LedgerActorTypeEnum.CUSTOMER,
+      actorId: customerId,
     });
   }
 }

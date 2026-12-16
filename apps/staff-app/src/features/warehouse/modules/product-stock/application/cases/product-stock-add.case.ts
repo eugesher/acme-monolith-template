@@ -118,7 +118,11 @@ export class ProductStockAddCase {
     const added = await this.movement.add({ productId, quantity });
     const { productStockId, createdAt } = added;
     const stockOnHand = productStock.toOnHandSnapshot(added.quantity);
-    const productStockLedgerPayload = productStock.toLedgerPayload({ productStockId, createdAt });
+    const productStockLedgerPayload = productStock.toLedgerPayload({
+      productStockId,
+      createdAt,
+      actorId: staffUserId,
+    });
 
     await this.idempotency.complete({
       staffUserId,

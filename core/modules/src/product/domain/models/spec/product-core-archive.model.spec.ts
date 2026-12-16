@@ -1,4 +1,4 @@
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { LedgerActorTypeEnum, ProductStatusEnum } from '@acme-libs/kernel';
 
 import { ProductCoreArchiveModel } from '../product-core-archive.model';
 
@@ -62,9 +62,17 @@ describe('ProductCoreArchiveModel', () => {
     });
 
     it('answers the archive as a ledger record at the time of the update with the status it left', () => {
-      expect(product.toLedgerPayload(ProductStatusEnum.ACTIVE)).toEqual({
+      expect(
+        product.toLedgerPayload({
+          previousStatus: ProductStatusEnum.ACTIVE,
+          actorType: LedgerActorTypeEnum.STAFF_USER,
+          actorId: '2',
+        }),
+      ).toEqual({
         subjectId: '12',
         version: 4,
+        actorType: 'staff-user',
+        actorId: '2',
         occurredAt: '2026-01-05T08:00:00.000Z',
         payload: { sku: 'SKU-0001', previousStatus: 'active' },
       });

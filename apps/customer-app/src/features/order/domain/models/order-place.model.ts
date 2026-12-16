@@ -34,6 +34,7 @@ export class OrderPlaceModel extends OrderAggregate {
   public toLedgerPayload(): IOrderPlaceLedgerPayload {
     return {
       subjectId: this.id,
+      actorId: this.customerId,
       occurredAt: this.createdAt.toISOString(),
       payload: {
         customerId: this.customerId,

@@ -7,4 +7,5 @@ export interface IOrderProductStockWithdrawCommand {
     productId: string;
     orderProductId: string;
   }[];
+  customerId: string;
 }

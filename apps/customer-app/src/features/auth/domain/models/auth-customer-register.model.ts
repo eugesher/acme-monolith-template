@@ -23,7 +23,7 @@ export class AuthCustomerRegisterModel {
   }
 
   public toLedgerPayload(): IAuthCustomerRegisterLedgerPayload {
-    return { subjectId: this.id, occurredAt: this.createdAt.toISOString() };
+    return { subjectId: this.id, actorId: this.id, occurredAt: this.createdAt.toISOString() };
   }
 
   public toSnapshot(): IAuthCustomerRegisterSnapshot {

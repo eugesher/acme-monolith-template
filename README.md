@@ -489,6 +489,8 @@ export class ProductE2EExpected {
             subjectType: 'product',
             subjectId: '103',
             action: 'ProductArchived',
+            actorType: 'staff-user',
+            actorId: '2',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },
             occurredAt: expect.any(String),
             correlationId: 'e2e00000-0000-4000-8000-000000000015',
@@ -1448,7 +1450,7 @@ erDiagram
 - `product_stock`: stock movements. Each row is `+n` for a restock or `-1` per unit in an order. Stock on hand isn't stored anywhere, it's the [sum of the product's movements](#row-locks).
 - `customer`: customers with email, password hash and the status `active` or `disabled`.
 - `order`: customer orders; `order_product` rows are what's in them, one row per ordered unit. A row has no quantity: two units of a product are two `order_product` rows. Each of them has exactly one `-1` movement in `product_stock`, which a unique index on `order_product_id` keeps that way.
-- `ledger_entry`: the [ledger](#ledger-entries) of what was done to a product, an order or a customer. There's no foreign key to the subject, so one table covers objects of any type.
+- `ledger_entry`: the [ledger](#ledger-entries) of what was done to a product, an order or a customer. There's no foreign key to the subject or to the user who did it, so one table covers objects and users of any type.
 - `idempotency_key`: [idempotency keys](#idempotency) of orders and restocks. It isn't tied to the shop rows, so it's not in the diagram.
 
 Tables only `staff-app` needs live in `apps/staff-app/src/common/entities`:
@@ -1600,7 +1602,7 @@ sequenceDiagram
 
 **[:arrow_up: Reference domain](#reference-domain)**
 
-The ledger answers "what happened to an object, and when". An entry holds the action, the subject (type and id), the action data in `payload`, the time and the [`correlationId`](#correlation-id) of the request that caused it. Staff read the ledger through `GET /api/ledger` in `staff-app`, filtered by subject and `correlationId`.
+The ledger answers "what happened to an object, when, and who did it". An entry holds the action, the subject (type and id), the user who did it (`actorType` and `actorId`), the action data in `payload`, the time and the [`correlationId`](#correlation-id) of the request that caused it. Staff read the ledger through `GET /api/ledger` in `staff-app`, filtered by subject and `correlationId`.
 
 | Action | From | Operation key |
 | --- | --- | --- |
@@ -1612,6 +1614,8 @@ The ledger answers "what happened to an object, and when". An entry holds the ac
 | `ProductRestocked` | restock, `staff-app` | `product-restocked:<movement id>` |
 
 The operation key is unique, so an event won't get into the ledger twice even if its job [runs again](#how-a-job-gets-into-a-queue). Publishing and archiving have the product version in the key: a product can be archived and published again, and each such transition is a separate entry.
+
+`actorType` is `staff-user` for a staff user and `customer` for a customer. The type sits next to the id because the two live in different tables and their ids can match. When `processor-app` archives a product that ran out, the user in the entry is the customer whose order started the stock check: the job carries them along with the products.
 
 Name updates, notes, tags and anything done to staff and roles don't go to the ledger.
 
@@ -2196,7 +2200,7 @@ export const PRODUCT_LEDGER_PORT = Symbol('PRODUCT_LEDGER_PORT');
 // apps/staff-app/src/features/catalog/modules/product/infrastructure/core-adapters/product-ledger-core.adapter.ts
 import { Inject, type ClassProvider } from '@nestjs/common';
 
-import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import {
@@ -2217,13 +2221,15 @@ export class ProductLedgerCoreAdapter implements IProductLedgerPort {
   ) {}
 
   public async appendCreated(command: IProductLedgerAppendCreatedCommand): Promise<void> {
-    const { subjectId, occurredAt, payload } = command;
+    const { subjectId, actorId, occurredAt, payload } = command;
 
     await this.ledger.appendEnqueue({
       operationKey: `product-created:${subjectId}`,
       subjectType: LedgerSubjectTypeEnum.PRODUCT,
       subjectId,
       action: LedgerActionEnum.PRODUCT_CREATED,
+      actorType: LedgerActorTypeEnum.STAFF_USER,
+      actorId,
       payload,
       occurredAt,
     });
@@ -2286,7 +2292,7 @@ The product feature in `staff-app` is `apps/staff-app/src/features/catalog/modul
 How the request goes:
 
 1. Guards check the token and the `product:write` permission, the pipe checks `productId` ([HTTP on a request](#http-on-a-request)).
-2. The controller reads `If-Match` and calls `ProductPublishCase` with `productId` and `expectedVersion`.
+2. The controller reads `If-Match` and calls `ProductPublishCase` with `productId`, `expectedVersion` and the id of the current user for the ledger.
 3. The case hands `ProductWriteService` two functions: how to build the model (`ProductPublishModel.reconstitute`) and what to do with it (`product.publish()`). The service reads the product, checks the version, applies the change, then writes it through the repository port with a [version check](#row-version) and rereads it in one transaction.
 4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no ledger entry.
 5. The case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and, if the status changed, sends `ProductPublished` through `PRODUCT_LEDGER_PORT`.
@@ -2299,10 +2305,11 @@ The controller method and the case:
 import { Controller, HttpCode, HttpStatus, Param, Post, UseFilters } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { RequiresPermission } from '@acme-libs/auth';
+import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses, ApiIfMatchHeader, IfMatch } from '@acme-libs/http';
 import { PermissionCodeEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
+import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import { ProductExceptionCodeEnum } from '../domain';
 import { ProductHttpExceptionFilter, ProductIdParamDto, ProductResponseDto } from '../presentation';
@@ -2330,11 +2337,13 @@ export class ProductController {
   })
   public async publish(
     @Param() params: ProductIdParamDto,
+    @CurrentUser() user: IAuthCurrentUserView,
     @IfMatch() expectedVersion: Maybe<number>,
   ): Promise<ProductResponseDto> {
     const { productId } = params;
+    const { id: actorId } = user;
 
-    return await this.publishCase.execute({ productId, expectedVersion });
+    return await this.publishCase.execute({ productId, expectedVersion, actorId });
   }
   /*...*/
 }
@@ -2348,7 +2357,7 @@ import type { IProductPublishCommand, IProductView } from '../types';
 export class ProductPublishCase {
   /*...*/
   public async execute(command: IProductPublishCommand): Promise<IProductView> {
-    const { productId, expectedVersion } = command;
+    const { productId, expectedVersion, actorId } = command;
     const writeResult = await this.writeService.write(
       { productId, expectedVersion },
       ProductPublishModel.reconstitute,
@@ -2359,7 +2368,7 @@ export class ProductPublishCase {
     await this.catalogCache.invalidate();
 
     if (previousStatus) {
-      const productLedgerPayload = product.toLedgerPayload(previousStatus);
+      const productLedgerPayload = product.toLedgerPayload(previousStatus, actorId);
 
       await this.ledger.appendPublished(productLedgerPayload);
     }
@@ -3723,13 +3732,20 @@ export class ProductStockCoreMoveCase {
   private async move(command: IProductStockCoreMoveCommand): Promise<IProductStockCoreMoveView> {
     /*...*/
     if (kind === ProductStockCoreMovementKindEnum.SUBTRACT) {
+      const { actorType, actorId } = command;
       const correlationId = CorrelationContextHelper.current(ProductStockCoreMoveCase.name);
 
       const postSubtractLoggerPayload = stockMovements.toPostSubtractLoggerPayload();
 
       this.transaction.afterCommit(() =>
         this.announceSubtract(
-          { productIds, correlationId, timeoutMs: this.postSubtractTimeoutMs },
+          {
+            productIds,
+            actorType,
+            actorId,
+            correlationId,
+            timeoutMs: this.postSubtractTimeoutMs,
+          },
           postSubtractLoggerPayload,
         ),
       );
@@ -4192,7 +4208,7 @@ export class OrderPlaceCase {
   private async persist(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
     const { customerId, productIds, idempotencyKey } = command;
     /*...*/
-    await this.productStock.withdraw({ movements });
+    await this.productStock.withdraw({ movements, customerId });
 
     const orderView = order.toSnapshot();
 
@@ -4783,11 +4799,11 @@ Take an order, `POST /api/orders` in `customer-app`:
 
 1. The order, its `order_product` rows and the stock movements are written in one transaction.
 2. After the commit, an `order-placed` entry goes to `acme:queue:ledger-append`, and the order's products go to `acme:queue:product-stock-post-subtract` to have their stock checked.
-3. The job carries the request's [`correlationId`](#correlation-id), so everything `processor-app` does with it later shows up in the logs under the same id.
+3. Both jobs carry the customer's id, and it ends up in the [ledger entries](#ledger-entries). They also carry the request's [`correlationId`](#correlation-id), so everything `processor-app` does with them later shows up in the logs under the same id.
 
 A job is added only after the commit: if the transaction rolls back, no job ends up in the queue for a write that never happened. Where the feature opens the transaction itself, the job is added on the next line after it; where a core module writes inside a transaction it didn't open, the job goes through [`afterCommit`](#after-commit-hooks).
 
-Unlike the cache, the queue client waits for Redis while it's down. So that the request doesn't hang, each add is capped at `REDIS_COMMAND_TIMEOUT_MS` and retried up to `ENQUEUE_RETRY_ATTEMPTS` times. If that doesn't work, the write stays in the database, and an error goes to the log with the `correlationId` and what you need to add the job again by hand: the subject and the operation key for the ledger, the products for the stock check.
+Unlike the cache, the queue client waits for Redis while it's down. So that the request doesn't hang, each add is capped at `REDIS_COMMAND_TIMEOUT_MS` and retried up to `ENQUEUE_RETRY_ATTEMPTS` times. If that doesn't work, the write stays in the database, and an error goes to the log with the `correlationId` and what you need to add the job again by hand: the subject, the operation key and the user for the ledger, the products and the user for the stock check.
 
 A ledger job is deduplicated by its [operation key](#ledger-entries) (for example, `order-placed:<id>`): while a job with that key is waiting or running, a second identical one doesn't get into the queue. And if one does get in later, the ledger won't write the entry twice.
 
@@ -4802,10 +4818,10 @@ import type { ILedgerCoreAppendEnqueueCommand } from '@acme-core/contracts/ledge
 export class LedgerCoreAppendEnqueueCase {
   /*...*/
   public async execute(command: ILedgerCoreAppendEnqueueCommand): Promise<void> {
-    const { operationKey, subjectType, subjectId } = command;
+    const { operationKey, subjectType, subjectId, actorType, actorId } = command;
     const correlationId = CorrelationContextHelper.current(LedgerCoreAppendEnqueueCase.name);
     const ledgerRecord = { ...command, correlationId };
-    const context = { subjectType, subjectId, operationKey };
+    const context = { subjectType, subjectId, actorType, actorId, operationKey };
 
     await ReplayRetryHelper.run(() => this.enqueueOne(ledgerRecord), {
       maxAttempts: this.enqueueRetryAttempts,
@@ -4832,14 +4848,33 @@ export class LedgerCoreQueueAdapter implements ILedgerCoreQueuePort {
   /*...*/
   public async add(command: ILedgerCoreQueueAddCommand): Promise<void> {
     const { record, timeoutMs } = command;
-    const { operationKey, subjectType, subjectId, action, payload, occurredAt, correlationId } =
-      record;
+    const {
+      operationKey,
+      subjectType,
+      subjectId,
+      action,
+      actorType,
+      actorId,
+      payload,
+      occurredAt,
+      correlationId,
+    } = record;
 
     await DeadlineHelper.race(
       () =>
         this.queue.add(
           LedgerAppendQueue.NAME,
-          { operationKey, subjectType, subjectId, action, payload, occurredAt, correlationId },
+          {
+            operationKey,
+            subjectType,
+            subjectId,
+            action,
+            actorType,
+            actorId,
+            payload,
+            occurredAt,
+            correlationId,
+          },
           { deduplication: { id: operationKey } },
         ),
       { timeoutMs, message: `Enqueue timed out after ${timeoutMs} ms` },
@@ -4885,8 +4920,17 @@ export class LedgerAppendProcessor extends WorkerHost {
 
   public async process(job: Job<ILedgerAppendProcessorPayload>): Promise<void> {
     const { data } = job;
-    const { operationKey, subjectType, subjectId, action, payload, occurredAt, correlationId } =
-      data;
+    const {
+      operationKey,
+      subjectType,
+      subjectId,
+      action,
+      actorType,
+      actorId,
+      payload,
+      occurredAt,
+      correlationId,
+    } = data;
 
     await CorrelationContextHelper.run(
       () =>
@@ -4895,6 +4939,8 @@ export class LedgerAppendProcessor extends WorkerHost {
           subjectType,
           subjectId,
           action,
+          actorType,
+          actorId,
           payload,
           occurredAt,
         }),

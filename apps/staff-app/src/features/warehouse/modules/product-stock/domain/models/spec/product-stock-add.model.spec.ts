@@ -16,10 +16,15 @@ describe('ProductStockAddModel', () => {
       stock.add(5);
 
       expect(
-        stock.toLedgerPayload({ productStockId: '700', createdAt: '2026-01-05T08:00:00.000Z' }),
+        stock.toLedgerPayload({
+          productStockId: '700',
+          createdAt: '2026-01-05T08:00:00.000Z',
+          actorId: '2',
+        }),
       ).toEqual({
         productStockId: '700',
         subjectId: '12',
+        actorId: '2',
         occurredAt: '2026-01-05T08:00:00.000Z',
         payload: { sku: 'SKU-0001', quantity: 5 },
       });

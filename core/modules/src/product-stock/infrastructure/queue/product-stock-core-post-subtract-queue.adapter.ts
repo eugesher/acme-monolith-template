@@ -25,10 +25,16 @@ export class ProductStockCorePostSubtractQueueAdapter implements IProductStockCo
   ) {}
 
   public async enqueue(command: IProductStockCorePostSubtractEnqueueCommand): Promise<void> {
-    const { productIds, correlationId, timeoutMs } = command;
+    const { productIds, actorType, actorId, correlationId, timeoutMs } = command;
 
     await DeadlineHelper.race(
-      () => this.queue.add(ProductStockPostSubtractQueue.NAME, { productIds, correlationId }),
+      () =>
+        this.queue.add(ProductStockPostSubtractQueue.NAME, {
+          productIds,
+          actorType,
+          actorId,
+          correlationId,
+        }),
       { timeoutMs, message: `Enqueue timed out after ${timeoutMs} ms` },
     );
   }

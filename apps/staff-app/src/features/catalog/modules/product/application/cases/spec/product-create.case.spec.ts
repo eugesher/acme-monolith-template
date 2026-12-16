@@ -50,7 +50,7 @@ describe('ProductCreateCase', () => {
 
   describe('execute', () => {
     it('creates a draft and answers the stored row', async () => {
-      const view = await createCase.execute({ sku: 'SKU-0001', name: 'Lamp' });
+      const view = await createCase.execute({ sku: 'SKU-0001', name: 'Lamp', actorId: '2' });
 
       expect(repository.insert).toHaveBeenCalledWith({
         sku: 'SKU-0001',
@@ -95,17 +95,18 @@ describe('ProductCreateCase', () => {
         return Promise.resolve();
       });
 
-      await createCase.execute({ sku: 'SKU-0001', name: 'Lamp' });
+      await createCase.execute({ sku: 'SKU-0001', name: 'Lamp', actorId: '2' });
 
       expect(transaction.run).toHaveBeenCalledTimes(1);
       expect(calls).toEqual(['begin', 'insert', 'findInserted', 'commit', 'appendCreated']);
     });
 
     it('enqueues the creation record under the stored id and logs it', async () => {
-      await createCase.execute({ sku: 'SKU-0001', name: 'Lamp' });
+      await createCase.execute({ sku: 'SKU-0001', name: 'Lamp', actorId: '2' });
 
       expect(ledger.appendCreated).toHaveBeenCalledWith({
         subjectId: '12',
+        actorId: '2',
         occurredAt: '2026-01-01T00:00:00.000Z',
         payload: { sku: 'SKU-0001', name: 'Lamp' },
       });
@@ -118,7 +119,9 @@ describe('ProductCreateCase', () => {
     it('refuses a taken sku with PRODUCT_SKU_TAKEN', async () => {
       repository.insert.mockResolvedValue({ outcome: ProductCreateInsertOutcomeEnum.DUPLICATE });
 
-      await expect(createCase.execute({ sku: 'SKU-0001', name: 'Lamp' })).rejects.toMatchObject({
+      await expect(
+        createCase.execute({ sku: 'SKU-0001', name: 'Lamp', actorId: '2' }),
+      ).rejects.toMatchObject({
         code: 'PRODUCT_SKU_TAKEN',
         message: 'Product sku SKU-0001 is already registered',
       });

@@ -36,6 +36,7 @@ describe('OrderProductStockCoreAdapter', () => {
             { productId: '100', orderProductId: '620' },
             { productId: '100', orderProductId: '621' },
           ],
+          customerId: 'customer-1',
         }),
       ).resolves.toBeUndefined();
 
@@ -45,6 +46,8 @@ describe('OrderProductStockCoreAdapter', () => {
           { productId: '100', quantity: 1, orderProductId: '620' },
           { productId: '100', quantity: 1, orderProductId: '621' },
         ],
+        actorType: 'customer',
+        actorId: 'customer-1',
       });
     });
   });

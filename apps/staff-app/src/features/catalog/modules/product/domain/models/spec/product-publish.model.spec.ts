@@ -71,9 +71,10 @@ describe('ProductPublishModel', () => {
         updatedAt: new Date('2026-01-05T08:00:00.000Z'),
       });
 
-      expect(product.toLedgerPayload(ProductStatusEnum.ARCHIVED)).toEqual({
+      expect(product.toLedgerPayload(ProductStatusEnum.ARCHIVED, '2')).toEqual({
         subjectId: '12',
         version: 6,
+        actorId: '2',
         occurredAt: '2026-01-05T08:00:00.000Z',
         payload: { sku: 'SKU-0001', previousStatus: 'archived' },
       });

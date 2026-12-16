@@ -1,5 +1,6 @@
 import type { Job } from 'bullmq';
 
+import { LedgerActorTypeEnum } from '@acme-libs/kernel';
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
 
@@ -40,10 +41,19 @@ describe('ProductStockPostSubtractProcessor', () => {
   describe('process', () => {
     it('checks the products of the job under the correlation id of the subtraction', async () => {
       await processor.process({
-        data: { productIds: ['100', '106'], correlationId: 'c0ffee00-0000-4000-8000-000000000001' },
+        data: {
+          productIds: ['100', '106'],
+          actorType: LedgerActorTypeEnum.CUSTOMER,
+          actorId: '101',
+          correlationId: 'c0ffee00-0000-4000-8000-000000000001',
+        },
       } as Job<IProductStockPostSubtractPayload>);
 
-      expect(processCase.execute).toHaveBeenCalledWith({ productIds: ['100', '106'] });
+      expect(processCase.execute).toHaveBeenCalledWith({
+        productIds: ['100', '106'],
+        actorType: 'customer',
+        actorId: '101',
+      });
       expect(correlationIds).toEqual(['c0ffee00-0000-4000-8000-000000000001']);
     });
 
@@ -51,7 +61,12 @@ describe('ProductStockPostSubtractProcessor', () => {
       processCase.execute.mockRejectedValue(new Error('deadlock'));
 
       const handling = processor.process({
-        data: { productIds: ['100'], correlationId: 'c0ffee00-0000-4000-8000-000000000001' },
+        data: {
+          productIds: ['100'],
+          actorType: LedgerActorTypeEnum.CUSTOMER,
+          actorId: '101',
+          correlationId: 'c0ffee00-0000-4000-8000-000000000001',
+        },
       } as Job<IProductStockPostSubtractPayload>);
 
       await expect(handling).rejects.toThrow('deadlock');

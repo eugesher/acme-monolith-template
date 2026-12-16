@@ -1,4 +1,4 @@
-import type { IPage } from '@acme-libs/toolkit';
+import type { IPage, Nullable } from '@acme-libs/toolkit';
 
 export type ILedgerGetManyView = IPage<{
   id: string;
@@ -6,6 +6,8 @@ export type ILedgerGetManyView = IPage<{
   subjectType: string;
   subjectId: string;
   action: string;
+  actorType: Nullable<string>;
+  actorId: Nullable<string>;
   payload: Record<string, unknown>;
   correlationId: string;
   occurredAt: string;

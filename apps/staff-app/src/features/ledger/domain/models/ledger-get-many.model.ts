@@ -1,3 +1,5 @@
+import type { Nullable } from '@acme-libs/toolkit';
+
 import type { ILedgerGetManyReconstitute, ILedgerGetManySnapshot } from '../types';
 
 export class LedgerGetManyModel {
@@ -7,6 +9,8 @@ export class LedgerGetManyModel {
     private readonly subjectType: string,
     private readonly subjectId: string,
     private readonly action: string,
+    private readonly actorType: Nullable<string>,
+    private readonly actorId: Nullable<string>,
     private readonly payload: Record<string, unknown>,
     private readonly correlationId: string,
     private readonly occurredAt: Date,
@@ -28,6 +32,8 @@ export class LedgerGetManyModel {
       subjectType,
       subjectId,
       action,
+      actorType,
+      actorId,
       payload,
       correlationId,
       occurredAt,
@@ -40,6 +46,8 @@ export class LedgerGetManyModel {
       subjectType,
       subjectId,
       action,
+      actorType,
+      actorId,
       payload,
       correlationId,
       occurredAt,
@@ -54,6 +62,8 @@ export class LedgerGetManyModel {
       subjectType: this.subjectType,
       subjectId: this.subjectId,
       action: this.action,
+      actorType: this.actorType,
+      actorId: this.actorId,
       payload: this.payload,
       correlationId: this.correlationId,
       occurredAt: this.occurredAt.toISOString(),

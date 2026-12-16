@@ -47,6 +47,8 @@ export class ProductStockE2EExpected {
             subjectType: 'product',
             subjectId: '106',
             action: 'ProductRestocked',
+            actorType: 'staff-user',
+            actorId: '2',
             payload: { sku: 'SKU-0007', quantity: 5 },
             occurredAt: expect.any(String),
             correlationId: 'e2e00000-0000-4000-8000-000000000013',

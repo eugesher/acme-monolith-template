@@ -16,6 +16,7 @@ describe('AuthLedgerCoreAdapter', () => {
     it('enqueues the registration under the operation key and correlation id', async () => {
       await adapter.appendRegistered({
         subjectId: 'customer-1',
+        actorId: 'customer-1',
         occurredAt: '2026-01-05T08:00:00.000Z',
       });
 
@@ -25,6 +26,8 @@ describe('AuthLedgerCoreAdapter', () => {
         subjectType: 'customer',
         subjectId: 'customer-1',
         action: 'CustomerRegistered',
+        actorType: 'customer',
+        actorId: 'customer-1',
         payload: {},
         occurredAt: '2026-01-05T08:00:00.000Z',
       });

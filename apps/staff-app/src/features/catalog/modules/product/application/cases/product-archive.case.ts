@@ -33,8 +33,8 @@ export class ProductArchiveCase {
   }
 
   private async archive(command: IProductArchiveCommand): Promise<ProductGetOneModel> {
-    const { productId, expectedVersion } = command;
-    const archiveResult = await this.status.archive({ productId, expectedVersion });
+    const { productId, expectedVersion, actorId } = command;
+    const archiveResult = await this.status.archive({ productId, expectedVersion, actorId });
     const { outcome, currentVersion } = archiveResult;
 
     if (outcome === ProductStatusArchiveOutcomeEnum.NOT_FOUND) {

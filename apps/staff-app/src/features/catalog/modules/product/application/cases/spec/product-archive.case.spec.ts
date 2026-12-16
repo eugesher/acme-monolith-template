@@ -54,9 +54,13 @@ describe('ProductArchiveCase', () => {
 
   describe('execute', () => {
     it('archives through the status port and answers the product as stored', async () => {
-      const view = await archiveCase.execute({ productId: '12', expectedVersion: 3 });
+      const view = await archiveCase.execute({ productId: '12', expectedVersion: 3, actorId: '2' });
 
-      expect(status.archive).toHaveBeenCalledWith({ productId: '12', expectedVersion: 3 });
+      expect(status.archive).toHaveBeenCalledWith({
+        productId: '12',
+        expectedVersion: 3,
+        actorId: '2',
+      });
       expect(accessService.load).toHaveBeenCalledWith(
         { productId: '12' },
         ProductGetOneModel.reconstitute,
@@ -100,7 +104,7 @@ describe('ProductArchiveCase', () => {
         );
       });
 
-      await archiveCase.execute({ productId: '12', expectedVersion: 3 });
+      await archiveCase.execute({ productId: '12', expectedVersion: 3, actorId: '2' });
 
       expect(transaction.run).toHaveBeenCalledTimes(1);
       expect(calls).toEqual(['begin', 'archive', 'load', 'commit']);
@@ -113,7 +117,7 @@ describe('ProductArchiveCase', () => {
       });
 
       await expect(
-        archiveCase.execute({ productId: '99', expectedVersion: undefined }),
+        archiveCase.execute({ productId: '99', expectedVersion: undefined, actorId: '2' }),
       ).rejects.toMatchObject({
         code: 'PRODUCT_NOT_FOUND',
         message: 'Product 99 was not found',
@@ -128,7 +132,7 @@ describe('ProductArchiveCase', () => {
       });
 
       await expect(
-        archiveCase.execute({ productId: '12', expectedVersion: 2 }),
+        archiveCase.execute({ productId: '12', expectedVersion: 2, actorId: '2' }),
       ).rejects.toMatchObject({
         code: 'VERSION_MISMATCH',
         message: 'Product 12: If-Match version 2 does not match the current version 3',
@@ -143,7 +147,7 @@ describe('ProductArchiveCase', () => {
       });
 
       await expect(
-        archiveCase.execute({ productId: '12', expectedVersion: undefined }),
+        archiveCase.execute({ productId: '12', expectedVersion: undefined, actorId: '2' }),
       ).rejects.toMatchObject({
         code: 'PRODUCT_ALREADY_ARCHIVED',
         message: 'Product 12 is already archived',

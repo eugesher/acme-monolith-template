@@ -22,9 +22,10 @@ export class ProductCreateModel extends ProductAggregate {
     return new ProductCreateModel(record);
   }
 
-  public toLedgerPayload(): IProductCreateLedgerPayload {
+  public toLedgerPayload(actorId: string): IProductCreateLedgerPayload {
     return {
       subjectId: this.id,
+      actorId,
       occurredAt: this.createdAt.toISOString(),
       payload: { sku: this.sku, name: this.name },
     };
