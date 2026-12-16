@@ -138,7 +138,7 @@ Locally the apps run on the same Docker infrastructure as the e2e tests. You bri
 
 **[:arrow_up: Run locally](#run-locally)**
 
-Development and e2e get their own infrastructure in Docker: MySQL, Redis, Jaeger and an OpenTelemetry collector. A local run and the e2e suites share it, so they share the database too. Start it: the command prints the logs of the containers and returns once they're ready, with an empty database; the containers keep running in the background:
+Development and e2e get their own infrastructure in Docker: MySQL, Redis, Jaeger and an OpenTelemetry collector. A local run and the e2e suites share it, so they share the database too. Start it: the command prints the logs of the containers and returns once they're ready, with an empty database; the containers keep running in the background. Their ports are open only on `127.0.0.1`: the passwords are published in the repository, so other machines on the network shouldn't reach them.
 
 ```bash
 yarn test:e2e:infra:up
@@ -1150,15 +1150,17 @@ flowchart TD
 
 An arrow means "starts after": MySQL and Redis must pass their healthcheck, and the `migrations` container must exit with code 0. The collector waits only for Jaeger, and the apps don't wait for the collector: [spans](#traces) sent before it starts are lost, while the apps keep working.
 
-All services are on one `backend` network and find each other by service name: `mysql`, `redis`, `otel-collector`. These ports are reachable from outside:
+All services are on one `backend` network and find each other by service name: `mysql`, `redis`, `otel-collector`. Their ports are published only on `127.0.0.1`, so they open from the machine itself but not from other machines:
 
-| Service | Port | Where it's published |
-| --- | --- | --- |
-| `staff-app`, `customer-app`, `processor-app` | 3000, 3001, 3002 | on all interfaces of the machine |
-| `mysql` | 3306 | only `127.0.0.1` |
-| `redis` | 6379 | only `127.0.0.1` |
-| `jaeger` | 16686, the trace UI: <http://127.0.0.1:16686> | only `127.0.0.1` |
-| `otel-collector` | 4317, 4318 | only `127.0.0.1` |
+| Service                                      | Port                                          |
+| -------------------------------------------- | --------------------------------------------- |
+| `staff-app`, `customer-app`, `processor-app` | 3000, 3001, 3002                              |
+| `mysql`                                      | 3306                                          |
+| `redis`                                      | 6379                                          |
+| `jaeger`                                     | 16686, the trace UI: <http://127.0.0.1:16686> |
+| `otel-collector`                             | 4317, 4318                                    |
+
+To open an app to other machines, put a proxy on the same machine, nginx for example, point it at `127.0.0.1:<port>` and set `HTTP_TRUST_PROXY_HOPS=1` in that app's env file. Without a proxy, remove `127.0.0.1:` from the app's `ports` in `docker-compose.yml` and leave `HTTP_TRUST_PROXY_HOPS=0`. Don't combine an open port with a non-zero `HTTP_TRUST_PROXY_HOPS`: a request that goes around the proxy can fake its IP in `X-Forwarded-For` and get past the [request limits](#throttling).
 
 Each app answers `GET /api/health` on its port, and Docker itself checks it every 10 seconds with the `HEALTHCHECK` from the `Dockerfile`:
 
@@ -6767,7 +6769,7 @@ The production variables themselves are listed in [Production env files](#produc
 - `NODE_ENV=production` and `API_USE_API_REFERENCE=false`: the config schema won't let you turn the API reference on in production.
 - `JWT_SECRET` of at least 32 characters, different in `staff-app` and `customer-app`: a token of one app won't work in the other. The config schema refuses the secrets from `.env.example` in production.
 - The app and migration containers run as the `node` user, not root. Env files are mounted into them read-only.
-- In Compose, MySQL, Redis and Jaeger are published only on `127.0.0.1`.
+- In Compose, every port is published only on `127.0.0.1`, the apps included. [With Compose](#with-compose) covers how to open an app to other machines.
 - After creating the first administrator, remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `env/migrations/.env`.
 
 `DATABASE_SSL_CA` and `REDIS_TLS_CA` turn on an encrypted connection (TLS) to MySQL and Redis. They hold the path to the certificate authority file the app uses to check that it's talking to the real server; an empty value means a connection without TLS. You need them when the database or Redis is hosted by a cloud provider that only accepts TLS: get the file from the provider, mount it into the containers and put its path here. The migrations connect to the database too, so `DATABASE_SSL_CA` goes into `env/migrations/.env` as well.
