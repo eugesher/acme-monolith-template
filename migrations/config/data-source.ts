@@ -37,7 +37,9 @@ const env: IMigrationEnv = result.value;
 
 const migrations: string = join(import.meta.dirname, '../snapshots/*.ts');
 const ssl =
-  env.DATABASE_SSL_CA === '' ? undefined : { ca: readFileSync(env.DATABASE_SSL_CA, 'utf8') };
+  env.DATABASE_SSL_CA === ''
+    ? undefined
+    : { ca: readFileSync(env.DATABASE_SSL_CA, 'utf8'), verifyIdentity: true };
 
 export default new DataSource({
   type: 'mysql',

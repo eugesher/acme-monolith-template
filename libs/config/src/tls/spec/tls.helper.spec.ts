@@ -30,4 +30,20 @@ describe('TlsHelper', () => {
       expect(options).toThrow('ENOENT');
     });
   });
+
+  describe('mysqlOptions', () => {
+    it('adds the server name check to the certificate authority', () => {
+      jest.spyOn(fs, 'readFileSync').mockReturnValue('-----BEGIN CERTIFICATE-----');
+
+      const options = TlsHelper.mysqlOptions('/run/secrets/ca.pem');
+
+      expect(options).toEqual({ ca: '-----BEGIN CERTIFICATE-----', verifyIdentity: true });
+    });
+
+    it('turns TLS off for an empty path', () => {
+      const options = TlsHelper.mysqlOptions('');
+
+      expect(options).toBeUndefined();
+    });
+  });
 });

@@ -4078,7 +4078,7 @@ Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, 
 | `DATABASE_HOST`, `_PORT` | apps and migrations | the MySQL address |
 | `DATABASE_USER`, `_PASSWORD` | apps and migrations | user and password |
 | `DATABASE_NAME` | apps and migrations | the database name, `acme_db` in the examples |
-| `DATABASE_SSL_CA` | apps and migrations | path to the CA for TLS; empty means no TLS |
+| `DATABASE_SSL_CA` | apps and migrations | path to the CA for TLS; empty means no TLS. With TLS, `DATABASE_HOST` has to [match the certificate](#security-in-production) |
 | `DATABASE_LOGGING` | apps | whether to log SQL, `false` in the examples |
 | `DATABASE_POOL_SIZE` | apps | how many connections the pool has, `10` in the examples |
 | `DATABASE_POOL_QUEUE_LIMIT` | apps | how many queries can wait for a free connection, `100` in the examples |
@@ -6771,6 +6771,8 @@ The production variables themselves are listed in [Production env files](#produc
 - After creating the first administrator, remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `env/migrations/.env`.
 
 `DATABASE_SSL_CA` and `REDIS_TLS_CA` turn on an encrypted connection (TLS) to MySQL and Redis. They hold the path to the certificate authority file the app uses to check that it's talking to the real server; an empty value means a connection without TLS. You need them when the database or Redis is hosted by a cloud provider that only accepts TLS: get the file from the provider, mount it into the containers and put its path here. The migrations connect to the database too, so `DATABASE_SSL_CA` goes into `env/migrations/.env` as well.
+
+With `DATABASE_SSL_CA`, the apps, the migrations and the creation of the first administrator also check the MySQL server name: `DATABASE_HOST` has to match a name in the server's certificate, otherwise the connection fails with `Hostname/IP does not match certificate's altnames`. Put a host name there, not an IP address: for an IP address, `mysql2` compares the certificate with the name `localhost`, so even a certificate issued for that address is rejected.
 
 For example, with the files mounted at `/app/certs/`:
 

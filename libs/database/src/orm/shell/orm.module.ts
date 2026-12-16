@@ -39,7 +39,7 @@ export class OrmModule {
         const caPath = config.getOrThrow<string>('DATABASE_SSL_CA');
         const poolSize = config.getOrThrow<number>('DATABASE_POOL_SIZE');
         const queueLimit = config.getOrThrow<number>('DATABASE_POOL_QUEUE_LIMIT');
-        const ssl = TlsHelper.options(caPath);
+        const ssl = TlsHelper.mysqlOptions(caPath);
         const namingStrategy = new SnakeNamingStrategy();
 
         return {

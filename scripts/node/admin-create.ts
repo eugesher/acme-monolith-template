@@ -94,7 +94,9 @@ const run = async (env: IAdminEnv): Promise<void> => {
     parallelism: env.AUTH_ARGON2_PARALLELISM,
   });
   const ssl =
-    env.DATABASE_SSL_CA === '' ? undefined : { ca: readFileSync(env.DATABASE_SSL_CA, 'utf8') };
+    env.DATABASE_SSL_CA === ''
+      ? undefined
+      : { ca: readFileSync(env.DATABASE_SSL_CA, 'utf8'), verifyIdentity: true };
   const dataSource = new DataSource({
     type: 'mysql',
     host: env.DATABASE_HOST,
