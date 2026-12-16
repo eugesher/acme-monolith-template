@@ -942,7 +942,7 @@ The hooks are set up automatically on `yarn install`: the `postinstall` script i
 
 **[:arrow_up: Scripts](#scripts)**
 
-`.github/workflows/ci.yml` runs on every push, on Node 26. The steps run one after another, each waiting for the one before:
+`.github/workflows/ci.yml` runs on every push, on the Node version from `.nvmrc`. The steps run one after another, each waiting for the one before:
 
 1. `yarn lint:all` and `yarn format:check`;
 2. `yarn typecheck`;
@@ -2499,6 +2499,7 @@ What the lint can't check, the specs in `spec/` do. They run with the unit tests
 - a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `findOne` in `ProductBaseRepository`. The base repository extends [`<Module>PersistenceHost`](#database-on-a-request), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
 - jest finds exactly the specs git holds: none drops out of the run because of the config;
 - `nest-cli.json` has a project per import alias, and its folders, entry file and `tsconfig` exist;
+- `.nvmrc` holds a full Node version, and every Node image in the `Dockerfile` has the same one. CI takes its version from `.nvmrc`, so the tests and the image run on one Node. To update Node, change `.nvmrc` and the `Dockerfile` together;
 - a temporary exception from the rules is recorded in `spec/transition-windows.spec.ts` with an owner and a review date, and a window past its date fails the specs. There are no open windows right now;
 - the lint rules themselves catch violations and let the allowed through, in `spec/architecture/*.spec.ts`.
 
