@@ -2,11 +2,16 @@ import { IdentityExceptionCodeEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { UserReassignRolesCase } from '../user-reassign-roles.case';
-import type { IUserReassignRolesRepositoryPort, IUserTransactionPort } from '../../../outbound';
+import type {
+  IUserAccessPort,
+  IUserReassignRolesRepositoryPort,
+  IUserTransactionPort,
+} from '../../../outbound';
 
 describe('UserReassignRolesCase', () => {
   let calls: string[];
   let repository: jest.Mocked<IUserReassignRolesRepositoryPort>;
+  let access: jest.Mocked<IUserAccessPort>;
   let transaction: jest.Mocked<IUserTransactionPort>;
   let logger: PinoLoggerMock;
   let reassignRolesCase: UserReassignRolesCase;
@@ -39,6 +44,12 @@ describe('UserReassignRolesCase', () => {
 
       return Promise.resolve();
     });
+    access = { isManager: jest.fn() };
+    access.isManager.mockImplementation(() => {
+      calls.push('isManager');
+
+      return Promise.resolve(true);
+    });
     transaction = { run: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
@@ -50,11 +61,15 @@ describe('UserReassignRolesCase', () => {
       return result;
     });
     logger = makePinoLoggerMock();
-    reassignRolesCase = new UserReassignRolesCase(repository, transaction, logger);
+    reassignRolesCase = new UserReassignRolesCase(repository, access, transaction, logger);
   });
 
   it('deletes the other roles and inserts the given ones in one transaction', async () => {
-    const view = await reassignRolesCase.execute({ userId: 'user-1', roleIds: ['2', '3'] });
+    const view = await reassignRolesCase.execute({
+      userId: 'user-1',
+      roleIds: ['2', '3'],
+      actorId: 'admin-1',
+    });
 
     expect(view).toEqual({ id: 'user-1', roleIds: ['2', '3'] });
     expect(repository.deleteUserRolesExcept).toHaveBeenCalledWith({
@@ -71,6 +86,7 @@ describe('UserReassignRolesCase', () => {
       'begin',
       'deleteUserRolesExcept',
       'insertUserRolesIgnore',
+      'isManager',
       'commit',
     ]);
     expect(logger.info).toHaveBeenCalledWith(
@@ -79,10 +95,32 @@ describe('UserReassignRolesCase', () => {
     );
   });
 
+  it('rolls the change back when it takes access:manage from its own author', async () => {
+    access.isManager.mockResolvedValue(false);
+
+    const reassign = reassignRolesCase.execute({
+      userId: 'user-1',
+      roleIds: ['2'],
+      actorId: 'admin-1',
+    });
+
+    await expect(reassign).rejects.toMatchObject({
+      code: IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST,
+      message: 'This change would leave you without access:manage',
+    });
+    expect(access.isManager).toHaveBeenCalledWith('admin-1');
+    expect(calls).not.toContain('commit');
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
   it('rejects an unknown user and opens no transaction', async () => {
     repository.existsUser.mockResolvedValue(false);
 
-    const reassign = reassignRolesCase.execute({ userId: 'ghost', roleIds: ['2'] });
+    const reassign = reassignRolesCase.execute({
+      userId: 'ghost',
+      roleIds: ['2'],
+      actorId: 'admin-1',
+    });
 
     await expect(reassign).rejects.toMatchObject({
       code: IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND,
@@ -91,7 +129,11 @@ describe('UserReassignRolesCase', () => {
   });
 
   it('rejects a role that is not stored and opens no transaction', async () => {
-    const reassign = reassignRolesCase.execute({ userId: 'user-1', roleIds: ['2', '99'] });
+    const reassign = reassignRolesCase.execute({
+      userId: 'user-1',
+      roleIds: ['2', '99'],
+      actorId: 'admin-1',
+    });
 
     await expect(reassign).rejects.toMatchObject({
       code: IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
@@ -101,7 +143,11 @@ describe('UserReassignRolesCase', () => {
   });
 
   it('clears the roles with an empty list', async () => {
-    const view = await reassignRolesCase.execute({ userId: 'user-1', roleIds: [] });
+    const view = await reassignRolesCase.execute({
+      userId: 'user-1',
+      roleIds: [],
+      actorId: 'admin-1',
+    });
 
     expect(view).toEqual({ id: 'user-1', roleIds: [] });
     expect(repository.deleteUserRolesExcept).toHaveBeenCalledWith({

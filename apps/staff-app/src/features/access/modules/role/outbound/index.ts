@@ -1,3 +1,4 @@
+export * from './ports/role-access.port';
 export * from './ports/role-create-repository.port';
 export * from './ports/role-get-many-repository.port';
 export * from './ports/role-reassign-permissions-repository.port';

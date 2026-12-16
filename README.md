@@ -990,6 +990,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | --- | --- | --- | --- |
 | 401 on requests with a token | the token expired, was issued by another app (`aud`), or the user is disabled | log in again in the right app | [Authorization on a request](#authorization-on-a-request) |
 | 403 `Insufficient permissions` | the staff user's roles don't have the route's permission | give them a role with that permission through `/api/access` | [Staff permissions](#staff-permissions) |
+| 409 `AUTH_OWN_ACCESS_LOST` | this change would take `access:manage` from you | ask another staff user with `access:manage` to make it | [Staff permissions](#staff-permissions) |
 | 412 `VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
 | 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
 | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation | a new action needs a new key | [What retries get back](#what-retries-get-back) |
@@ -3174,7 +3175,7 @@ Permissions are a fixed list in `PermissionCodeEnum` (`libs/kernel`); there's no
 
 Notes (`/api/tools/notes`) don't need a permission of their own: any logged-in staff user can use them.
 
-Permissions are given to roles, and roles to staff users: a staff user has every permission of every one of their roles. That's stored in `staff_role`, `staff_role_permission` and `staff_user_role`, and managed through `/api/access` with `access:manage`:
+Permissions are given to roles, and roles to staff users: a staff user has every permission of every one of their roles. That's stored in `staff_role`, `staff_role_permissions` and `staff_user_roles`, and managed through `/api/access` with `access:manage`:
 
 | Route                                       | What it does                             |
 | ------------------------------------------- | ---------------------------------------- |
@@ -3186,6 +3187,8 @@ Permissions are given to roles, and roles to staff users: a staff user has every
 | `PUT /api/access/users/:userId/roles`       | replaces a staff user's roles as a whole |
 
 The first administrator, who has `access:manage`, is created by the [`admin-create` script](#first-administrator), and the rest by that administrator through `/api/access`.
+
+You can't take `access:manage` from yourself. If replacing a staff user's roles or a role's permissions would leave the author of the request without it, the answer is 409 `AUTH_OWN_ACCESS_LOST` and nothing changes. If the author still has the permission through another role, the change goes through. Only a holder of `access:manage` can send such a request, so at least one holder is left after it. Both cases check this after writing, in the same transaction: they read the author's permissions through `AuthCommonModule` and roll back if `access:manage` is gone. The check takes no locks, so there's one rare exception: the last two administrators take the permission from each other at the same moment. The [`admin-create` script](#first-administrator) restores access then.
 
 ---
 

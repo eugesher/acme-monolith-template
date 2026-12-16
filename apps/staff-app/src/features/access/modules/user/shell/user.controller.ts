@@ -1,9 +1,10 @@
 import { Body, Controller, Param, Post, Put, UseFilters } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { RequiresPermission } from '@acme-libs/auth';
+import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses } from '@acme-libs/http';
 import { IdentityExceptionCodeEnum, PermissionCodeEnum } from '@acme-libs/kernel';
+import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import { UserReassignRolesCase, UserRegisterCase } from '../application';
 import {
@@ -51,16 +52,19 @@ export class UserController {
     filterStatus: UserHttpExceptionFilter.STATUS,
     codes: [
       IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND,
+      IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST,
       IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
     ],
   })
   public async reassignRoles(
     @Param() params: UserIdParamDto,
     @Body() body: UserRolesReassignRequestDto,
+    @CurrentUser() user: IAuthCurrentUserView,
   ): Promise<UserRolesResponseDto> {
     const { userId } = params;
     const { roleIds } = body;
+    const { id: actorId } = user;
 
-    return await this.reassignRolesCase.execute({ userId, roleIds });
+    return await this.reassignRolesCase.execute({ userId, roleIds, actorId });
   }
 }

@@ -115,6 +115,17 @@ export class RoleE2EExpected {
       },
     },
   };
+  public static readonly REASSIGN_PERMISSIONS_OWN_ACCESS_LOST = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'AUTH_OWN_ACCESS_LOST',
+        details: null,
+        message: 'This change would leave you without access:manage',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+  };
   public static readonly REASSIGN_PERMISSIONS_EMPTY = {
     response: {
       status: HttpStatus.OK,

@@ -112,6 +112,29 @@ export class UserE2EExpected {
       },
     },
   };
+  public static readonly REASSIGN_ROLES_OWN_ACCESS_LOST = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'AUTH_OWN_ACCESS_LOST',
+        details: null,
+        message: 'This change would leave you without access:manage',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: { database: { staff_user_roles: [{ user_id: '1', role_id: '1' }] } },
+  };
+  public static readonly REASSIGN_ROLES_OWN_ACCESS_KEPT = {
+    response: { status: HttpStatus.OK, body: { id: '1', roleIds: ['1', '2'] } },
+    state: {
+      database: {
+        staff_user_roles: [
+          { user_id: '1', role_id: '1' },
+          { user_id: '1', role_id: '2' },
+        ],
+      },
+    },
+  };
   public static readonly REASSIGN_ROLES_UNKNOWN_USER = {
     response: {
       status: HttpStatus.NOT_FOUND,

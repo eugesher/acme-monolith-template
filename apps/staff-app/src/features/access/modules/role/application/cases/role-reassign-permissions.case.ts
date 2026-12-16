@@ -1,10 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
-import { RoleNotFoundException, RoleReassignPermissionsModel } from '../../domain';
 import {
+  RoleNotFoundException,
+  RoleOwnAccessLostException,
+  RoleReassignPermissionsModel,
+} from '../../domain';
+import {
+  ROLE_ACCESS_PORT,
   ROLE_REASSIGN_PERMISSIONS_REPOSITORY_PORT,
   ROLE_TRANSACTION_PORT,
+  type IRoleAccessPort,
   type IRoleReassignPermissionsRepositoryPort,
   type IRoleTransactionPort,
 } from '../../outbound';
@@ -15,6 +21,8 @@ export class RoleReassignPermissionsCase {
   constructor(
     @Inject(ROLE_REASSIGN_PERMISSIONS_REPOSITORY_PORT)
     private readonly repository: IRoleReassignPermissionsRepositoryPort,
+    @Inject(ROLE_ACCESS_PORT)
+    private readonly access: IRoleAccessPort,
     @Inject(ROLE_TRANSACTION_PORT)
     private readonly transaction: IRoleTransactionPort,
     @InjectPinoLogger(RoleReassignPermissionsCase.name)
@@ -33,7 +41,7 @@ export class RoleReassignPermissionsCase {
   private async reassign(
     command: IRoleReassignPermissionsCommand,
   ): Promise<RoleReassignPermissionsModel> {
-    const { roleId, permissionCodes } = command;
+    const { roleId, permissionCodes, actorId } = command;
     const roleRecord = await this.repository.findRole(roleId);
 
     if (!roleRecord) {
@@ -48,6 +56,12 @@ export class RoleReassignPermissionsCase {
 
     await this.repository.deleteRolePermissions(role.id);
     await this.repository.insertRolePermissions(rolePermissions);
+
+    const isActorManager = await this.access.isManager(actorId);
+
+    if (!isActorManager) {
+      throw new RoleOwnAccessLostException();
+    }
 
     return role;
   }
