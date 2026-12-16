@@ -28,6 +28,8 @@ export class AccessE2E {
     describe('User', () => {
       this.userE2E.register();
       this.userE2E.reassignRoles();
+      this.userE2E.disable();
+      this.userE2E.enable();
     });
   }
 }

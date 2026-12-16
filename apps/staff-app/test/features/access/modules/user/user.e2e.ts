@@ -245,4 +245,130 @@ export class UserE2E {
       });
     });
   }
+
+  public disable(): void {
+    describe('POST /api/access/users/:userId/disable', () => {
+      const post = (userId: string) =>
+        request(this.ctx.app.getHttpServer())
+          .post(`/api/access/users/${userId}/disable`)
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+      it('should disable a user whose token is refused from the next request', async () => {
+        try {
+          const meBeforeResponse = await this.getMeAsViewer();
+
+          const response = await post('3');
+
+          const meAfterResponse = await this.getMeAsViewer();
+          const staffUserData = await this.statusOf('3');
+
+          expect({
+            response: { status: response.status, body: response.body },
+            state: {
+              responses: {
+                meBefore: { status: meBeforeResponse.status },
+                meAfter: { status: meAfterResponse.status },
+              },
+              database: { staff_user: staffUserData },
+            },
+          }).toEqual(UserE2EExpected.DISABLE_SUCCESS);
+        } finally {
+          await this.ctx.dataSource.query("UPDATE staff_user SET status = 'active' WHERE id = 3");
+        }
+      });
+
+      it('should answer 200 for a user who is already disabled', async () => {
+        const response = await post('4');
+        const staffUserData = await this.statusOf('4');
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { staff_user: staffUserData } },
+        }).toEqual(UserE2EExpected.DISABLE_DISABLED);
+      });
+
+      it('should refuse an admin who disables themselves with 409 and change nothing', async () => {
+        const response = await post('1');
+        const staffUserData = await this.statusOf('1');
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { staff_user: staffUserData } },
+        }).toEqual(UserE2EExpected.DISABLE_SELF);
+      });
+
+      it('should answer 404 for an unknown user', async () => {
+        const response = await post('99');
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          UserE2EExpected.DISABLE_UNKNOWN_USER,
+        );
+      });
+    });
+  }
+
+  public enable(): void {
+    describe('POST /api/access/users/:userId/enable', () => {
+      const post = (userId: string) =>
+        request(this.ctx.app.getHttpServer())
+          .post(`/api/access/users/${userId}/enable`)
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+      it('should enable a user whose token works again from the next request', async () => {
+        try {
+          await this.ctx.dataSource.query("UPDATE staff_user SET status = 'disabled' WHERE id = 3");
+
+          const meBeforeResponse = await this.getMeAsViewer();
+
+          const response = await post('3');
+
+          const meAfterResponse = await this.getMeAsViewer();
+          const staffUserData = await this.statusOf('3');
+
+          expect({
+            response: { status: response.status, body: response.body },
+            state: {
+              responses: {
+                meBefore: { status: meBeforeResponse.status },
+                meAfter: { status: meAfterResponse.status },
+              },
+              database: { staff_user: staffUserData },
+            },
+          }).toEqual(UserE2EExpected.ENABLE_SUCCESS);
+        } finally {
+          await this.ctx.dataSource.query("UPDATE staff_user SET status = 'active' WHERE id = 3");
+        }
+      });
+
+      it('should answer 200 for a user who is already active', async () => {
+        const response = await post('2');
+        const staffUserData = await this.statusOf('2');
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { staff_user: staffUserData } },
+        }).toEqual(UserE2EExpected.ENABLE_ACTIVE);
+      });
+
+      it('should answer 404 for an unknown user', async () => {
+        const response = await post('99');
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          UserE2EExpected.ENABLE_UNKNOWN_USER,
+        );
+      });
+    });
+  }
+
+  private async getMeAsViewer(): Promise<request.Response> {
+    return await request(this.ctx.app.getHttpServer())
+      .get('/api/auth/me')
+      .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+  }
+
+  private async statusOf(userId: string): Promise<unknown> {
+    return await this.ctx.dataSource.query('SELECT id, status FROM staff_user WHERE id = ?', [
+      userId,
+    ]);
+  }
 }

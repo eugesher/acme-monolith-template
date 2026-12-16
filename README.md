@@ -988,9 +988,10 @@ Common failures: what you see, why, and what to do. The details are behind the l
 
 | What you see | Why | What to do | More |
 | --- | --- | --- | --- |
-| 401 on requests with a token | the token expired, was issued by another app (`aud`), or the user is disabled | log in again in the right app | [Authorization on a request](#authorization-on-a-request) |
+| 401 on requests with a token | the token expired, was issued by another app (`aud`), or the user is disabled | log in again in the right app; a disabled staff user is enabled by an administrator | [Authorization on a request](#authorization-on-a-request) |
 | 403 `Insufficient permissions` | the staff user's roles don't have the route's permission | give them a role with that permission through `/api/access` | [Staff permissions](#staff-permissions) |
 | 409 `AUTH_OWN_ACCESS_LOST` | this change would take `access:manage` from you | ask another staff user with `access:manage` to make it | [Staff permissions](#staff-permissions) |
+| 409 `AUTH_SELF_DISABLE` | you're disabling yourself | ask another staff user with `access:manage` to do it | [Staff permissions](#staff-permissions) |
 | 412 `VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
 | 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
 | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation | a new action needs a new key | [What retries get back](#what-retries-get-back) |
@@ -3149,6 +3150,8 @@ export class CredentialsAccessTokenAdapter implements ICredentialsAccessTokenPor
 
 The user is read from the database on every request, not from the token. So disabling a staff user or changing their roles takes effect right away, from the next request, without revoking tokens.
 
+An administrator [disables and enables a staff user](#staff-permissions) through `/api/access`. There's no such route for customers: the `disabled` status is set in the `customer` table directly, and it also works from the next request. There's no logout route either: to log out, the client app forgets its token. That doesn't cancel the token, it stays valid until it expires.
+
 ---
 
 #### Staff permissions
@@ -3185,10 +3188,14 @@ Permissions are given to roles, and roles to staff users: a staff user has every
 | `PUT /api/access/roles/:roleId/permissions` | replaces a role's permissions as a whole |
 | `POST /api/access/users`                    | creates a staff user                     |
 | `PUT /api/access/users/:userId/roles`       | replaces a staff user's roles as a whole |
+| `POST /api/access/users/:userId/disable`    | disables a staff user                    |
+| `POST /api/access/users/:userId/enable`     | enables a staff user back                |
 
 The first administrator, who has `access:manage`, is created by the [`admin-create` script](#first-administrator), and the rest by that administrator through `/api/access`.
 
 You can't take `access:manage` from yourself. If replacing a staff user's roles or a role's permissions would leave the author of the request without it, the answer is 409 `AUTH_OWN_ACCESS_LOST` and nothing changes. If the author still has the permission through another role, the change goes through. Only a holder of `access:manage` can send such a request, so at least one holder is left after it. Both cases check this after writing, in the same transaction: they read the author's permissions through `AuthCommonModule` and roll back if `access:manage` is gone. The check takes no locks, so there's one rare exception: the last two administrators take the permission from each other at the same moment. The [`admin-create` script](#first-administrator) restores access then.
+
+A disabled staff user gets 401 on every request with a token and 403 `AUTH_USER_INACTIVE` at [login](#login). Their roles stay as they were, so after enabling they have the same permissions, and a token that hasn't expired works again. Disabling a disabled user or enabling an active one gives the same 200 and changes nothing. You can't disable yourself: that's 409 `AUTH_SELF_DISABLE`, so the author of the request always stays active. The same rare exception applies: the last two administrators disable each other at the same moment.
 
 ---
 
@@ -5816,7 +5823,7 @@ Each app has its own API under the `/api` prefix. The description of every route
 | `auth`                    | login and the current staff user                 |
 | `access/permissions`      | the list of permission codes                     |
 | `access/roles`            | roles and their permissions                      |
-| `access/users`            | creating a staff user and their roles            |
+| `access/users`            | staff users: create, roles, disable, enable      |
 | `catalog/products`        | products: create, update, publish, archive, tags |
 | `sales/orders`            | the orders of all customers and their tags       |
 | `warehouse/product-stock` | restocking a product                             |

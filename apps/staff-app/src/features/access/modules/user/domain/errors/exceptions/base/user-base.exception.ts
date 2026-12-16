@@ -8,5 +8,6 @@ export abstract class UserBaseException extends DomainException {
     | IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST
     | IdentityExceptionCodeEnum.AUTH_PASSWORD_TOO_WEAK
     | IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND
+    | IdentityExceptionCodeEnum.AUTH_SELF_DISABLE
     | IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND;
 }

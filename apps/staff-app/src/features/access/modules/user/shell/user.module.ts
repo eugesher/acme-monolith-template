@@ -2,10 +2,17 @@ import { Module } from '@nestjs/common';
 
 import { AuthCommonModule } from '@acme-staff/common/modules';
 
-import { UserReassignRolesCase, UserRegisterCase } from '../application';
+import {
+  UserDisableCase,
+  UserEnableCase,
+  UserReassignRolesCase,
+  UserRegisterCase,
+} from '../application';
 import {
   UserAccessCommonAdapter,
   UserCredentialsLibAdapter,
+  UserDisableRepository,
+  UserEnableRepository,
   UserReassignRolesRepository,
   UserRegisterRepository,
   UserTransactionAdapter,
@@ -18,6 +25,10 @@ import { UserController } from './user.controller';
   providers: [
     UserRegisterCase,
     UserReassignRolesCase,
+    UserDisableCase,
+    UserEnableCase,
+    UserDisableRepository.PROVIDER,
+    UserEnableRepository.PROVIDER,
     UserReassignRolesRepository.PROVIDER,
     UserRegisterRepository.PROVIDER,
     UserCredentialsLibAdapter.PROVIDER,

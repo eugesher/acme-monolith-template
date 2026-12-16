@@ -10,6 +10,7 @@ import {
   UserOwnAccessLostException,
   UserPasswordTooWeakException,
   UserRoleNotFoundException,
+  UserSelfDisableException,
 } from '../../../domain';
 import { UserHttpExceptionFilter } from '../user-http-exception.filter';
 
@@ -45,6 +46,7 @@ describe('UserHttpExceptionFilter', () => {
     ['AUTH_USER_NOT_FOUND', 404, new UserNotFoundException('1', 'domain message')],
     ['AUTH_EMAIL_TAKEN', 409, new UserEmailTakenException('domain message')],
     ['AUTH_OWN_ACCESS_LOST', 409, new UserOwnAccessLostException('domain message')],
+    ['AUTH_SELF_DISABLE', 409, new UserSelfDisableException('domain message')],
     ['AUTH_ROLE_NOT_FOUND', 422, new UserRoleNotFoundException('admin', 'domain message')],
   ])(
     'maps %s to %i with the code and the domain message in the body',
