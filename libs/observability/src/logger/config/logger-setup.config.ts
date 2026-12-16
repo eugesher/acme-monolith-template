@@ -2,6 +2,7 @@ import { RequestMethod } from '@nestjs/common';
 import { trace } from '@opentelemetry/api';
 import { ClsServiceManager } from 'nestjs-cls';
 import type { Params } from 'nestjs-pino';
+import type { SerializedError } from 'pino';
 import type { Options } from 'pino-http';
 
 import { EnvHelper } from '@acme-libs/config';
@@ -9,6 +10,7 @@ import type { AppNameEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
 import { CorrelationIdHelper } from '../../correlation/correlation-id.helper';
+import { ErrorSerializerHelper } from '../helpers/error-serializer.helper';
 
 export class LoggerSetupConfig implements Params {
   public readonly pinoHttp: Options;
@@ -41,6 +43,7 @@ export class LoggerSetupConfig implements Params {
         `${req.method} ${req.url} ${res.statusCode} ${responseTime}ms`,
       customErrorMessage: (req, res, error) =>
         `${req.method} ${req.url} ${res.statusCode} failed: ${error.message}`,
+      serializers: { err: (error: SerializedError) => ErrorSerializerHelper.serialize(error) },
       redact: {
         paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
         remove: true,

@@ -6478,24 +6478,28 @@ From the client app:
   }
   ```
 
-  The exception text, the stack and the SQL go only to the log. To find this error there, the client app has the `x-correlation-id` response header.
+  The exception text and the stack go only to the log. To find this error there, the client app has the `x-correlation-id` response header.
 
 - A MySQL unique key violation the code didn't catch itself is 409 `CONFLICT` with the text `Resource already exists`.
 
 From the logs:
 
 - The `Authorization`, `Cookie` and `Set-Cookie` headers are cut from the [request log](#logs) entirely.
-- The global filter logs every error response: method, URL, status, request body, response body and the original exception. 4xx are warnings, 5xx are errors. The `password` and `email` fields in the request body are replaced with `[REDACTED]` at any depth.
+- The global filter logs every error response: method, URL, status, request body, response body and the original exception. 4xx are warnings, 5xx are errors. Request body fields with `password`, `email`, `secret` or `token` in the name, in any letter case, are replaced with `[REDACTED]` at any depth: `newPassword` is masked too.
+- A MySQL error is logged without the SQL, its parameters and the text from MySQL: for a duplicate key that text holds the value itself, like `Duplicate entry 'ann@example.com' for key 'customer.uq_customer_email'`. What stays is the type, the stack, `code`, `errno`, `sqlState` and a message made of the error code and the name of the key, column or constraint: `ER_DUP_ENTRY on customer.uq_customer_email`. This goes for every error logged as `err`, in all three apps.
 - If a client app sends something that isn't a UUID in [`x-correlation-id`](#correlation-id), the app makes its own id and writes only the length of what came in to the warning, not the value itself.
 
-The headers are cut from the request log in the logger config:
+The logger config cuts the headers from the request log and hands every error to `ErrorSerializerHelper`:
 
 ```ts
 // libs/observability/src/logger/config/logger-setup.config.ts
 import type { Params } from 'nestjs-pino';
+import type { SerializedError } from 'pino';
 import type { Options } from 'pino-http';
 
 import type { AppNameEnum } from '@acme-libs/kernel';
+
+import { ErrorSerializerHelper } from '../helpers/error-serializer.helper';
 
 export class LoggerSetupConfig implements Params {
   /*...*/
@@ -6503,12 +6507,60 @@ export class LoggerSetupConfig implements Params {
     /*...*/
     const baseOptions: Options = {
       /*...*/
+      serializers: { err: (error: SerializedError) => ErrorSerializerHelper.serialize(error) },
       redact: {
         paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
         remove: true,
       },
     };
     /*...*/
+  }
+}
+```
+
+The helper recognizes a MySQL error by its `sqlMessage` field and leaves other errors as they are:
+
+```ts
+// libs/observability/src/logger/helpers/error-serializer.helper.ts
+import type { SerializedError } from 'pino';
+
+interface ISerializedQueryError {
+  type: string;
+  message: string;
+  stack: string;
+  code: unknown;
+  errno: unknown;
+  sqlState: unknown;
+}
+
+export class ErrorSerializerHelper {
+  private static readonly SUBJECT_PATTERNS = [
+    /for (?:key|column) '([^']+)'(?: at row \d+)?$/,
+    /^Cannot (?:add or update a child|delete or update a parent) row: .*CONSTRAINT `([^`]+)`/,
+  ];
+
+  public static serialize(error: SerializedError): SerializedError | ISerializedQueryError {
+    if (typeof error.sqlMessage !== 'string') {
+      return error;
+    }
+
+    const { type, code, errno, sqlState } = error as SerializedError & ISerializedQueryError;
+    const message = ErrorSerializerHelper.describe(String(code), error.sqlMessage);
+    const stack = error.stack.replaceAll(error.message, () => message);
+
+    return { type, message, stack, code, errno, sqlState };
+  }
+
+  private static describe(code: string, sqlMessage: string): string {
+    for (const pattern of ErrorSerializerHelper.SUBJECT_PATTERNS) {
+      const subject = pattern.exec(sqlMessage)?.[1];
+
+      if (subject !== undefined) {
+        return `${code} on ${subject}`;
+      }
+    }
+
+    return code;
   }
 }
 ```
@@ -6577,7 +6629,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 ```ts
 // libs/http/src/filters/request-body.helper.ts
 export class RequestBodyHelper {
-  private static readonly MASKED_FIELDS = new Set(['password', 'email']);
+  private static readonly MASKED_FIELD = /password|email|secret|token/i;
   private static readonly MASK = '[REDACTED]';
 
   public static mask(body: unknown): unknown {
@@ -6591,7 +6643,7 @@ export class RequestBodyHelper {
 
     const maskedEntries = Object.entries(body as Record<string, unknown>).map(([field, value]) => [
       field,
-      RequestBodyHelper.MASKED_FIELDS.has(field)
+      RequestBodyHelper.MASKED_FIELD.test(field)
         ? RequestBodyHelper.MASK
         : RequestBodyHelper.mask(value),
     ]);

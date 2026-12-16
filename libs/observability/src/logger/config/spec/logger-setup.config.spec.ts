@@ -1,5 +1,6 @@
 import { RequestMethod } from '@nestjs/common';
 import { trace } from '@opentelemetry/api';
+import { PinoLogger } from 'nestjs-pino';
 
 import { AppNameEnum } from '@acme-libs/kernel';
 
@@ -133,6 +134,34 @@ describe('LoggerSetupConfig', () => {
       paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
       remove: true,
     });
+  });
+
+  it('logs a query failure without its SQL and values, under the error key or as the error itself', () => {
+    process.env.NODE_ENV = 'production';
+
+    const sqlMessage = "Duplicate entry 'ann@example.com' for key 'customer.uq_customer_email'";
+    const error = Object.assign(new Error(sqlMessage), {
+      code: 'ER_DUP_ENTRY',
+      sqlMessage,
+      sql: "INSERT INTO customer (email) VALUES ('ann@example.com')",
+    });
+    const config = new LoggerSetupConfig(AppNameEnum.STAFF_APP);
+    const lines: string[] = [];
+    const stream = { write: (line: string): number => lines.push(line) };
+    const logger = new PinoLogger({ pinoHttp: [config.pinoHttp, stream] });
+
+    logger.error({ err: error }, 'Failed');
+    logger.error(error, 'Failed');
+
+    const messages = lines.map(
+      (line) => (JSON.parse(line) as { err: { message: string } }).err.message,
+    );
+
+    expect(messages).toEqual([
+      'ER_DUP_ENTRY on customer.uq_customer_email',
+      'ER_DUP_ENTRY on customer.uq_customer_email',
+    ]);
+    expect(lines.join()).not.toContain('ann@example.com');
   });
 
   describe('request line', () => {
