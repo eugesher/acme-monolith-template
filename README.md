@@ -1088,7 +1088,7 @@ Change these values in the env files. "Apps" means the three `env/apps/<app>/.en
 | `REDIS_HOST` | `redis` | apps |
 | `REDIS_PORT` | `6379` | apps |
 | `REDIS_PASSWORD` | the value of `REDIS_SERVER_PASSWORD` | apps |
-| `JWT_SECRET` | 32 characters or more, a different secret in each app | `staff-app`, `customer-app` |
+| `JWT_SECRET` | 32 characters or more, a different secret in each app, not the one from `.env.example` | `staff-app`, `customer-app` |
 | `OTEL_SDK_DISABLED` | `false` | apps |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://otel-collector:4318` | apps |
 | `OTEL_RESOURCE_ATTRIBUTES` | `deployment.environment=production` | apps |
@@ -3024,7 +3024,7 @@ import { AuthGlobalFacade } from './auth-global.facade';
 export class AuthGlobalModule {}
 ```
 
-If `JWT_SECRET` is missing or shorter than 32 characters, the app doesn't start.
+If `JWT_SECRET` is missing or shorter than 32 characters, the app doesn't start. With `NODE_ENV=production` it doesn't start with a secret from `.env.example` either: those are published with the template, and anyone could sign a token with them.
 
 ---
 
@@ -5781,9 +5781,10 @@ Besides the format, the schema also checks how variables relate:
 
 - `API_USE_API_REFERENCE` can only be `false` when `NODE_ENV=production`.
 - `LOG_LEVEL` can only be `trace`, `debug` or `info` when `NODE_ENV=production`. `Joi.override` replaces the list of allowed values instead of adding to it.
+- `JWT_SECRET` can't be a secret from the `.env.example` of `staff-app` or `customer-app` when `NODE_ENV=production`. Locally and in tests those work as they are.
 - `AUTH_ARGON2_MEMORY_COST` has to be at least `AUTH_ARGON2_PARALLELISM × 8`.
 
-All three checks live right in the fragments:
+All four checks live right in the fragments:
 
 ```ts
 // libs/config/src/schema/config.schema.ts
@@ -5801,8 +5802,21 @@ export class ConfigSchema {
       .required(),
   };
   /*...*/
+  private static readonly EXAMPLE_JWT_SECRETS = [
+    'customer-e2e-secret-at-least-32-characters',
+    'e2e-secret-at-least-32-characters-long',
+  ];
   public static readonly CREDENTIALS: Joi.SchemaMap = {
-    JWT_SECRET: Joi.string().min(32).required(),
+    JWT_SECRET: Joi.string()
+      .min(32)
+      .when('NODE_ENV', {
+        is: 'production',
+        then: Joi.invalid(...ConfigSchema.EXAMPLE_JWT_SECRETS),
+      })
+      .messages({
+        'any.invalid': '{{#label}} is the published secret of .env.example: set your own',
+      })
+      .required(),
     JWT_EXPIRES_IN: Joi.string()
       .pattern(/^[1-9]\d*[smhdwy]$/)
       .required(),
@@ -6739,7 +6753,7 @@ export class RequestBodyHelper {
 The production variables themselves are listed in [Production env files](#production-env-files). Here's what affects security:
 
 - `NODE_ENV=production` and `API_USE_API_REFERENCE=false`: the config schema won't let you turn the API reference on in production.
-- `JWT_SECRET` of at least 32 characters, different in `staff-app` and `customer-app`: a token of one app won't work in the other.
+- `JWT_SECRET` of at least 32 characters, different in `staff-app` and `customer-app`: a token of one app won't work in the other. The config schema refuses the secrets from `.env.example` in production.
 - The app and migration containers run as the `node` user, not root. Env files are mounted into them read-only.
 - In Compose, MySQL, Redis and Jaeger are published only on `127.0.0.1`.
 - After creating the first administrator, remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `env/migrations/.env`.

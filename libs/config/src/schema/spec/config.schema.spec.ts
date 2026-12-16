@@ -1,4 +1,6 @@
+import { readFileSync } from 'fs';
 import Joi from 'joi';
+import { join } from 'path';
 
 import { ConfigSchema } from '../config.schema';
 
@@ -79,6 +81,54 @@ describe('ConfigSchema', () => {
   });
 
   describe('CREDENTIALS', () => {
+    describe.each(['staff-app', 'customer-app'])('JWT_SECRET of the %s example', (appName) => {
+      let schema: Joi.ObjectSchema;
+      let secret: string | undefined;
+
+      beforeEach(() => {
+        const examplePath = join(process.cwd(), 'env/apps', appName, '.env.example');
+        const example = readFileSync(examplePath, 'utf8');
+
+        schema = Joi.object({
+          NODE_ENV: ConfigSchema.APP.NODE_ENV,
+          JWT_SECRET: ConfigSchema.CREDENTIALS.JWT_SECRET,
+        });
+        secret = /^JWT_SECRET=(.+)$/m.exec(example)?.[1];
+      });
+
+      it('is refused in production without being repeated in the error', () => {
+        const { error } = schema.validate({ NODE_ENV: 'production', JWT_SECRET: secret });
+
+        expect(error?.message).toBe(
+          '"JWT_SECRET" is the published secret of .env.example: set your own',
+        );
+      });
+
+      it.each(['development', 'test'])('is accepted in %s', (nodeEnv) => {
+        const { error } = schema.validate({ NODE_ENV: nodeEnv, JWT_SECRET: secret });
+
+        expect(error).toBeUndefined();
+      });
+    });
+
+    it.each([
+      ['accepts a secret of your own', 'access-secret-of-at-least-thirty-two-chars', undefined],
+      [
+        'refuses a short secret',
+        'short',
+        '"JWT_SECRET" length must be at least 32 characters long',
+      ],
+    ])('%s in production', (_title, secret, message) => {
+      const schema = Joi.object({
+        NODE_ENV: ConfigSchema.APP.NODE_ENV,
+        JWT_SECRET: ConfigSchema.CREDENTIALS.JWT_SECRET,
+      });
+
+      const { error } = schema.validate({ NODE_ENV: 'production', JWT_SECRET: secret });
+
+      expect(error?.message).toBe(message);
+    });
+
     it('refuses an argon2 memory cost below eight KiB per lane', () => {
       const { error } = Joi.object(ConfigSchema.CREDENTIALS).validate({
         JWT_SECRET: 'access-secret-of-at-least-thirty-two-chars',
