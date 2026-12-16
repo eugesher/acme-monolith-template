@@ -1,5 +1,5 @@
 export class RequestBodyHelper {
-  private static readonly MASKED_FIELDS = new Set(['password', 'email']);
+  private static readonly MASKED_FIELD = /password|email|secret|token/i;
   private static readonly MASK = '[REDACTED]';
 
   public static mask(body: unknown): unknown {
@@ -13,7 +13,7 @@ export class RequestBodyHelper {
 
     const maskedEntries = Object.entries(body as Record<string, unknown>).map(([field, value]) => [
       field,
-      RequestBodyHelper.MASKED_FIELDS.has(field)
+      RequestBodyHelper.MASKED_FIELD.test(field)
         ? RequestBodyHelper.MASK
         : RequestBodyHelper.mask(value),
     ]);

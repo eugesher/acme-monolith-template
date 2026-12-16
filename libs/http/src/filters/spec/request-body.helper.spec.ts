@@ -16,6 +16,19 @@ describe('RequestBodyHelper', () => {
       });
     });
 
+    it.each([
+      'Password',
+      'newPassword',
+      'password_confirmation',
+      'customerEmail',
+      'clientSecret',
+      'refreshToken',
+    ])('masks the field %s', (field) => {
+      const masked = RequestBodyHelper.mask({ [field]: 'p' });
+
+      expect(masked).toEqual({ [field]: '[REDACTED]' });
+    });
+
     it('masks the fields of nested objects and of arrays', () => {
       const masked = RequestBodyHelper.mask({
         user: { email: 'a@b.c', profile: { password: 'p', city: 'Oslo' } },
