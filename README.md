@@ -1069,6 +1069,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 **[:arrow_up: Getting started](#getting-started)**
 
 1. [Rename the project](#rename-the-project)
+2. [Remove the reference domain](#remove-the-reference-domain)
 
 ---
 
@@ -1101,6 +1102,46 @@ After the rename:
 2. Create the [env files](#env-files) again from `.env.example`: git doesn't track `.env`, so the old name stays there.
 3. Bring the test infrastructure up again: `yarn test:e2e:infra:up`.
 4. Delete `scripts/node/project-rename.ts`, its line in [the `scripts/` folder](#the-scripts-folder), the `project:rename` command in `package.json` and this section. The name `acme` is left only in the script and here.
+
+---
+
+#### Remove the reference domain
+
+**[:arrow_up: How to start a project from the template](#how-to-start-a-project-from-the-template)**
+
+A new project doesn't need the [shop](#reference-domain). The catalog, orders, stock, notes and tags go. Sign-in and sign-up, staff users with roles and permissions, the ledger, queues, idempotency, the cache and health stay.
+
+The order below goes from the code that uses the domain to the shared code under it, so `yarn typecheck` passes after every step. Commit each step separately: about a thousand files are deleted, and about sixty are edited. The [Git hooks](#git-hooks) fix the import order and formatting.
+
+1. `customer-app`. Delete `catalog` and `order` in `src/features` and `test/features`. Remove them from `features/index.ts` in both places, from `AppModule` and from `test/app/app.e2e-spec.ts`: the routes, the DTOs and the `describe` blocks.
+2. `processor-app`. Delete `product-sold-out-archive` and `product-stock-post-subtract` in `src/processors`, and `product` and `product-stock` in `test/processors`. Remove them from `processors/index.ts` in both places, from `AppModule`, and from `app.e2e-spec.ts` and `app.e2e-context.ts` in `test/app`.
+3. `staff-app`. Delete the groups `catalog`, `sales`, `tools` and `warehouse` in `src/features` and `test/features`, and `tag` in `src/common/modules` and `src/contracts`. Remove them from the same places as in `customer-app` and from `common/modules/index.ts`. In the `queue` feature, remove `ProductStockPostSubtractQueue` from `QueueModule`, `QueueRegistryAdapter`, its spec and the e2e test. In the `ledger` e2e test, delete `appendEnqueue()`, its expected constant and its call in `app.e2e-spec.ts`: nothing in `staff-app` writes to the ledger anymore, so `LEDGER_CORE_PORT` isn't there.
+4. System suites. In `test/system/apps`, delete `order` in `customer-app/features`, and `catalog` and `warehouse` in `staff-app/features`. Remove them from `features/index.ts` and `app-system.e2e-spec.ts`.
+5. `core`. Delete `product` and `product-stock` in `core/modules/src` and `core/contracts/src`, and `product-stock-post-subtract.queue.ts` in `core/queues/src/definitions` with its line in `index.ts`. Delete their four projects from `nest-cli.json`.
+6. Tables:
+   - delete `order` and `product` in `core/entities/src`, and `note` and `tag` in `apps/staff-app/src/common/entities`. Remove them from the `index.ts` of both and from `app/setup/entities/index.ts` of each app;
+   - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema` and `CreateTagSchema`. In `TightenCollationsSizesForeignKeys`, delete the `note` and `note_revision` queries in `up` and `down`;
+   - delete the seed files of the eight tables in `test/infra/seed/data`: `product`, `product_stock`, `order`, `order_product`, `note`, `note_revision`, `tag` and `tag_subject`.
+7. Shared values:
+   - delete the `PRODUCT_*`, `ORDER_*` and `TAG_*` values in `PermissionCodeEnum`, the `PRODUCT` and `ORDER` values in `LedgerActionEnum` and `LedgerSubjectTypeEnum`, `PRODUCT_STOCK_POST_SUBTRACT` in `QueueNameEnum`, the `catalog` folder in `libs/kernel/src`, and the catalog keys in `CACHE_KEYS`;
+   - `yarn typecheck` lists the DTO examples and specs that used them: put in the values that are left;
+   - `yarn typecheck` doesn't see codes written as strings. Replace them in `staff_role_permissions.sql`, in `role-create.request.dto.spec.ts` and in the `permission` and `role` e2e tests of `staff-app`;
+   - rewrite the app descriptions in `libs/openapi/src/api-reference/api-reference.ts`.
+8. `.http/`. Delete `catalog` and `order` in `customer-app`, and `catalog`, `sales`, `tools` and `warehouse` in `staff-app`. Update the permissions and queues in the `access/role` and `queue/get-many` requests.
+9. [Structure specs](#structure-specs). `required-specs.spec.ts`, `e2e-endpoints.spec.ts` and `architecture/app-entities.spec.ts` take domain files as examples: put in files that are left, for example those of the `role` module.
+10. This README. Delete [Reference domain](#reference-domain) and this section. The other sections quote the domain code as examples: keep the ones you need and replace the quotes with your own code as it appears.
+
+The migrations are deleted because the new project hasn't been deployed anywhere yet. Recreate the database of the test infrastructure with `yarn test:e2e:infra:reseed`. If the project already has a database you need to keep, leave the old migrations and drop the tables in a new one, from `yarn migration:create`, in this order: `note_revision`, `note`, `tag_subject`, `tag`, `product_stock`, `order_product`, `order`, `product`.
+
+At the end, run `yarn typecheck`, `yarn lint:all`, `yarn build`, `yarn test:unit` and `yarn test:build`, and then the [e2e tests](#e2e-tests) of the three apps.
+
+Some code has no users after that. Leave it for your first feature, its own specs still check it:
+
+- [idempotency](#idempotency): the `idempotency` core module, `@IdempotencyKey()` and `@ApiIdempotencyKeyHeader()`. The table stays too, and `processor-app` keeps cleaning it;
+- the [row version](#row-version): `VersionedEntity`, `@IfMatch()`, `@ApiIfMatchHeader()` and `OccRetryHelper`;
+- the [cache](#caching): only the health check uses it, and nothing reads `CACHE_TTL_MS_DEFAULT`.
+
+`scripts/node/admin-create.ts` needs no changes: it gives the admin only `access:manage`. The word `product` stays in the ledger seed, in some specs and in the ledger and queue e2e tests as a plain string, and nothing depends on it.
 
 ---
 
@@ -6981,6 +7022,7 @@ The "how to do" and "how to check" recipes spread across the sections, in one li
 | --- | --- |
 | **Do** |  |
 | [Start a project from the template](#how-to-start-a-project-from-the-template) | [Getting started](#getting-started) |
+| [Remove the reference domain](#remove-the-reference-domain) | [Getting started](#getting-started) |
 | [Add a route test](#how-to-add-a-route-test) | [Tests](#tests) |
 | [Walk through the domain by hand](#how-to-walk-through-the-domain-by-hand) | [Reference domain](#reference-domain) |
 | [Add a feature](#how-to-add-a-feature) | [Architecture](#architecture) |
