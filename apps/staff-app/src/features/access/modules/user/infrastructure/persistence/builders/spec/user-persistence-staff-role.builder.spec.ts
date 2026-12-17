@@ -25,11 +25,11 @@ describe('UserPersistenceStaffRoleBuilder', () => {
   });
 
   describe('forMany', () => {
-    it('selects the ids of the roles with the given ids', () => {
+    it('selects the ids of the roles with the given ids in id order', () => {
       const builder = new UserPersistenceStaffRoleBuilder(baseBuilder).forMany(['2', '3']);
 
       expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `StaffRole`.`id` AS `StaffRole_id` FROM `staff_role` `StaffRole` WHERE `StaffRole`.`id` IN (?, ?)',
+        'SELECT `StaffRole`.`id` AS `StaffRole_id` FROM `staff_role` `StaffRole` WHERE `StaffRole`.`id` IN (?, ?) ORDER BY `StaffRole_id` ASC',
         ['2', '3'],
       ]);
     });

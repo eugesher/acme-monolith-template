@@ -1,13 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { OrderGetDetailsModel, OrderNotFoundException } from '../../domain';
-import { ORDER_GET_ONE_REPOSITORY_PORT, type IOrderGetDetailsRepositoryPort } from '../../outbound';
+import {
+  ORDER_GET_DETAILS_REPOSITORY_PORT,
+  type IOrderGetDetailsRepositoryPort,
+} from '../../outbound';
 import type { IOrderGetDetailsCommand, IOrderView } from '../types';
 
 @Injectable()
 export class OrderGetDetailsCase {
   constructor(
-    @Inject(ORDER_GET_ONE_REPOSITORY_PORT)
+    @Inject(ORDER_GET_DETAILS_REPOSITORY_PORT)
     private readonly repository: IOrderGetDetailsRepositoryPort,
   ) {}
 

@@ -23,7 +23,7 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
       });
 
       const outcome = await adapter.claim({
-        staffUserId: 'staff-1',
+        actorId: 'staff-1',
         key: 'key-1',
         body: { productId: '12', quantity: 5 },
       });
@@ -42,7 +42,7 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
     ])('answers %s as %s without a stored response', async (core, outcome) => {
       idempotency.claim.mockResolvedValue({ outcome: core });
 
-      const result = await adapter.claim({ staffUserId: 'staff-1', key: 'key-1', body: {} });
+      const result = await adapter.claim({ actorId: 'staff-1', key: 'key-1', body: {} });
 
       expect(result).toEqual({ outcome });
     });
@@ -53,7 +53,7 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
         storedResponse: { productId: '12', quantity: 15 },
       });
 
-      const result = await adapter.claim({ staffUserId: 'staff-1', key: 'key-1', body: {} });
+      const result = await adapter.claim({ actorId: 'staff-1', key: 'key-1', body: {} });
 
       expect(result).toEqual({
         outcome: 'replay',
@@ -67,7 +67,7 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
       idempotency.complete.mockResolvedValue(undefined);
 
       await adapter.complete({
-        staffUserId: 'staff-1',
+        actorId: 'staff-1',
         key: 'key-1',
         claimId: '7',
         response: { productId: '12' },
@@ -85,7 +85,7 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
       idempotency.complete.mockRejectedValue(new Error('connection lost'));
 
       const complete = adapter.complete({
-        staffUserId: 'staff-1',
+        actorId: 'staff-1',
         key: 'key-1',
         claimId: '7',
         response: {},
@@ -99,7 +99,7 @@ describe('ProductStockIdempotencyCoreAdapter', () => {
     it('releases the claim of the key in the scope of the owner', async () => {
       idempotency.release.mockResolvedValue(undefined);
 
-      await adapter.release({ staffUserId: 'staff-1', key: 'key-1', claimId: '7' });
+      await adapter.release({ actorId: 'staff-1', key: 'key-1', claimId: '7' });
 
       expect(idempotency.release).toHaveBeenCalledWith({
         scope: 'staff:staff-1',

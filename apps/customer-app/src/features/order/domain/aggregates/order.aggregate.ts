@@ -1,14 +1,18 @@
 import { Entity } from '@acme-libs/domain';
 
-import type { IOrderProductSnapshot, IOrderSnapshot } from '../types';
+import type { IOrderProductSnapshot, IOrderReconstitute, IOrderSnapshot } from '../types';
 
 export abstract class OrderAggregate extends Entity {
-  protected constructor(
-    id: string,
-    protected readonly orderProducts: readonly IOrderProductSnapshot[],
-    protected readonly createdAt: Date,
-  ) {
+  protected readonly orderProducts: readonly IOrderProductSnapshot[];
+  protected readonly createdAt: Date;
+
+  protected constructor(record: IOrderReconstitute) {
+    const { id, createdAt, orderProducts } = record;
+
     super(id);
+
+    this.orderProducts = orderProducts;
+    this.createdAt = createdAt;
   }
 
   public toSnapshot(): IOrderSnapshot {

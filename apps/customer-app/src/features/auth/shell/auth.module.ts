@@ -8,6 +8,7 @@ import {
   AuthLedgerCoreAdapter,
   AuthLoginRepository,
   AuthRegisterRepository,
+  AuthTransactionAdapter,
 } from '../infrastructure';
 import { AuthController } from './auth.controller';
 
@@ -19,8 +20,9 @@ import { AuthController } from './auth.controller';
     AuthRegisterCase,
     AuthLoginRepository.PROVIDER,
     AuthRegisterRepository.PROVIDER,
-    AuthCredentialsLibAdapter.PROVIDER,
     AuthLedgerCoreAdapter.PROVIDER,
+    AuthCredentialsLibAdapter.PROVIDER,
+    AuthTransactionAdapter.PROVIDER,
   ],
 })
 export class AuthModule {}

@@ -9,5 +9,5 @@ export class PermissionGetManyResponseDto {
     isArray: true,
     example: [PermissionCodeEnum.LEDGER_READ, PermissionCodeEnum.PRODUCT_READ],
   })
-  public codes: PermissionCodeEnum[];
+  public data: PermissionCodeEnum[];
 }

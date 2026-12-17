@@ -1045,8 +1045,8 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | --- | --- | --- | --- |
 | 401 on requests with a token | the token expired, was issued by another app (`aud`), or the user is disabled | log in again in the right app; a disabled staff user is enabled by an administrator | [Authorization on a request](#authorization-on-a-request) |
 | 403 `Insufficient permissions` | the staff user's roles don't have the route's permission | give them a role with that permission through `/api/access` | [Staff permissions](#staff-permissions) |
-| 409 `AUTH_OWN_ACCESS_LOST` | this change would take `access:manage` from you, or another administrator has just taken it | ask another staff user with `access:manage` to make it | [Staff permissions](#staff-permissions) |
-| 409 `AUTH_SELF_DISABLE` | you're disabling yourself | ask another staff user with `access:manage` to do it | [Staff permissions](#staff-permissions) |
+| 409 `ROLE_OWN_ACCESS_LOST` or `USER_OWN_ACCESS_LOST` | this change would take `access:manage` from you, or another administrator has just taken it | ask another staff user with `access:manage` to make it | [Staff permissions](#staff-permissions) |
+| 409 `USER_SELF_DISABLE` | you're disabling yourself | ask another staff user with `access:manage` to do it | [Staff permissions](#staff-permissions) |
 | 409 `PRODUCT_OUT_OF_STOCK` | you're publishing a draft or an archived product with zero or less in stock | restock it, then publish | [Product lifecycle](#product-lifecycle) |
 | 412 `VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
 | 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
@@ -1693,7 +1693,7 @@ sequenceDiagram
 
 1. **Key.** The [case](#terms) claims the [idempotency key](#how-a-request-with-a-key-goes) with a separate insert and its own commit. If the key was already there, it answers right away with the stored response, 409 or 422 ([What retries get back](#what-retries-get-back)).
 2. **Locks.** Inside a transaction, the stock core module takes [`FOR UPDATE`](#row-locks) on the rows of the order's products in ascending id order and sums their stock. A second order with any of these products waits here.
-3. **Checks.** Every product must be active, otherwise 422 `ORDER_PRODUCT_NOT_FOUND`: to a customer, drafts and archived products don't exist. There must be enough units of each product, otherwise 409 `ORDER_STOCK_INSUFFICIENT` with how many were asked for and how many there are. An empty list gives 400.
+3. **Checks.** Every product must be active, otherwise 422 `ORDER_PRODUCT_NOT_FOUND` with every missing id in `details.missingProductIds`: to a customer, drafts and archived products don't exist. There must be enough units of each product, otherwise 409 `ORDER_STOCK_INSUFFICIENT` with how many were asked for and how many there are. An empty list gives 400.
 4. **Write.** The order, an `order_product` row per unit, a `-1` movement per row and the response for the key are written in one transaction and committed together.
 5. **After the commit.** A hook of the stock core module puts the order's products [into the `acme:queue:product-stock-post-subtract` queue](#how-a-job-gets-into-a-queue), and the case, on the next line, puts an `OrderPlaced` entry into `acme:queue:ledger-append`. The client app gets 201 with the order.
 
@@ -1746,7 +1746,7 @@ The jobs are added after the commit, so if `customer-app` dies between the commi
 
 **[:arrow_up: Reference domain](#reference-domain)**
 
-The ledger answers "what happened to an object, when, and who did it". An entry holds the action, the subject (type and id), the user who did it (`actorType` and `actorId`), the action data in `payload`, the time and the [`correlationId`](#correlation-id) of the request that caused it. Staff read the ledger through `GET /api/ledger` in `staff-app`, filtered by subject and `correlationId`.
+The ledger answers "what happened to an object, when, and who did it". An entry holds the action, the subject (type and id), the user who did it (`actorType` and `actorId`), the action data in `payload`, the time and the [`correlationId`](#correlation-id) of the request that caused it. Staff read the ledger through `GET /api/ledger` in `staff-app`, filtered by subject and `correlationId`. A subject id is accepted only together with the subject type, otherwise 400.
 
 | Action | From | Operation key |
 | --- | --- | --- |
@@ -3089,7 +3089,7 @@ The `THROTTLE_AUTH_*` auth limit is in [Auth settings](#auth-settings). In `.env
 
 1. In the module's domain, add an exception: a subclass of `DomainException` with a code from the module's code enum. The client app gets the enum member's value in `code`, not its name: `ORDER_IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED'` answers with the code `IDEMPOTENCY_KEY_REUSED`. The message is for a human, and `details` is for the client app.
 2. In `presentation/filters`, write a filter that extends `DomainHttpExceptionFilter`, with `@Catch(<the module's base exception>)` and a `STATUS` table: which code answers with which HTTP status. `ProductHttpExceptionFilter` in [Domain model](#domain-model) is an example.
-3. Put the filter on the controller with `@UseFilters` and describe the responses in OpenAPI with `@ApiErrorResponses({ filterStatus: <filter>.STATUS, codes: [...] })`. For 400, the decorator adds `VALIDATION_FAILED` on its own.
+3. Put the filter on the controller with `@UseFilters` and describe the responses in OpenAPI with `@ApiErrorResponses({ filterStatus: <filter>.STATUS, codes: [...] })`. For 400, the decorator adds `VALIDATION_FAILED` on its own. A route that hashes or checks a password also gets `@ApiOverloadResponse()`: it describes the 503 of a [full hash queue](#passwords).
 
 If a code isn't in the filter's table, the exception goes to the global filter and becomes a 500.
 
@@ -3405,9 +3405,9 @@ Permissions are given to roles, and roles to staff users: a staff user has every
 
 The first administrator, who has `access:manage`, is created by the [`admin-create` script](#first-administrator), and the rest by that administrator through `/api/access`.
 
-You can't take `access:manage` from yourself. If replacing a staff user's roles or a role's permissions would leave the author of the request without it, the answer is 409 `AUTH_OWN_ACCESS_LOST` and nothing changes. If the author still has the permission through another role, the change goes through. Only a holder of `access:manage` can send such a request, so at least one holder is left after it. Both cases check this after writing, in the same transaction: they read the author's permissions through `AuthCommonModule` and roll back if `access:manage` is gone. The check reads the author's rows with a [lock](#row-locks), so at least one active holder is left even when the last two administrators take the permission from each other at the same moment: only one of the two changes goes through.
+You can't take `access:manage` from yourself. If replacing a staff user's roles or a role's permissions would leave the author of the request without it, the answer is 409 `USER_OWN_ACCESS_LOST` for the roles or `ROLE_OWN_ACCESS_LOST` for the permissions, and nothing changes. If the author still has the permission through another role, the change goes through. Only a holder of `access:manage` can send such a request, so at least one holder is left after it. Both cases check this after writing, in the same transaction: they read the author's permissions through `AuthCommonModule` and roll back if `access:manage` is gone. The check reads the author's rows with a [lock](#row-locks), so at least one active holder is left even when the last two administrators take the permission from each other at the same moment: only one of the two changes goes through.
 
-A disabled staff user gets 401 on every request with a token and 403 `AUTH_USER_INACTIVE` at [login](#login). Their roles stay as they were, so after enabling they have the same permissions, and a token that hasn't expired works again. Disabling a disabled user or enabling an active one gives the same 200 and changes nothing. You can't disable yourself: that's 409 `AUTH_SELF_DISABLE`, so the author of the request always stays active. Disabling checks the author the same way, in the same transaction: if another administrator has just disabled them or taken their `access:manage`, the answer is 409 `AUTH_OWN_ACCESS_LOST`. So the last two administrators can't disable each other at the same moment either.
+A disabled staff user gets 401 on every request with a token and 403 `AUTH_USER_INACTIVE` at [login](#login). Their roles stay as they were, so after enabling they have the same permissions, and a token that hasn't expired works again. Disabling a disabled user or enabling an active one gives the same 200 and changes nothing. You can't disable yourself: that's 409 `USER_SELF_DISABLE`, so the author of the request always stays active. Disabling checks the author the same way, in the same transaction: if another administrator has just disabled them or taken their `access:manage`, the answer is 409 `USER_OWN_ACCESS_LOST`. So the last two administrators can't disable each other at the same moment either.
 
 ---
 
@@ -3435,7 +3435,7 @@ Login and registration are throttled harder than the other routes, and passwords
 
 1. The password is at least 12 characters, otherwise 400 `AUTH_PASSWORD_TOO_WEAK`.
 2. The password is hashed and the email checked (a broken one: 400 `AUTH_EMAIL_INVALID`).
-3. The customer is inserted into `customer`. The email has a unique index, so a taken email gives 409 `AUTH_EMAIL_TAKEN`, even if two registrations came in at the same time. The column ignores case but not accents (`utf8mb4_0900_as_ci`), the same in `staff_user`: `josé@example.com` and `jose@example.com` are two addresses.
+3. The customer is inserted into `customer` and reread in the same transaction. The email has a unique index, so a taken email gives 409 `AUTH_EMAIL_TAKEN`, even if two registrations came in at the same time. The column ignores case but not accents (`utf8mb4_0900_as_ci`), the same in `staff_user`: `josé@example.com` and `jose@example.com` are two addresses.
 4. The response is 201 `{ id, email }` without a token: the customer then [logs in](#login) the regular way. A `customer-registered` entry goes to the ledger.
 
 Staff users don't register this way: only an administrator creates them through `POST /api/access/users`.
@@ -3788,7 +3788,7 @@ export class OrderPlaceCase {
     const { customerId, idempotencyKey } = command;
 
     try {
-      return await this.transaction.run(() => this.persist(command, claimId));
+      return await this.transaction.run(() => this.place(command, claimId));
     } catch (error) {
       await this.idempotency.release({ customerId, key: idempotencyKey, claimId });
 
@@ -3822,7 +3822,7 @@ export class OrderTransactionAdapter implements IOrderTransactionPort {
 
 A nested `run` doesn't open a new transaction, it joins the one already open. For example, the product core module calls `run` when archiving: from `staff-app` the archive joins the transaction of `ProductArchiveCase`, and from `processor-app` it joins the transaction of the stock check or of the scheduled archiving.
 
-A write that answers with the row it wrote rereads the row in the same transaction: creating a product, a tag or a note, updating a tag, and updating, publishing or archiving a product, updating or resolving a note. After `INSERT` or `UPDATE` the row stays locked until the commit, so the reread sees this write and not a later one, and the response and a [ledger entry](#ledger-entries) built from the reread get this write's version.
+A write that answers with the row it wrote rereads the row in the same transaction: registering a customer or a staff user, creating a role, a product, a tag or a note, updating a tag, and updating, publishing or archiving a product, updating or resolving a note. After `INSERT` or `UPDATE` the row stays locked until the commit, so the reread sees this write and not a later one, and the response and a [ledger entry](#ledger-entries) built from the reread get this write's version.
 
 The stock movement calls `run` too. The order and the restock call it inside their own transactions, and it joins them. Without an outer transaction it opens its own, so locking the products, writing the movements and summing the stock still go in one transaction, and the `FOR UPDATE` locks hold until it commits.
 
@@ -4427,10 +4427,10 @@ export class OrderPlaceCase {
     return order.toSnapshot();
   }
   /*...*/
-  private async persist(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
+  private async place(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
     const { customerId, productIds, idempotencyKey } = command;
     /*...*/
-    await this.productStock.withdraw({ movements, customerId });
+    await this.inventory.withdraw({ movements, customerId });
 
     const orderView = order.toSnapshot();
 
@@ -5117,7 +5117,7 @@ export class LedgerCoreAppendQueueAdapter implements ILedgerCoreAppendPort {
 `processor-app` takes a job, opens a context with its [`correlationId`](#correlation-id) and calls its case:
 
 - a job from `acme:queue:ledger-append`: the processor writes an entry to the `ledger_entry` table in MySQL. If an entry with that operation key already exists, it writes nothing and logs that the entry was already there;
-- a job from `acme:queue:product-stock-post-subtract`: in one transaction, the processor locks the stock of the job's products and archives the ones that are still active but have zero or less in stock. Archiving goes through the product core module, so it also invalidates the catalog cache and sends `product-archived` to the ledger.
+- a job from `acme:queue:product-stock-post-subtract`: the processor takes the products of the job that are still active and handles them one by one, each in its own transaction: it locks the product's stock and archives the product if it has zero or less in stock. Archiving goes through the product core module, so it also invalidates the catalog cache and sends `product-archived` to the ledger.
 
 Jobs aren't validated: the template's own apps add them, typed by the contract. If you change the shape of a job, the jobs already in Redis keep the old shape until they've all run, so for a while the processor gets both.
 
@@ -5299,14 +5299,14 @@ The archiving finds active products with zero or less in stock, products with no
 export class ProductSoldOutArchiveProcessCase {
   /*...*/
   private async archiveOne(productId: string): Promise<boolean> {
-    const stockOnHand = await this.onHand.lock({ productIds: [productId] });
+    const stockOnHand = await this.inventory.lock({ productIds: [productId] });
     const isInStock = stockOnHand.some((row) => row.quantity > 0);
 
     if (isInStock) {
       return false;
     }
 
-    const archiveResult = await this.product.archive({ productId });
+    const archiveResult = await this.lifecycle.archive({ productId });
 
     return archiveResult.archived;
   }
@@ -6399,7 +6399,7 @@ Here's the login case of `customer-app` and the password check it reaches throug
 // apps/customer-app/src/features/auth/application/cases/auth-login.case.ts
 import { EmailValue } from '@acme-core/domain';
 
-import { AuthCustomerLoginModel, AuthInvalidCredentialsException } from '../../domain';
+import { AuthInvalidCredentialsException, AuthLoginModel } from '../../domain';
 import type { IAuthLoginCommand, IAuthLoginView } from '../types';
 
 export class AuthLoginCase {
@@ -6409,7 +6409,7 @@ export class AuthLoginCase {
     const customerEmail = EmailValue.create(email);
 
     const customerRecord = await this.repository.findByEmail(customerEmail.address);
-    const customer = customerRecord ? AuthCustomerLoginModel.reconstitute(customerRecord) : null;
+    const customer = customerRecord ? AuthLoginModel.reconstitute(customerRecord) : null;
 
     const passwordHash = customer?.passwordHash ?? null;
     const isPasswordValid = await this.credentials.verifyPassword({ passwordHash, password });

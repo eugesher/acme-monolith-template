@@ -14,10 +14,10 @@ export class IdempotencyPurgeProcessCase {
   constructor(
     @Inject(IDEMPOTENCY_PURGE_PROCESS_REPOSITORY_PORT)
     private readonly repository: IIdempotencyPurgeProcessRepositoryPort,
-    @Inject(IDEMPOTENCY_PURGE_IDEMPOTENCY_KEY_TTL_HOURS_TOKEN)
-    private readonly ttlHours: number,
     @Inject(IDEMPOTENCY_PURGE_IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES_TOKEN)
     private readonly inFlightTtlMinutes: number,
+    @Inject(IDEMPOTENCY_PURGE_IDEMPOTENCY_KEY_TTL_HOURS_TOKEN)
+    private readonly ttlHours: number,
     @InjectPinoLogger(IdempotencyPurgeProcessCase.name)
     private readonly logger: PinoLogger,
   ) {}

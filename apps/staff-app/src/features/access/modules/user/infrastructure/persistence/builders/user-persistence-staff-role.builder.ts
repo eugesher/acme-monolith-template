@@ -3,8 +3,10 @@ import { SelectQueryBuilder } from 'typeorm';
 import type { StaffRole } from '@acme-staff/common/entities';
 
 export class UserPersistenceStaffRoleBuilder extends SelectQueryBuilder<StaffRole> {
-  public forMany(ids: readonly string[]): this {
-    this.select([`${this.alias}.id`]).where(`${this.alias}.id IN (:...ids)`, { ids });
+  public forMany(roleIds: readonly string[]): this {
+    this.select([`${this.alias}.id`])
+      .where(`${this.alias}.id IN (:...roleIds)`, { roleIds })
+      .orderBy(`${this.alias}.id`, 'ASC');
 
     return this;
   }

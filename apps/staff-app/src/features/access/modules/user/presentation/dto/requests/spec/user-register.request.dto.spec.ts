@@ -71,6 +71,16 @@ describe('UserRegisterRequestDto', () => {
       'roleIds',
       'matches',
     ],
+    [
+      '21 role ids',
+      {
+        email: 'ann@example.com',
+        password: 'long-enough-password',
+        roleIds: Array.from({ length: 21 }, (_, index) => String(index + 1)),
+      },
+      'roleIds',
+      'arrayMaxSize',
+    ],
   ])('rejects %s', (_case, body, property, constraint) => {
     const dto = plainToInstance(UserRegisterRequestDto, body);
 

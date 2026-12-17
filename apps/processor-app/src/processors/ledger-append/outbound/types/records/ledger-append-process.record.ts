@@ -1,9 +1,9 @@
 import type { LedgerEntry } from '@acme-core/entities';
 
-import type { LedgerAppendProcessEntryInsertOutcomeEnum } from '../enums/ledger-append-process-entry-insert-outcome.enum';
+import type { LedgerAppendProcessInsertOutcomeEnum } from '../enums/ledger-append-process-insert-outcome.enum';
 
-export type ILedgerAppendProcessEntryRecord = Pick<LedgerEntry, 'id'>;
+export type ILedgerAppendProcessRecord = Pick<LedgerEntry, 'id'>;
 
-export type ILedgerAppendProcessEntryInsertRecord =
-  | (Pick<LedgerEntry, 'id'> & { outcome: LedgerAppendProcessEntryInsertOutcomeEnum.INSERTED })
-  | { outcome: LedgerAppendProcessEntryInsertOutcomeEnum.DUPLICATE };
+export type ILedgerAppendProcessInsertRecord =
+  | (Pick<LedgerEntry, 'id'> & { outcome: LedgerAppendProcessInsertOutcomeEnum.INSERTED })
+  | { outcome: LedgerAppendProcessInsertOutcomeEnum.DUPLICATE };

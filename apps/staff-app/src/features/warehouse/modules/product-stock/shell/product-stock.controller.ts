@@ -37,15 +37,15 @@ export class ProductStockController {
     ],
   })
   public async add(
-    @CurrentUser() user: IAuthCurrentUserView,
     @Param() params: ProductStockProductIdParamDto,
-    @Body() body: ProductStockAddRequestDto,
+    @Body() request: ProductStockAddRequestDto,
+    @CurrentUser() user: IAuthCurrentUserView,
     @IdempotencyKey() idempotencyKey: string,
   ): Promise<ProductStockResponseDto> {
-    const { id: staffUserId } = user;
     const { productId } = params;
-    const { quantity } = body;
+    const { quantity } = request;
+    const { id: actorId } = user;
 
-    return await this.addCase.execute({ productId, quantity, staffUserId, idempotencyKey });
+    return await this.addCase.execute({ productId, quantity, actorId, idempotencyKey });
   }
 }

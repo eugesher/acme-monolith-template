@@ -2,7 +2,7 @@ name: Own access:manage
 description: |-
   The administrator gives themselves the editor role instead of admin and would lose access:manage.
 
-  Expect: 409 Conflict, code AUTH_OWN_ACCESS_LOST
+  Expect: 409 Conflict, code USER_OWN_ACCESS_LOST
   User: admin@example.com, token signed by scripts.py
 method: PUT
 url: $STAFF_APP_BASE_URL/access/users/1/roles

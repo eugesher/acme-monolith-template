@@ -49,8 +49,8 @@ export class ProductStockIdempotencyCoreAdapter implements IProductStockIdempote
     | IProductStockIdempotencyMismatchView
     | IProductStockIdempotencyReplayView<T>
   > {
-    const { staffUserId, key, body } = command;
-    const scope = ProductStockIdempotencyCoreAdapter.toScope(staffUserId);
+    const { actorId, key, body } = command;
+    const scope = ProductStockIdempotencyCoreAdapter.toScope(actorId);
     const coreClaim = await this.idempotency.claim({ scope, key, body });
 
     if (coreClaim.outcome === IdempotencyCoreClaimOutcomeEnum.CLAIMED) {
@@ -68,20 +68,20 @@ export class ProductStockIdempotencyCoreAdapter implements IProductStockIdempote
   }
 
   public async complete(command: IProductStockIdempotencyCompleteCommand): Promise<void> {
-    const { staffUserId, key, claimId, response } = command;
-    const scope = ProductStockIdempotencyCoreAdapter.toScope(staffUserId);
+    const { actorId, key, claimId, response } = command;
+    const scope = ProductStockIdempotencyCoreAdapter.toScope(actorId);
 
     await this.idempotency.complete({ scope, key, claimId, response });
   }
 
   public async release(command: IProductStockIdempotencyReleaseCommand): Promise<void> {
-    const { staffUserId, key, claimId } = command;
-    const scope = ProductStockIdempotencyCoreAdapter.toScope(staffUserId);
+    const { actorId, key, claimId } = command;
+    const scope = ProductStockIdempotencyCoreAdapter.toScope(actorId);
 
     await this.idempotency.release({ scope, key, claimId });
   }
 
-  private static toScope(staffUserId: string): string {
-    return `${ProductStockIdempotencyCoreAdapter.SCOPE_PREFIX}:${staffUserId}`;
+  private static toScope(actorId: string): string {
+    return `${ProductStockIdempotencyCoreAdapter.SCOPE_PREFIX}:${actorId}`;
   }
 }

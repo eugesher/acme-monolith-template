@@ -1,4 +1,4 @@
-import { IdentityExceptionCodeEnum, UserStatusEnum } from '@acme-libs/kernel';
+import { UserStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { AuthLoginCase } from '../auth-login.case';
@@ -50,7 +50,7 @@ describe('AuthLoginCase', () => {
       });
 
       await expect(execution).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
+        code: 'AUTH_INVALID_CREDENTIALS',
         message: 'Invalid credentials',
       });
       expect(credentials.verifyPassword).toHaveBeenCalledWith({
@@ -66,7 +66,7 @@ describe('AuthLoginCase', () => {
       const execution = loginCase.execute({ email: 'editor@example.com', password: 'wrong-horse' });
 
       await expect(execution).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
+        code: 'AUTH_INVALID_CREDENTIALS',
       });
       expect(credentials.issueAccessToken).not.toHaveBeenCalled();
       expect(logger.warn).toHaveBeenCalledWith(
@@ -88,7 +88,7 @@ describe('AuthLoginCase', () => {
       });
 
       await expect(execution).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_USER_INACTIVE,
+        code: 'AUTH_USER_INACTIVE',
         message: 'User user-1 is disabled',
       });
       expect(credentials.verifyPassword).toHaveBeenCalled();

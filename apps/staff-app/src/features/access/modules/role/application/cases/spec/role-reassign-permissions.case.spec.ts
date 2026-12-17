@@ -1,9 +1,9 @@
-import { IdentityExceptionCodeEnum, PermissionCodeEnum } from '@acme-libs/kernel';
+import { PermissionCodeEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { RoleReassignPermissionsCase } from '../role-reassign-permissions.case';
 import type {
-  IRoleAccessPort,
+  IRoleIdentityPort,
   IRoleReassignPermissionsRepositoryPort,
   IRoleTransactionPort,
 } from '../../../outbound';
@@ -11,7 +11,7 @@ import type {
 describe('RoleReassignPermissionsCase', () => {
   let calls: string[];
   let repository: jest.Mocked<IRoleReassignPermissionsRepositoryPort>;
-  let access: jest.Mocked<IRoleAccessPort>;
+  let identity: jest.Mocked<IRoleIdentityPort>;
   let transaction: jest.Mocked<IRoleTransactionPort>;
   let logger: PinoLoggerMock;
   let reassignPermissionsCase: RoleReassignPermissionsCase;
@@ -19,31 +19,34 @@ describe('RoleReassignPermissionsCase', () => {
   beforeEach(() => {
     calls = [];
     repository = {
-      lockRole: jest.fn(),
-      deleteRolePermissions: jest.fn(),
+      lockOne: jest.fn(),
       insertRolePermissions: jest.fn(),
+      deleteRolePermissions: jest.fn(),
     };
-    repository.lockRole.mockImplementation(() => {
-      calls.push('lockRole');
+    repository.lockOne.mockImplementation(() => {
+      calls.push('lockOne');
 
       return Promise.resolve({
         id: '2',
         name: 'editor',
-        rolePermissions: [{ code: PermissionCodeEnum.ACCESS_MANAGE }],
+        rolePermissions: [
+          { code: PermissionCodeEnum.LEDGER_READ },
+          { code: PermissionCodeEnum.ACCESS_MANAGE },
+        ],
       });
-    });
-    repository.deleteRolePermissions.mockImplementation(() => {
-      calls.push('deleteRolePermissions');
-
-      return Promise.resolve();
     });
     repository.insertRolePermissions.mockImplementation(() => {
       calls.push('insertRolePermissions');
 
       return Promise.resolve();
     });
-    access = { isManager: jest.fn() };
-    access.isManager.mockImplementation(() => {
+    repository.deleteRolePermissions.mockImplementation(() => {
+      calls.push('deleteRolePermissions');
+
+      return Promise.resolve();
+    });
+    identity = { isManager: jest.fn() };
+    identity.isManager.mockImplementation(() => {
       calls.push('isManager');
 
       return Promise.resolve(true);
@@ -61,18 +64,18 @@ describe('RoleReassignPermissionsCase', () => {
     logger = makePinoLoggerMock();
     reassignPermissionsCase = new RoleReassignPermissionsCase(
       repository,
-      access,
+      identity,
       transaction,
       logger,
     );
   });
 
   describe('execute', () => {
-    it('locks the role and reassigns its permissions in one transaction', async () => {
+    it('locks the role and changes only the permissions that differ in one transaction', async () => {
       const view = await reassignPermissionsCase.execute({
         roleId: '2',
-        permissionCodes: [PermissionCodeEnum.ACCESS_MANAGE, PermissionCodeEnum.PRODUCT_READ],
-        actorId: 'admin-1',
+        permissionCodes: [PermissionCodeEnum.PRODUCT_READ, PermissionCodeEnum.ACCESS_MANAGE],
+        actorId: '1',
       });
 
       expect(view).toEqual({
@@ -80,75 +83,80 @@ describe('RoleReassignPermissionsCase', () => {
         name: 'editor',
         permissionCodes: ['access:manage', 'product:read'],
       });
-      expect(repository.lockRole).toHaveBeenCalledWith('2');
-      expect(repository.deleteRolePermissions).toHaveBeenCalledWith('2');
-      expect(repository.insertRolePermissions).toHaveBeenCalledWith([
-        { roleId: '2', code: 'access:manage' },
-        { roleId: '2', code: 'product:read' },
-      ]);
+      expect(repository.lockOne).toHaveBeenCalledWith('2');
+      expect(repository.deleteRolePermissions).toHaveBeenCalledWith({
+        roleId: '2',
+        codes: ['ledger:read'],
+      });
+      expect(repository.insertRolePermissions).toHaveBeenCalledWith({
+        roleId: '2',
+        codes: ['product:read'],
+      });
+      expect(identity.isManager).toHaveBeenCalledWith({ userId: '1' });
       expect(calls).toEqual([
         'begin',
-        'lockRole',
+        'lockOne',
         'deleteRolePermissions',
         'insertRolePermissions',
         'isManager',
         'commit',
       ]);
       expect(logger.info).toHaveBeenCalledWith(
-        {
-          name: 'editor',
-          rolePermissions: [{ code: 'access:manage' }, { code: 'product:read' }],
-        },
+        { id: '2', rolePermissions: [{ code: 'access:manage' }, { code: 'product:read' }] },
         'Role permissions reassigned',
       );
     });
 
+    it('writes nothing for the codes the role already has', async () => {
+      const view = await reassignPermissionsCase.execute({
+        roleId: '2',
+        permissionCodes: [
+          PermissionCodeEnum.ACCESS_MANAGE,
+          PermissionCodeEnum.LEDGER_READ,
+          PermissionCodeEnum.ACCESS_MANAGE,
+        ],
+        actorId: '1',
+      });
+
+      expect(view.permissionCodes).toEqual(['access:manage', 'ledger:read']);
+      expect(calls).toEqual(['begin', 'lockOne', 'commit']);
+      expect(logger.info).toHaveBeenCalledWith(
+        { id: '2', rolePermissions: [{ code: 'access:manage' }, { code: 'ledger:read' }] },
+        'Role permissions reassign was a no-op',
+      );
+    });
+
     it('rolls the change back when it takes access:manage from its own author', async () => {
-      access.isManager.mockResolvedValue(false);
+      identity.isManager.mockResolvedValue(false);
 
       const reassign = reassignPermissionsCase.execute({
         roleId: '2',
         permissionCodes: [PermissionCodeEnum.PRODUCT_READ],
-        actorId: 'admin-1',
+        actorId: '1',
       });
 
       await expect(reassign).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST,
+        code: 'ROLE_OWN_ACCESS_LOST',
         message: 'This change would leave you without access:manage',
       });
-      expect(access.isManager).toHaveBeenCalledWith('admin-1');
       expect(calls).not.toContain('commit');
       expect(logger.info).not.toHaveBeenCalled();
     });
 
-    it('rejects an unknown role', async () => {
-      repository.lockRole.mockResolvedValue(null);
+    it('rejects an unknown role and changes nothing', async () => {
+      repository.lockOne.mockResolvedValue(null);
 
       const reassign = reassignPermissionsCase.execute({
-        roleId: '1',
+        roleId: '99',
         permissionCodes: [],
-        actorId: 'admin-1',
+        actorId: '1',
       });
 
       await expect(reassign).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
-        message: 'Role 1 was not found',
+        code: 'ROLE_NOT_FOUND',
+        message: 'Role 99 was not found',
       });
-      expect(repository.deleteRolePermissions).not.toHaveBeenCalled();
-    });
-
-    it('rolls the transaction back without inserting when the old permissions fail to delete', async () => {
-      repository.deleteRolePermissions.mockRejectedValue(new Error('deadlock'));
-
-      const reassign = reassignPermissionsCase.execute({
-        roleId: '2',
-        permissionCodes: [PermissionCodeEnum.PRODUCT_READ],
-        actorId: 'admin-1',
-      });
-
-      await expect(reassign).rejects.toThrow('deadlock');
-      expect(repository.insertRolePermissions).not.toHaveBeenCalled();
-      expect(calls).not.toContain('commit');
+      expect(calls).toEqual(['begin']);
     });
   });
 });

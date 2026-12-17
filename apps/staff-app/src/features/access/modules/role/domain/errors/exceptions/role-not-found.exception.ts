@@ -1,11 +1,10 @@
-import { IdentityExceptionCodeEnum } from '@acme-libs/kernel';
-
+import { RoleExceptionCodeEnum } from '../codes/role-exception-code.enum';
 import { RoleBaseException } from './base/role-base.exception';
 
 export class RoleNotFoundException extends RoleBaseException {
-  public readonly code = IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND;
+  public readonly code = RoleExceptionCodeEnum.ROLE_NOT_FOUND;
 
-  constructor(id: string, message = `Role ${id} was not found`) {
+  constructor(roleId: string, message = `Role ${roleId} was not found`) {
     super(message);
   }
 }

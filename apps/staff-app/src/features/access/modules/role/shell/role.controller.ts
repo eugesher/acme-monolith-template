@@ -3,15 +3,17 @@ import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestj
 
 import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses } from '@acme-libs/http';
-import { IdentityExceptionCodeEnum, PermissionCodeEnum } from '@acme-libs/kernel';
+import { PermissionCodeEnum } from '@acme-libs/kernel';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import { RoleCreateCase, RoleGetManyCase, RoleReassignPermissionsCase } from '../application';
+import { RoleExceptionCodeEnum } from '../domain';
 import {
   RoleCreateRequestDto,
+  RoleGetManyResponseDto,
   RoleHttpExceptionFilter,
   RoleIdParamDto,
-  RolePermissionsReassignRequestDto,
+  RoleReassignPermissionsRequestDto,
   RoleResponseDto,
 } from '../presentation';
 
@@ -20,18 +22,10 @@ import {
 @Controller('access/roles')
 export class RoleController {
   constructor(
-    private readonly getManyCase: RoleGetManyCase,
     private readonly createCase: RoleCreateCase,
+    private readonly getManyCase: RoleGetManyCase,
     private readonly reassignPermissionsCase: RoleReassignPermissionsCase,
   ) {}
-
-  @Get()
-  @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'List roles and the permissions they grant' })
-  @ApiOkResponse({ type: RoleResponseDto, isArray: true })
-  public async getMany(): Promise<RoleResponseDto[]> {
-    return await this.getManyCase.execute();
-  }
 
   @Post()
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
@@ -39,32 +33,37 @@ export class RoleController {
   @ApiCreatedResponse({ type: RoleResponseDto })
   @ApiErrorResponses({
     filterStatus: RoleHttpExceptionFilter.STATUS,
-    codes: [IdentityExceptionCodeEnum.AUTH_ROLE_NAME_TAKEN],
+    codes: [RoleExceptionCodeEnum.ROLE_NAME_INVALID, RoleExceptionCodeEnum.ROLE_NAME_TAKEN],
   })
-  public async create(@Body() body: RoleCreateRequestDto): Promise<RoleResponseDto> {
-    const { name, permissionCodes } = body;
+  public async create(@Body() request: RoleCreateRequestDto): Promise<RoleResponseDto> {
+    const { name, permissionCodes } = request;
 
     return await this.createCase.execute({ name, permissionCodes });
   }
 
+  @Get()
+  @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
+  @ApiOperation({ summary: 'List roles and the permissions they grant' })
+  @ApiOkResponse({ type: RoleGetManyResponseDto })
+  public async getMany(): Promise<RoleGetManyResponseDto> {
+    return await this.getManyCase.execute();
+  }
+
   @Put(':roleId/permissions')
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'Reassign the permission set of a role' })
+  @ApiOperation({ summary: 'Reassign the permissions of a role' })
   @ApiOkResponse({ type: RoleResponseDto })
   @ApiErrorResponses({
     filterStatus: RoleHttpExceptionFilter.STATUS,
-    codes: [
-      IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
-      IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST,
-    ],
+    codes: [RoleExceptionCodeEnum.ROLE_NOT_FOUND, RoleExceptionCodeEnum.ROLE_OWN_ACCESS_LOST],
   })
   public async reassignPermissions(
     @Param() params: RoleIdParamDto,
-    @Body() body: RolePermissionsReassignRequestDto,
+    @Body() request: RoleReassignPermissionsRequestDto,
     @CurrentUser() user: IAuthCurrentUserView,
   ): Promise<RoleResponseDto> {
     const { roleId } = params;
-    const { permissionCodes } = body;
+    const { permissionCodes } = request;
     const { id: actorId } = user;
 
     return await this.reassignPermissionsCase.execute({ roleId, permissionCodes, actorId });

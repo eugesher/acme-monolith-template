@@ -8,9 +8,9 @@ import {
   ProductSoldOutArchiveScheduleCase,
 } from '../application';
 import {
-  ProductSoldOutArchiveOnHandCoreAdapter,
+  ProductSoldOutArchiveInventoryCoreAdapter,
+  ProductSoldOutArchiveLifecycleCoreAdapter,
   ProductSoldOutArchiveProcessRepository,
-  ProductSoldOutArchiveProductCoreAdapter,
   ProductSoldOutArchiveScheduleQueueAdapter,
   ProductSoldOutArchiveTransactionAdapter,
 } from '../infrastructure';
@@ -21,13 +21,13 @@ import { ProductSoldOutArchiveProcessor } from './product-sold-out-archive.proce
   imports: [ProductSoldOutArchiveQueue.register(), ProductCoreModule, ProductStockCoreModule],
   providers: [
     ProductSoldOutArchiveProcessor,
-    ProductSoldOutArchiveScheduleCase,
     ProductSoldOutArchiveProcessCase,
+    ProductSoldOutArchiveScheduleCase,
     ProductSoldOutArchiveProcessRepository.PROVIDER,
-    ProductSoldOutArchiveOnHandCoreAdapter.PROVIDER,
-    ProductSoldOutArchiveProductCoreAdapter.PROVIDER,
-    ProductSoldOutArchiveTransactionAdapter.PROVIDER,
+    ProductSoldOutArchiveInventoryCoreAdapter.PROVIDER,
+    ProductSoldOutArchiveLifecycleCoreAdapter.PROVIDER,
     ProductSoldOutArchiveScheduleQueueAdapter.PROVIDER,
+    ProductSoldOutArchiveTransactionAdapter.PROVIDER,
   ],
 })
 export class ProductSoldOutArchiveModule {}

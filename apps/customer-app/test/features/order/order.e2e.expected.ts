@@ -237,8 +237,8 @@ export class OrderE2EExpected {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       body: {
         code: 'ORDER_PRODUCT_NOT_FOUND',
-        details: { productId: '101' },
-        message: 'Product 101 was not found',
+        details: { missingProductIds: ['101'] },
+        message: 'Some of the products do not exist',
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
@@ -249,8 +249,8 @@ export class OrderE2EExpected {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       body: {
         code: 'ORDER_PRODUCT_NOT_FOUND',
-        details: { productId: '105' },
-        message: 'Product 105 was not found',
+        details: { missingProductIds: ['105'] },
+        message: 'Some of the products do not exist',
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
@@ -261,8 +261,8 @@ export class OrderE2EExpected {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       body: {
         code: 'ORDER_PRODUCT_NOT_FOUND',
-        details: { productId: '999' },
-        message: 'Product 999 was not found',
+        details: { missingProductIds: ['999'] },
+        message: 'Some of the products do not exist',
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },

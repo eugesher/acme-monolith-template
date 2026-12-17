@@ -2,7 +2,7 @@ name: Yourself
 description: |-
   The administrator tries to disable themselves.
 
-  Expect: 409 Conflict, code AUTH_SELF_DISABLE
+  Expect: 409 Conflict, code USER_SELF_DISABLE
   User: admin@example.com, token signed by scripts.py
 method: POST
 url: $STAFF_APP_BASE_URL/access/users/1/disable

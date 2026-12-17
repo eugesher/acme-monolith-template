@@ -1,9 +1,8 @@
-import { IdentityExceptionCodeEnum } from '@acme-libs/kernel';
-
+import { AuthExceptionCodeEnum } from '../codes/auth-exception-code.enum';
 import { AuthBaseException } from './base/auth-base.exception';
 
 export class AuthUserInactiveException extends AuthBaseException {
-  public readonly code = IdentityExceptionCodeEnum.AUTH_USER_INACTIVE;
+  public readonly code = AuthExceptionCodeEnum.AUTH_USER_INACTIVE;
 
   constructor(userId: string, message = `User ${userId} is disabled`) {
     super(message);

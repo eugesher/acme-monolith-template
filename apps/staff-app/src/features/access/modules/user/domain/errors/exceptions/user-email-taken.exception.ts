@@ -1,9 +1,8 @@
-import { IdentityExceptionCodeEnum } from '@acme-libs/kernel';
-
+import { UserExceptionCodeEnum } from '../codes/user-exception-code.enum';
 import { UserBaseException } from './base/user-base.exception';
 
 export class UserEmailTakenException extends UserBaseException {
-  public readonly code = IdentityExceptionCodeEnum.AUTH_EMAIL_TAKEN;
+  public readonly code = UserExceptionCodeEnum.USER_EMAIL_TAKEN;
 
   constructor(message = 'Email is already registered') {
     super(message);

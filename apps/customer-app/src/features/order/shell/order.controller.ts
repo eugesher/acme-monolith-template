@@ -41,12 +41,12 @@ export class OrderController {
     ],
   })
   public async place(
+    @Body() request: OrderPlaceRequestDto,
     @CurrentUser() user: IAuthCurrentUserView,
-    @Body() body: OrderPlaceRequestDto,
     @IdempotencyKey() idempotencyKey: string,
   ): Promise<OrderResponseDto> {
+    const { productIds } = request;
     const { id: customerId } = user;
-    const { productIds } = body;
 
     return await this.placeCase.execute({ customerId, productIds, idempotencyKey });
   }
@@ -55,11 +55,11 @@ export class OrderController {
   @ApiOperation({ summary: 'List the orders of the caller, newest first' })
   @ApiOkResponse({ type: OrderSummaryPageResponseDto })
   public async getList(
-    @CurrentUser() user: IAuthCurrentUserView,
     @Query() query: OrderGetListQueryDto,
+    @CurrentUser() user: IAuthCurrentUserView,
   ): Promise<OrderSummaryPageResponseDto> {
-    const { id: customerId } = user;
     const { page, limit } = query;
+    const { id: customerId } = user;
 
     return await this.getListCase.execute({ customerId, page, limit });
   }
@@ -72,11 +72,11 @@ export class OrderController {
     codes: [OrderExceptionCodeEnum.ORDER_NOT_FOUND],
   })
   public async getDetails(
-    @CurrentUser() user: IAuthCurrentUserView,
     @Param() params: OrderIdParamDto,
+    @CurrentUser() user: IAuthCurrentUserView,
   ): Promise<OrderResponseDto> {
-    const { id: customerId } = user;
     const { orderId } = params;
+    const { id: customerId } = user;
 
     return await this.getDetailsCase.execute({ customerId, orderId });
   }

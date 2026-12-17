@@ -7,8 +7,8 @@ describe('PermissionGetManyCase', () => {
     it('answers every code of the enum', () => {
       const view = new PermissionGetManyCase().execute();
 
-      expect(view.codes).toEqual(Object.values(PermissionCodeEnum));
-      expect(view.codes).toContain('access:manage');
+      expect(view.data).toEqual(Object.values(PermissionCodeEnum));
+      expect(view.data).toContain('access:manage');
     });
   });
 });

@@ -6,10 +6,10 @@ import type {
 } from '../types';
 
 export interface IOrderPlaceRepositoryPort {
-  findActiveMany(productIds: readonly string[]): Promise<IOrderPlaceProductRecord[]>;
-  insertOrder(query: IOrderPlaceInsertQuery): Promise<string>;
+  findActiveProducts(productIds: readonly string[]): Promise<IOrderPlaceProductRecord[]>;
+  insert(query: IOrderPlaceInsertQuery): Promise<string>;
   insertOrderProducts(queries: IOrderPlaceOrderProductInsertQuery[]): Promise<void>;
-  findPlaced(orderId: string): Promise<IOrderPlaceRecord>;
+  findInserted(orderId: string): Promise<IOrderPlaceRecord>;
 }
 
 export const ORDER_PLACE_REPOSITORY_PORT = Symbol('ORDER_PLACE_REPOSITORY_PORT');

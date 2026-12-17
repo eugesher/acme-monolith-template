@@ -4,9 +4,9 @@ import { AuthCommonModule } from '@acme-staff/common/modules';
 
 import { RoleCreateCase, RoleGetManyCase, RoleReassignPermissionsCase } from '../application';
 import {
-  RoleAccessCommonAdapter,
   RoleCreateRepository,
   RoleGetManyRepository,
+  RoleIdentityCommonAdapter,
   RoleReassignPermissionsRepository,
   RoleTransactionAdapter,
 } from '../infrastructure';
@@ -16,14 +16,14 @@ import { RoleController } from './role.controller';
   imports: [AuthCommonModule],
   controllers: [RoleController],
   providers: [
-    RoleGetManyCase,
     RoleCreateCase,
+    RoleGetManyCase,
     RoleReassignPermissionsCase,
-    RoleGetManyRepository.PROVIDER,
     RoleCreateRepository.PROVIDER,
+    RoleGetManyRepository.PROVIDER,
     RoleReassignPermissionsRepository.PROVIDER,
+    RoleIdentityCommonAdapter.PROVIDER,
     RoleTransactionAdapter.PROVIDER,
-    RoleAccessCommonAdapter.PROVIDER,
   ],
 })
 export class RoleModule {}

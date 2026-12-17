@@ -1,16 +1,15 @@
 import type { Nullable } from '@acme-libs/toolkit';
 
 import type {
-  IRoleReassignPermissionsRolePermissionInsertQuery,
-  IRoleReassignPermissionsRoleRecord,
+  IRoleReassignPermissionsDeleteQuery,
+  IRoleReassignPermissionsInsertQuery,
+  IRoleReassignPermissionsRecord,
 } from '../types';
 
 export interface IRoleReassignPermissionsRepositoryPort {
-  lockRole(id: string): Promise<Nullable<IRoleReassignPermissionsRoleRecord>>;
-  deleteRolePermissions(roleId: string): Promise<void>;
-  insertRolePermissions(
-    queries: IRoleReassignPermissionsRolePermissionInsertQuery[],
-  ): Promise<void>;
+  lockOne(roleId: string): Promise<Nullable<IRoleReassignPermissionsRecord>>;
+  insertRolePermissions(query: IRoleReassignPermissionsInsertQuery): Promise<void>;
+  deleteRolePermissions(query: IRoleReassignPermissionsDeleteQuery): Promise<void>;
 }
 
 export const ROLE_REASSIGN_PERMISSIONS_REPOSITORY_PORT = Symbol(
