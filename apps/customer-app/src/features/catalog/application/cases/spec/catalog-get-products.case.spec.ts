@@ -1,23 +1,23 @@
-import { CatalogGetProductListCase } from '../catalog-get-product-list.case';
-import type { ICatalogCachePort, ICatalogGetProductListRepositoryPort } from '../../../outbound';
+import { CatalogGetProductsCase } from '../catalog-get-products.case';
+import type { ICatalogCachePort, ICatalogGetProductsRepositoryPort } from '../../../outbound';
 
-describe('CatalogGetProductListCase', () => {
-  let repository: jest.Mocked<ICatalogGetProductListRepositoryPort>;
+describe('CatalogGetProductsCase', () => {
+  let repository: jest.Mocked<ICatalogGetProductsRepositoryPort>;
   let cache: jest.Mocked<ICatalogCachePort>;
-  let getProductListCase: CatalogGetProductListCase;
+  let getProductsCase: CatalogGetProductsCase;
 
   beforeEach(() => {
     repository = { list: jest.fn() };
     cache = { read: jest.fn() };
     cache.read.mockImplementation((query) => query.compute());
-    getProductListCase = new CatalogGetProductListCase(repository, cache, 60_000);
+    getProductsCase = new CatalogGetProductsCase(repository, cache, 60_000);
   });
 
   describe('execute', () => {
     it('reads the page window of the query through the cache', async () => {
       repository.list.mockResolvedValue([[], 0]);
 
-      await getProductListCase.execute({ page: 2, limit: 10 });
+      await getProductsCase.execute({ page: 2, limit: 10 });
 
       const [query] = cache.read.mock.calls[0] as [{ page: number; limit: number; ttlMs: number }];
 
@@ -30,7 +30,7 @@ describe('CatalogGetProductListCase', () => {
     it('computes a miss with the repository page of the same window', async () => {
       repository.list.mockResolvedValue([[], 0]);
 
-      await getProductListCase.execute({ page: 2, limit: 10 });
+      await getProductsCase.execute({ page: 2, limit: 10 });
 
       expect(repository.list).toHaveBeenCalledWith({ limit: 10, offset: 10 });
     });
@@ -38,7 +38,7 @@ describe('CatalogGetProductListCase', () => {
     it('builds the page of a miss from the repository rows and their total', async () => {
       repository.list.mockResolvedValue([[{ id: '12', sku: 'SKU-0001', name: 'Lamp' }], 21]);
 
-      const page = await getProductListCase.execute({ page: 2, limit: 10 });
+      const page = await getProductsCase.execute({ page: 2, limit: 10 });
 
       expect(page).toEqual({
         page: 2,
@@ -53,7 +53,7 @@ describe('CatalogGetProductListCase', () => {
     it('asks for the first page of 20 when the query has no window', async () => {
       repository.list.mockResolvedValue([[], 0]);
 
-      await getProductListCase.execute({ page: undefined, limit: undefined });
+      await getProductsCase.execute({ page: undefined, limit: undefined });
 
       expect(repository.list).toHaveBeenCalledWith({ limit: 20, offset: 0 });
     });
@@ -61,7 +61,7 @@ describe('CatalogGetProductListCase', () => {
     it('caps the limit at 100', async () => {
       repository.list.mockResolvedValue([[], 0]);
 
-      await getProductListCase.execute({ page: 1, limit: 500 });
+      await getProductsCase.execute({ page: 1, limit: 500 });
 
       expect(repository.list).toHaveBeenCalledWith({ limit: 100, offset: 0 });
     });
@@ -76,7 +76,7 @@ describe('CatalogGetProductListCase', () => {
         data: [{ id: '12', sku: 'SKU-0001', name: 'Lamp' }],
       });
 
-      const page = await getProductListCase.execute({ page: undefined, limit: undefined });
+      const page = await getProductsCase.execute({ page: undefined, limit: undefined });
 
       expect(page).toEqual({
         page: 1,

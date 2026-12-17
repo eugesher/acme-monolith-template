@@ -1,5 +1,5 @@
 export interface IOrderTagsView {
-  tags: {
+  data: {
     id: string;
     name: string;
   }[];

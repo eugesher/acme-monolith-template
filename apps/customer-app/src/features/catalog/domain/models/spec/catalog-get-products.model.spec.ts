@@ -1,9 +1,9 @@
-import { CatalogGetProductListModel } from '../catalog-get-product-list.model';
+import { CatalogGetProductsModel } from '../catalog-get-products.model';
 
-describe('CatalogGetProductListModel', () => {
+describe('CatalogGetProductsModel', () => {
   describe('toViewData', () => {
     it('answers the snapshot of every listed product', () => {
-      const data = CatalogGetProductListModel.toViewData([
+      const data = CatalogGetProductsModel.toViewData([
         { id: '100', sku: 'SKU-0001', name: 'Lamp' },
         { id: '103', sku: 'SKU-0004', name: 'Desk' },
       ]);
@@ -15,7 +15,7 @@ describe('CatalogGetProductListModel', () => {
     });
 
     it('answers no snapshots for no records', () => {
-      expect(CatalogGetProductListModel.toViewData([])).toEqual([]);
+      expect(CatalogGetProductsModel.toViewData([])).toEqual([]);
     });
   });
 });

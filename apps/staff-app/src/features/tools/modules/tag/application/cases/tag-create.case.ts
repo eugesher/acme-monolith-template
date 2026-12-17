@@ -34,19 +34,14 @@ export class TagCreateCase {
   }
 
   private async create(candidate: ITagCreateCandidate): Promise<TagCreateModel> {
-    const tagId = await this.insert(candidate);
-    const tagRecord = await this.repository.findInserted(tagId);
-
-    return TagCreateModel.reconstitute(tagRecord);
-  }
-
-  private async insert(candidate: ITagCreateCandidate): Promise<string> {
     const insertResult = await this.repository.insert(candidate);
 
     if (insertResult.outcome === TagCreateInsertOutcomeEnum.DUPLICATE) {
       throw new TagNameTakenException(candidate.name);
     }
 
-    return insertResult.id;
+    const tagRecord = await this.repository.findInserted(insertResult.id);
+
+    return TagCreateModel.reconstitute(tagRecord);
   }
 }

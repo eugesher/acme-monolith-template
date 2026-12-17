@@ -2,30 +2,28 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { PaginationHelper, type IPageWindow } from '@acme-libs/toolkit';
 
-import { CatalogGetProductListModel } from '../../domain';
+import { CatalogGetProductsModel } from '../../domain';
 import {
   CATALOG_CACHE_PORT,
   CATALOG_CACHE_TTL_MS_DEFAULT_TOKEN,
-  CATALOG_PRODUCT_LIST_REPOSITORY_PORT,
+  CATALOG_GET_PRODUCTS_REPOSITORY_PORT,
   type ICatalogCachePort,
-  type ICatalogGetProductListRepositoryPort,
+  type ICatalogGetProductsRepositoryPort,
 } from '../../outbound';
-import type { ICatalogGetProductListCommand, ICatalogGetProductListView } from '../types';
+import type { ICatalogGetProductsCommand, ICatalogGetProductsView } from '../types';
 
 @Injectable()
-export class CatalogGetProductListCase {
+export class CatalogGetProductsCase {
   constructor(
-    @Inject(CATALOG_PRODUCT_LIST_REPOSITORY_PORT)
-    private readonly repository: ICatalogGetProductListRepositoryPort,
+    @Inject(CATALOG_GET_PRODUCTS_REPOSITORY_PORT)
+    private readonly repository: ICatalogGetProductsRepositoryPort,
     @Inject(CATALOG_CACHE_PORT)
     private readonly cache: ICatalogCachePort,
     @Inject(CATALOG_CACHE_TTL_MS_DEFAULT_TOKEN)
     private readonly cacheTtlMs: number,
   ) {}
 
-  public async execute(
-    command: ICatalogGetProductListCommand,
-  ): Promise<ICatalogGetProductListView> {
+  public async execute(command: ICatalogGetProductsCommand): Promise<ICatalogGetProductsView> {
     const pageWindow = PaginationHelper.clampPageWindow({ query: command });
     const { page, limit } = pageWindow;
 
@@ -37,10 +35,10 @@ export class CatalogGetProductListCase {
     });
   }
 
-  private async listPage(pageWindow: IPageWindow): Promise<ICatalogGetProductListView> {
+  private async listPage(pageWindow: IPageWindow): Promise<ICatalogGetProductsView> {
     const { page, limit, offset } = pageWindow;
     const [records, total] = await this.repository.list({ limit, offset });
-    const data = CatalogGetProductListModel.toViewData(records);
+    const data = CatalogGetProductsModel.toViewData(records);
 
     return PaginationHelper.toPage({ data, page, limit, total });
   }

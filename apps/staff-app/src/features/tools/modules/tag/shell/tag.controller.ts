@@ -54,8 +54,8 @@ export class TagController {
     filterStatus: TagHttpExceptionFilter.STATUS,
     codes: [TagExceptionCodeEnum.TAG_NAME_INVALID, TagExceptionCodeEnum.TAG_NAME_TAKEN],
   })
-  public async create(@Body() body: TagCreateRequestDto): Promise<TagResponseDto> {
-    const { name } = body;
+  public async create(@Body() request: TagCreateRequestDto): Promise<TagResponseDto> {
+    const { name } = request;
 
     return await this.createCase.execute({ name });
   }
@@ -84,10 +84,10 @@ export class TagController {
   })
   public async update(
     @Param() params: TagIdParamDto,
-    @Body() body: TagUpdateRequestDto,
+    @Body() request: TagUpdateRequestDto,
   ): Promise<TagResponseDto> {
     const { tagId } = params;
-    const { name } = body;
+    const { name } = request;
 
     return await this.updateCase.execute({ tagId, name });
   }

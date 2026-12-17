@@ -16,9 +16,9 @@ import {
   OrderGetManyQueryDto,
   OrderHttpExceptionFilter,
   OrderIdParamDto,
+  OrderReplaceTagsRequestDto,
   OrderResponseDto,
   OrderSummaryPageResponseDto,
-  OrderTagsReplaceRequestDto,
   OrderTagsResponseDto,
 } from '../presentation';
 
@@ -81,10 +81,10 @@ export class OrderController {
   })
   public async replaceTags(
     @Param() params: OrderIdParamDto,
-    @Body() body: OrderTagsReplaceRequestDto,
+    @Body() request: OrderReplaceTagsRequestDto,
   ): Promise<OrderTagsResponseDto> {
     const { orderId } = params;
-    const { tagIds } = body;
+    const { tagIds } = request;
 
     return await this.replaceTagsCase.execute({ orderId, tagIds });
   }

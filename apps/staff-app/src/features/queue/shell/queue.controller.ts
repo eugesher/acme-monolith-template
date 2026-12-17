@@ -26,13 +26,13 @@ import { QueueExceptionCodeEnum } from '../domain';
 import {
   QueueFailedJobPageResponseDto,
   QueueGetFailedJobsQueryDto,
+  QueueGetManyResponseDto,
   QueueHttpExceptionFilter,
   QueueJobParamDto,
   QueueNameParamDto,
-  QueueResponseDto,
 } from '../presentation';
 
-@ApiTags('Queues')
+@ApiTags('Queue')
 @UseFilters(QueueHttpExceptionFilter)
 @Controller('queues')
 export class QueueController {
@@ -46,8 +46,8 @@ export class QueueController {
   @Get()
   @RequiresPermission(PermissionCodeEnum.QUEUE_READ)
   @ApiOperation({ summary: 'List the queues with the counts of their jobs' })
-  @ApiOkResponse({ type: [QueueResponseDto] })
-  public async getMany(): Promise<QueueResponseDto[]> {
+  @ApiOkResponse({ type: QueueGetManyResponseDto })
+  public async getMany(): Promise<QueueGetManyResponseDto> {
     return await this.getManyCase.execute();
   }
 
@@ -87,9 +87,9 @@ export class QueueController {
     @CurrentUser() user: IAuthCurrentUserView,
   ): Promise<void> {
     const { queueName, jobId } = params;
-    const { id: staffUserId } = user;
+    const { id: actorId } = user;
 
-    await this.retryFailedJobCase.execute({ queueName, jobId, staffUserId });
+    await this.retryFailedJobCase.execute({ queueName, jobId, actorId });
   }
 
   @Delete(':queueName/jobs/failed/:jobId')
@@ -110,8 +110,8 @@ export class QueueController {
     @CurrentUser() user: IAuthCurrentUserView,
   ): Promise<void> {
     const { queueName, jobId } = params;
-    const { id: staffUserId } = user;
+    const { id: actorId } = user;
 
-    await this.deleteFailedJobCase.execute({ queueName, jobId, staffUserId });
+    await this.deleteFailedJobCase.execute({ queueName, jobId, actorId });
   }
 }

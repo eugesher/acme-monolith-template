@@ -10,14 +10,15 @@ import { TagUpdateCase } from '../tag-update.case';
 import type { TagAccessService } from '../../services/tag-access.service';
 
 describe('TagUpdateCase', () => {
+  let calls: string[];
   let accessService: jest.Mocked<Pick<TagAccessService, 'load'>>;
   let repository: jest.Mocked<ITagUpdateRepositoryPort>;
   let transaction: jest.Mocked<ITagTransactionPort>;
-  let calls: string[];
   let logger: PinoLoggerMock;
   let updateCase: TagUpdateCase;
 
   beforeEach(() => {
+    calls = [];
     accessService = { load: jest.fn() };
     accessService.load
       .mockResolvedValueOnce(
@@ -38,7 +39,6 @@ describe('TagUpdateCase', () => {
       );
     repository = { update: jest.fn() };
     repository.update.mockResolvedValue(TagUpdateOutcomeEnum.UPDATED);
-    calls = [];
     transaction = { run: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
@@ -124,12 +124,21 @@ describe('TagUpdateCase', () => {
       expect(calls).toEqual(['load', 'begin', 'update', 'load', 'commit']);
     });
 
-    it('writes nothing when the name does not change', async () => {
-      const view = await updateCase.execute({ tagId: '300', name: 'fragile' });
+    it.each([
+      ['the name does not change', 'fragile'],
+      ['the name is left out', undefined],
+    ])('writes nothing and logs a no-op when %s', async (_case, name) => {
+      const view = await updateCase.execute({ tagId: '300', name });
 
+      expect(transaction.run).not.toHaveBeenCalled();
       expect(repository.update).not.toHaveBeenCalled();
       expect(accessService.load).toHaveBeenCalledTimes(1);
       expect(view.name).toBe('fragile');
+      expect(logger.info).toHaveBeenCalledTimes(1);
+      expect(logger.info).toHaveBeenCalledWith(
+        { id: '300', name: 'fragile' },
+        'Tag update was a no-op',
+      );
     });
 
     it('refuses an empty name with TAG_NAME_INVALID and writes nothing', async () => {

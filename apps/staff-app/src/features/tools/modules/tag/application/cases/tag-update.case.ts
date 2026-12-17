@@ -27,36 +27,32 @@ export class TagUpdateCase {
   public async execute(command: ITagUpdateCommand): Promise<ITagView> {
     const { tagId, name } = command;
     const tag = await this.accessService.load({ tagId }, TagUpdateModel.reconstitute);
-    const nameAsRead = tag.name;
+    const isUpdated = tag.update({ name });
 
-    tag.update(name);
+    if (!isUpdated) {
+      const tagLoggerPayload = tag.toLoggerPayload();
 
-    if (tag.name === nameAsRead) {
+      this.logger.info(tagLoggerPayload, 'Tag update was a no-op');
+
       return tag.toSnapshot();
     }
 
-    const updated = await this.transaction.run(() => this.save(tag));
-    const tagLoggerPayload = updated.toLoggerPayload();
+    const updatedTag = await this.transaction.run(() => this.update(tag));
+    const tagLoggerPayload = updatedTag.toLoggerPayload();
 
     this.logger.info(tagLoggerPayload, 'Tag updated');
 
-    return updated.toSnapshot();
+    return updatedTag.toSnapshot();
   }
 
-  private async save(tag: TagUpdateModel): Promise<TagUpdateModel> {
-    const { id: tagId } = tag;
-
-    await this.update(tag);
-
-    return await this.accessService.load({ tagId }, TagUpdateModel.reconstitute);
-  }
-
-  private async update(tag: TagUpdateModel): Promise<void> {
+  private async update(tag: TagUpdateModel): Promise<TagUpdateModel> {
     const tagUpdatePayload = tag.toUpdatePayload();
     const updateOutcome = await this.repository.update(tagUpdatePayload);
 
     if (updateOutcome === TagUpdateOutcomeEnum.DUPLICATE) {
       throw new TagNameTakenException(tagUpdatePayload.name);
     }
+
+    return await this.accessService.load({ tagId: tag.id }, TagUpdateModel.reconstitute);
   }
 }

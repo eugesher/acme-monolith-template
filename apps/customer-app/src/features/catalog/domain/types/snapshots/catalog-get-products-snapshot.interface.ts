@@ -1,4 +1,4 @@
-export interface ICatalogGetProductListSnapshot {
+export interface ICatalogGetProductsSnapshot {
   readonly id: string;
   readonly sku: string;
   readonly name: string;

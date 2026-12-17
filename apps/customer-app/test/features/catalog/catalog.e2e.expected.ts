@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 
 export class CatalogE2EExpected {
-  public static readonly GET_PRODUCT_LIST_SUCCESS = {
+  public static readonly GET_PRODUCTS_SUCCESS = {
     response: {
       status: HttpStatus.OK,
       body: {
@@ -18,7 +18,7 @@ export class CatalogE2EExpected {
       },
     },
   };
-  public static readonly GET_PRODUCT_LIST_PAGE = {
+  public static readonly GET_PRODUCTS_PAGE = {
     response: {
       status: HttpStatus.OK,
       body: {
@@ -31,7 +31,7 @@ export class CatalogE2EExpected {
       },
     },
   };
-  public static readonly GET_PRODUCT_LIST_CACHED = {
+  public static readonly GET_PRODUCTS_CACHED = {
     response: {
       status: HttpStatus.OK,
       body: {
@@ -64,7 +64,7 @@ export class CatalogE2EExpected {
       },
     },
   };
-  public static readonly GET_PRODUCT_LIST_FROM_CACHE = {
+  public static readonly GET_PRODUCTS_FROM_CACHE = {
     response: {
       status: HttpStatus.OK,
       body: {
@@ -77,7 +77,7 @@ export class CatalogE2EExpected {
       },
     },
   };
-  public static readonly GET_PRODUCT_LIST_ZERO_LIMIT = {
+  public static readonly GET_PRODUCTS_ZERO_LIMIT = {
     response: {
       status: HttpStatus.BAD_REQUEST,
       body: {

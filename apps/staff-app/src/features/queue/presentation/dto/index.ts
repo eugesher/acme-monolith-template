@@ -4,4 +4,5 @@ export * from './params/queue-name.param.dto';
 export * from './queries/queue-get-failed-jobs.query.dto';
 
 export * from './responses/queue-failed-job-page.response.dto';
+export * from './responses/queue-get-many.response.dto';
 export * from './responses/queue.response.dto';

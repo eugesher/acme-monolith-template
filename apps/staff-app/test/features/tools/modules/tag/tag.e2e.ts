@@ -119,6 +119,20 @@ export class TagE2E {
         );
       });
 
+      it('should keep the tag as is for a body without fields', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .patch('/api/tools/tags/390')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({});
+
+        const tagData = await this.ctx.dataSource.query('SELECT * FROM tag WHERE id = 390');
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { tag: tagData } },
+        }).toEqual(TagE2EExpected.UPDATE_EMPTY_BODY);
+      });
+
       it('should refuse the name of another tag with 409', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/tags/390')

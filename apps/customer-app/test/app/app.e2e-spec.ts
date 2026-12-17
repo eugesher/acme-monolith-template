@@ -49,7 +49,7 @@ describe('App', () => {
       ['GET /api/orders', 'OrderGetListQueryDto'],
       ['POST /api/orders', 'OrderPlaceRequestDto'],
       ['GET /api/orders/:orderId', 'OrderIdParamDto'],
-      ['GET /api/products', 'CatalogGetProductListQueryDto'],
+      ['GET /api/products', 'CatalogGetProductsQueryDto'],
     ]);
   });
 
@@ -66,7 +66,7 @@ describe('App', () => {
 
   describe('Catalog', () => {
     catalogE2E.hooks();
-    catalogE2E.getProductList();
+    catalogE2E.getProducts();
   });
 
   describe('Order', () => {

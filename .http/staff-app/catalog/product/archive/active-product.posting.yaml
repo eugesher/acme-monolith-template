@@ -3,7 +3,7 @@ description: |-
   Archives active product 103 under If-Match.
 
   Expect: 200 OK, product 103 archived at version 2
-  customer-app/catalog/get-product-list/First page no longer shows product 103: the archive invalidates the cached catalog.
+  customer-app/catalog/get-products/First page no longer shows product 103: the archive invalidates the cached catalog.
   Send it again: 412 Precondition Failed, code VERSION_MISMATCH, details.currentVersion 2.
   User: editor@example.com, token signed by scripts.py
 method: POST

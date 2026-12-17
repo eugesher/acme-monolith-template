@@ -1,24 +1,28 @@
 import { Entity } from '@acme-libs/domain';
 
 import { TagNameInvalidException } from '../errors';
-import type { ITagSnapshot } from '../types';
+import type { ITagReconstitute, ITagSnapshot } from '../types';
 
 export abstract class TagAggregate extends Entity {
+  protected name: string;
+  protected readonly createdAt: Date;
+  protected readonly updatedAt: Date;
+
   private static readonly NAME_MAX_LENGTH = 64;
 
-  protected constructor(
-    id: string,
-    protected _name: string,
-    protected readonly createdAt: Date,
-    protected readonly updatedAt: Date,
-  ) {
+  protected constructor(record: ITagReconstitute) {
+    const { id, name, createdAt, updatedAt } = record;
+
     super(id);
+    this.name = TagAggregate.validName(name);
+    this.createdAt = createdAt;
+    this.updatedAt = updatedAt;
   }
 
   public toSnapshot(): ITagSnapshot {
     return {
       id: this.id,
-      name: this._name,
+      name: this.name,
       createdAt: this.createdAt.toISOString(),
       updatedAt: this.updatedAt.toISOString(),
     };

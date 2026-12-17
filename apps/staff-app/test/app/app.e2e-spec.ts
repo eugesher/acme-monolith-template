@@ -153,7 +153,7 @@ describe('App', () => {
       ['GET /api/sales/orders', 'OrderGetManyQueryDto'],
       ['GET /api/sales/orders/:orderId', 'OrderIdParamDto'],
       ['GET /api/sales/orders/:orderId/tags', 'OrderIdParamDto'],
-      ['PUT /api/sales/orders/:orderId/tags', 'OrderIdParamDto', 'OrderTagsReplaceRequestDto'],
+      ['PUT /api/sales/orders/:orderId/tags', 'OrderIdParamDto', 'OrderReplaceTagsRequestDto'],
       ['GET /api/tools/notes', 'NoteGetListQueryDto'],
       ['POST /api/tools/notes', 'NoteCreateRequestDto'],
       ['DELETE /api/tools/notes/:noteId', 'NoteIdParamDto'],
