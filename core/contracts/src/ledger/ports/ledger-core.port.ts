@@ -1,7 +1,7 @@
-import type { ILedgerCoreAppendEnqueueCommand } from '../types';
+import type { ILedgerCoreEnqueueCommand } from '../types';
 
 export interface ILedgerCorePort {
-  appendEnqueue(command: ILedgerCoreAppendEnqueueCommand): Promise<void>;
+  enqueue(command: ILedgerCoreEnqueueCommand): Promise<void>;
 }
 
 export const LEDGER_CORE_PORT = Symbol('LEDGER_CORE_PORT');

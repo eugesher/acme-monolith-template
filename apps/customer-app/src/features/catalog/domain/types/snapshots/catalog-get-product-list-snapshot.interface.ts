@@ -1,5 +1,5 @@
 export interface ICatalogGetProductListSnapshot {
-  id: string;
-  sku: string;
-  name: string;
+  readonly id: string;
+  readonly sku: string;
+  readonly name: string;
 }

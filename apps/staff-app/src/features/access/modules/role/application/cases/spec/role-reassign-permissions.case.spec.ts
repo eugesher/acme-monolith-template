@@ -67,86 +67,88 @@ describe('RoleReassignPermissionsCase', () => {
     );
   });
 
-  it('locks the role and reassigns its permissions in one transaction', async () => {
-    const view = await reassignPermissionsCase.execute({
-      roleId: '2',
-      permissionCodes: [PermissionCodeEnum.ACCESS_MANAGE, PermissionCodeEnum.PRODUCT_READ],
-      actorId: 'admin-1',
-    });
+  describe('execute', () => {
+    it('locks the role and reassigns its permissions in one transaction', async () => {
+      const view = await reassignPermissionsCase.execute({
+        roleId: '2',
+        permissionCodes: [PermissionCodeEnum.ACCESS_MANAGE, PermissionCodeEnum.PRODUCT_READ],
+        actorId: 'admin-1',
+      });
 
-    expect(view).toEqual({
-      id: '2',
-      name: 'editor',
-      permissionCodes: ['access:manage', 'product:read'],
-    });
-    expect(repository.lockRole).toHaveBeenCalledWith('2');
-    expect(repository.deleteRolePermissions).toHaveBeenCalledWith('2');
-    expect(repository.insertRolePermissions).toHaveBeenCalledWith([
-      { roleId: '2', code: 'access:manage' },
-      { roleId: '2', code: 'product:read' },
-    ]);
-    expect(calls).toEqual([
-      'begin',
-      'lockRole',
-      'deleteRolePermissions',
-      'insertRolePermissions',
-      'isManager',
-      'commit',
-    ]);
-    expect(logger.info).toHaveBeenCalledWith(
-      {
+      expect(view).toEqual({
+        id: '2',
         name: 'editor',
-        rolePermissions: [{ code: 'access:manage' }, { code: 'product:read' }],
-      },
-      'Role permissions reassigned',
-    );
-  });
-
-  it('rolls the change back when it takes access:manage from its own author', async () => {
-    access.isManager.mockResolvedValue(false);
-
-    const reassign = reassignPermissionsCase.execute({
-      roleId: '2',
-      permissionCodes: [PermissionCodeEnum.PRODUCT_READ],
-      actorId: 'admin-1',
+        permissionCodes: ['access:manage', 'product:read'],
+      });
+      expect(repository.lockRole).toHaveBeenCalledWith('2');
+      expect(repository.deleteRolePermissions).toHaveBeenCalledWith('2');
+      expect(repository.insertRolePermissions).toHaveBeenCalledWith([
+        { roleId: '2', code: 'access:manage' },
+        { roleId: '2', code: 'product:read' },
+      ]);
+      expect(calls).toEqual([
+        'begin',
+        'lockRole',
+        'deleteRolePermissions',
+        'insertRolePermissions',
+        'isManager',
+        'commit',
+      ]);
+      expect(logger.info).toHaveBeenCalledWith(
+        {
+          name: 'editor',
+          rolePermissions: [{ code: 'access:manage' }, { code: 'product:read' }],
+        },
+        'Role permissions reassigned',
+      );
     });
 
-    await expect(reassign).rejects.toMatchObject({
-      code: IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST,
-      message: 'This change would leave you without access:manage',
-    });
-    expect(access.isManager).toHaveBeenCalledWith('admin-1');
-    expect(calls).not.toContain('commit');
-    expect(logger.info).not.toHaveBeenCalled();
-  });
+    it('rolls the change back when it takes access:manage from its own author', async () => {
+      access.isManager.mockResolvedValue(false);
 
-  it('rejects an unknown role', async () => {
-    repository.lockRole.mockResolvedValue(null);
+      const reassign = reassignPermissionsCase.execute({
+        roleId: '2',
+        permissionCodes: [PermissionCodeEnum.PRODUCT_READ],
+        actorId: 'admin-1',
+      });
 
-    const reassign = reassignPermissionsCase.execute({
-      roleId: '1',
-      permissionCodes: [],
-      actorId: 'admin-1',
-    });
-
-    await expect(reassign).rejects.toMatchObject({
-      code: IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
-      message: 'Role 1 was not found',
-    });
-    expect(repository.deleteRolePermissions).not.toHaveBeenCalled();
-  });
-
-  it('rolls the transaction back without inserting when the old permissions fail to delete', async () => {
-    repository.deleteRolePermissions.mockRejectedValue(new Error('deadlock'));
-
-    const reassign = reassignPermissionsCase.execute({
-      roleId: '2',
-      permissionCodes: [PermissionCodeEnum.PRODUCT_READ],
-      actorId: 'admin-1',
+      await expect(reassign).rejects.toMatchObject({
+        code: IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST,
+        message: 'This change would leave you without access:manage',
+      });
+      expect(access.isManager).toHaveBeenCalledWith('admin-1');
+      expect(calls).not.toContain('commit');
+      expect(logger.info).not.toHaveBeenCalled();
     });
 
-    await expect(reassign).rejects.toThrow('deadlock');
-    expect(repository.insertRolePermissions).not.toHaveBeenCalled();
-    expect(calls).not.toContain('commit');
+    it('rejects an unknown role', async () => {
+      repository.lockRole.mockResolvedValue(null);
+
+      const reassign = reassignPermissionsCase.execute({
+        roleId: '1',
+        permissionCodes: [],
+        actorId: 'admin-1',
+      });
+
+      await expect(reassign).rejects.toMatchObject({
+        code: IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
+        message: 'Role 1 was not found',
+      });
+      expect(repository.deleteRolePermissions).not.toHaveBeenCalled();
+    });
+
+    it('rolls the transaction back without inserting when the old permissions fail to delete', async () => {
+      repository.deleteRolePermissions.mockRejectedValue(new Error('deadlock'));
+
+      const reassign = reassignPermissionsCase.execute({
+        roleId: '2',
+        permissionCodes: [PermissionCodeEnum.PRODUCT_READ],
+        actorId: 'admin-1',
+      });
+
+      await expect(reassign).rejects.toThrow('deadlock');
+      expect(repository.insertRolePermissions).not.toHaveBeenCalled();
+      expect(calls).not.toContain('commit');
+    });
   });
 });

@@ -1,6 +1,6 @@
 import type { LedgerActorTypeEnum } from '@acme-libs/kernel';
 
-export interface IProductStockPostSubtractPayload {
+export interface IProductStockPostSubtractQueuePayload {
   productIds: string[];
   actorType: LedgerActorTypeEnum;
   actorId: string;

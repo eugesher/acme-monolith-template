@@ -6,8 +6,8 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  type Relation,
 } from 'typeorm';
-import type { Relation } from 'typeorm';
 
 import { StaffUser } from '../staff/staff-user.entity';
 import { Note } from './note.entity';

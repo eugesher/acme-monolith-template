@@ -1,4 +1,4 @@
 export interface IProductStockCoreOnHandSnapshot {
-  productId: string;
-  quantity: number;
+  readonly productId: string;
+  readonly quantity: number;
 }

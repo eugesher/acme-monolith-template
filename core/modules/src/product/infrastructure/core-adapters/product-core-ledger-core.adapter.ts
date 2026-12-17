@@ -24,7 +24,7 @@ export class ProductCoreLedgerCoreAdapter implements IProductCoreLedgerPort {
   public async appendArchived(command: IProductCoreLedgerAppendArchivedCommand): Promise<void> {
     const { subjectId, version, actorType, actorId, occurredAt, payload } = command;
 
-    await this.ledger.appendEnqueue({
+    await this.ledger.enqueue({
       operationKey: `product-archived:${subjectId}:${version}`,
       subjectType: LedgerSubjectTypeEnum.PRODUCT,
       subjectId,

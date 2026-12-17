@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import type { ConfigService } from '@nestjs/config';
 
+import { AppNameEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { ThrottleRedisStorage } from '../throttle-redis.storage';
@@ -40,7 +41,7 @@ describe('ThrottleRedisStorage', () => {
       getOrThrow: jest.fn((key: string) => values[key]),
     } as unknown as ConfigService;
 
-    storage = new ThrottleRedisStorage(config, logger);
+    storage = new ThrottleRedisStorage(config, AppNameEnum.STAFF_APP, logger);
   });
 
   it('connects with REDIS_*, fails fast while disconnected and bounds every command', () => {
@@ -68,7 +69,7 @@ describe('ThrottleRedisStorage', () => {
   });
 
   describe('increment', () => {
-    it('counts the hit under the prefixed key with the TTL of the throttler in milliseconds', async () => {
+    it('counts the hit under the key of the application with the TTL of the throttler in milliseconds', async () => {
       redis.eval.mockResolvedValue([3, 59001]);
 
       const record = await storage.increment('key-hash', 60000, 10);
@@ -76,7 +77,7 @@ describe('ThrottleRedisStorage', () => {
       expect(redis.eval).toHaveBeenCalledWith(
         expect.stringContaining("redis.call('INCR', KEYS[1])"),
         1,
-        'throttle:key-hash',
+        'throttle:staff-app:key-hash',
         60000,
       );
       expect(record).toEqual({

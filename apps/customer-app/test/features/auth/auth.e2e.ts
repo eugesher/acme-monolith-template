@@ -2,7 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { AuthE2EExpected } from './auth.e2e.expected';
 import type { AppE2EContext } from '../../app/app.e2e-context';
@@ -34,8 +34,9 @@ export class AuthE2E {
           'SELECT * FROM customer WHERE email = ? ORDER BY id',
           ['eve@example.com'],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },

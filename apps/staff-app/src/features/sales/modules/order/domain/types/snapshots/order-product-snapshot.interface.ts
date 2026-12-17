@@ -1,8 +1,8 @@
 export interface IOrderProductSnapshot {
-  id: string;
-  product: {
-    id: string;
-    sku: string;
-    name: string;
+  readonly id: string;
+  readonly product: {
+    readonly id: string;
+    readonly sku: string;
+    readonly name: string;
   };
 }

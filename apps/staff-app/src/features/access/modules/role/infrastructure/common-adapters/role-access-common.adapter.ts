@@ -14,11 +14,11 @@ export class RoleAccessCommonAdapter implements IRoleAccessPort {
 
   constructor(
     @Inject(AUTH_COMMON_PORT)
-    private readonly authCommon: IAuthCommonPort,
+    private readonly auth: IAuthCommonPort,
   ) {}
 
   public async isManager(userId: string): Promise<boolean> {
-    const subject = await this.authCommon.lockSubject({ userId });
+    const subject = await this.auth.lockSubject({ userId });
 
     return subject?.permissionCodes.includes(PermissionCodeEnum.ACCESS_MANAGE) ?? false;
   }

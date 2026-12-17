@@ -17,29 +17,31 @@ describe('LocalStorageTransactionalAfterCommitCase', () => {
     afterCommitCase = new LocalStorageTransactionalAfterCommitCase(host, context);
   });
 
-  it('adds the hook to the hooks of the open run', () => {
-    const hooks: (() => Promise<void>)[] = [];
-    const hook = (): Promise<void> => Promise.resolve();
-    context.getHooks.mockReturnValue(hooks);
+  describe('execute', () => {
+    it('adds the hook to the hooks of the open run', () => {
+      const hooks: (() => Promise<void>)[] = [];
+      const hook = (): Promise<void> => Promise.resolve();
+      context.getHooks.mockReturnValue(hooks);
 
-    afterCommitCase.execute(hook);
+      afterCommitCase.execute(hook);
 
-    expect(hooks).toEqual([hook]);
-  });
+      expect(hooks).toEqual([hook]);
+    });
 
-  it('refuses a hook while no transaction is open', () => {
-    host.isActive.mockReturnValue(false);
+    it('refuses a hook while no transaction is open', () => {
+      host.isActive.mockReturnValue(false);
 
-    expect(() => afterCommitCase.execute(() => Promise.resolve())).toThrow(
-      'afterCommit must be called inside TRANSACTION_PORT.run',
-    );
-  });
+      expect(() => afterCommitCase.execute(() => Promise.resolve())).toThrow(
+        'afterCommit must be called inside TRANSACTION_PORT.run',
+      );
+    });
 
-  it('refuses a hook when the run holds no hooks', () => {
-    context.getHooks.mockReturnValue(undefined);
+    it('refuses a hook when the run holds no hooks', () => {
+      context.getHooks.mockReturnValue(undefined);
 
-    expect(() => afterCommitCase.execute(() => Promise.resolve())).toThrow(
-      'afterCommit must be called inside TRANSACTION_PORT.run',
-    );
+      expect(() => afterCommitCase.execute(() => Promise.resolve())).toThrow(
+        'afterCommit must be called inside TRANSACTION_PORT.run',
+      );
+    });
   });
 });

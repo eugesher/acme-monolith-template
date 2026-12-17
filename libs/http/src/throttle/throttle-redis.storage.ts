@@ -1,11 +1,14 @@
-import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
+import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { ThrottlerStorage } from '@nestjs/throttler';
 
 import { RedisConfigHelper } from '@acme-libs/config';
+import type { AppNameEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
+
+import { THROTTLE_APP_NAME_TOKEN } from './throttle-app-name.token';
 
 @Injectable()
 export class ThrottleRedisStorage implements ThrottlerStorage, OnApplicationShutdown {
@@ -21,6 +24,8 @@ export class ThrottleRedisStorage implements ThrottlerStorage, OnApplicationShut
 
   constructor(
     config: ConfigService,
+    @Inject(THROTTLE_APP_NAME_TOKEN)
+    private readonly appName: AppNameEnum,
     @InjectPinoLogger(ThrottleRedisStorage.name)
     private readonly logger: PinoLogger,
   ) {
@@ -44,7 +49,7 @@ export class ThrottleRedisStorage implements ThrottlerStorage, OnApplicationShut
       const evalReply = await this.redis.eval(
         ThrottleRedisStorage.INCREMENT_SCRIPT,
         1,
-        `${ThrottleRedisStorage.KEY_PREFIX}${key}`,
+        `${ThrottleRedisStorage.KEY_PREFIX}${this.appName}:${key}`,
         ttl,
       );
       const [totalHits, ttlMs] = evalReply as [number, number];

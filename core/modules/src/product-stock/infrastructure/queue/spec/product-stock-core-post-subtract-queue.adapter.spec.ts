@@ -1,7 +1,7 @@
 import type { Queue } from 'bullmq';
 
 import { LedgerActorTypeEnum } from '@acme-libs/kernel';
-import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
+import type { IProductStockPostSubtractQueuePayload } from '@acme-core/contracts/product-stock';
 
 import { ProductStockCorePostSubtractQueueAdapter } from '../product-stock-core-post-subtract-queue.adapter';
 
@@ -13,7 +13,7 @@ describe('ProductStockCorePostSubtractQueueAdapter', () => {
     add = jest.fn().mockResolvedValue({ id: '1' });
     adapter = new ProductStockCorePostSubtractQueueAdapter({
       add,
-    } as unknown as Queue<IProductStockPostSubtractPayload>);
+    } as unknown as Queue<IProductStockPostSubtractQueuePayload>);
   });
 
   afterEach(() => {

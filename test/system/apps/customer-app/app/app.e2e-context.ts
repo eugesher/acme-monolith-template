@@ -2,8 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 
 import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
-import { CACHE_REDIS_CLIENT_TOKEN } from '@acme-libs/testing';
-import { E2EContext } from '@acme-libs/testing';
+import { CACHE_REDIS_CLIENT_TOKEN, E2EContext } from '@acme-libs/testing';
 import { AppModule } from '@acme-customer/app';
 import { AppModule as ProcessorAppModule } from '@acme-processor/app';
 import type { Maybe } from '@acme-libs/toolkit';

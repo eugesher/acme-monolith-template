@@ -1,9 +1,9 @@
 export interface INoteCreateCandidate {
-  subjectType: string;
-  subjectId: string;
-  title: string;
-  body: string;
-  authorId: string;
-  resolved: boolean;
-  version: number;
+  readonly subjectType: string;
+  readonly subjectId: string;
+  readonly title: string;
+  readonly body: string;
+  readonly authorId: string;
+  readonly resolved: boolean;
+  readonly version: number;
 }

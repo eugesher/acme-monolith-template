@@ -22,7 +22,7 @@ export class Product {
   @Column({ type: 'varchar', length: 255 })
   public readonly name: string;
 
-  @Column({ type: 'enum', enum: ProductStatusEnum, default: ProductStatusEnum.DRAFT })
+  @Column({ type: 'varchar', length: 16, default: ProductStatusEnum.DRAFT })
   public readonly status: ProductStatusEnum;
 
   @VersionColumn({ default: 1 })

@@ -19,14 +19,14 @@ export class AuthIdentityCommonAdapter implements IAuthIdentityPort {
 
   constructor(
     @Inject(AUTH_COMMON_PORT)
-    private readonly authCommon: IAuthCommonPort,
+    private readonly auth: IAuthCommonPort,
   ) {}
 
   public async findSubject(
     command: IAuthIdentityFindSubjectCommand,
   ): Promise<Nullable<IAuthIdentitySubjectView>> {
     const { userId } = command;
-    const subject = await this.authCommon.findSubject({ userId });
+    const subject = await this.auth.findSubject({ userId });
 
     return subject ? { id: subject.id, email: subject.email, roles: subject.roles } : null;
   }

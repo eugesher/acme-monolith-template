@@ -1,20 +1,22 @@
-import { makePinoLoggerMock } from '@acme-libs/testing';
+import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { IdempotencyCoreReleaseCase } from '../idempotency-core-release.case';
 import type { IIdempotencyCoreReleaseRepositoryPort } from '../../../outbound';
 
 describe('IdempotencyCoreReleaseCase', () => {
+  let repository: jest.Mocked<IIdempotencyCoreReleaseRepositoryPort>;
+  let logger: PinoLoggerMock;
+  let releaseCase: IdempotencyCoreReleaseCase;
+
+  beforeEach(() => {
+    repository = { deleteInFlight: jest.fn() };
+    repository.deleteInFlight.mockResolvedValue();
+    logger = makePinoLoggerMock();
+    releaseCase = new IdempotencyCoreReleaseCase(repository, logger);
+  });
+
   describe('execute', () => {
     it('deletes the claim of this request while it is still in flight and logs the release', async () => {
-      const repository: jest.Mocked<IIdempotencyCoreReleaseRepositoryPort> = {
-        deleteInFlight: jest.fn(),
-      };
-
-      repository.deleteInFlight.mockResolvedValue();
-
-      const logger = makePinoLoggerMock();
-      const releaseCase = new IdempotencyCoreReleaseCase(repository, logger);
-
       await releaseCase.execute({ scope: 'customer:101', key: 'key-1', claimId: '7' });
 
       expect(repository.deleteInFlight).toHaveBeenCalledWith({ claimId: '7' });
@@ -25,18 +27,11 @@ describe('IdempotencyCoreReleaseCase', () => {
     });
 
     it('lets a failed delete reject without logging a release', async () => {
-      const repository: jest.Mocked<IIdempotencyCoreReleaseRepositoryPort> = {
-        deleteInFlight: jest.fn(),
-      };
-
       repository.deleteInFlight.mockRejectedValue(new Error('connection lost'));
 
-      const logger = makePinoLoggerMock();
-      const releaseCase = new IdempotencyCoreReleaseCase(repository, logger);
+      const releasing = releaseCase.execute({ scope: 'customer:101', key: 'key-1', claimId: '7' });
 
-      const execute = releaseCase.execute({ scope: 'customer:101', key: 'key-1', claimId: '7' });
-
-      await expect(execute).rejects.toThrow('connection lost');
+      await expect(releasing).rejects.toThrow('connection lost');
       expect(logger.info).not.toHaveBeenCalled();
     });
   });

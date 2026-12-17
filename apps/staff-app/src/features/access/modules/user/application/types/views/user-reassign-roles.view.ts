@@ -1,4 +1,4 @@
 export interface IUserReassignRolesView {
-  readonly id: string;
-  readonly roleIds: readonly string[];
+  id: string;
+  roleIds: readonly string[];
 }

@@ -42,71 +42,73 @@ describe('RoleCreateCase', () => {
     createCase = new RoleCreateCase(repository, transaction, logger);
   });
 
-  it('stores the role with its unique permission codes in one transaction', async () => {
-    const view = await createCase.execute({
-      name: 'auditor',
-      permissionCodes: [
-        PermissionCodeEnum.LEDGER_READ,
-        PermissionCodeEnum.ORDER_READ,
-        PermissionCodeEnum.LEDGER_READ,
-      ],
+  describe('execute', () => {
+    it('stores the role with its unique permission codes in one transaction', async () => {
+      const view = await createCase.execute({
+        name: 'auditor',
+        permissionCodes: [
+          PermissionCodeEnum.LEDGER_READ,
+          PermissionCodeEnum.ORDER_READ,
+          PermissionCodeEnum.LEDGER_READ,
+        ],
+      });
+
+      expect(view).toEqual({
+        id: '7',
+        name: 'auditor',
+        permissionCodes: ['ledger:read', 'order:read'],
+      });
+      expect(repository.insertRole).toHaveBeenCalledWith({ name: 'auditor' });
+      expect(repository.insertRolePermissions).toHaveBeenCalledWith([
+        { roleId: '7', code: 'ledger:read' },
+        { roleId: '7', code: 'order:read' },
+      ]);
+      expect(calls).toEqual(['begin', 'insertRole', 'insertRolePermissions', 'commit']);
+      expect(logger.info).toHaveBeenCalledWith({ id: '7' }, 'Role created');
     });
 
-    expect(view).toEqual({
-      id: '7',
-      name: 'auditor',
-      permissionCodes: ['ledger:read', 'order:read'],
-    });
-    expect(repository.insertRole).toHaveBeenCalledWith({ name: 'auditor' });
-    expect(repository.insertRolePermissions).toHaveBeenCalledWith([
-      { roleId: '7', code: 'ledger:read' },
-      { roleId: '7', code: 'order:read' },
-    ]);
-    expect(calls).toEqual(['begin', 'insertRole', 'insertRolePermissions', 'commit']);
-    expect(logger.info).toHaveBeenCalledWith({ id: '7' }, 'Role created');
-  });
+    it('stores a role without permissions', async () => {
+      const view = await createCase.execute({ name: 'auditor', permissionCodes: [] });
 
-  it('stores a role without permissions', async () => {
-    const view = await createCase.execute({ name: 'auditor', permissionCodes: [] });
-
-    expect(view).toEqual({ id: '7', name: 'auditor', permissionCodes: [] });
-    expect(repository.insertRolePermissions).toHaveBeenCalledWith([]);
-  });
-
-  it('refuses a taken name and rolls the transaction back', async () => {
-    repository.insertRole.mockResolvedValue({
-      outcome: RoleCreateStaffRoleInsertOutcomeEnum.DUPLICATE,
+      expect(view).toEqual({ id: '7', name: 'auditor', permissionCodes: [] });
+      expect(repository.insertRolePermissions).toHaveBeenCalledWith([]);
     });
 
-    const create = createCase.execute({ name: 'admin', permissionCodes: [] });
+    it('refuses a taken name and rolls the transaction back', async () => {
+      repository.insertRole.mockResolvedValue({
+        outcome: RoleCreateStaffRoleInsertOutcomeEnum.DUPLICATE,
+      });
 
-    await expect(create).rejects.toMatchObject({
-      code: IdentityExceptionCodeEnum.AUTH_ROLE_NAME_TAKEN,
-      message: 'Role name admin is already taken',
-    });
-    expect(calls).not.toContain('commit');
-    expect(repository.insertRolePermissions).not.toHaveBeenCalled();
-  });
+      const create = createCase.execute({ name: 'admin', permissionCodes: [] });
 
-  it('rethrows any other error of the repository', async () => {
-    const failure = new Error('connection lost');
-    repository.insertRole.mockRejectedValue(failure);
-
-    const create = createCase.execute({ name: 'auditor', permissionCodes: [] });
-
-    await expect(create).rejects.toBe(failure);
-  });
-
-  it('rolls the transaction back when the permissions fail to store', async () => {
-    repository.insertRolePermissions.mockRejectedValue(new Error('deadlock'));
-
-    const create = createCase.execute({
-      name: 'auditor',
-      permissionCodes: [PermissionCodeEnum.LEDGER_READ],
+      await expect(create).rejects.toMatchObject({
+        code: IdentityExceptionCodeEnum.AUTH_ROLE_NAME_TAKEN,
+        message: 'Role name admin is already taken',
+      });
+      expect(calls).not.toContain('commit');
+      expect(repository.insertRolePermissions).not.toHaveBeenCalled();
     });
 
-    await expect(create).rejects.toThrow('deadlock');
-    expect(calls).not.toContain('commit');
-    expect(logger.info).not.toHaveBeenCalled();
+    it('rethrows any other error of the repository', async () => {
+      const failure = new Error('connection lost');
+      repository.insertRole.mockRejectedValue(failure);
+
+      const create = createCase.execute({ name: 'auditor', permissionCodes: [] });
+
+      await expect(create).rejects.toBe(failure);
+    });
+
+    it('rolls the transaction back when the permissions fail to store', async () => {
+      repository.insertRolePermissions.mockRejectedValue(new Error('deadlock'));
+
+      const create = createCase.execute({
+        name: 'auditor',
+        permissionCodes: [PermissionCodeEnum.LEDGER_READ],
+      });
+
+      await expect(create).rejects.toThrow('deadlock');
+      expect(calls).not.toContain('commit');
+      expect(logger.info).not.toHaveBeenCalled();
+    });
   });
 });

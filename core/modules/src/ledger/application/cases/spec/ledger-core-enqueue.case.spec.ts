@@ -2,26 +2,26 @@ import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@a
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
-import { LedgerCoreAppendEnqueueCase } from '../ledger-core-append-enqueue.case';
-import type { ILedgerCoreQueuePort } from '../../../outbound';
+import { LedgerCoreEnqueueCase } from '../ledger-core-enqueue.case';
+import type { ILedgerCoreAppendPort } from '../../../outbound';
 
-describe('LedgerCoreAppendEnqueueCase', () => {
-  let queue: jest.Mocked<ILedgerCoreQueuePort>;
+describe('LedgerCoreEnqueueCase', () => {
+  let append: jest.Mocked<ILedgerCoreAppendPort>;
   let logger: PinoLoggerMock;
-  let appendEnqueueCase: LedgerCoreAppendEnqueueCase;
+  let enqueueCase: LedgerCoreEnqueueCase;
 
   beforeEach(() => {
-    queue = { add: jest.fn() };
-    queue.add.mockResolvedValue();
+    append = { enqueue: jest.fn() };
+    append.enqueue.mockResolvedValue();
     logger = makePinoLoggerMock();
-    appendEnqueueCase = new LedgerCoreAppendEnqueueCase(queue, 2, 500, logger);
+    enqueueCase = new LedgerCoreEnqueueCase(append, 2, 500, logger);
   });
 
   describe('execute', () => {
     it('adds the record with the correlation id of the context once and logs it under its subject and operation key', async () => {
       await CorrelationContextHelper.run(
         () =>
-          appendEnqueueCase.execute({
+          enqueueCase.execute({
             operationKey: 'product-created:7',
             subjectType: LedgerSubjectTypeEnum.PRODUCT,
             subjectId: '7',
@@ -34,19 +34,17 @@ describe('LedgerCoreAppendEnqueueCase', () => {
         'c0ffee00-0000-4000-8000-000000000001',
       );
 
-      expect(queue.add).toHaveBeenCalledTimes(1);
-      expect(queue.add).toHaveBeenCalledWith({
-        record: {
-          operationKey: 'product-created:7',
-          subjectType: LedgerSubjectTypeEnum.PRODUCT,
-          subjectId: '7',
-          action: LedgerActionEnum.PRODUCT_CREATED,
-          actorType: LedgerActorTypeEnum.STAFF_USER,
-          actorId: '2',
-          payload: { name: 'Lamp' },
-          occurredAt: '2026-01-05T08:00:00.000Z',
-          correlationId: 'c0ffee00-0000-4000-8000-000000000001',
-        },
+      expect(append.enqueue).toHaveBeenCalledTimes(1);
+      expect(append.enqueue).toHaveBeenCalledWith({
+        operationKey: 'product-created:7',
+        subjectType: LedgerSubjectTypeEnum.PRODUCT,
+        subjectId: '7',
+        action: LedgerActionEnum.PRODUCT_CREATED,
+        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorId: '2',
+        payload: { name: 'Lamp' },
+        occurredAt: '2026-01-05T08:00:00.000Z',
+        correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         timeoutMs: 500,
       });
       expect(logger.info).toHaveBeenCalledWith(
@@ -56,11 +54,11 @@ describe('LedgerCoreAppendEnqueueCase', () => {
     });
 
     it('retries a failed add and logs each retry', async () => {
-      queue.add.mockRejectedValueOnce(new Error('redis is down')).mockResolvedValue(undefined);
+      append.enqueue.mockRejectedValueOnce(new Error('redis is down')).mockResolvedValue(undefined);
 
       await CorrelationContextHelper.run(
         () =>
-          appendEnqueueCase.execute({
+          enqueueCase.execute({
             operationKey: 'product-created:7',
             subjectType: LedgerSubjectTypeEnum.PRODUCT,
             subjectId: '7',
@@ -73,7 +71,7 @@ describe('LedgerCoreAppendEnqueueCase', () => {
         'c0ffee00-0000-4000-8000-000000000001',
       );
 
-      expect(queue.add).toHaveBeenCalledTimes(2);
+      expect(append.enqueue).toHaveBeenCalledTimes(2);
       expect(logger.warn).toHaveBeenCalledWith(
         {
           err: new Error('redis is down'),
@@ -91,11 +89,11 @@ describe('LedgerCoreAppendEnqueueCase', () => {
     });
 
     it('logs the record for replay after the configured attempts instead of throwing', async () => {
-      queue.add.mockRejectedValue(new Error('redis is down'));
+      append.enqueue.mockRejectedValue(new Error('redis is down'));
 
       await CorrelationContextHelper.run(
         () =>
-          appendEnqueueCase.execute({
+          enqueueCase.execute({
             operationKey: 'product-created:7',
             subjectType: LedgerSubjectTypeEnum.PRODUCT,
             subjectId: '7',
@@ -108,7 +106,7 @@ describe('LedgerCoreAppendEnqueueCase', () => {
         'c0ffee00-0000-4000-8000-000000000001',
       );
 
-      expect(queue.add).toHaveBeenCalledTimes(2);
+      expect(append.enqueue).toHaveBeenCalledTimes(2);
       expect(logger.info).not.toHaveBeenCalled();
       expect(logger.error).toHaveBeenCalledWith(
         {

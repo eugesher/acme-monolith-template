@@ -21,7 +21,7 @@ describe('AuthGlobalValidateSubjectCase', () => {
   });
 
   describe('execute', () => {
-    it('returns the id and the email of the active customer the token names', async () => {
+    it('answers the id and the email of the active customer the token names', async () => {
       const subject = await validateSubjectCase.execute({ token: 'access-token' });
 
       expect(subject).toEqual({ id: 'customer-1', email: 'ann@example.com' });
@@ -29,7 +29,7 @@ describe('AuthGlobalValidateSubjectCase', () => {
       expect(repository.findActiveOne).toHaveBeenCalledWith('customer-1');
     });
 
-    it('returns nothing for a token that does not verify, without reading the customer', async () => {
+    it('answers no customer for a token that does not verify, without reading the customer', async () => {
       credentials.verifyAccessToken.mockResolvedValue(null);
 
       const subject = await validateSubjectCase.execute({ token: 'access-token' });
@@ -38,7 +38,7 @@ describe('AuthGlobalValidateSubjectCase', () => {
       expect(repository.findActiveOne).not.toHaveBeenCalled();
     });
 
-    it('returns nothing when no active customer matches', async () => {
+    it('answers no customer when no active customer matches', async () => {
       repository.findActiveOne.mockResolvedValue(null);
 
       const subject = await validateSubjectCase.execute({ token: 'access-token' });

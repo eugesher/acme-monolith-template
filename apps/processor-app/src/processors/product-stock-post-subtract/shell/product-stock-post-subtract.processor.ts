@@ -3,7 +3,7 @@ import type { Job, JobsOptions } from 'bullmq';
 
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import { ProductStockPostSubtractQueue } from '@acme-core/queues';
-import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
+import type { IProductStockPostSubtractQueuePayload } from '@acme-core/contracts/product-stock';
 
 import {
   ProductStockPostSubtractProcessCase,
@@ -19,7 +19,7 @@ export class ProductStockPostSubtractProcessor extends WorkerHost {
     super();
   }
 
-  public async process(job: Job<IProductStockPostSubtractPayload>): Promise<void> {
+  public async process(job: Job<IProductStockPostSubtractQueuePayload>): Promise<void> {
     const { data } = job;
     const { productIds, actorType, actorId, correlationId } = data;
 
@@ -31,7 +31,7 @@ export class ProductStockPostSubtractProcessor extends WorkerHost {
 
   @OnWorkerEvent('failed')
   public async onWorkerFailed(
-    job: Job<IProductStockPostSubtractPayload>,
+    job: Job<IProductStockPostSubtractQueuePayload>,
     error: Error,
   ): Promise<void> {
     const { data, attemptsMade, opts } = job;
