@@ -952,6 +952,13 @@ The hooks are set up automatically on `yarn install`: the `postinstall` script i
 
 One more job, `image`, starts after `yarn build`, alongside the unit tests. It writes [production env files](#production-env-files) with passwords generated on the spot, builds the migrations and `staff-app` images, and starts them with MySQL and Redis from the root [`docker-compose.yml`](#with-compose). The job fails and prints the container logs if the migrations exit with a non-zero code or `staff-app` doesn't answer 200 to [`GET /api/health/ready`](#health). The `Dockerfile` is the same for all three apps, so the other two images aren't built, and `yarn test:build` checks that all three builds start.
 
+The `audit` job runs on its own, and nothing waits for it: a new vulnerability shows up without a change in the code, and it shouldn't hide the test results. It runs `yarn npm audit --all --recursive --severity high --no-deprecations`, which checks every package in `yarn.lock`, the dependencies of dependencies included, and fails on vulnerabilities of `high` severity and above. If it fails:
+
+1. Update the package. One that came in through another package is updated with `yarn up -R <package>`, as long as the version range of that other package allows the fixed version. If it doesn't, update the package that brings it in: `yarn why <package>` shows which one.
+2. If there's no fixed version yet, or it can't be used, add the `ID` from the report to `npmAuditIgnoreAdvisories` in `.yarnrc.yml` and remove it once the package is updated. There are no such exceptions right now.
+
+The actions in `ci.yml` are pinned to a full commit hash, with the version in a comment next to it: a tag can be moved to another commit, a hash can't.
+
 It's worth running the same locally before a push: if CI fails at step three, it never gets to the tests.
 
 ---
@@ -6775,6 +6782,7 @@ The production variables themselves are listed in [Production env files](#produc
 - `JWT_SECRET` of at least 32 characters, different in `staff-app` and `customer-app`: a token of one app won't work in the other. The config schema refuses the secrets from `.env.example` in production.
 - The app and migration containers run as the `node` user, not root. Env files are mounted into them read-only.
 - In Compose, every port is published only on `127.0.0.1`, the apps included. [With Compose](#with-compose) covers how to open an app to other machines.
+- [CI](#ci) checks the dependencies for known vulnerabilities on every push.
 - After creating the first administrator, remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `env/migrations/.env`.
 
 `DATABASE_SSL_CA` and `REDIS_TLS_CA` turn on an encrypted connection (TLS) to MySQL and Redis. They hold the path to the certificate authority file the app uses to check that it's talking to the real server; an empty value means a connection without TLS. You need them when the database or Redis is hosted by a cloud provider that only accepts TLS: get the file from the provider, mount it into the containers and put its path here. The migrations connect to the database too, so `DATABASE_SSL_CA` goes into `env/migrations/.env` as well.
