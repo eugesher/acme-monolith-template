@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { LedgerCoreModule } from '@acme-core/modules/ledger';
 import { ProductCoreModule } from '@acme-core/modules/product';
+import { ProductStockCoreModule } from '@acme-core/modules/product-stock';
 import { TagCommonModule } from '@acme-staff/common/modules';
 
 import {
@@ -23,6 +24,7 @@ import {
   ProductCreateRepository,
   ProductGetManyRepository,
   ProductLedgerCoreAdapter,
+  ProductOnHandCoreAdapter,
   ProductReplaceTagsRepository,
   ProductStatusCoreAdapter,
   ProductTagCommonAdapter,
@@ -32,7 +34,7 @@ import {
 import { ProductController } from './product.controller';
 
 @Module({
-  imports: [LedgerCoreModule, TagCommonModule, ProductCoreModule],
+  imports: [LedgerCoreModule, TagCommonModule, ProductCoreModule, ProductStockCoreModule],
   controllers: [ProductController],
   providers: [
     ProductCreateCase,
@@ -52,6 +54,7 @@ import { ProductController } from './product.controller';
     ProductWriteRepository.PROVIDER,
     ProductTagCommonAdapter.PROVIDER,
     ProductStatusCoreAdapter.PROVIDER,
+    ProductOnHandCoreAdapter.PROVIDER,
     ProductCatalogCacheAdapter.PROVIDER,
     ProductLedgerCoreAdapter.PROVIDER,
     ProductTransactionAdapter.PROVIDER,

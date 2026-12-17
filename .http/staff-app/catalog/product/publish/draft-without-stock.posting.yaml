@@ -1,0 +1,14 @@
+name: Draft without stock
+description: |-
+  Publishes draft 102, which has no stock.
+
+  Expect: 409 Conflict, code PRODUCT_OUT_OF_STOCK; product 102 stays a draft
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/catalog/products/102/publish
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_editor

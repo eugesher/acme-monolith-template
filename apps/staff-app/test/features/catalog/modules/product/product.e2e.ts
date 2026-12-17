@@ -330,6 +330,66 @@ export class ProductE2E {
         }).toEqual(ProductE2EExpected.PUBLISH_ARCHIVED_PRODUCT);
       });
 
+      it.each([
+        ['a draft', 'draft', ProductE2EExpected.PUBLISH_OUT_OF_STOCK_DRAFT],
+        ['an archived product', 'archived', ProductE2EExpected.PUBLISH_OUT_OF_STOCK_ARCHIVED],
+      ])(
+        'should refuse to publish %s without stock, change nothing and publish it after a restock',
+        async (_case, status, expected) => {
+          const publish = () =>
+            request(this.ctx.app.getHttpServer())
+              .post('/api/catalog/products/190/publish')
+              .set('If-Match', '1')
+              .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
+
+          await this.ctx.dataSource.query(
+            "INSERT INTO product (id, sku, name, status, version) VALUES (190, 'SKU-0190', 'Product without stock', ?, 1)",
+            [status],
+          );
+
+          try {
+            await this.ctx.drainQueue(LedgerAppendQueue.NAME);
+            await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+
+            const response = await publish();
+
+            const productData = await this.ctx.dataSource.query(
+              'SELECT status, version FROM product WHERE id = 190',
+            );
+            const ledgerAppendQueueData =
+              await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(
+                LedgerAppendQueue.NAME,
+              );
+            const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
+
+            await this.ctx.dataSource.query(
+              'INSERT INTO product_stock (product_id, quantity) VALUES (190, 1)',
+            );
+
+            const restockedResponse = await publish();
+
+            expect({
+              response: { status: response.status, body: response.body },
+              state: {
+                database: { product: productData },
+                queues: { ledgerAppend: ledgerAppendQueueData },
+                cache: { keys: catalogCacheKeys },
+                responses: {
+                  restocked: {
+                    status: restockedResponse.status,
+                    body: restockedResponse.body,
+                  },
+                },
+              },
+            }).toEqual(expected);
+          } finally {
+            await this.ctx.dataSource.query('DELETE FROM product_stock WHERE product_id = 190');
+            await this.ctx.dataSource.query('DELETE FROM product WHERE id = 190');
+            await this.ctx.redis.del('acme:catalog:v1:page:1:limit:20');
+          }
+        },
+      );
+
       it('should answer 404 for an unknown product', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/999/publish')

@@ -120,13 +120,55 @@ describe('ProductWriteService', () => {
       expect(calls).toEqual(['begin', 'update', 'findOne', 'commit']);
     });
 
+    it('runs the check after the save, inside the transaction, and rolls back when it refuses', async () => {
+      repository.update.mockImplementation(() => {
+        calls.push('update');
+
+        return Promise.resolve(true);
+      });
+
+      await expect(
+        service.write(
+          { productId: '12', expectedVersion: undefined },
+          ProductUpdateModel.reconstitute,
+          (product) => product.update({ name: 'Desk lamp' }),
+          () => {
+            calls.push('verify');
+
+            return Promise.reject(new Error('refused'));
+          },
+        ),
+      ).rejects.toThrow('refused');
+      expect(calls).toEqual(['begin', 'update', 'verify']);
+      expect(accessService.load).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the check when the write lost the race', async () => {
+      const verify = jest.fn();
+
+      repository.update.mockResolvedValue(false);
+
+      await expect(
+        service.write(
+          { productId: '12', expectedVersion: 3 },
+          ProductUpdateModel.reconstitute,
+          (product) => product.update({ name: 'Desk lamp' }),
+          verify,
+        ),
+      ).rejects.toMatchObject({ code: 'VERSION_MISMATCH' });
+      expect(verify).not.toHaveBeenCalled();
+    });
+
     it('writes nothing when the change leaves the version as read', async () => {
+      const verify = jest.fn();
       const written = await service.write(
         { productId: '12', expectedVersion: 3 },
         ProductUpdateModel.reconstitute,
         (product) => product.update({ name: 'Lamp' }),
+        verify,
       );
 
+      expect(verify).not.toHaveBeenCalled();
       expect(repository.update).not.toHaveBeenCalled();
       expect(repository.findOne).not.toHaveBeenCalled();
       expect(transaction.run).not.toHaveBeenCalled();

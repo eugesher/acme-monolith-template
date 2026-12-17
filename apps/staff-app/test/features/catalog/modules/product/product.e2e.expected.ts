@@ -494,6 +494,50 @@ export class ProductE2EExpected {
       },
     },
   };
+  public static readonly PUBLISH_OUT_OF_STOCK_DRAFT = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'PRODUCT_OUT_OF_STOCK',
+        details: null,
+        message: 'Product 190 has no stock, restock it before publishing',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: {
+      database: { product: [{ status: 'draft', version: 1 }] },
+      queues: { ledgerAppend: [] },
+      cache: { keys: ['acme:catalog:v1:page:1:limit:20'] },
+      responses: {
+        restocked: {
+          status: HttpStatus.OK,
+          body: expect.objectContaining({ id: '190', status: 'active', version: 2 }),
+        },
+      },
+    },
+  };
+  public static readonly PUBLISH_OUT_OF_STOCK_ARCHIVED = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'PRODUCT_OUT_OF_STOCK',
+        details: null,
+        message: 'Product 190 has no stock, restock it before publishing',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: {
+      database: { product: [{ status: 'archived', version: 1 }] },
+      queues: { ledgerAppend: [] },
+      cache: { keys: ['acme:catalog:v1:page:1:limit:20'] },
+      responses: {
+        restocked: {
+          status: HttpStatus.OK,
+          body: expect.objectContaining({ id: '190', status: 'active', version: 2 }),
+        },
+      },
+    },
+  };
   public static readonly PUBLISH_UNKNOWN_PRODUCT = {
     response: {
       status: HttpStatus.NOT_FOUND,

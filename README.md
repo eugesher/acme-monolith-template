@@ -1043,6 +1043,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | 403 `Insufficient permissions` | the staff user's roles don't have the route's permission | give them a role with that permission through `/api/access` | [Staff permissions](#staff-permissions) |
 | 409 `AUTH_OWN_ACCESS_LOST` | this change would take `access:manage` from you, or another administrator has just taken it | ask another staff user with `access:manage` to make it | [Staff permissions](#staff-permissions) |
 | 409 `AUTH_SELF_DISABLE` | you're disabling yourself | ask another staff user with `access:manage` to do it | [Staff permissions](#staff-permissions) |
+| 409 `PRODUCT_OUT_OF_STOCK` | you're publishing a draft or an archived product with zero or less in stock | restock it, then publish | [Product lifecycle](#product-lifecycle) |
 | 412 `VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
 | 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
 | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation | a new action needs a new key | [What retries get back](#what-retries-get-back) |
@@ -1557,15 +1558,15 @@ Only `processor-app` writes the ledger: `staff-app` and `customer-app` put an en
 ```mermaid
 stateDiagram-v2
     [*] --> draft: create
-    draft --> active: publish
+    draft --> active: publish, stock > 0
     draft --> archived: archive
     active --> archived: archive or stock ≤ 0
-    archived --> active: publish
+    archived --> active: publish, stock > 0
 ```
 
 A staff user creates a product: `POST /api/catalog/products` with a `sku` and a name. A new product is a `draft`, and customers don't see it. If the `sku` is already taken, you get 409.
 
-- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too, and it becomes active again. An already active product stays as it is: no new version and no ledger entry. Restock before publishing: the schedule archives an active product with no stock, even if nobody has ordered it yet.
+- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too, and it becomes active again. An already active product stays as it is: no new version and no ledger entry. A draft or an archived product with zero or less in stock isn't published: you get 409 `PRODUCT_OUT_OF_STOCK` and nothing changes. [Restock](#restocking) it first.
 - **Updating** `PATCH /api/catalog/products/:productId` changes the name in any status.
 - **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale; archiving an archived product gives 409. The same product [core module](#terms) archives it from `processor-app` when the stock is zero or less: right after the [order](#customer-order) that took the last unit, and [on a schedule](#scheduled-jobs) every 5 minutes.
 
@@ -1648,7 +1649,7 @@ The jobs are added after the commit, so if `customer-app` dies between the commi
 2. Inside a transaction, it takes `FOR UPDATE` on the product row and writes the `+quantity` movement and the response for the key.
 3. After the commit, `ProductRestocked` goes to the ledger, and the client app gets 200 with the new stock on hand.
 
-`quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product gives 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived: only publishing puts it back on sale. The catalog cache isn't invalidated: the customer catalog has no stock, just the id, `sku` and name.
+`quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product gives 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived: only publishing puts it back on sale, and it needs [stock](#product-lifecycle). The catalog cache isn't invalidated: the customer catalog has no stock, just the id, `sku` and name.
 
 ---
 
@@ -1699,7 +1700,7 @@ Staff tools in `staff-app`, shared across different objects:
 | Scenario | Feature | Core modules | `processor-app` processors |
 | --- | --- | --- | --- |
 | Order | `customer-app`: `features/order` | `idempotency`, `product-stock`, `ledger` | `acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract` |
-| Product | `staff-app`: `features/catalog/modules/product` | `product` (archiving), `ledger` | `acme:queue:ledger-append` |
+| Product | `staff-app`: `features/catalog/modules/product` | `product` (archiving), `product-stock`, `ledger` | `acme:queue:ledger-append` |
 | Restocking | `staff-app`: `features/warehouse/modules/product-stock` | `idempotency`, `product-stock`, `ledger` | `acme:queue:ledger-append` |
 | Key purge | none | none | `acme:queue:idempotency-purge` |
 | Sold-out archiving on a schedule | none | `product-stock`, `product` (archiving), `ledger` | `acme:queue:product-sold-out-archive`, `acme:queue:ledger-append` |
@@ -1752,6 +1753,12 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
      -d '{"sku":"README-0001","name":"Readme product"}' \
      | jq -r .id)
 
+   curl -s -X POST "$ACME_STAFF/warehouse/product-stock/$ACME_PRODUCT_ID/add" \
+     -H "Authorization: Bearer $ACME_EDITOR_TOKEN" \
+     -H 'Idempotency-Key: domain-restock-1' \
+     -H 'Content-Type: application/json' \
+     -d '{"quantity":1}'
+
    curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/publish" \
      -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
 
@@ -1761,7 +1768,7 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
      -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
    ```
 
-   The new product has no stock. If `processor-app` is running and its [schedule](#scheduled-jobs) fires between the publish and the archive, the product is archived already, and the last request gets 409.
+   A new product has no stock, so it's restocked before publishing: without that, publishing answers 409 `PRODUCT_OUT_OF_STOCK`.
 
 **[:grey_question: Task index](#task-index)**
 
@@ -2159,6 +2166,7 @@ export class ProductHttpExceptionFilter extends DomainHttpExceptionFilter<Produc
     [ProductExceptionCodeEnum.PRODUCT_NAME_INVALID]: HttpStatus.BAD_REQUEST,
     [ProductExceptionCodeEnum.PRODUCT_NOT_FOUND]: HttpStatus.NOT_FOUND,
     [ProductExceptionCodeEnum.PRODUCT_ALREADY_ARCHIVED]: HttpStatus.CONFLICT,
+    [ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK]: HttpStatus.CONFLICT,
     [ProductExceptionCodeEnum.PRODUCT_SKU_TAKEN]: HttpStatus.CONFLICT,
     [ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT]: HttpStatus.CONFLICT,
     [ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH]: HttpStatus.PRECONDITION_FAILED,
@@ -2303,12 +2311,13 @@ import { Module } from '@nestjs/common';
 
 import { LedgerCoreModule } from '@acme-core/modules/ledger';
 import { ProductCoreModule } from '@acme-core/modules/product';
+import { ProductStockCoreModule } from '@acme-core/modules/product-stock';
 import { TagCommonModule } from '@acme-staff/common/modules';
 
 import { ProductLedgerCoreAdapter } from '../infrastructure';
 
 @Module({
-  imports: [LedgerCoreModule, TagCommonModule, ProductCoreModule],
+  imports: [LedgerCoreModule, TagCommonModule, ProductCoreModule, ProductStockCoreModule],
   /*...*/
   providers: [
     /*...*/
@@ -2335,16 +2344,17 @@ The product feature in `staff-app` is `apps/staff-app/src/features/catalog/modul
 
 | Layer | File | What it does |
 | --- | --- | --- |
-| `shell` | `product.module.ts` | the feature's assembly and the only thing it exposes through `index.ts`; the group module `CatalogModule` imports it. It registers the controller, cases and services, puts implementations under port tokens (`ProductWriteRepository.PROVIDER` puts the repository under `PRODUCT_WRITE_REPOSITORY_PORT`) and imports `LedgerCoreModule`, `ProductCoreModule` and `TagCommonModule`, whose facades the adapters need |
+| `shell` | `product.module.ts` | the feature's assembly and the only thing it exposes through `index.ts`; the group module `CatalogModule` imports it. It registers the controller, cases and services, puts implementations under port tokens (`ProductWriteRepository.PROVIDER` puts the repository under `PRODUCT_WRITE_REPOSITORY_PORT`) and imports `LedgerCoreModule`, `ProductCoreModule`, `ProductStockCoreModule` and `TagCommonModule`, whose facades the adapters need |
 | `shell` | `product.controller.ts` | the `publish` route: the `product:write` permission, `If-Match` into `expectedVersion`, the case call |
 | `presentation` | `dto/params/product-id.param.dto.ts`, `dto/responses/product.response.dto.ts` | `productId` validation, the response shape |
 | `presentation` | `filters/product-http-exception.filter.ts` | the module's error codes → HTTP statuses |
-| `application` | `cases/product-publish.case.ts` | the scenario: write, invalidate the catalog cache, send an entry to the ledger |
-| `application` | `services/product-write.service.ts` | the write shared by updating and publishing: read, version check, `UPDATE` with OCC and a reread in one transaction, retries |
+| `application` | `cases/product-publish.case.ts` | the scenario: write, check the stock, invalidate the catalog cache, send an entry to the ledger |
+| `application` | `services/product-write.service.ts` | the write shared by updating and publishing: read, version check, `UPDATE` with OCC, the case's check and a reread in one transaction, retries |
 | `domain` | `models/product-publish.model.ts` built on `aggregates/product.aggregate.ts` | the rule: an active product stays as it is, others become `active`, the version goes up |
-| `outbound` | `ports/product-write-repository.port.ts`, `product-transaction.port.ts`, `product-catalog-cache.port.ts`, `product-ledger.port.ts` | what the case needs from outside, in its own terms |
+| `outbound` | `ports/product-write-repository.port.ts`, `product-transaction.port.ts`, `product-on-hand.port.ts`, `product-catalog-cache.port.ts`, `product-ledger.port.ts` | what the case needs from outside, in its own terms |
 | `infrastructure` | `persistence/repositories/product-write.repository.ts` | `UPDATE product ... WHERE id = ? AND version = ?` |
 | `infrastructure` | `persistence/transaction/product-transaction.adapter.ts` | the transaction through `TRANSACTION_PORT` from `libs/local-storage` |
+| `infrastructure` | `core-adapters/product-on-hand-core.adapter.ts` | the product's stock under a lock through `PRODUCT_STOCK_CORE_PORT.lock` |
 | `infrastructure` | `cache/product-catalog-cache.adapter.ts` | invalidating the catalog cache through `CACHE_PORT` from `libs/cache` |
 | `infrastructure` | `core-adapters/product-ledger-core.adapter.ts` | the operation key and the `LEDGER_CORE_PORT.appendEnqueue` command |
 
@@ -2352,8 +2362,8 @@ How the request goes:
 
 1. Guards check the token and the `product:write` permission, the pipe checks `productId` ([HTTP on a request](#http-on-a-request)).
 2. The controller reads `If-Match` and calls `ProductPublishCase` with `productId`, `expectedVersion` and the id of the current user for the ledger.
-3. The case hands `ProductWriteService` two functions: how to build the model (`ProductPublishModel.reconstitute`) and what to do with it (`product.publish()`). The service reads the product, checks the version, applies the change, then writes it through the repository port with a [version check](#row-version) and rereads it in one transaction.
-4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no ledger entry.
+3. The case hands `ProductWriteService` three functions: how to build the model (`ProductPublishModel.reconstitute`), what to do with it (`product.publish()`) and what to check after the write (`assertInStock`). The service reads the product, checks the version, applies the change, then in one transaction writes it through the repository port with a [version check](#row-version), runs the case's check and rereads the product. The check sums the stock under a [lock](#row-locks): with zero or less, the case throws `ProductOutOfStockException` and the write rolls back.
+4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no stock check, no ledger entry.
 5. The case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and, if the status changed, sends `ProductPublished` through `PRODUCT_LEDGER_PORT`.
 6. The controller returns the model's `toSnapshot()` as `ProductResponseDto`. If a module exception is thrown along the way, [`ProductHttpExceptionFilter`](#domain-model) turns it into a status: 404, 409 or 412.
 
@@ -2390,6 +2400,7 @@ export class ProductController {
     filterStatus: ProductHttpExceptionFilter.STATUS,
     codes: [
       ProductExceptionCodeEnum.PRODUCT_NOT_FOUND,
+      ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK,
       ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT,
       ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH,
     ],
@@ -2410,7 +2421,7 @@ export class ProductController {
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/application/cases/product-publish.case.ts
-import { ProductPublishModel } from '../../domain';
+import { ProductOutOfStockException, ProductPublishModel } from '../../domain';
 import type { IProductPublishCommand, IProductView } from '../types';
 
 export class ProductPublishCase {
@@ -2421,6 +2432,7 @@ export class ProductPublishCase {
       { productId, expectedVersion },
       ProductPublishModel.reconstitute,
       (product) => product.publish(),
+      () => this.assertInStock(productId),
     );
     const { product, answer: previousStatus } = writeResult;
 
@@ -2437,6 +2449,15 @@ export class ProductPublishCase {
     this.logger.info(productLoggerPayload, 'Product published');
 
     return product.toSnapshot();
+  }
+
+  private async assertInStock(productId: string): Promise<void> {
+    const stockOnHand = await this.onHand.lock({ productIds: [productId] });
+    const isInStock = stockOnHand.some((row) => row.quantity > 0);
+
+    if (!isInStock) {
+      throw new ProductOutOfStockException(productId);
+    }
   }
 }
 ```
@@ -3892,7 +3913,7 @@ FOR SHARE;
 
 | Where | What gets locked | Lock |
 | --- | --- | --- |
-| an order, a restock, the stock check | the product rows, in ascending id order | `FOR UPDATE` |
+| an order, a restock, publishing a product, the stock check | the product rows, in ascending id order | `FOR UPDATE` |
 | the same, when summing the stock | the stock movements of those products | `FOR SHARE` |
 | archiving a product | the product row | `FOR UPDATE` |
 | replacing the tags of a product or order | the product or order row | `FOR UPDATE` |
@@ -3924,7 +3945,7 @@ sequenceDiagram
     B->>DB: ROLLBACK, 409 ORDER_STOCK_INSUFFICIENT
 ```
 
-The second order waits for the first one to commit and counts the stock with its movements already in. A restock in `staff-app` and the stock check in `processor-app` take the same locks in the same order, so all three see each other.
+The second order waits for the first one to commit and counts the stock with its movements already in. A restock and publishing in `staff-app` and the stock check in `processor-app` take the same locks in the same order, so all four see each other.
 
 **Lock order.** This is the most fragile part of working with the database: a mistake in the order doesn't show in tests where requests run one at a time, it only shows up under load. Products are locked in one query, in ascending id order (`forLockMany` in `ProductStockCorePersistenceProductBuilder`). If one order took product 3 and then 5, and another took 5 and then 3, each would hold one row and wait for the other: that's a deadlock. With one shared order both start with 3, and the second one just waits for the first.
 
@@ -3995,7 +4016,7 @@ An update of a product, `PATCH /api/catalog/products/:productId` in `staff-app`,
 
 Both variants are one piece of code: the service gets one attempt when `If-Match` came and `OCC_RETRY_ATTEMPTS` when it didn't, and the repository writes with the version condition.
 
-The `UPDATE` and the reread go in one transaction through `PRODUCT_TRANSACTION_PORT`. The `UPDATE` holds the row lock until the commit, so the reread sees exactly this change. Without the transaction another request could change the product between the two queries, and the response and the [ledger entry](#ledger-entries) would get its version: `ProductPublished` has the operation key `product-published:<id>:<version>`, so two publications could end up with one key, and the ledger would drop one of them.
+The `UPDATE` and the reread go in one transaction through `PRODUCT_TRANSACTION_PORT`. The `UPDATE` holds the row lock until the commit, so the reread sees exactly this change. Publishing also [checks the stock](#product-feature-walkthrough) between the two, and a refusal rolls the `UPDATE` back. Without the transaction another request could change the product between the two queries, and the response and the [ledger entry](#ledger-entries) would get its version: `ProductPublished` has the operation key `product-published:<id>:<version>`, so two publications could end up with one key, and the ledger would drop one of them.
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/application/services/product-write.service.ts
@@ -4017,11 +4038,12 @@ export class ProductWriteService {
     command: IProductWriteCommand,
     reconstitute: (record: IProductReconstitute) => TProduct,
     mutate: (product: TProduct) => TAnswer,
+    verify?: () => Promise<void>,
   ): Promise<IProductWriteView<TProduct, TAnswer>> {
     const { productId, expectedVersion } = command;
     const maxAttempts = expectedVersion === undefined ? this.occRetryAttempts : 1;
 
-    return await OccRetryHelper.run(() => this.attempt(command, reconstitute, mutate), {
+    return await OccRetryHelper.run(() => this.attempt(command, reconstitute, mutate, verify), {
       subject: 'Product',
       logger: this.logger,
       maxAttempts,
@@ -4047,6 +4069,7 @@ export class ProductWriteService {
     command: IProductWriteCommand,
     reconstitute: (record: IProductReconstitute) => TProduct,
     mutate: (product: TProduct) => TAnswer,
+    verify?: () => Promise<void>,
   ): Promise<IProductWriteView<TProduct, TAnswer>> {
     const { productId, expectedVersion } = command;
     const product = await this.accessService.load({ productId }, reconstitute);
@@ -4063,7 +4086,7 @@ export class ProductWriteService {
 
     const productUpdatePayload = product.toUpdatePayload(versionAsRead);
     const savedProduct = await this.transaction.run(() =>
-      this.save(productUpdatePayload, reconstitute),
+      this.save(productUpdatePayload, reconstitute, verify),
     );
 
     return { product: savedProduct, answer };
@@ -4072,6 +4095,7 @@ export class ProductWriteService {
   private async save<TProduct extends ProductAggregate>(
     productUpdatePayload: IProductUpdatePayload,
     reconstitute: (record: IProductReconstitute) => TProduct,
+    verify?: () => Promise<void>,
   ): Promise<TProduct> {
     const { id: productId } = productUpdatePayload;
     const isUpdated = await this.repository.update(productUpdatePayload);
@@ -4081,6 +4105,8 @@ export class ProductWriteService {
 
       throw new ProductWriteConflictError(productId, currentProduct.version);
     }
+
+    await verify?.();
 
     return await this.load(productId, reconstitute);
   }
@@ -5161,7 +5187,7 @@ export class ProductSoldOutArchiveProcessCase {
 }
 ```
 
-The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. The product core module archives it, invalidates the catalog cache and sends `product-archived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a lost or failed job, or a product published with no stock. If a run fails, it logs a warning and completes anyway; products archived before the failure stay archived, and the rest wait for the next run.
+The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. The product core module archives it, invalidates the catalog cache and sends `product-archived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a product whose check job was lost or failed. If a run fails, it logs a warning and completes anyway; products archived before the failure stay archived, and the rest wait for the next run.
 
 ---
 
