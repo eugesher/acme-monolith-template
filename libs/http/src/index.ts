@@ -21,4 +21,6 @@ export * from './throttle/throttler-setup.module';
 
 export * from './validation/decorators/entity-id.options';
 export * from './validation/decorators/is-entity-id.decorator';
+export * from './validation/decorators/is-optional-field.decorator';
+export * from './validation/decorators/requires-field.decorator';
 export * from './validation/strict-validation.pipe';

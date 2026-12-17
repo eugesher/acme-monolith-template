@@ -30,6 +30,7 @@ export class ProductTagCommonAdapter implements IProductTagPort {
     IProductTagReplaceView['outcome']
   > = {
     [TagCommonReplaceOutcomeEnum.REPLACED]: ProductTagReplaceOutcomeEnum.REPLACED,
+    [TagCommonReplaceOutcomeEnum.UNCHANGED]: ProductTagReplaceOutcomeEnum.UNCHANGED,
     [TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND]: ProductTagReplaceOutcomeEnum.TAG_NOT_FOUND,
   };
 

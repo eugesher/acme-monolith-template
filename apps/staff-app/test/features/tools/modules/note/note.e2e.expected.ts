@@ -62,13 +62,60 @@ export class NoteE2EExpected {
       },
     },
   };
-  public static readonly GET_LIST_HALF_SUBJECT = {
+  public static readonly GET_LIST_BY_SUBJECT_TYPE = {
+    response: {
+      status: HttpStatus.OK,
+      body: {
+        page: 1,
+        limit: 20,
+        count: 3,
+        pageCount: 1,
+        total: 3,
+        data: [
+          {
+            id: '202',
+            subjectType: 'product',
+            subjectId: '101',
+            title: 'Handled',
+            authorId: '1',
+            resolved: true,
+            version: 2,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: '201',
+            subjectType: 'product',
+            subjectId: '100',
+            title: 'Supplier',
+            authorId: '1',
+            resolved: false,
+            version: 1,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: '200',
+            subjectType: 'product',
+            subjectId: '100',
+            title: 'Customer call',
+            authorId: '1',
+            resolved: false,
+            version: 1,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    },
+  };
+  public static readonly GET_LIST_SUBJECT_ID_ALONE = {
     response: {
       status: HttpStatus.BAD_REQUEST,
       body: {
-        code: 'NOTE_SUBJECT_INVALID',
-        details: null,
-        message: 'A subject filter needs both subjectType and subjectId, or neither',
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ field: 'subjectId', messages: ['subjectId needs subjectType'] }] },
+        message: 'The request is not valid',
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
@@ -675,12 +722,18 @@ export class NoteE2EExpected {
   };
   public static readonly RESOLVE_RESOLVED_NOTE = {
     response: {
-      status: HttpStatus.CONFLICT,
+      status: HttpStatus.OK,
       body: {
-        code: 'NOTE_RESOLVED',
-        details: null,
-        message: 'Note 202 is resolved and can no longer be modified',
-        statusCode: HttpStatus.CONFLICT,
+        id: '202',
+        subjectType: 'product',
+        subjectId: '101',
+        title: 'Handled',
+        body: 'Already handled.',
+        authorId: '1',
+        resolved: true,
+        version: 2,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
       },
     },
     state: {

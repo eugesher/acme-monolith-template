@@ -90,7 +90,8 @@ export abstract class NoteAggregate extends VersionedEntity {
   protected static validSubjectType(subjectType: string): string {
     if (!NoteAggregate.SUBJECT_TYPE_PATTERN.test(subjectType)) {
       throw new NoteSubjectInvalidException(
-        `Note.subjectType must match ${String(NoteAggregate.SUBJECT_TYPE_PATTERN)}, got ${subjectType}`,
+        'subjectType',
+        `match ${String(NoteAggregate.SUBJECT_TYPE_PATTERN)}, got ${subjectType}`,
       );
     }
 
@@ -105,7 +106,8 @@ export abstract class NoteAggregate extends VersionedEntity {
       trimmedSubjectId.length > NoteAggregate.SUBJECT_ID_MAX_LENGTH
     ) {
       throw new NoteSubjectInvalidException(
-        `Note.subjectId must be a non-empty string of at most ${NoteAggregate.SUBJECT_ID_MAX_LENGTH} characters`,
+        'subjectId',
+        `be a non-empty string of at most ${NoteAggregate.SUBJECT_ID_MAX_LENGTH} characters`,
       );
     }
 

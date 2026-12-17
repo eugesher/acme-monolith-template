@@ -41,7 +41,11 @@ describe('NoteHttpExceptionFilter', () => {
   });
 
   it.each([
-    ['NOTE_SUBJECT_INVALID', 400, new NoteSubjectInvalidException('domain message')],
+    [
+      'NOTE_SUBJECT_INVALID',
+      400,
+      new NoteSubjectInvalidException('subjectId', 'be set', 'domain message'),
+    ],
     ['NOTE_BODY_INVALID', 400, new NoteBodyInvalidException(255, 'domain message')],
     ['NOTE_NOT_FOUND', 404, new NoteNotFoundException('1', 'domain message')],
     ['NOTE_RESOLVED', 409, new NoteResolvedException('1', 'domain message')],

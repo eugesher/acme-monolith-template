@@ -34,14 +34,25 @@ export class NoteE2E {
         );
       });
 
-      it('should refuse half of a subject filter with 400', async () => {
+      it('should list the notes of one subject type', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/tools/notes')
           .query({ subjectType: 'product' })
           .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
 
         expect({ response: { status: response.status, body: response.body } }).toEqual(
-          NoteE2EExpected.GET_LIST_HALF_SUBJECT,
+          NoteE2EExpected.GET_LIST_BY_SUBJECT_TYPE,
+        );
+      });
+
+      it('should refuse a subject id without its type with 400', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/tools/notes')
+          .query({ subjectId: '100' })
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          NoteE2EExpected.GET_LIST_SUBJECT_ID_ALONE,
         );
       });
 
@@ -337,12 +348,12 @@ export class NoteE2E {
         }).toEqual(NoteE2EExpected.UPDATE_RESOLVED_NOTE);
       });
 
-      it('should rename the note when a title is given and record both titles in the revision', async () => {
+      it('should rename the note when only a title is given and record both titles in the revision', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/tools/notes/203')
           .set('If-Match', '1')
           .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ title: 'Revision race', body: 'Updated while a revision is taken.' });
+          .send({ title: 'Revision race' });
 
         const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 203');
         const noteRevisionData = await this.ctx.dataSource.query(
@@ -416,7 +427,7 @@ export class NoteE2E {
         }).toEqual(NoteE2EExpected.RESOLVE_OF_ANOTHER_USER);
       });
 
-      it('should refuse to resolve a resolved note with 409', async () => {
+      it('should keep a resolved note as is', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/notes/202/resolve')
           .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });

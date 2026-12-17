@@ -6,21 +6,19 @@ export class ProductUpdateModel extends ProductAggregate {
     return new ProductUpdateModel(record);
   }
 
-  public update(changes: IProductUpdate): void {
+  public update(changes: IProductUpdate): boolean {
     const { name } = changes;
 
-    if (name === undefined) {
-      return;
-    }
-
-    const validName = ProductUpdateModel.validName(name);
+    const validName = name === undefined ? this.name : ProductUpdateModel.validName(name);
 
     if (validName === this.name) {
-      return;
+      return false;
     }
 
     this.name = validName;
     this.bumpVersion();
+
+    return true;
   }
 
   public toLoggerPayload(): IProductUpdateLoggerPayload {

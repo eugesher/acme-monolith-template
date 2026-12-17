@@ -4,7 +4,6 @@ import { HttpExceptionFilter } from '@acme-libs/http';
 import { makePinoLoggerMock } from '@acme-libs/testing';
 
 import {
-  ProductAlreadyArchivedException,
   ProductNameInvalidException,
   ProductNotFoundException,
   ProductOutOfStockException,
@@ -51,7 +50,6 @@ describe('ProductHttpExceptionFilter', () => {
     ],
     ['PRODUCT_NAME_INVALID', 400, new ProductNameInvalidException(255, 'domain message')],
     ['PRODUCT_NOT_FOUND', 404, new ProductNotFoundException('100', 'domain message')],
-    ['PRODUCT_ALREADY_ARCHIVED', 409, new ProductAlreadyArchivedException('100', 'domain message')],
     ['PRODUCT_OUT_OF_STOCK', 409, new ProductOutOfStockException('100', 'domain message')],
     ['PRODUCT_SKU_TAKEN', 409, new ProductSkuTakenException('SKU-0001', 'domain message')],
     ['VERSION_CONFLICT', 409, new ProductVersionConflictException('100', 5, 4, 'domain message')],

@@ -30,6 +30,7 @@ export class OrderTagCommonAdapter implements IOrderTagPort {
     IOrderTagReplaceView['outcome']
   > = {
     [TagCommonReplaceOutcomeEnum.REPLACED]: OrderTagReplaceOutcomeEnum.REPLACED,
+    [TagCommonReplaceOutcomeEnum.UNCHANGED]: OrderTagReplaceOutcomeEnum.UNCHANGED,
     [TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND]: OrderTagReplaceOutcomeEnum.TAG_NOT_FOUND,
   };
 

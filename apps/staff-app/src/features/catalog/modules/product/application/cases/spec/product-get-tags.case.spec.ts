@@ -21,7 +21,7 @@ describe('ProductGetTagsCase', () => {
 
       expect(accessService.assertExists).toHaveBeenCalledWith({ productId: '100' });
       expect(tag.find).toHaveBeenCalledWith({ productId: '100' });
-      expect(view).toEqual({ tags: [{ id: '300', name: 'fragile' }] });
+      expect(view).toEqual({ data: [{ id: '300', name: 'fragile' }] });
     });
 
     it('reads no tags when the product does not exist', async () => {

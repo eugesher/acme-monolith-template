@@ -20,6 +20,6 @@ export class NoteCreateRepository extends NotePersistenceHost implements INoteCr
   }
 
   public async findInserted(noteId: string): Promise<INoteCreateRecord> {
-    return await this.createNoteBuilder().forInserted(noteId).getOneOrFail();
+    return await this.createNoteBuilder().forOne(noteId).getOneOrFail();
   }
 }

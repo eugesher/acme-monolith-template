@@ -256,6 +256,28 @@ export class ProductE2EExpected {
       },
     },
   };
+  public static readonly UPDATE_NULL_NAME = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'name',
+              messages: [
+                'name must be shorter than or equal to 255 characters',
+                'name must be longer than or equal to 1 characters',
+                'name must be a string',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
   public static readonly UPDATE_STALE_IF_MATCH = {
     response: {
       status: HttpStatus.PRECONDITION_FAILED,
@@ -350,12 +372,15 @@ export class ProductE2EExpected {
   };
   public static readonly ARCHIVE_ARCHIVED_PRODUCT = {
     response: {
-      status: HttpStatus.CONFLICT,
+      status: HttpStatus.OK,
       body: {
-        code: 'PRODUCT_ALREADY_ARCHIVED',
-        details: null,
-        message: 'Product 105 is already archived',
-        statusCode: HttpStatus.CONFLICT,
+        id: '105',
+        sku: 'SKU-0006',
+        name: 'Archived product',
+        status: 'archived',
+        version: 2,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
       },
     },
     state: {
@@ -553,7 +578,7 @@ export class ProductE2EExpected {
     response: {
       status: HttpStatus.OK,
       body: {
-        tags: [
+        data: [
           { id: '300', name: 'fragile' },
           { id: '301', name: 'promo' },
         ],
@@ -561,7 +586,7 @@ export class ProductE2EExpected {
     },
   };
   public static readonly GET_TAGS_EMPTY = {
-    response: { status: HttpStatus.OK, body: { tags: [] } },
+    response: { status: HttpStatus.OK, body: { data: [] } },
   };
   public static readonly GET_TAGS_UNKNOWN_PRODUCT = {
     response: {
@@ -578,7 +603,7 @@ export class ProductE2EExpected {
     response: {
       status: HttpStatus.OK,
       body: {
-        tags: [
+        data: [
           { id: '300', name: 'fragile' },
           { id: '301', name: 'promo' },
         ],
@@ -594,9 +619,9 @@ export class ProductE2EExpected {
     },
   };
   public static readonly REPLACE_TAGS_REPLACE_AND_CLEAR = {
-    response: { status: HttpStatus.OK, body: { tags: [{ id: '301', name: 'promo' }] } },
+    response: { status: HttpStatus.OK, body: { data: [{ id: '301', name: 'promo' }] } },
     state: {
-      responses: { cleared: { status: HttpStatus.OK, body: { tags: [] } } },
+      responses: { cleared: { status: HttpStatus.OK, body: { data: [] } } },
       database: { tag_subject: [] },
     },
   };
@@ -615,7 +640,7 @@ export class ProductE2EExpected {
         tags: {
           status: HttpStatus.OK,
           body: {
-            tags: [
+            data: [
               { id: '300', name: 'fragile' },
               { id: '301', name: 'promo' },
             ],

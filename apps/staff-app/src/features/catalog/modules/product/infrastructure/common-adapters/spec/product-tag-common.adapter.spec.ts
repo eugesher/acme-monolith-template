@@ -44,6 +44,22 @@ describe('ProductTagCommonAdapter', () => {
       });
     });
 
+    it('turns the common outcome unchanged into its own', async () => {
+      tag.replace.mockResolvedValue({
+        outcome: TagCommonReplaceOutcomeEnum.UNCHANGED,
+        tags: [{ id: '300', name: 'fragile' }],
+        missingTagIds: [],
+      });
+
+      const view = await adapter.replace({ productId: '100', tagIds: ['300'] });
+
+      expect(view).toEqual({
+        outcome: 'unchanged',
+        tags: [{ id: '300', name: 'fragile' }],
+        missingTagIds: [],
+      });
+    });
+
     it('turns the common outcome tag-not-found into its own', async () => {
       tag.replace.mockResolvedValue({
         outcome: TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND,

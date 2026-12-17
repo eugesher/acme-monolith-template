@@ -3,6 +3,7 @@ export * from './data/note-get-list-reconstitute.interface';
 export * from './data/note-get-revisions-reconstitute.interface';
 export * from './data/note-reconstitute.interface';
 export * from './data/note-update-revision-insert-payload-build.interface';
+export * from './data/note-update.interface';
 
 export * from './snapshots/note-create-candidate.interface';
 export * from './snapshots/note-create-logger-payload.interface';

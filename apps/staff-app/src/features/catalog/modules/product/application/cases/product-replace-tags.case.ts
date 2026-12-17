@@ -24,22 +24,24 @@ export class ProductReplaceTagsCase {
   ) {}
 
   public async execute(command: IProductReplaceTagsCommand): Promise<IProductTagsView> {
-    return await this.transaction.run(async () => {
-      const { productId, tagIds } = command;
-      const product = await this.repository.lockOne(productId);
+    return await this.transaction.run(() => this.replaceTags(command));
+  }
 
-      if (!product) {
-        throw new ProductNotFoundException(productId);
-      }
+  private async replaceTags(command: IProductReplaceTagsCommand): Promise<IProductTagsView> {
+    const { productId, tagIds } = command;
+    const product = await this.repository.lockOne(productId);
 
-      const replaceResult = await this.tag.replace({ productId, tagIds });
-      const { outcome, tags, missingTagIds } = replaceResult;
+    if (!product) {
+      throw new ProductNotFoundException(productId);
+    }
 
-      if (outcome === ProductTagReplaceOutcomeEnum.TAG_NOT_FOUND) {
-        throw new ProductTagNotFoundException(missingTagIds);
-      }
+    const replaceResult = await this.tag.replace({ productId, tagIds });
+    const { outcome, tags, missingTagIds } = replaceResult;
 
-      return { tags };
-    });
+    if (outcome === ProductTagReplaceOutcomeEnum.TAG_NOT_FOUND) {
+      throw new ProductTagNotFoundException(missingTagIds);
+    }
+
+    return { data: tags };
   }
 }

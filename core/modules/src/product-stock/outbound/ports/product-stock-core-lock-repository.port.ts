@@ -2,7 +2,7 @@ import type { IProductStockCoreLockProductRecord, IProductStockCoreLockSumRecord
 
 export interface IProductStockCoreLockRepositoryPort {
   lockMany(productIds: readonly string[]): Promise<IProductStockCoreLockProductRecord[]>;
-  sumStock(productIds: readonly string[]): Promise<IProductStockCoreLockSumRecord[]>;
+  sumProductStocks(productIds: readonly string[]): Promise<IProductStockCoreLockSumRecord[]>;
 }
 
 export const PRODUCT_STOCK_CORE_LOCK_REPOSITORY_PORT = Symbol(

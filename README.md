@@ -1651,11 +1651,11 @@ stateDiagram-v2
 
 A staff user creates a product: `POST /api/catalog/products` with a `sku` and a name. A new product is a `draft`, and customers don't see it. If the `sku` is already taken, you get 409.
 
-- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too, and it becomes active again. An already active product stays as it is: no new version and no ledger entry. A draft or an archived product with zero or less in stock isn't published: you get 409 `PRODUCT_OUT_OF_STOCK` and nothing changes. [Restock](#restocking) it first.
+- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too, and it becomes active again. An already active product stays as it is: no new version, no ledger entry and no cache invalidation. A draft or an archived product with zero or less in stock isn't published: you get 409 `PRODUCT_OUT_OF_STOCK` and nothing changes. [Restock](#restocking) it first.
 - **Updating** `PATCH /api/catalog/products/:productId` changes the name in any status.
-- **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale; archiving an archived product gives 409. The same product [core module](#terms) archives it from `processor-app` when the stock is zero or less: right after the [order](#customer-order) that took the last unit, and [on a schedule](#scheduled-jobs) every 5 minutes.
+- **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale. An archived product stays as it is, and the answer is 200. The same product [core module](#terms) archives it from `processor-app` when the stock is zero or less: right after the [order](#customer-order) that took the last unit, and [on a schedule](#scheduled-jobs) every 5 minutes.
 
-Every status or name change bumps the row version. Updating, publishing and archiving accept [`If-Match`](#row-version) with the version, and if someone has already changed the product, you get 412. After them the customer catalog [cache is invalidated](#invalidation-after-a-write), while creating doesn't touch the cache: a draft isn't in the catalog. Creating, publishing and archiving write `ProductCreated`, `ProductPublished` and `ProductArchived` to the [ledger](#ledger-entries), updating doesn't.
+Every status or name change bumps the row version. Updating, publishing and archiving accept [`If-Match`](#row-version) with the version, and if someone has already changed the product, you get 412. After a change the customer catalog [cache is invalidated](#invalidation-after-a-write), while creating doesn't touch the cache: a draft isn't in the catalog. Creating, publishing and archiving write `ProductCreated`, `ProductPublished` and `ProductArchived` to the [ledger](#ledger-entries), updating doesn't.
 
 ---
 
@@ -1771,7 +1771,7 @@ Name updates, notes, tags and anything done to staff and roles don't go to the l
 
 Staff tools in `staff-app`, shared across different objects:
 
-- **Notes**, `tools/notes`. A staff user writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be updated with `If-Match`, marked resolved and deleted. Every update saves a revision with the title and text before and after, who made it and the [`correlationId`](#correlation-id). `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
+- **Notes**, `tools/notes`. A staff user writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be updated with `If-Match`, marked resolved and deleted. Resolving a resolved note gives 200 and changes nothing, but updating it gives 409 `NOTE_RESOLVED`. The list can be filtered by object type alone or by type and id together. Every update that changes something saves a revision with the title and text before and after, who made it and the [`correlationId`](#correlation-id). `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
 - **Tags**, `tools/tags`. A tag list you attach to a product (`PUT /api/catalog/products/:productId/tags`) and to an order (`PUT /api/sales/orders/:orderId/tags`); an object's tag list is replaced as a whole. The product list can be filtered by tag.
 
 ---
@@ -2203,9 +2203,9 @@ export class ProductPublishModel extends ProductAggregate {
 
 **Value object.** A value several apps need lives in `core/domain`. Right now that's `EmailValue`: it lowercases the address, trims spaces at the edges and checks its format in `isValid()`.
 
-**Errors.** A module has one base exception (`ProductBaseException extends DomainException`), an enum of codes (`ProductExceptionCodeEnum`) and a class per error: `ProductAlreadyArchivedException`, `ProductSkuTakenException` and others. An error gets to HTTP like this:
+**Errors.** A module has one base exception (`ProductBaseException extends DomainException`), an enum of codes (`ProductExceptionCodeEnum`) and a class per error: `ProductOutOfStockException`, `ProductSkuTakenException` and others. An error gets to HTTP like this:
 
-1. The domain or a case throws an exception with a code, for example `PRODUCT_ALREADY_ARCHIVED`.
+1. The domain or a case throws an exception with a code, for example `PRODUCT_OUT_OF_STOCK`.
 2. The module filter `ProductHttpExceptionFilter`, a subclass of `DomainHttpExceptionFilter`, finds the code in its `STATUS` table and turns the exception into an HTTP response: 409 with `code`, `message` and `details`.
 3. The global filter writes the response in the [common format](#error-format). If the code isn't in the table, the exception reaches the global filter as is and becomes a 500.
 
@@ -2223,14 +2223,17 @@ export abstract class ProductBaseException extends DomainException {
 ```
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/domain/errors/exceptions/product-already-archived.exception.ts
+// apps/staff-app/src/features/catalog/modules/product/domain/errors/exceptions/product-out-of-stock.exception.ts
 import { ProductExceptionCodeEnum } from '../codes/product-exception-code.enum';
 import { ProductBaseException } from './base/product-base.exception';
 
-export class ProductAlreadyArchivedException extends ProductBaseException {
-  public readonly code = ProductExceptionCodeEnum.PRODUCT_ALREADY_ARCHIVED;
+export class ProductOutOfStockException extends ProductBaseException {
+  public readonly code = ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK;
 
-  constructor(productId: string, message = `Product ${productId} is already archived`) {
+  constructor(
+    productId: string,
+    message = `Product ${productId} has no stock, restock it before publishing`,
+  ) {
     super(message);
   }
 }
@@ -2250,7 +2253,6 @@ export class ProductHttpExceptionFilter extends DomainHttpExceptionFilter<Produc
     [ProductExceptionCodeEnum.PRODUCT_SKU_INVALID]: HttpStatus.BAD_REQUEST,
     [ProductExceptionCodeEnum.PRODUCT_NAME_INVALID]: HttpStatus.BAD_REQUEST,
     [ProductExceptionCodeEnum.PRODUCT_NOT_FOUND]: HttpStatus.NOT_FOUND,
-    [ProductExceptionCodeEnum.PRODUCT_ALREADY_ARCHIVED]: HttpStatus.CONFLICT,
     [ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK]: HttpStatus.CONFLICT,
     [ProductExceptionCodeEnum.PRODUCT_SKU_TAKEN]: HttpStatus.CONFLICT,
     [ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT]: HttpStatus.CONFLICT,
@@ -2436,10 +2438,10 @@ The product feature in `staff-app` is `apps/staff-app/src/features/catalog/modul
 | `application` | `cases/product-publish.case.ts` | the scenario: write, check the stock, invalidate the catalog cache, send an entry to the ledger |
 | `application` | `services/product-write.service.ts` | the write shared by updating and publishing: read, version check, `UPDATE` with OCC, the case's check and a reread in one transaction, retries |
 | `domain` | `models/product-publish.model.ts` built on `aggregates/product.aggregate.ts` | the rule: an active product stays as it is, others become `active`, the version goes up |
-| `outbound` | `ports/product-write-repository.port.ts`, `product-transaction.port.ts`, `product-on-hand.port.ts`, `product-catalog-cache.port.ts`, `product-ledger.port.ts` | what the case needs from outside, in its own terms |
+| `outbound` | `ports/product-write-repository.port.ts`, `product-transaction.port.ts`, `product-inventory.port.ts`, `product-catalog-cache.port.ts`, `product-ledger.port.ts` | what the case needs from outside, in its own terms |
 | `infrastructure` | `persistence/repositories/product-write.repository.ts` | `UPDATE product ... WHERE id = ? AND version = ?` |
 | `infrastructure` | `persistence/transaction/product-transaction.adapter.ts` | the transaction through `TRANSACTION_PORT` from `libs/local-storage` |
-| `infrastructure` | `core-adapters/product-on-hand-core.adapter.ts` | the product's stock under a lock through `PRODUCT_STOCK_CORE_PORT.lock` |
+| `infrastructure` | `core-adapters/product-inventory-core.adapter.ts` | the product's stock under a lock through `PRODUCT_STOCK_CORE_PORT.lock` |
 | `infrastructure` | `cache/product-catalog-cache.adapter.ts` | invalidating the catalog cache through `CACHE_PORT` from `libs/cache` |
 | `infrastructure` | `core-adapters/product-ledger-core.adapter.ts` | the operation key and the `LEDGER_CORE_PORT.appendEnqueue` command |
 
@@ -2448,8 +2450,8 @@ How the request goes:
 1. Guards check the token and the `product:write` permission, the pipe checks `productId` ([HTTP on a request](#http-on-a-request)).
 2. The controller reads `If-Match` and calls `ProductPublishCase` with `productId`, `expectedVersion` and the id of the current user for the ledger.
 3. The case hands `ProductWriteService` three functions: how to build the model (`ProductPublishModel.reconstitute`), what to do with it (`product.publish()`) and what to check after the write (`assertInStock`). The service reads the product, checks the version, applies the change, then in one transaction writes it through the repository port with a [version check](#row-version), runs the case's check and rereads the product. The check sums the stock under a [lock](#row-locks): with zero or less, the case throws `ProductOutOfStockException` and the write rolls back.
-4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no stock check, no ledger entry.
-5. The case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and, if the status changed, sends `ProductPublished` through `PRODUCT_LEDGER_PORT`.
+4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no stock check. The case logs `Product publish was a no-op` and returns the product: the cache and the ledger stay untouched.
+5. If the status changed, the case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and sends `ProductPublished` through `PRODUCT_LEDGER_PORT`.
 6. The controller returns the model's `toSnapshot()` as `ProductResponseDto`. If a module exception is thrown along the way, [`ProductHttpExceptionFilter`](#domain-model) turns it into a status: 404, 409 or 412.
 
 The controller method and the case:
@@ -2520,16 +2522,18 @@ export class ProductPublishCase {
       () => this.assertInStock(productId),
     );
     const { product, answer: previousStatus } = writeResult;
+    const productLoggerPayload = product.toLoggerPayload();
 
-    await this.catalogCache.invalidate();
+    if (previousStatus === undefined) {
+      this.logger.info(productLoggerPayload, 'Product publish was a no-op');
 
-    if (previousStatus) {
-      const productLedgerPayload = product.toLedgerPayload(previousStatus, actorId);
-
-      await this.ledger.appendPublished(productLedgerPayload);
+      return product.toSnapshot();
     }
 
-    const productLoggerPayload = product.toLoggerPayload();
+    const productLedgerPayload = product.toLedgerPayload(previousStatus, actorId);
+
+    await this.catalogCache.invalidate();
+    await this.ledger.appendPublished(productLedgerPayload);
 
     this.logger.info(productLoggerPayload, 'Product published');
 
@@ -2537,7 +2541,7 @@ export class ProductPublishCase {
   }
 
   private async assertInStock(productId: string): Promise<void> {
-    const stockOnHand = await this.onHand.lock({ productIds: [productId] });
+    const stockOnHand = await this.inventory.lock({ productIds: [productId] });
     const isInStock = stockOnHand.some((row) => row.quantity > 0);
 
     if (!isInStock) {
@@ -2641,7 +2645,7 @@ What the lint can't check, the specs in `spec/` do. They run with the unit tests
 - an app with a route that has `@RequiresPermission()` mounts `AuthPermissionModule`: without it, nobody checks the permission;
 - every route handler has a test case in its module's e2e class, and the suite runs that test case. A controller from `libs/` needs this in every app that mounts it;
 - every lib Nest module and every request, query and param DTO with validation has its own spec next to it, even though code coverage won't ask for that. Controllers and facades have no specs: the e2e suites run them;
-- a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `findOne` in `ProductBaseRepository`. The base repository extends [`<Module>PersistenceHost`](#database-on-a-request), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
+- a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `updateStatus` in `UserBaseRepository`. The base repository extends [`<Module>PersistenceHost`](#database-on-a-request), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
 - jest finds exactly the specs git holds: none drops out of the run because of the config;
 - `nest-cli.json` has a project per import alias, and its folders, entry file and `tsconfig` exist;
 - `.nvmrc` holds a full Node version, and every Node image in the `Dockerfile` has the same one. CI takes its version from `.nvmrc`, so the tests and the image run on one Node. To update Node, change `.nvmrc` and the `Dockerfile` together: [Dependabot](#dependency-updates) changes only the `Dockerfile`;
@@ -2855,6 +2859,7 @@ An exception from the guards, the pipe or the handler is seen first by the [modu
 Path params, query and body are described by DTOs with `class-validator` decorators, and the global `StrictValidationPipe` checks them:
 
 - A field that isn't in the DTO is an error, not a value quietly dropped (`whitelist` + `forbidNonWhitelisted`).
+- A field that can be left out is marked with `@IsOptionalField()`. `null` in it isn't the same as leaving it out, it's an error.
 - The data becomes a DTO instance, and query strings become numbers where there's `@Type(() => Number)`.
 - Ids in the API are strings of digits, like `"12"`: in the database they're `BIGINT`, which doesn't fit in a JavaScript number. `@IsEntityId()` checks them: a positive integer of up to 20 digits.
 
@@ -2979,20 +2984,22 @@ By default `page=1` and `limit=20`. Values that are too big aren't an error: `li
 // libs/http/src/pagination/page.query.dto.ts
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsPositive } from 'class-validator';
+import { IsInt, IsPositive } from 'class-validator';
 
 import { PaginationHelper } from '@acme-libs/toolkit';
 
+import { IsOptionalField } from '../validation/decorators/is-optional-field.decorator';
+
 export class PageQueryDto {
   @ApiPropertyOptional({ example: 1, description: `Capped at ${PaginationHelper.MAX_PAGE}` })
-  @IsOptional()
+  @IsOptionalField()
   @Type(() => Number)
   @IsInt()
   @IsPositive()
   public page?: number;
 
   @ApiPropertyOptional({ example: 20, description: `Capped at ${PaginationHelper.MAX_LIMIT}` })
-  @IsOptional()
+  @IsOptionalField()
   @Type(() => Number)
   @IsInt()
   @IsPositive()
@@ -3910,7 +3917,7 @@ export class ProductStockCoreMoveCase {
             actorType,
             actorId,
             correlationId,
-            timeoutMs: this.postSubtractTimeoutMs,
+            timeoutMs: this.enqueueTimeoutMs,
           },
           postSubtractLoggerPayload,
         ),
@@ -3967,7 +3974,7 @@ import { SelectQueryBuilder } from 'typeorm';
 import type { ProductStock } from '@acme-core/entities';
 
 export class ProductStockCorePersistenceBuilder extends SelectQueryBuilder<ProductStock> {
-  public forSumStock(productIds: readonly string[]): this {
+  public forSumProductStocks(productIds: readonly string[]): this {
     this.select(`${this.alias}.productId`, 'productId')
       .addSelect(`SUM(${this.alias}.quantity)`, 'quantity')
       .where(`${this.alias}.productId IN (:...productIds)`, { productIds })
@@ -4123,38 +4130,41 @@ export class ProductWriteService {
     command: IProductWriteCommand,
     reconstitute: (record: IProductReconstitute) => TProduct,
     mutate: (product: TProduct) => TAnswer,
-    verify?: () => Promise<void>,
+    afterUpdate?: (product: TProduct) => Promise<void>,
   ): Promise<IProductWriteView<TProduct, TAnswer>> {
     const { productId, expectedVersion } = command;
     const maxAttempts = expectedVersion === undefined ? this.occRetryAttempts : 1;
 
-    return await OccRetryHelper.run(() => this.attempt(command, reconstitute, mutate, verify), {
-      subject: 'Product',
-      logger: this.logger,
-      maxAttempts,
-      isConflict: (error): error is ProductWriteConflictError =>
-        error instanceof ProductWriteConflictError,
-      retryContext: (conflict) => ({ id: productId, version: conflict.currentVersion }),
-      exhaustedContext: () => ({ id: productId }),
-      onExhausted: (conflict, attempts) => {
-        if (expectedVersion !== undefined) {
-          throw new ProductVersionMismatchException(
-            productId,
-            expectedVersion,
-            conflict.currentVersion,
-          );
-        }
+    return await OccRetryHelper.run(
+      () => this.attempt(command, reconstitute, mutate, afterUpdate),
+      {
+        subject: 'Product',
+        logger: this.logger,
+        maxAttempts,
+        isConflict: (error): error is ProductWriteConflictError =>
+          error instanceof ProductWriteConflictError,
+        retryContext: (conflict) => ({ id: productId, version: conflict.currentVersion }),
+        exhaustedContext: () => ({ id: productId }),
+        onExhausted: (conflict, attempts) => {
+          if (expectedVersion !== undefined) {
+            throw new ProductVersionMismatchException(
+              productId,
+              expectedVersion,
+              conflict.currentVersion,
+            );
+          }
 
-        throw new ProductVersionConflictException(productId, attempts, conflict.currentVersion);
+          throw new ProductVersionConflictException(productId, attempts, conflict.currentVersion);
+        },
       },
-    });
+    );
   }
 
   private async attempt<TProduct extends ProductAggregate, TAnswer>(
     command: IProductWriteCommand,
     reconstitute: (record: IProductReconstitute) => TProduct,
     mutate: (product: TProduct) => TAnswer,
-    verify?: () => Promise<void>,
+    afterUpdate?: (product: TProduct) => Promise<void>,
   ): Promise<IProductWriteView<TProduct, TAnswer>> {
     const { productId, expectedVersion } = command;
     const product = await this.accessService.load({ productId }, reconstitute);
@@ -4162,7 +4172,6 @@ export class ProductWriteService {
     product.assertExpectedVersion(expectedVersion);
 
     const versionAsRead = product.version;
-
     const answer = mutate(product);
 
     if (product.version === versionAsRead) {
@@ -4171,41 +4180,46 @@ export class ProductWriteService {
 
     const productUpdatePayload = product.toUpdatePayload(versionAsRead);
     const savedProduct = await this.transaction.run(() =>
-      this.save(productUpdatePayload, reconstitute, verify),
+      this.save(
+        command,
+        productUpdatePayload,
+        reconstitute,
+        async () => await afterUpdate?.(product),
+      ),
     );
 
     return { product: savedProduct, answer };
   }
 
   private async save<TProduct extends ProductAggregate>(
+    command: IProductWriteCommand,
     productUpdatePayload: IProductUpdatePayload,
     reconstitute: (record: IProductReconstitute) => TProduct,
-    verify?: () => Promise<void>,
+    afterUpdate: () => Promise<void>,
   ): Promise<TProduct> {
-    const { id: productId } = productUpdatePayload;
+    const { productId } = command;
     const isUpdated = await this.repository.update(productUpdatePayload);
 
     if (!isUpdated) {
-      const currentProduct = await this.load(productId, reconstitute);
+      const currentProduct = await this.accessService.load({ productId }, reconstitute);
 
       throw new ProductWriteConflictError(productId, currentProduct.version);
     }
 
-    await verify?.();
+    await afterUpdate();
 
-    return await this.load(productId, reconstitute);
+    return await this.accessService.load({ productId }, reconstitute);
   }
-  /*...*/
 }
 ```
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/infrastructure/persistence/repositories/product-write.repository.ts
-import { ProductBaseRepository } from './base/product-base.repository';
+import { ProductPersistenceHost } from '../host/product-persistence.host';
 import type { IProductWriteRepositoryPort, IProductWriteUpdateQuery } from '../../../outbound';
 
 export class ProductWriteRepository
-  extends ProductBaseRepository
+  extends ProductPersistenceHost
   implements IProductWriteRepositoryPort
 {
   /*...*/
@@ -4223,7 +4237,7 @@ export class ProductWriteRepository
 
 `If-Match` takes the number as is or in quotes (`3` or `"3"`). An empty header counts as missing, and anything else, weak ETags like `W/"3"` included, gets 400 `IF_MATCH_INVALID`.
 
-Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, and a note's update also writes its revision row in that transaction.
+Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, and a note's update writes its revision row in that transaction, through the same `afterUpdate` function that checks the stock when publishing.
 
 **OCC and a lock together.** Archiving a product takes `If-Match` too, but it doesn't catch a conflict by zero rows, it rules it out: first it takes `FOR UPDATE` on the row, then it compares the version. While the lock is held the version can't change, so there are no retries there.
 
@@ -4785,7 +4799,7 @@ The catalog is read in `customer-app` but changed in other apps, so they're the 
 | archiving a product | the `product` core module (`staff-app`) | after the commit |
 | archiving by stock, after an order or on a schedule | the `product` core module (`processor-app`) | after the commit |
 
-Every page goes at once, not just the changed ones: one write can shift products across all pages and change the `total` of each. If the write fails, the cache is left alone.
+Every page goes at once, not just the changed ones: one write can shift products across all pages and change the `total` of each. If the write fails or changes nothing, the cache is left alone.
 
 Invalidation runs through the same chain from anywhere. The case calls `invalidate()` on its catalog cache port, the adapter takes the prefix `CACHE_KEYS.catalogPrefix()`, which is `acme:catalog:v1:`, and calls `CACHE_PORT.delByPrefix`. From there `libs/cache` takes over:
 

@@ -1,7 +1,8 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, Matches } from 'class-validator';
+import { Matches } from 'class-validator';
 
+import { IsOptionalField } from './is-optional-field.decorator';
 import type { IEntityIdOptions } from './entity-id.options';
 
 export const IsEntityId = (options: IEntityIdOptions): PropertyDecorator => {
@@ -19,7 +20,7 @@ export const IsEntityId = (options: IEntityIdOptions): PropertyDecorator => {
   const validation = Matches(pattern, { each, message });
 
   if (optional) {
-    return applyDecorators(ApiPropertyOptional(property), IsOptional(), validation);
+    return applyDecorators(ApiPropertyOptional(property), IsOptionalField(), validation);
   }
 
   return applyDecorators(ApiProperty(property), validation);
