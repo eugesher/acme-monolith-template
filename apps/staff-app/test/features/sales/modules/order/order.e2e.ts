@@ -103,7 +103,7 @@ export class OrderE2E {
         );
       });
 
-      it('should answer an empty list for a order without tags', async () => {
+      it('should answer an empty list for an order without tags', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/sales/orders/601/tags')
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });

@@ -1,11 +1,11 @@
-import { IdempotencyE2EExpected } from './idempotency.e2e.expected';
+import { IdempotencyPurgeE2EExpected } from './idempotency-purge.e2e.expected';
 import type { AppE2EContext } from '../../app/app.e2e-context';
 
-export class IdempotencyE2E {
+export class IdempotencyPurgeE2E {
   private constructor(private readonly ctx: AppE2EContext) {}
 
-  public static of(ctx: AppE2EContext): IdempotencyE2E {
-    return new IdempotencyE2E(ctx);
+  public static of(ctx: AppE2EContext): IdempotencyPurgeE2E {
+    return new IdempotencyPurgeE2E(ctx);
   }
 
   public onApplicationBootstrap(): void {
@@ -20,7 +20,7 @@ export class IdempotencyE2E {
               ({ key, pattern }) => ({ key, pattern }),
             ),
           },
-        }).toEqual(IdempotencyE2EExpected.ON_APPLICATION_BOOTSTRAP_PURGE_SCHEDULER);
+        }).toEqual(IdempotencyPurgeE2EExpected.ON_APPLICATION_BOOTSTRAP_PURGE_SCHEDULER);
       });
     });
   }
@@ -50,7 +50,7 @@ export class IdempotencyE2E {
         );
 
         expect({ state: { database: { idempotency_key: idempotencyKeyData } } }).toEqual(
-          IdempotencyE2EExpected.PROCESS_EXPIRED_KEYS,
+          IdempotencyPurgeE2EExpected.PROCESS_EXPIRED_KEYS,
         );
       });
 
@@ -78,7 +78,7 @@ export class IdempotencyE2E {
         );
 
         expect({ state: { database: { idempotency_key: idempotencyKeyData } } }).toEqual(
-          IdempotencyE2EExpected.PROCESS_STUCK_IN_FLIGHT_KEYS,
+          IdempotencyPurgeE2EExpected.PROCESS_STUCK_IN_FLIGHT_KEYS,
         );
       });
     });

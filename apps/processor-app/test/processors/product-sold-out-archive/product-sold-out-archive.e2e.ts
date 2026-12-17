@@ -1,11 +1,11 @@
-import { ProductE2EExpected } from './product.e2e.expected';
+import { ProductSoldOutArchiveE2EExpected } from './product-sold-out-archive.e2e.expected';
 import type { AppE2EContext } from '../../app/app.e2e-context';
 
-export class ProductE2E {
+export class ProductSoldOutArchiveE2E {
   private constructor(private readonly ctx: AppE2EContext) {}
 
-  public static of(ctx: AppE2EContext): ProductE2E {
-    return new ProductE2E(ctx);
+  public static of(ctx: AppE2EContext): ProductSoldOutArchiveE2E {
+    return new ProductSoldOutArchiveE2E(ctx);
   }
 
   public onApplicationBootstrap(): void {
@@ -19,7 +19,7 @@ export class ProductE2E {
               ({ key, pattern }) => ({ key, pattern }),
             ),
           },
-        }).toEqual(ProductE2EExpected.ON_APPLICATION_BOOTSTRAP_ARCHIVE_SCHEDULER);
+        }).toEqual(ProductSoldOutArchiveE2EExpected.ON_APPLICATION_BOOTSTRAP_ARCHIVE_SCHEDULER);
       });
     });
   }
@@ -39,8 +39,8 @@ export class ProductE2E {
         );
 
         await this.ctx.productSoldOutArchiveQueue.add('product-sold-out-archive', {});
-        await this.ctx.waitForProductSoldOutArchiveQueue();
-        await this.ctx.waitForLedgerAppendQueue();
+        await this.ctx.waitForQueue(this.ctx.productSoldOutArchiveQueue);
+        await this.ctx.waitForQueue(this.ctx.ledgerAppendQueue);
 
         const productData = await this.ctx.dataSource.query(
           'SELECT id, status, version FROM product WHERE id BETWEEN 190 AND 193 ORDER BY id',
@@ -52,13 +52,13 @@ export class ProductE2E {
 
         expect({
           state: { database: { product: productData, ledger_entry: ledgerEntryData } },
-        }).toEqual(ProductE2EExpected.PROCESS_SOLD_OUT_PRODUCTS);
+        }).toEqual(ProductSoldOutArchiveE2EExpected.PROCESS_SOLD_OUT_PRODUCTS);
       });
 
       it('should write nothing on the next run', async () => {
         await this.ctx.productSoldOutArchiveQueue.add('product-sold-out-archive', {});
-        await this.ctx.waitForProductSoldOutArchiveQueue();
-        await this.ctx.waitForLedgerAppendQueue();
+        await this.ctx.waitForQueue(this.ctx.productSoldOutArchiveQueue);
+        await this.ctx.waitForQueue(this.ctx.ledgerAppendQueue);
 
         const productData = await this.ctx.dataSource.query(
           'SELECT id, status, version FROM product WHERE id IN (190, 191) ORDER BY id',
@@ -72,7 +72,7 @@ export class ProductE2E {
             database: { product: productData },
             ledgerEntryCount: Number(ledgerEntryCount),
           },
-        }).toEqual(ProductE2EExpected.PROCESS_NEXT_RUN);
+        }).toEqual(ProductSoldOutArchiveE2EExpected.PROCESS_NEXT_RUN);
       });
     });
   }

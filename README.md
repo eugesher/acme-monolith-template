@@ -576,7 +576,7 @@ Before a suite, the database is recreated and filled with the [seed](#test-data)
 
 **[:arrow_up: Tests](#tests)**
 
-System suites live in `test/system/apps/<app>/`, for `staff-app` and `customer-app`. They're built the same way, but the context also brings up `processor-app` in the same process, so queue jobs really run. That way a test case checks the whole path: request → commit → queue → processor → ledger rows and product archiving.
+System suites live in `test/system/apps/<app>/`, for `staff-app` and `customer-app`. They're built the same way, but their contexts extend `SystemE2EContext` from `test/system/support`, which also brings up `processor-app` in the same process, so queue jobs really run. That way a test case checks the whole path: request → commit → queue → processor → ledger rows and product archiving.
 
 The processor's result doesn't show up right away, and a test case waits for it with `pollUntil`: it rereads the database every 500 ms, up to 30 times. There are few test cases, one per path through a queue: creating, publishing and archiving a product, restocking, an order that archives a sold-out product, customer registration and retrying a failed job.
 
@@ -1116,7 +1116,7 @@ A new project doesn't need the [shop](#reference-domain). The catalog, orders, s
 The order below goes from the code that uses the domain to the shared code under it, so `yarn typecheck` passes after every step. Commit each step separately: about a thousand files are deleted, and about sixty are edited. The [Git hooks](#git-hooks) fix the import order and formatting.
 
 1. `customer-app`. Delete `catalog` and `order` in `src/features` and `test/features`. Remove them from `features/index.ts` in both places, from `AppModule` and from `test/app/app.e2e-spec.ts`: the routes, the DTOs and the `describe` blocks.
-2. `processor-app`. Delete `product-sold-out-archive` and `product-stock-post-subtract` in `src/processors`, and `product` and `product-stock` in `test/processors`. Remove them from `processors/index.ts` in both places, from `AppModule`, and from `app.e2e-spec.ts` and `app.e2e-context.ts` in `test/app`.
+2. `processor-app`. Delete `product-sold-out-archive` and `product-stock-post-subtract` in `src/processors` and `test/processors`. Remove them from `processors/index.ts` in both places, from `AppModule`, and from `app.e2e-spec.ts` and `app.e2e-context.ts` in `test/app`.
 3. `staff-app`. Delete the groups `catalog`, `sales`, `tools` and `warehouse` in `src/features` and `test/features`, and `tag` in `src/common/modules` and `src/contracts`. Remove them from the same places as in `customer-app` and from `common/modules/index.ts`. In the `queue` feature, remove `ProductStockPostSubtractQueue` from `QueueModule`, `QueueRegistryAdapter`, its spec and the e2e test. In the `ledger` e2e test, delete `enqueue()`, its expected constant and its call in `app.e2e-spec.ts`: nothing in `staff-app` writes to the ledger anymore, so `LEDGER_CORE_PORT` isn't there.
 4. System suites. In `test/system/apps`, delete `order` in `customer-app/features`, and `catalog` and `warehouse` in `staff-app/features`. Remove them from `features/index.ts` and `app-system.e2e-spec.ts`.
 5. `core`. Delete `product` and `product-stock` in `core/modules/src` and `core/contracts/src`, and `product-stock-post-subtract.queue.ts` in `core/queues/src/definitions` with its line in `index.ts`. Delete their four projects from `nest-cli.json`.

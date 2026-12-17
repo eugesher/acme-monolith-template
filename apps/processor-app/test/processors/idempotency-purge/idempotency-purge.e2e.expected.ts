@@ -1,4 +1,4 @@
-export class IdempotencyE2EExpected {
+export class IdempotencyPurgeE2EExpected {
   public static readonly ON_APPLICATION_BOOTSTRAP_PURGE_SCHEDULER = {
     state: {
       idempotencyPurgeQueueJobSchedulers: [{ key: 'idempotency-purge', pattern: '*/5 * * * *' }],
