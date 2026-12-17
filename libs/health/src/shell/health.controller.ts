@@ -9,7 +9,7 @@ import {
 import { Public } from '@acme-libs/auth';
 import { HealthReadinessStatusEnum } from '@acme-libs/kernel';
 
-import { HealthLibCheckLivenessCase, HealthLibCheckReadinessCase } from '../application';
+import { HealthCheckLivenessCase, HealthCheckReadinessCase } from '../application';
 import { HealthLivenessResponseDto, HealthReadinessResponseDto } from '../presentation';
 
 @ApiTags('Health')
@@ -17,8 +17,8 @@ import { HealthLivenessResponseDto, HealthReadinessResponseDto } from '../presen
 @Controller('health')
 export class HealthController {
   constructor(
-    private readonly checkLivenessCase: HealthLibCheckLivenessCase,
-    private readonly checkReadinessCase: HealthLibCheckReadinessCase,
+    private readonly checkLivenessCase: HealthCheckLivenessCase,
+    private readonly checkReadinessCase: HealthCheckReadinessCase,
   ) {}
 
   @Get()

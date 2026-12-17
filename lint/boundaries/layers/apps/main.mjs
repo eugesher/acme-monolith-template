@@ -9,6 +9,7 @@ export const appsMain = {
     '@acme-libs/app',
     '@acme-libs/kernel',
     '@acme-libs/observability',
+
     '@acme-<app>/app',
   ],
 };

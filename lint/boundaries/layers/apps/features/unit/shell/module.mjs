@@ -8,8 +8,10 @@ export const appsFeaturesUnitShellModule = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-core/modules/*',
     '@acme-core/queues',
+
     '@acme-<app>/common/modules',
 
     '@acme-<app>/features/<unit>/application',

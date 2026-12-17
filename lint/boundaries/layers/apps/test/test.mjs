@@ -17,9 +17,11 @@ export const appsTest = {
     '@acme-libs/observability',
     '@acme-libs/testing',
     '@acme-libs/toolkit',
+
     '@acme-core/entities',
     '@acme-core/queues',
     '@acme-core/contracts',
+
     '@acme-<app>/app',
     '@acme-<app>/common/entities',
 

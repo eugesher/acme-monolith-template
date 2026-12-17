@@ -849,7 +849,7 @@ You can't skip steps 2–4: a [structure spec](#structure-specs) checks that eve
 **[:arrow_up: Tests](#tests)**
 
 - Change the `Product created` log text in `ProductCreateCase` and run `yarn test:unit apps/staff-app/src/features/catalog`: the case's spec fails.
-- Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
+- Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/modules/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
 - Remove a field from `toSnapshot()` in `ProductAggregate`, for example `updatedAt`, and run `yarn test:e2e:staff`: the product routes' test cases fail with a diff against the `ProductE2EExpected` constants. The response is what `toSnapshot()` returns; `ProductResponseDto` only describes it for the types and OpenAPI, so removing a field from the DTO fails no test case.
 
 **[:grey_question: Task index](#task-index)**
@@ -1128,7 +1128,7 @@ The order below goes from the code that uses the domain to the shared code under
    - `yarn typecheck` doesn't see codes written as strings. Replace them in `staff_role_permissions.sql`, in `role-create.request.dto.spec.ts` and in the `permission` and `role` e2e tests of `staff-app`;
    - rewrite the app descriptions in `libs/openapi/src/api-reference/api-reference.ts`.
 8. `.http/`. Delete `catalog` and `order` in `customer-app`, and `catalog`, `sales`, `tools` and `warehouse` in `staff-app`. Update the permissions and queues in the `access/role` and `queue/get-many` requests.
-9. [Structure specs](#structure-specs). `required-specs.spec.ts`, `e2e-endpoints.spec.ts` and `architecture/app-entities.spec.ts` take domain files as examples: put in files that are left, for example those of the `role` module.
+9. [Structure specs](#structure-specs). `required-specs.spec.ts` and `e2e-endpoints.spec.ts` in `spec/modules` and `spec/architecture/apps/common/entities.spec.ts` take domain files as examples: put in files that are left, for example those of the `role` module.
 10. This README. Delete [Reference domain](#reference-domain) and this section. The other sections quote the domain code as examples: keep the ones you need and replace the quotes with your own code as it appears.
 
 The migrations are deleted because the new project hasn't been deployed anywhere yet. Recreate the database of the test infrastructure with `yarn test:e2e:infra:reseed`. If the project already has a database you need to keep, leave the old migrations and drop the tables in a new one, from `yarn migration:create`, in this order: `note_revision`, `note`, `tag_subject`, `tag`, `product_stock`, `order_product`, `order`, `product`.
@@ -1907,6 +1907,7 @@ The code is split into three areas, a module is split into layers, and the lint 
 | model | a domain class with a scenario's rules; an aggregate is the shared base of one object's models | [Domain model](#domain-model) |
 | port | an interface for what a module needs from outside, and its token, in `outbound` | [How modules call each other](#how-modules-call-each-other) |
 | adapter | a port implementation in `infrastructure` | [How modules call each other](#how-modules-call-each-other) |
+| helper | a class with static methods only, with no state and no dependencies of its own | [Shared libs](#shared-libs) |
 | contract | the ports and types of core modules and libs in `contracts`: their callers depend on them | [Areas](#areas) |
 | facade | a common or core module's entry point under a port token from a contract | [Module layers](#module-layers) |
 | repository | table access for one case, `infrastructure/persistence/repositories`; methods a module shares live in its base repository | [Structure specs](#structure-specs) |
@@ -2583,6 +2584,29 @@ Neither the case nor the model knows there's TypeORM, Redis and a queue behind t
 
 Libs know nothing about the apps or core: they may import only other libs.
 
+A lib's folders depend on what the lib is for:
+
+| What the lib is for | Libs | Folders |
+| --- | --- | --- |
+| shared vocabulary and functions | `domain`, `kernel`, `toolkit` | one per topic |
+| contracts of the other libs | `contracts` | one per lib, with `ports`, `types` and `keys` inside |
+| implementing a port from `contracts` | `cache`, `credentials`, `database/orm`, `local-storage/transactional` | [module layers](#module-layers). A folder in `infrastructure` is named after its port: the adapter of `cache-store.port.ts` is in `store` |
+| app setup | `app`, `auth`, `config`, `http`, `observability`, `openapi`, `queue` | one per topic. A module with `forRoot()` is called `<Topic>SetupModule` |
+| routes shared by the apps | `health` | module layers |
+| tests | `testing` | one per topic |
+
+In a topic folder all files lie side by side, and the file name gives the role: `throttle.guard.ts`, `throttle-redis.storage.ts`. The only subfolder is `spec/`.
+
+What a lib gives cases and services is either a port or a helper. It's a port if at least one of these is true:
+
+- it needs the network, the database, Redis, a signing key or a setting while a request runs;
+- it holds a connection or state that lives as long as the app;
+- a case spec has to replace its result.
+
+Otherwise it's a helper, like `OccRetryHelper` or `PaginationHelper`: a class with static methods only, no constructor and no `@Injectable()`. Everything it needs comes as arguments, and in a case spec it runs for real, without a mock.
+
+There are two exceptions. `EnvHelper`, `TlsHelper`, `RedisConfigHelper` and `TracerHelper` work while the app is still being put together, when there's nothing to inject yet. And `PinoLogger` and `CorrelationContextHelper` are used without a port: otherwise every case that writes logs would need one more port.
+
 ---
 
 ---
@@ -2617,6 +2641,7 @@ export const appsFeaturesUnitDomain = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-core/domain',
 
     '@acme-<app>/features/<unit>/domain',
@@ -2629,7 +2654,7 @@ The `allow` list is closed: a new dependency, like TypeORM in a domain, won't sl
 A few more structural lint rules:
 
 - Every file in `apps`, `core` and `libs` falls into exactly one category. A file in a folder the lint doesn't know is an error: a new folder means deciding what it may do. An import that doesn't belong to any category is an error too.
-- A lib is imported by its root: `@acme-libs/cache`, not `@acme-libs/cache/shell/...`. The only deeper imports allowed are the contracts (`@acme-libs/contracts/<lib>`) and `@acme-libs/observability/tracer`. `@acme-core/domain`, `@acme-core/entities`, `@acme-core/queues` and an app's entities `@acme-<app>/common/entities` are also imported by their root. Specs and e2e may go deeper.
+- A lib is imported by its root: `@acme-libs/cache`, not `@acme-libs/cache/shell/...`. The only deeper imports allowed are the contracts (`@acme-libs/contracts/<lib>`) and `@acme-libs/observability/tracer/tracer-start`. `@acme-core/domain`, `@acme-core/entities`, `@acme-core/queues` and an app's entities `@acme-<app>/common/entities` are also imported by their root. Specs and e2e may go deeper.
 - Inside a module, an import from another layer goes through that layer's `index.ts`: `../outbound`, not `../outbound/ports/product-ledger.port`. The `types/` and `errors/` folders are imported through their `index.ts` too.
 
 ---
@@ -2642,15 +2667,15 @@ A few more structural lint rules:
 
 What the lint can't check, the specs in `spec/` do. They run with the unit tests (`yarn test:unit`):
 
-- an app with a route that has `@RequiresPermission()` mounts `AuthPermissionModule`: without it, nobody checks the permission;
+- an app with a route that has `@RequiresPermission()` mounts `AuthPermissionSetupModule`: without it, nobody checks the permission;
 - every route handler has a test case in its module's e2e class, and the suite runs that test case. A controller from `libs/` needs this in every app that mounts it;
 - every lib Nest module and every request, query and param DTO with validation has its own spec next to it, even though code coverage won't ask for that. Controllers and facades have no specs: the e2e suites run them;
 - a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `updateStatus` in `UserBaseRepository`. The base repository extends [`<Module>PersistenceHost`](#database-on-a-request), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
 - jest finds exactly the specs git holds: none drops out of the run because of the config;
 - `nest-cli.json` has a project per import alias, and its folders, entry file and `tsconfig` exist;
 - `.nvmrc` holds a full Node version, and every Node image in the `Dockerfile` has the same one. CI takes its version from `.nvmrc`, so the tests and the image run on one Node. To update Node, change `.nvmrc` and the `Dockerfile` together: [Dependabot](#dependency-updates) changes only the `Dockerfile`;
-- a temporary exception from the rules is recorded in `spec/transition-windows.spec.ts` with an owner and a review date, and a window past its date fails the specs. There are no open windows right now;
-- the lint rules themselves catch violations and let the allowed through, in `spec/architecture/*.spec.ts`.
+- a temporary exception from the rules is recorded in `spec/repo/transition-windows.spec.ts` with an owner and a review date, and a window past its date fails the specs. There are no open windows right now;
+- the lint rules themselves catch violations and let the allowed through, in `spec/architecture` and `spec/syntax`. The `spec/architecture` folders repeat `lint/boundaries/layers`: the rules of `layers/libs/cache` and the other libs are checked in `spec/architecture/libs`.
 
 ---
 
@@ -2745,9 +2770,9 @@ import { CacheModule } from '@acme-libs/cache';
 import { OrmModule } from '@acme-libs/database';
 import {
   HttpExceptionFilter,
-  HttpSecurityModule,
+  HttpSecuritySetupModule,
   StrictValidationPipe,
-  ThrottlerSetupModule,
+  ThrottleSetupModule,
 } from '@acme-libs/http';
 import { LocalStorageSetupModule } from '@acme-libs/local-storage';
 import { LoggerSetupModule, TracerSetupModule } from '@acme-libs/observability';
@@ -2765,11 +2790,11 @@ export class AppSetupBaseModule {
         config,
         BullSetupModule.forRoot(),
         CacheModule.forRoot(),
-        HttpSecurityModule.forRoot(),
+        HttpSecuritySetupModule.forRoot(),
         LocalStorageSetupModule.forRoot(),
         LoggerSetupModule.forRoot(appName),
         OrmModule.forRoot(entities),
-        ThrottlerSetupModule.forRoot(),
+        ThrottleSetupModule.forRoot(),
         TracerSetupModule.forRoot(),
         ...imports,
       ],
@@ -2803,7 +2828,7 @@ export class AppBootstrap {
 ```
 
 ```ts
-// libs/http/src/throttle/proxy/throttle-trust-proxy.setup.ts
+// libs/http/src/throttle/throttle-trust-proxy.setup.ts
 import type { OnModuleInit } from '@nestjs/common';
 
 export class ThrottleTrustProxySetup implements OnModuleInit {
@@ -2859,7 +2884,7 @@ An exception from the guards, the pipe or the handler is seen first by the [modu
 Path params, query and body are described by DTOs with `class-validator` decorators, and the global `StrictValidationPipe` checks them:
 
 - A field that isn't in the DTO is an error, not a value quietly dropped (`whitelist` + `forbidNonWhitelisted`).
-- A field that can be left out is marked with `@IsOptionalField()`. `null` in it isn't the same as leaving it out, it's an error.
+- A field that can be left out is marked with `@IsOptionalField()`. `null` in it isn't the same as leaving it out, it's an error. `@IsOptional()` from `class-validator` lets `null` through, so the lint forbids it.
 - The data becomes a DTO instance, and query strings become numbers where there's `@Type(() => Number)`.
 - Ids in the API are strings of digits, like `"12"`: in the database they're `BIGINT`, which doesn't fit in a JavaScript number. `@IsEntityId()` checks them: a positive integer of up to 20 digits.
 
@@ -2988,7 +3013,7 @@ import { IsInt, IsPositive } from 'class-validator';
 
 import { PaginationHelper } from '@acme-libs/toolkit';
 
-import { IsOptionalField } from '../validation/decorators/is-optional-field.decorator';
+import { IsOptionalField } from '../validation/is-optional-field.decorator';
 
 export class PageQueryDto {
   @ApiPropertyOptional({ example: 1, description: `Capped at ${PaginationHelper.MAX_PAGE}` })
@@ -3166,7 +3191,7 @@ The app's `global/auth` module imports the guard modules from `libs/auth`, and t
 // apps/staff-app/src/global/auth/shell/auth-global.module.ts
 import { Global, Module, type ClassProvider } from '@nestjs/common';
 
-import { AuthJwtModule, AuthPermissionModule } from '@acme-libs/auth';
+import { AuthJwtSetupModule, AuthPermissionSetupModule } from '@acme-libs/auth';
 import { AUTH_USER_VALIDATOR_PORT, type IAuthUserValidatorPort } from '@acme-libs/contracts/auth';
 import { AuthCommonModule } from '@acme-staff/common/modules';
 
@@ -3176,7 +3201,7 @@ import { AuthGlobalFacade } from './auth-global.facade';
 
 @Global()
 @Module({
-  imports: [AuthJwtModule, AuthPermissionModule, AuthCommonModule],
+  imports: [AuthJwtSetupModule, AuthPermissionSetupModule, AuthCommonModule],
   exports: [AUTH_USER_VALIDATOR_PORT],
   providers: [
     {
@@ -3226,13 +3251,13 @@ flowchart TD
 Steps 1–5 happen in `AuthJwtGuard`:
 
 ```ts
-// libs/auth/src/guards/auth-jwt.guard.ts
+// libs/auth/src/jwt/auth-jwt.guard.ts
 import { UnauthorizedException, type CanActivate, type ExecutionContext } from '@nestjs/common';
 
 import { AuthMetadataKeyEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
-import type { IAuthRequest } from '../types';
+import type { IAuthRequest } from './auth-request.interface';
 
 export class AuthJwtGuard implements CanActivate {
   /*...*/
@@ -3516,7 +3541,7 @@ The database is MySQL, one for all three apps. We talk to it through TypeORM, an
 The transaction port, which cases reach through their own ports:
 
 ```ts
-// libs/contracts/src/local-storage/ports/local-storage-transaction.port.ts
+// libs/contracts/src/local-storage/ports/transaction.port.ts
 export interface ITransactionPort {
   run<T>(work: () => Promise<T>): Promise<T>;
   afterCommit(hook: () => Promise<void>): void;
@@ -4635,7 +4660,7 @@ The cache is wired in `AppSetupBaseModule`, so all three apps have it. At startu
 // libs/config/src/redis/redis-config.helper.ts
 import type { ConfigService } from '@nestjs/config';
 
-import type { IRedisFailFastConnection } from './types';
+import type { IRedisFailFastConnection } from './redis-fail-fast-connection.interface';
 
 export class RedisConfigHelper {
   /*...*/
@@ -4649,7 +4674,7 @@ export class RedisConfigHelper {
 ```
 
 ```ts
-// libs/cache/src/infrastructure/redis/cache-redis-client.provider.ts
+// libs/cache/src/infrastructure/client/cache-redis-client.provider.ts
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
@@ -4674,7 +4699,7 @@ export class CacheRedisClientProvider {
 
 If any `REDIS_*` is missing (and `CACHE_TTL_MS_DEFAULT` in `customer-app`), the app stops at startup with a validation error.
 
-The tracer has to load before ioredis, otherwise Redis commands don't show up in traces. That's why the first line of [`main.ts`](#observability-at-startup) is `import '@acme-libs/observability/tracer'`.
+The tracer has to load before ioredis, otherwise Redis commands don't show up in traces. That's why the first line of [`main.ts`](#observability-at-startup) is `import '@acme-libs/observability/tracer/tracer-start'`.
 
 On shutdown the app [closes its Redis connection](#stopping-an-app).
 
@@ -5403,7 +5428,7 @@ Logs and traces take different paths: logs go to stdout, where the environment c
 
 **[:arrow_up: Observability](#observability)**
 
-- The first line of `main.ts` is `import '@acme-libs/observability/tracer'`. The tracer has to start before Nest, `mysql2` and ioredis load, otherwise auto-instrumentation can't hook into them. The env file is already read by then: Node loads it with the `--env-file` flag before any app code runs.
+- The first line of `main.ts` is `import '@acme-libs/observability/tracer/tracer-start'`. The tracer has to start before Nest, `mysql2` and ioredis load, otherwise auto-instrumentation can't hook into them. The env file is already read by then: Node loads it with the `--env-file` flag before any app code runs.
 - The tracer starts only when `OTEL_SDK_DISABLED=false`. It's off in `.env.test`.
 - While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the app plugs it in. If startup fails before that, `BootstrapLogger` writes the error with the same settings, and the process exits with code 1.
 - The observability variables are required by the config schema: without `LOG_LEVEL` or any of the `OTEL_*` ones except `OTEL_DIAG_LOG_LEVEL`, the app won't start.
@@ -5413,7 +5438,7 @@ Here's `main.ts` of `staff-app`; the other two apps differ only in the app name 
 
 ```ts
 // apps/staff-app/src/main.ts
-import '@acme-libs/observability/tracer';
+import '@acme-libs/observability/tracer/tracer-start';
 
 import { NestFactory } from '@nestjs/core';
 import type { NestApplicationOptions } from '@nestjs/common';
@@ -5545,7 +5570,7 @@ export class CorrelationContextHelper {
 The extra fields on every line and the levels of the request line are set in the logger config:
 
 ```ts
-// libs/observability/src/logger/config/logger-setup.config.ts
+// libs/observability/src/logger/logger-setup.config.ts
 import { trace } from '@opentelemetry/api';
 import { ClsServiceManager } from 'nestjs-cls';
 import type { Params } from 'nestjs-pino';
@@ -5554,7 +5579,7 @@ import type { Options } from 'pino-http';
 import type { AppNameEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
-import { CorrelationIdHelper } from '../../correlation/correlation-id.helper';
+import { CorrelationIdHelper } from '../correlation/correlation-id.helper';
 
 export class LoggerSetupConfig implements Params {
   /*...*/
@@ -5607,11 +5632,11 @@ Traces rest on two tools with different roles. OpenTelemetry is there to write t
 The instrumentation settings hide the values, and `RedactingTraceExporter` passes every span through `SpanRedactHelper` before sending it:
 
 ```ts
-// libs/observability/src/tracer/helpers/tracer.helper.ts
+// libs/observability/src/tracer/tracer.helper.ts
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 
-import { RedactingTraceExporter } from '../exporters/redacting-trace.exporter';
+import { RedactingTraceExporter } from './redacting-trace.exporter';
 
 export class TracerHelper {
   public static start(): NodeSDK | null {
@@ -5629,7 +5654,7 @@ export class TracerHelper {
 ```
 
 ```ts
-// libs/observability/src/tracer/helpers/span-redact.helper.ts
+// libs/observability/src/tracer/span-redact.helper.ts
 import {
   ATTR_DB_SYSTEM_NAME,
   ATTR_EXCEPTION_MESSAGE,
@@ -5683,46 +5708,46 @@ export class SpanRedactHelper {
 
 **[:arrow_up: Observability](#observability)**
 
-Each app has two routes that need no authorization. One `HealthController` from `libs/health` serves them: `HealthLibModule.forRoot(<app name>)` in `AppModule` registers it.
+Each app has two routes that need no authorization. One `HealthController` from `libs/health` serves them: `HealthModule.forRoot(<app name>)` in `AppModule` registers it.
 
 | Route | What it checks | Response |
 | --- | --- | --- |
 | `GET /api/health` | that the process is alive, no deps | 200, `status: ok`, the app name and `uptimeSeconds` |
 | `GET /api/health/ready` | that MySQL and Redis answer right now | 200 `ready` or 503 `not-ready`, the status of each one |
 
-Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Redis, in parallel. Each check gets 1 second, a constant in `HealthLibDependencyProbeAdapter`. In the response, each dependency has a `status` (`ok` or `error`) and `latencyMs`, and on a failure a warning with the list of failed ones goes to the log.
+Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Redis, in parallel. Each check gets 1 second, a constant in `HealthDependencyProbeAdapter`. In the response, each dependency has a `status` (`ok` or `error`) and `latencyMs`, and on a failure a warning with the list of failed ones goes to the log.
 
 ```ts
-// libs/health/src/infrastructure/probes/health-lib-dependency-probe.adapter.ts
+// libs/health/src/infrastructure/dependency-probe/health-dependency-probe.adapter.ts
 import { HealthDependencyStatusEnum } from '@acme-libs/kernel';
 import { DeadlineHelper } from '@acme-libs/toolkit';
 import { CACHE_KEYS } from '@acme-libs/contracts/cache';
 
 import type {
-  IHealthLibDependenciesView,
-  IHealthLibDependencyProbePort,
-  IHealthLibDependencyView,
+  IHealthDependenciesView,
+  IHealthDependencyProbePort,
+  IHealthDependencyView,
 } from '../../outbound';
 
-export class HealthLibDependencyProbeAdapter implements IHealthLibDependencyProbePort {
+export class HealthDependencyProbeAdapter implements IHealthDependencyProbePort {
   /*...*/
   private static readonly TIMEOUT_MS = 1000;
   /*...*/
-  public async probeAll(): Promise<IHealthLibDependenciesView> {
+  public async probeAll(): Promise<IHealthDependenciesView> {
     const [database, cache] = await Promise.all([
-      HealthLibDependencyProbeAdapter.timed(() => this.dataSource.query('SELECT 1')),
-      HealthLibDependencyProbeAdapter.timed(() => this.cache.get(CACHE_KEYS.healthProbe())),
+      HealthDependencyProbeAdapter.timed(() => this.dataSource.query('SELECT 1')),
+      HealthDependencyProbeAdapter.timed(() => this.cache.get(CACHE_KEYS.healthProbe())),
     ]);
 
     return { database, cache };
   }
 
-  private static async timed(probe: () => Promise<unknown>): Promise<IHealthLibDependencyView> {
+  private static async timed(probe: () => Promise<unknown>): Promise<IHealthDependencyView> {
     const startedAt = Date.now();
 
     try {
       await DeadlineHelper.race(probe, {
-        timeoutMs: HealthLibDependencyProbeAdapter.TIMEOUT_MS,
+        timeoutMs: HealthDependencyProbeAdapter.TIMEOUT_MS,
         message: 'probe timed out',
       });
 
@@ -5762,7 +5787,7 @@ If traces don't arrive, set `OTEL_DIAG_LOG_LEVEL=debug`: the SDK starts printing
 - A log: inject `PinoLogger` with `@InjectPinoLogger(<class>.name)` and write `logger.info({ ...fields }, 'message')`. `correlationId` and `traceId` get added on their own.
 - A new entry point without HTTP (a processor, a schedule): wrap the work in [`CorrelationContextHelper.run(() => <work>, <incoming id>)`](#correlation-id), the way the `processor-app` [processors](#how-a-job-runs) do. If there's no incoming id, leave the second argument out and a new one gets made.
 - A span of your own: `trace.getTracer(<name>).startActiveSpan(...)` from `@opentelemetry/api`, like in `CacheTracerAdapter` (`libs/cache`).
-- A new dependency in readiness: add a check to [`HealthLibDependencyProbeAdapter.probeAll`](#health) and a field to `IHealthLibDependenciesView`.
+- A new dependency in readiness: add a check to [`HealthDependencyProbeAdapter.probeAll`](#health) and a field to `IHealthDependenciesView`.
 
 `CacheTracerAdapter` opens a span, records an error in it and ends it whatever happens:
 
@@ -6098,7 +6123,7 @@ export class LedgerCoreAppendEnqueueCase {
 ```
 
 ```ts
-// libs/config/src/provider/types/config-value-properties.interface.ts
+// libs/config/src/provider/config-value-properties.interface.ts
 export interface IConfigValueProperties {
   CACHE_TTL_MS_DEFAULT: number;
   ENQUEUE_RETRY_ATTEMPTS: number;
@@ -6530,7 +6555,7 @@ If you change `AUTH_ARGON2_*` in `staff-app`, set the same ones in `env/migratio
 The two limits are two named throttlers, `default` and `auth`, and the auth one is skipped on every route without `@AuthThrottle()`. The counter is a Lua script in Redis: the first request sets the window's lifetime, and the window doesn't move after that.
 
 ```ts
-// libs/http/src/throttle/throttler-setup.module.ts
+// libs/http/src/throttle/throttle-setup.module.ts
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { ExecutionContext } from '@nestjs/common';
@@ -6538,10 +6563,10 @@ import type { ThrottlerModuleOptions } from '@nestjs/throttler';
 
 import type { Maybe } from '@acme-libs/toolkit';
 
-import { ThrottleMetadataKeyEnum } from './enums/throttle-metadata-key.enum';
-import { ThrottleRedisStorage } from './storage/throttle-redis.storage';
+import { ThrottleMetadataKeyEnum } from './throttle-metadata-key.enum';
+import { ThrottleRedisStorage } from './throttle-redis.storage';
 
-export class ThrottlerSetupModule {
+export class ThrottleSetupModule {
   /*...*/
   private static options(
     config: ConfigService,
@@ -6575,7 +6600,7 @@ export class ThrottlerSetupModule {
 ```
 
 ```ts
-// libs/http/src/throttle/storage/throttle-redis.storage.ts
+// libs/http/src/throttle/throttle-redis.storage.ts
 import type { OnApplicationShutdown } from '@nestjs/common';
 import type { ThrottlerStorage } from '@nestjs/throttler';
 
@@ -6647,7 +6672,7 @@ The browser itself provides the protection here: it limits what a page may load,
 The CORS settings live in one middleware:
 
 ```ts
-// libs/http/src/security/middlewares/http-cors.middleware.ts
+// libs/http/src/security/http-cors.middleware.ts
 import { ConfigService } from '@nestjs/config';
 import cors from 'cors';
 import type { NestMiddleware } from '@nestjs/common';
@@ -6705,13 +6730,13 @@ How to set `HTTP_CORS_ORIGINS` is in [Security in production](#security-in-produ
 helmet sets the other headers with its own defaults. Here are our settings and where helmet gets plugged in:
 
 ```ts
-// libs/http/src/security/http-security.module.ts
+// libs/http/src/security/http-security-setup.module.ts
 import { RequestMethod, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
 import helmet, { type HelmetOptions } from 'helmet';
 
-import { HttpCorsMiddleware } from './middlewares/http-cors.middleware';
+import { HttpCorsMiddleware } from './http-cors.middleware';
 
-export class HttpSecurityModule implements NestModule {
+export class HttpSecuritySetupModule implements NestModule {
   private static readonly HELMET_OPTIONS: HelmetOptions = {
     contentSecurityPolicy: {
       useDefaults: false,
@@ -6721,7 +6746,7 @@ export class HttpSecurityModule implements NestModule {
   };
   /*...*/
   public configure(consumer: MiddlewareConsumer): void {
-    const headers = helmet(HttpSecurityModule.HELMET_OPTIONS);
+    const headers = helmet(HttpSecuritySetupModule.HELMET_OPTIONS);
 
     consumer
       .apply(headers, HttpCorsMiddleware)
@@ -6767,14 +6792,14 @@ From the logs:
 The logger config cuts the headers from the request log and hands every error to `ErrorSerializerHelper`:
 
 ```ts
-// libs/observability/src/logger/config/logger-setup.config.ts
+// libs/observability/src/logger/logger-setup.config.ts
 import type { Params } from 'nestjs-pino';
 import type { SerializedError } from 'pino';
 import type { Options } from 'pino-http';
 
 import type { AppNameEnum } from '@acme-libs/kernel';
 
-import { ErrorSerializerHelper } from '../helpers/error-serializer.helper';
+import { ErrorSerializerHelper } from './error-serializer.helper';
 
 export class LoggerSetupConfig implements Params {
   /*...*/
@@ -6796,7 +6821,7 @@ export class LoggerSetupConfig implements Params {
 The helper recognizes a MySQL error by its `sqlMessage` field and leaves other errors as they are:
 
 ```ts
-// libs/observability/src/logger/helpers/error-serializer.helper.ts
+// libs/observability/src/logger/error-serializer.helper.ts
 import type { SerializedError } from 'pino';
 
 interface ISerializedQueryError {

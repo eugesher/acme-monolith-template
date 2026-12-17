@@ -1,6 +1,14 @@
-import type { EntityTarget, ObjectLiteral } from 'typeorm';
+import type { EntityTarget, ObjectLiteral, QueryDeepPartialEntity, Repository } from 'typeorm';
 
-import type { IHostedRepository } from '../types/hosted-repository.interface';
+import type { IHostedInsertedRowView } from '../types';
+
+export interface IHostedRepository<Entity extends ObjectLiteral> extends Pick<
+  Repository<Entity>,
+  'createQueryBuilder' | 'delete' | 'existsBy' | 'insert' | 'softDelete' | 'update'
+> {
+  insertOne(entity: QueryDeepPartialEntity<Entity>): Promise<string>;
+  insertReturning(entities: QueryDeepPartialEntity<Entity>[]): Promise<IHostedInsertedRowView[]>;
+}
 
 export interface IOrmPort {
   getRepository<Entity extends ObjectLiteral>(

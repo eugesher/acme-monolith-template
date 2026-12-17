@@ -4,7 +4,7 @@ import { IsInt, IsPositive } from 'class-validator';
 
 import { PaginationHelper } from '@acme-libs/toolkit';
 
-import { IsOptionalField } from '../validation/decorators/is-optional-field.decorator';
+import { IsOptionalField } from '../validation/is-optional-field.decorator';
 
 export class PageQueryDto {
   @ApiPropertyOptional({ example: 1, description: `Capped at ${PaginationHelper.MAX_PAGE}` })

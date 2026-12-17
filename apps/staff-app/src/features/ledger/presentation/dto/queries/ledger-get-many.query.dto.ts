@@ -1,24 +1,24 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsString, MaxLength } from 'class-validator';
 
-import { PageQueryDto } from '@acme-libs/http';
+import { IsOptionalField, PageQueryDto } from '@acme-libs/http';
 import { LedgerSubjectTypeEnum } from '@acme-libs/kernel';
 
 export class LedgerGetManyQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ example: LedgerSubjectTypeEnum.PRODUCT })
-  @IsOptional()
+  @IsOptionalField()
   @IsString()
   @MaxLength(64)
   public subjectType?: string;
 
   @ApiPropertyOptional({ example: '12' })
-  @IsOptional()
+  @IsOptionalField()
   @IsString()
   @MaxLength(64)
   public subjectId?: string;
 
   @ApiPropertyOptional({ description: 'The correlation id of the request that caused the entry' })
-  @IsOptional()
+  @IsOptionalField()
   @IsString()
   @MaxLength(64)
   public correlationId?: string;
