@@ -17,7 +17,7 @@ services:
       retries: 60
 
   redis:
-    image: redis:8.10.3-alpine
+    image: redis:8.12.2-alpine
     command: redis-server --requirepass e2e-redis-password
     environment:
       REDISCLI_AUTH: e2e-redis-password
@@ -30,12 +30,12 @@ services:
       retries: 30
 
   jaeger:
-    image: jaegertracing/jaeger:2.22.0
+    image: jaegertracing/jaeger:2.23.0
     ports:
       - '127.0.0.1:16687:16686'
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.164.0
+    image: otel/opentelemetry-collector-contrib:0.167.0
     command: ['--config=/etc/otelcol-contrib/config.yaml']
     volumes:
       - ./otel-collector.config.yaml:/etc/otelcol-contrib/config.yaml:ro
