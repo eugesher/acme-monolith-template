@@ -58,9 +58,11 @@ import { appsFeaturesUnitIndex } from './apps/features/unit/unit-index.mjs';
 import { appsGlobalIndex } from './apps/global/global-index.mjs';
 import { appsGlobalUnitApplication } from './apps/global/unit/application.mjs';
 import { appsGlobalUnitInfrastructureCache } from './apps/global/unit/infrastructure/cache.mjs';
+import { appsGlobalUnitInfrastructureCommonAdaptersSpec } from './apps/global/unit/infrastructure/common-adapters-spec.mjs';
 import { appsGlobalUnitInfrastructureCommonAdapters } from './apps/global/unit/infrastructure/common-adapters.mjs';
 import { appsGlobalUnitInfrastructureCoreAdapters } from './apps/global/unit/infrastructure/core-adapters.mjs';
 import { appsGlobalUnitInfrastructureIndex } from './apps/global/unit/infrastructure/infrastructure-index.mjs';
+import { appsGlobalUnitInfrastructureLibAdaptersSpec } from './apps/global/unit/infrastructure/lib-adapters-spec.mjs';
 import { appsGlobalUnitInfrastructureLibAdapters } from './apps/global/unit/infrastructure/lib-adapters.mjs';
 import { appsGlobalUnitInfrastructurePersistence } from './apps/global/unit/infrastructure/persistence.mjs';
 import { appsGlobalUnitOutboundIndex } from './apps/global/unit/outbound/outbound-index.mjs';
@@ -102,7 +104,7 @@ import { appsProcessorsUnitOutboundTypesViews } from './apps/processors/unit/out
 import { appsProcessorsUnitQueues } from './apps/processors/unit/queues.mjs';
 import { appsProcessorsUnitShellModule } from './apps/processors/unit/shell/module.mjs';
 import { appsProcessorsUnitShellProcessor } from './apps/processors/unit/shell/processor.mjs';
-import { appsProcessorsUnitShellSpec } from './apps/processors/unit/shell/spec.mjs';
+import { appsProcessorsUnitShellProcessorSpec } from './apps/processors/unit/shell/processor-spec.mjs';
 import { appsProcessorsUnitIndex } from './apps/processors/unit/unit-index.mjs';
 import { appsTest } from './apps/test/test.mjs';
 import { coreContracts } from './core/contracts.mjs';
@@ -111,7 +113,9 @@ import { coreEntities } from './core/entities.mjs';
 import { coreModulesUnitApplication } from './core/modules/unit/application.mjs';
 import { coreModulesUnitDomain } from './core/modules/unit/domain.mjs';
 import { coreModulesUnitInfrastructureCache } from './core/modules/unit/infrastructure/cache.mjs';
+import { coreModulesUnitInfrastructureConfigSpec } from './core/modules/unit/infrastructure/config-spec.mjs';
 import { coreModulesUnitInfrastructureConfig } from './core/modules/unit/infrastructure/config.mjs';
+import { coreModulesUnitInfrastructureCoreAdaptersSpec } from './core/modules/unit/infrastructure/core-adapters-spec.mjs';
 import { coreModulesUnitInfrastructureCoreAdapters } from './core/modules/unit/infrastructure/core-adapters.mjs';
 import { coreModulesUnitInfrastructureIndex } from './core/modules/unit/infrastructure/infrastructure-index.mjs';
 import { coreModulesUnitInfrastructureLibAdapters } from './core/modules/unit/infrastructure/lib-adapters.mjs';
@@ -130,37 +134,37 @@ import { coreModulesUnitShellFacade } from './core/modules/unit/shell/facade.mjs
 import { coreModulesUnitShellModule } from './core/modules/unit/shell/module.mjs';
 import { coreModulesUnitIndex } from './core/modules/unit/unit-index.mjs';
 import { coreQueues } from './core/queues.mjs';
-import { libsAppBootstrap } from './libs/app-bootstrap.mjs';
-import { libsAppSetup } from './libs/app-setup.mjs';
-import { libsApp } from './libs/app.mjs';
-import { libsApplication } from './libs/application.mjs';
-import { libsAuth } from './libs/auth.mjs';
-import { libsCache } from './libs/cache.mjs';
-import { libsConfig } from './libs/config.mjs';
-import { libsContractsDatabase } from './libs/contracts-database.mjs';
-import { libsContracts } from './libs/contracts.mjs';
-import { libsCredentials } from './libs/credentials.mjs';
-import { libsDatabaseOrmApplication } from './libs/database-orm-application.mjs';
-import { libsDatabaseOrmShell } from './libs/database-orm-shell.mjs';
-import { libsDatabaseSpec } from './libs/database-spec.mjs';
-import { libsDatabase } from './libs/database.mjs';
-import { libsHealthPresentation } from './libs/health-presentation.mjs';
-import { libsHealthShell } from './libs/health-shell.mjs';
-import { libsHealth } from './libs/health.mjs';
-import { libsHttp } from './libs/http.mjs';
-import { libsInfrastructure } from './libs/infrastructure.mjs';
+import { libsApp } from './libs/app/app.mjs';
+import { libsAppBootstrap } from './libs/app/bootstrap.mjs';
+import { libsAppSetup } from './libs/app/setup.mjs';
+import { libsAuth } from './libs/auth/auth.mjs';
+import { libsCache } from './libs/cache/cache.mjs';
+import { libsConfig } from './libs/config/config.mjs';
+import { libsContracts } from './libs/contracts/contracts.mjs';
+import { libsContractsDatabase } from './libs/contracts/database.mjs';
+import { libsCredentials } from './libs/credentials/credentials.mjs';
+import { libsDatabase } from './libs/database/database.mjs';
+import { libsDatabaseOrmApplication } from './libs/database/orm-application.mjs';
+import { libsDatabaseOrmShell } from './libs/database/orm-shell.mjs';
+import { libsDatabaseSpec } from './libs/database/spec.mjs';
+import { libsHealth } from './libs/health/health.mjs';
+import { libsHealthPresentation } from './libs/health/presentation.mjs';
+import { libsHealthShell } from './libs/health/shell.mjs';
+import { libsHttp } from './libs/http/http.mjs';
+import { libsLayersApplication } from './libs/layers/application.mjs';
+import { libsLayersInfrastructure } from './libs/layers/infrastructure.mjs';
+import { libsLayersOutbound } from './libs/layers/outbound.mjs';
+import { libsLayersPresentation } from './libs/layers/presentation.mjs';
+import { libsLayersShell } from './libs/layers/shell.mjs';
+import { libsLayersShellSpec } from './libs/layers/shell-spec.mjs';
 import { libs } from './libs/libs.mjs';
-import { libsLocalStorage } from './libs/local-storage.mjs';
-import { libsObservability } from './libs/observability.mjs';
-import { libsOpenapi } from './libs/openapi.mjs';
-import { libsOutbound } from './libs/outbound.mjs';
-import { libsPresentation } from './libs/presentation.mjs';
-import { libsQueue } from './libs/queue.mjs';
-import { libsShellSpec } from './libs/shell-spec.mjs';
-import { libsShell } from './libs/shell.mjs';
-import { libsTesting } from './libs/testing.mjs';
-import { libsToolkitDatabase } from './libs/toolkit-database.mjs';
-import { libsToolkit } from './libs/toolkit.mjs';
+import { libsLocalStorage } from './libs/local-storage/local-storage.mjs';
+import { libsObservability } from './libs/observability/observability.mjs';
+import { libsOpenapi } from './libs/openapi/openapi.mjs';
+import { libsQueue } from './libs/queue/queue.mjs';
+import { libsTesting } from './libs/testing/testing.mjs';
+import { libsToolkitDatabase } from './libs/toolkit/database.mjs';
+import { libsToolkit } from './libs/toolkit/toolkit.mjs';
 import { repoMigrations } from './repo/migrations.mjs';
 import { repoScripts } from './repo/scripts.mjs';
 import { repoSpec } from './repo/spec.mjs';
@@ -266,7 +270,7 @@ export const layers = layersOf(import.meta.dirname, [
   appsProcessorsUnitInfrastructureCache,
   appsProcessorsUnitInfrastructureIndex,
   appsProcessorsUnitShellProcessor,
-  appsProcessorsUnitShellSpec,
+  appsProcessorsUnitShellProcessorSpec,
   appsProcessorsUnitQueues,
   appsProcessorsUnitIndex,
   coreModulesUnitDomain,
@@ -307,6 +311,10 @@ export const layers = layersOf(import.meta.dirname, [
   appsFeaturesUnitInfrastructureConfigSpec,
   appsProcessorsUnitInfrastructureCoreAdaptersSpec,
   appsProcessorsUnitInfrastructureConfigSpec,
+  appsGlobalUnitInfrastructureCommonAdaptersSpec,
+  appsGlobalUnitInfrastructureLibAdaptersSpec,
+  coreModulesUnitInfrastructureConfigSpec,
+  coreModulesUnitInfrastructureCoreAdaptersSpec,
   libsContractsDatabase,
   libsApp,
   libsAuth,
@@ -329,12 +337,12 @@ export const layers = layersOf(import.meta.dirname, [
   libsDatabaseSpec,
   libsToolkit,
   libsToolkitDatabase,
-  libsShell,
-  libsApplication,
-  libsInfrastructure,
-  libsOutbound,
-  libsPresentation,
-  libsShellSpec,
+  libsLayersShell,
+  libsLayersApplication,
+  libsLayersInfrastructure,
+  libsLayersOutbound,
+  libsLayersPresentation,
+  libsLayersShellSpec,
   libsDatabaseOrmShell,
   libsDatabaseOrmApplication,
 ]);

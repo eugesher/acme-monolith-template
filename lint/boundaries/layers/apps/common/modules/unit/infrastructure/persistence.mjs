@@ -11,6 +11,7 @@ export const appsCommonModulesUnitInfrastructurePersistence = {
     '@acme-libs/toolkit',
     '@acme-libs/contracts/database',
     '@acme-libs/contracts/local-storage',
+
     '@acme-<app>/common/entities',
 
     '@acme-<app>/common/modules/<unit>/outbound/**',

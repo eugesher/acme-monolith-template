@@ -10,6 +10,7 @@ export const appsFeaturesUnitInfrastructureQueue = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-core/queues',
 
     '@acme-<app>/features/<unit>/outbound/**',

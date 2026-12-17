@@ -6,6 +6,7 @@ export const appsFeaturesUnitDomain = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-core/domain',
 
     '@acme-<app>/features/<unit>/domain',
