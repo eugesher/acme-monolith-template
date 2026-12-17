@@ -1,11 +1,11 @@
-import { LedgerE2EExpected } from './ledger.e2e.expected';
+import { LedgerAppendE2EExpected } from './ledger-append.e2e.expected';
 import type { AppE2EContext } from '../../app/app.e2e-context';
 
-export class LedgerE2E {
+export class LedgerAppendE2E {
   private constructor(private readonly ctx: AppE2EContext) {}
 
-  public static of(ctx: AppE2EContext): LedgerE2E {
-    return new LedgerE2E(ctx);
+  public static of(ctx: AppE2EContext): LedgerAppendE2E {
+    return new LedgerAppendE2E(ctx);
   }
 
   public process(): void {
@@ -22,7 +22,7 @@ export class LedgerE2E {
           occurredAt: '2026-01-05T08:00:00.000Z',
           correlationId: 'e2e00000-0000-4000-8000-000000000006',
         });
-        await this.ctx.waitForLedgerAppendQueue();
+        await this.ctx.waitForQueue(this.ctx.ledgerAppendQueue);
 
         const ledgerEntryData = await this.ctx.dataSource.query(
           'SELECT * FROM ledger_entry WHERE operation_key = ? ORDER BY id',
@@ -30,7 +30,7 @@ export class LedgerE2E {
         );
 
         expect({ state: { database: { ledger_entry: ledgerEntryData } } }).toEqual(
-          LedgerE2EExpected.PROCESS_SUCCESS,
+          LedgerAppendE2EExpected.PROCESS_SUCCESS,
         );
       });
 
@@ -49,7 +49,7 @@ export class LedgerE2E {
 
         await this.ctx.ledgerAppendQueue.add('ledger-append', record);
         await this.ctx.ledgerAppendQueue.add('ledger-append', record);
-        await this.ctx.waitForLedgerAppendQueue();
+        await this.ctx.waitForQueue(this.ctx.ledgerAppendQueue);
 
         const ledgerEntryData = await this.ctx.dataSource.query(
           'SELECT operation_key, action FROM ledger_entry WHERE operation_key = ? ORDER BY id',
@@ -57,7 +57,7 @@ export class LedgerE2E {
         );
 
         expect({ state: { database: { ledger_entry: ledgerEntryData } } }).toEqual(
-          LedgerE2EExpected.PROCESS_REPLAYED_RECORD,
+          LedgerAppendE2EExpected.PROCESS_REPLAYED_RECORD,
         );
       });
 
@@ -92,7 +92,7 @@ export class LedgerE2E {
               database: { ledger_entry: ledgerEntryData },
               ledgerAppendQueueFailedJobs: ledgerAppendQueueFailedJobs.map(({ data }) => data),
             },
-          }).toEqual(LedgerE2EExpected.PROCESS_FAILED_RECORD);
+          }).toEqual(LedgerAppendE2EExpected.PROCESS_FAILED_RECORD);
         } finally {
           await job.remove();
         }

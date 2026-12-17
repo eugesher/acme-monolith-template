@@ -69,6 +69,53 @@ describe('App', () => {
     }
   });
 
+  it('should tell accents apart in an email and compare an idempotency key byte by byte', async () => {
+    const collationData = await ctx.dataSource.query(
+      `SELECT table_name AS tableName, column_name AS columnName, collation_name AS collationName
+       FROM information_schema.columns
+       WHERE table_schema = DATABASE()
+         AND (table_name, column_name) IN (
+           ('customer', 'email'), ('staff_user', 'email'), ('idempotency_key', 'idempotency_key')
+         )
+       ORDER BY table_name`,
+    );
+
+    expect(collationData).toEqual([
+      { tableName: 'customer', columnName: 'email', collationName: 'utf8mb4_0900_as_ci' },
+      {
+        tableName: 'idempotency_key',
+        columnName: 'idempotency_key',
+        collationName: 'utf8mb4_bin',
+      },
+      { tableName: 'staff_user', columnName: 'email', collationName: 'utf8mb4_0900_as_ci' },
+    ]);
+  });
+
+  it('should refuse to delete a staff user who wrote a note or a revision', async () => {
+    const runner = ctx.dataSource.createQueryRunner();
+
+    await runner.startTransaction();
+
+    try {
+      await runner.query(
+        'INSERT INTO staff_user (id, email, password_hash) VALUES (901, ?, ?), (902, ?, ?)',
+        ['note-author@example.com', 'no-hash', 'revision-editor@example.com', 'no-hash'],
+      );
+      await runner.query('UPDATE note SET author_id = 901 WHERE id = 200');
+      await runner.query('UPDATE note_revision SET editor_id = 902 WHERE id = 200');
+
+      await expect(runner.query('DELETE FROM staff_user WHERE id = 901')).rejects.toMatchObject({
+        code: 'ER_ROW_IS_REFERENCED_2',
+      });
+      await expect(runner.query('DELETE FROM staff_user WHERE id = 902')).rejects.toMatchObject({
+        code: 'ER_ROW_IS_REFERENCED_2',
+      });
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
+
   it('should mount these routes, each behind its access', () => {
     expect(ctx.routeAccess()).toEqual([
       ['GET /api/access/permissions', 'access:manage'],

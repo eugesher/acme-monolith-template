@@ -1,6 +1,11 @@
 import { HealthE2E } from '@acme-libs/testing';
 
-import { IdempotencyE2E, LedgerE2E, ProductE2E, ProductStockE2E } from '../processors';
+import {
+  IdempotencyPurgeE2E,
+  LedgerAppendE2E,
+  ProductSoldOutArchiveE2E,
+  ProductStockPostSubtractE2E,
+} from '../processors';
 import { AppE2EContext } from './app.e2e-context';
 
 describe('App', () => {
@@ -9,10 +14,10 @@ describe('App', () => {
   const ctx = new AppE2EContext();
 
   const healthE2E = HealthE2E.of(ctx);
-  const ledgerE2E = LedgerE2E.of(ctx);
-  const idempotencyE2E = IdempotencyE2E.of(ctx);
-  const productE2E = ProductE2E.of(ctx);
-  const productStockE2E = ProductStockE2E.of(ctx);
+  const ledgerAppendE2E = LedgerAppendE2E.of(ctx);
+  const idempotencyPurgeE2E = IdempotencyPurgeE2E.of(ctx);
+  const productSoldOutArchiveE2E = ProductSoldOutArchiveE2E.of(ctx);
+  const productStockPostSubtractE2E = ProductStockPostSubtractE2E.of(ctx);
 
   beforeAll(async () => {
     await ctx.init();
@@ -35,21 +40,21 @@ describe('App', () => {
     healthE2E.readiness();
   });
 
-  describe('Ledger', () => {
-    ledgerE2E.process();
+  describe('LedgerAppend', () => {
+    ledgerAppendE2E.process();
   });
 
-  describe('Idempotency', () => {
-    idempotencyE2E.onApplicationBootstrap();
-    idempotencyE2E.process();
+  describe('IdempotencyPurge', () => {
+    idempotencyPurgeE2E.onApplicationBootstrap();
+    idempotencyPurgeE2E.process();
   });
 
-  describe('ProductStock', () => {
-    productStockE2E.process();
+  describe('ProductStockPostSubtract', () => {
+    productStockPostSubtractE2E.process();
   });
 
-  describe('Product', () => {
-    productE2E.onApplicationBootstrap();
-    productE2E.process();
+  describe('ProductSoldOutArchive', () => {
+    productSoldOutArchiveE2E.onApplicationBootstrap();
+    productSoldOutArchiveE2E.process();
   });
 });

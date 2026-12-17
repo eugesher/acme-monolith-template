@@ -1,4 +1,4 @@
-export class ProductE2EExpected {
+export class ProductSoldOutArchiveE2EExpected {
   public static readonly ON_APPLICATION_BOOTSTRAP_ARCHIVE_SCHEDULER = {
     state: {
       productSoldOutArchiveQueueJobSchedulers: [

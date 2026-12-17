@@ -1,4 +1,4 @@
-export class ProductStockE2EExpected {
+export class ProductStockPostSubtractE2EExpected {
   public static readonly PROCESS_SOLD_OUT_PRODUCT = {
     state: {
       database: {

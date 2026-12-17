@@ -162,6 +162,7 @@ import { libsLocalStorage } from './libs/local-storage/local-storage.mjs';
 import { libsObservability } from './libs/observability/observability.mjs';
 import { libsOpenapi } from './libs/openapi/openapi.mjs';
 import { libsQueue } from './libs/queue/queue.mjs';
+import { libsQueueSpec } from './libs/queue/spec.mjs';
 import { libsTesting } from './libs/testing/testing.mjs';
 import { libsToolkitDatabase } from './libs/toolkit/database.mjs';
 import { libsToolkit } from './libs/toolkit/toolkit.mjs';
@@ -335,6 +336,7 @@ export const layers = layersOf(import.meta.dirname, [
   libsHealthShell,
   rootSpec,
   libsDatabaseSpec,
+  libsQueueSpec,
   libsToolkit,
   libsToolkitDatabase,
   libsLayersShell,

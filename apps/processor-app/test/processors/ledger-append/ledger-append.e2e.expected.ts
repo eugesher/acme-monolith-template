@@ -1,4 +1,4 @@
-export class LedgerE2EExpected {
+export class LedgerAppendE2EExpected {
   public static readonly PROCESS_SUCCESS = {
     state: {
       database: {

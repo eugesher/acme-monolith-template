@@ -82,25 +82,9 @@ export class AppE2EContext extends E2EContext {
     throw new Error(`Timed out waiting for ${description}`);
   }
 
-  public async waitForLedgerAppendQueue(): Promise<void> {
-    await this.waitFor(`the ${LedgerAppendQueue.NAME} queue to drain`, async () => {
-      const counts = await this.ledgerAppendQueue.getJobCounts();
-
-      return counts.waiting + counts.active + counts.delayed === 0;
-    });
-  }
-
-  public async waitForPostSubtractQueue(): Promise<void> {
-    await this.waitFor(`the ${ProductStockPostSubtractQueue.NAME} queue to drain`, async () => {
-      const counts = await this.productStockPostSubtractQueue.getJobCounts();
-
-      return counts.waiting + counts.active + counts.delayed === 0;
-    });
-  }
-
-  public async waitForProductSoldOutArchiveQueue(): Promise<void> {
-    await this.waitFor('the product-sold-out-archive queue to drain', async () => {
-      const counts = await this.productSoldOutArchiveQueue.getJobCounts();
+  public async waitForQueue(queue: Queue): Promise<void> {
+    await this.waitFor(`the ${queue.name} queue to drain`, async () => {
+      const counts = await queue.getJobCounts();
 
       return counts.waiting + counts.active + counts.delayed === 0;
     });
