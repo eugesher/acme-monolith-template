@@ -3,12 +3,12 @@ import { In } from 'typeorm';
 
 import {
   TAG_COMMON_REPLACE_REPOSITORY_PORT,
-  type ITagCommonReplaceFindLinkedQuery,
-  type ITagCommonReplaceLinkQuery,
+  type ITagCommonReplaceDeleteTagSubjectsQuery,
+  type ITagCommonReplaceFindTagSubjectsQuery,
+  type ITagCommonReplaceInsertTagSubjectsQuery,
   type ITagCommonReplaceRepositoryPort,
   type ITagCommonReplaceTagRecord,
   type ITagCommonReplaceTagSubjectRecord,
-  type ITagCommonReplaceUnlinkQuery,
 } from '../../../outbound';
 import { TagCommonPersistenceHost } from '../host/tag-common-persistence.host';
 
@@ -30,13 +30,13 @@ export class TagCommonReplaceRepository
     return await this.createTagBuilder().forLockMany(tagIds).getMany();
   }
 
-  public async findLinked(
-    query: ITagCommonReplaceFindLinkedQuery,
+  public async findTagSubjects(
+    query: ITagCommonReplaceFindTagSubjectsQuery,
   ): Promise<ITagCommonReplaceTagSubjectRecord[]> {
-    return await this.createTagSubjectBuilder().forLinked(query).getMany();
+    return await this.createTagSubjectBuilder().forSubject(query).getMany();
   }
 
-  public async link(query: ITagCommonReplaceLinkQuery): Promise<void> {
+  public async insertTagSubjects(query: ITagCommonReplaceInsertTagSubjectsQuery): Promise<void> {
     const { subjectType, subjectId, tagIds } = query;
 
     if (tagIds.length === 0) {
@@ -48,7 +48,7 @@ export class TagCommonReplaceRepository
     await this.tagSubjectRepository.insert(tagSubjectRows);
   }
 
-  public async unlink(query: ITagCommonReplaceUnlinkQuery): Promise<void> {
+  public async deleteTagSubjects(query: ITagCommonReplaceDeleteTagSubjectsQuery): Promise<void> {
     const { subjectType, subjectId, tagIds } = query;
 
     if (tagIds.length === 0) {

@@ -5,15 +5,15 @@ import { ProductPublishModel } from '../../../domain';
 import { ProductPublishCase } from '../product-publish.case';
 import type {
   IProductCatalogCachePort,
+  IProductInventoryPort,
   IProductLedgerPort,
-  IProductOnHandPort,
 } from '../../../outbound';
 import type { ProductWriteService } from '../../services/product-write.service';
 
 describe('ProductPublishCase', () => {
   let writeService: jest.Mocked<Pick<ProductWriteService, 'write'>>;
-  let onHand: jest.Mocked<IProductOnHandPort>;
   let catalogCache: jest.Mocked<IProductCatalogCachePort>;
+  let inventory: jest.Mocked<IProductInventoryPort>;
   let ledger: jest.Mocked<IProductLedgerPort>;
   let logger: PinoLoggerMock;
   let publishCase: ProductPublishCase;
@@ -32,16 +32,16 @@ describe('ProductPublishCase', () => {
       }),
       answer: ProductStatusEnum.DRAFT,
     });
-    onHand = { lock: jest.fn() };
-    ledger = { appendCreated: jest.fn(), appendPublished: jest.fn() };
-    ledger.appendPublished.mockResolvedValue(undefined);
     catalogCache = { invalidate: jest.fn() };
     catalogCache.invalidate.mockResolvedValue(undefined);
+    inventory = { lock: jest.fn() };
+    ledger = { appendCreated: jest.fn(), appendPublished: jest.fn() };
+    ledger.appendPublished.mockResolvedValue(undefined);
     logger = makePinoLoggerMock();
     publishCase = new ProductPublishCase(
       writeService as unknown as ProductWriteService,
-      onHand,
       catalogCache,
+      inventory,
       ledger,
       logger,
     );
@@ -76,7 +76,7 @@ describe('ProductPublishCase', () => {
       expect(logger.info).toHaveBeenCalledWith({ id: '12' }, 'Product published');
     });
 
-    it('records nothing in the ledger when the product was already active', async () => {
+    it('clears no cache, records nothing and logs a no-op when the product was already active', async () => {
       writeService.write.mockResolvedValue({
         product: ProductPublishModel.reconstitute({
           id: '12',
@@ -90,9 +90,13 @@ describe('ProductPublishCase', () => {
         answer: undefined,
       });
 
-      await publishCase.execute({ productId: '12', expectedVersion: 2, actorId: '2' });
+      const view = await publishCase.execute({ productId: '12', expectedVersion: 2, actorId: '2' });
 
+      expect(view.status).toBe('active');
+      expect(catalogCache.invalidate).not.toHaveBeenCalled();
       expect(ledger.appendPublished).not.toHaveBeenCalled();
+      expect(logger.info).toHaveBeenCalledTimes(1);
+      expect(logger.info).toHaveBeenCalledWith({ id: '12' }, 'Product publish was a no-op');
     });
 
     it('invalidates the customer catalog after the write and before the ledger', async () => {
@@ -108,11 +112,11 @@ describe('ProductPublishCase', () => {
     });
 
     it('invalidates nothing when the write fails', async () => {
-      writeService.write.mockRejectedValue(new Error('PRODUCT_ALREADY_ARCHIVED'));
+      writeService.write.mockRejectedValue(new Error('PRODUCT_NOT_FOUND'));
 
       await expect(
         publishCase.execute({ productId: '12', expectedVersion: undefined, actorId: '2' }),
-      ).rejects.toThrow('PRODUCT_ALREADY_ARCHIVED');
+      ).rejects.toThrow('PRODUCT_NOT_FOUND');
       expect(catalogCache.invalidate).not.toHaveBeenCalled();
       expect(ledger.appendPublished).not.toHaveBeenCalled();
     });
@@ -152,25 +156,35 @@ describe('ProductPublishCase', () => {
       expect(answer).toBe('draft');
     });
 
-    it('hands the write service a check that passes a product in stock', async () => {
-      onHand.lock.mockResolvedValue([{ productId: '12', quantity: 1 }]);
+    it('hands the write service a step after the update that passes a product in stock', async () => {
+      inventory.lock.mockResolvedValue([{ productId: '12', quantity: 1 }]);
       await publishCase.execute({ productId: '12', expectedVersion: 1, actorId: '2' });
 
-      const [, , , verify] = writeService.write.mock.calls[0];
+      const [, , , afterUpdate] = writeService.write.mock.calls[0] as unknown as [
+        unknown,
+        unknown,
+        unknown,
+        () => Promise<void>,
+      ];
 
-      await expect(verify?.()).resolves.toBeUndefined();
-      expect(onHand.lock).toHaveBeenCalledWith({ productIds: ['12'] });
+      await expect(afterUpdate()).resolves.toBeUndefined();
+      expect(inventory.lock).toHaveBeenCalledWith({ productIds: ['12'] });
     });
 
     it.each([0, -1])(
-      'hands the write service a check that refuses a product with %i units',
+      'hands the write service a step after the update that refuses a product with %i units',
       async (quantity) => {
-        onHand.lock.mockResolvedValue([{ productId: '12', quantity }]);
+        inventory.lock.mockResolvedValue([{ productId: '12', quantity }]);
         await publishCase.execute({ productId: '12', expectedVersion: 1, actorId: '2' });
 
-        const [, , , verify] = writeService.write.mock.calls[0];
+        const [, , , afterUpdate] = writeService.write.mock.calls[0] as unknown as [
+          unknown,
+          unknown,
+          unknown,
+          () => Promise<void>,
+        ];
 
-        await expect(verify?.()).rejects.toMatchObject({
+        await expect(afterUpdate()).rejects.toMatchObject({
           code: 'PRODUCT_OUT_OF_STOCK',
           message: 'Product 12 has no stock, restock it before publishing',
         });

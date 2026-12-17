@@ -2,8 +2,8 @@ import { ProductStatusEnum } from '@acme-libs/kernel';
 
 import { ProductGetOneModel } from '../../../domain';
 import {
-  ProductStatusArchiveOutcomeEnum,
-  type IProductStatusPort,
+  ProductLifecycleArchiveOutcomeEnum,
+  type IProductLifecyclePort,
   type IProductTransactionPort,
 } from '../../../outbound';
 import { ProductArchiveCase } from '../product-archive.case';
@@ -11,7 +11,7 @@ import type { ProductAccessService } from '../../services/product-access.service
 
 describe('ProductArchiveCase', () => {
   let accessService: jest.Mocked<Pick<ProductAccessService, 'load'>>;
-  let status: jest.Mocked<IProductStatusPort>;
+  let lifecycle: jest.Mocked<IProductLifecyclePort>;
   let transaction: jest.Mocked<IProductTransactionPort>;
   let calls: string[];
   let archiveCase: ProductArchiveCase;
@@ -29,9 +29,9 @@ describe('ProductArchiveCase', () => {
         updatedAt: new Date('2026-01-03T00:00:00.000Z'),
       }),
     );
-    status = { archive: jest.fn() };
-    status.archive.mockResolvedValue({
-      outcome: ProductStatusArchiveOutcomeEnum.ARCHIVED,
+    lifecycle = { archive: jest.fn() };
+    lifecycle.archive.mockResolvedValue({
+      outcome: ProductLifecycleArchiveOutcomeEnum.ARCHIVED,
       currentVersion: 4,
     });
     calls = [];
@@ -47,7 +47,7 @@ describe('ProductArchiveCase', () => {
     });
     archiveCase = new ProductArchiveCase(
       accessService as unknown as ProductAccessService,
-      status,
+      lifecycle,
       transaction,
     );
   });
@@ -56,7 +56,7 @@ describe('ProductArchiveCase', () => {
     it('archives through the status port and answers the product as stored', async () => {
       const view = await archiveCase.execute({ productId: '12', expectedVersion: 3, actorId: '2' });
 
-      expect(status.archive).toHaveBeenCalledWith({
+      expect(lifecycle.archive).toHaveBeenCalledWith({
         productId: '12',
         expectedVersion: 3,
         actorId: '2',
@@ -65,7 +65,7 @@ describe('ProductArchiveCase', () => {
         { productId: '12' },
         ProductGetOneModel.reconstitute,
       );
-      expect(status.archive.mock.invocationCallOrder[0]).toBeLessThan(
+      expect(lifecycle.archive.mock.invocationCallOrder[0]).toBeLessThan(
         accessService.load.mock.invocationCallOrder[0],
       );
       expect(view).toEqual({
@@ -80,11 +80,11 @@ describe('ProductArchiveCase', () => {
     });
 
     it('archives and reads the product back inside one transaction', async () => {
-      status.archive.mockImplementation(() => {
+      lifecycle.archive.mockImplementation(() => {
         calls.push('archive');
 
         return Promise.resolve({
-          outcome: ProductStatusArchiveOutcomeEnum.ARCHIVED,
+          outcome: ProductLifecycleArchiveOutcomeEnum.ARCHIVED,
           currentVersion: 4,
         });
       });
@@ -111,8 +111,8 @@ describe('ProductArchiveCase', () => {
     });
 
     it('refuses an unknown product with PRODUCT_NOT_FOUND', async () => {
-      status.archive.mockResolvedValue({
-        outcome: ProductStatusArchiveOutcomeEnum.NOT_FOUND,
+      lifecycle.archive.mockResolvedValue({
+        outcome: ProductLifecycleArchiveOutcomeEnum.NOT_FOUND,
         currentVersion: undefined,
       });
 
@@ -126,8 +126,8 @@ describe('ProductArchiveCase', () => {
     });
 
     it('refuses a stale If-Match with PRODUCT_VERSION_MISMATCH and the current version', async () => {
-      status.archive.mockResolvedValue({
-        outcome: ProductStatusArchiveOutcomeEnum.VERSION_MISMATCH,
+      lifecycle.archive.mockResolvedValue({
+        outcome: ProductLifecycleArchiveOutcomeEnum.VERSION_MISMATCH,
         currentVersion: 3,
       });
 
@@ -140,18 +140,19 @@ describe('ProductArchiveCase', () => {
       });
     });
 
-    it('refuses an archived product with PRODUCT_ALREADY_ARCHIVED', async () => {
-      status.archive.mockResolvedValue({
-        outcome: ProductStatusArchiveOutcomeEnum.ALREADY_ARCHIVED,
+    it('answers a product that was already archived', async () => {
+      lifecycle.archive.mockResolvedValue({
+        outcome: ProductLifecycleArchiveOutcomeEnum.ALREADY_ARCHIVED,
         currentVersion: 5,
       });
 
-      await expect(
-        archiveCase.execute({ productId: '12', expectedVersion: undefined, actorId: '2' }),
-      ).rejects.toMatchObject({
-        code: 'PRODUCT_ALREADY_ARCHIVED',
-        message: 'Product 12 is already archived',
+      const view = await archiveCase.execute({
+        productId: '12',
+        expectedVersion: undefined,
+        actorId: '2',
       });
+
+      expect(view.status).toBe('archived');
     });
   });
 });

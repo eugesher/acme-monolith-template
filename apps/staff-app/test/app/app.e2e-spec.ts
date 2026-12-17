@@ -141,7 +141,7 @@ describe('App', () => {
       [
         'PUT /api/catalog/products/:productId/tags',
         'ProductIdParamDto',
-        'ProductTagsReplaceRequestDto',
+        'ProductReplaceTagsRequestDto',
       ],
       ['GET /api/health'],
       ['GET /api/health/ready'],

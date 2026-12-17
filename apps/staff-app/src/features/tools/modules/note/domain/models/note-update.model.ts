@@ -1,8 +1,7 @@
-import type { Maybe } from '@acme-libs/toolkit';
-
 import { NoteAggregate } from '../aggregates/note.aggregate';
 import type {
   INoteReconstitute,
+  INoteUpdate,
   INoteUpdateLoggerPayload,
   INoteUpdateRevisionInsertPayload,
   INoteUpdateRevisionInsertPayloadBuild,
@@ -22,10 +21,12 @@ export class NoteUpdateModel extends NoteAggregate {
     return new NoteUpdateModel(record);
   }
 
-  public update(body: string, title: Maybe<string>): boolean {
+  public update(changes: INoteUpdate): boolean {
+    const { title, body } = changes;
+
     this.assertOpen();
 
-    const validBody = NoteUpdateModel.validBody(body);
+    const validBody = body === undefined ? this.body : NoteUpdateModel.validBody(body);
     const trimmedTitle = title?.trim() ?? '';
     const validTitle =
       trimmedTitle.length === 0 ? this.title : NoteUpdateModel.validTitle(trimmedTitle);

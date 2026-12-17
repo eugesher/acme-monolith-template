@@ -13,7 +13,12 @@ describe('TagCommonReplaceCase', () => {
 
   beforeEach(() => {
     calls = [];
-    repository = { lockMany: jest.fn(), findLinked: jest.fn(), link: jest.fn(), unlink: jest.fn() };
+    repository = {
+      lockMany: jest.fn(),
+      findTagSubjects: jest.fn(),
+      insertTagSubjects: jest.fn(),
+      deleteTagSubjects: jest.fn(),
+    };
     repository.lockMany.mockImplementation(() => {
       calls.push('lockMany');
 
@@ -22,18 +27,18 @@ describe('TagCommonReplaceCase', () => {
         { id: '302', name: 'vip' },
       ]);
     });
-    repository.findLinked.mockImplementation(() => {
-      calls.push('findLinked');
+    repository.findTagSubjects.mockImplementation(() => {
+      calls.push('findTagSubjects');
 
       return Promise.resolve([{ tagId: '300' }, { tagId: '301' }]);
     });
-    repository.link.mockImplementation(() => {
-      calls.push('link');
+    repository.insertTagSubjects.mockImplementation(() => {
+      calls.push('insertTagSubjects');
 
       return Promise.resolve();
     });
-    repository.unlink.mockImplementation(() => {
-      calls.push('unlink');
+    repository.deleteTagSubjects.mockImplementation(() => {
+      calls.push('deleteTagSubjects');
 
       return Promise.resolve();
     });
@@ -68,21 +73,28 @@ describe('TagCommonReplaceCase', () => {
         missingTagIds: [],
       });
       expect(repository.lockMany).toHaveBeenCalledWith(['302', '301']);
-      expect(repository.findLinked).toHaveBeenCalledWith({
+      expect(repository.findTagSubjects).toHaveBeenCalledWith({
         subjectType: 'product',
         subjectId: '100',
       });
-      expect(repository.unlink).toHaveBeenCalledWith({
+      expect(repository.deleteTagSubjects).toHaveBeenCalledWith({
         subjectType: 'product',
         subjectId: '100',
         tagIds: ['300'],
       });
-      expect(repository.link).toHaveBeenCalledWith({
+      expect(repository.insertTagSubjects).toHaveBeenCalledWith({
         subjectType: 'product',
         subjectId: '100',
         tagIds: ['302'],
       });
-      expect(calls).toEqual(['begin', 'lockMany', 'findLinked', 'unlink', 'link', 'commit']);
+      expect(calls).toEqual([
+        'begin',
+        'lockMany',
+        'findTagSubjects',
+        'deleteTagSubjects',
+        'insertTagSubjects',
+        'commit',
+      ]);
       expect(logger.info).toHaveBeenCalledWith(
         {
           subjectType: 'product',
@@ -109,6 +121,36 @@ describe('TagCommonReplaceCase', () => {
       expect(logger.info).not.toHaveBeenCalled();
     });
 
+    it('answers unchanged, writes nothing and logs a no-op when the subject has exactly these tags', async () => {
+      repository.findTagSubjects.mockResolvedValue([{ tagId: '301' }, { tagId: '302' }]);
+
+      const view = await replaceCase.execute({
+        subjectType: TagCommonSubjectTypeEnum.PRODUCT,
+        subjectId: '100',
+        tagIds: ['302', '301'],
+      });
+
+      expect(view).toEqual({
+        outcome: 'unchanged',
+        tags: [
+          { id: '301', name: 'promo' },
+          { id: '302', name: 'vip' },
+        ],
+        missingTagIds: [],
+      });
+      expect(repository.deleteTagSubjects).not.toHaveBeenCalled();
+      expect(repository.insertTagSubjects).not.toHaveBeenCalled();
+      expect(logger.info).toHaveBeenCalledTimes(1);
+      expect(logger.info).toHaveBeenCalledWith(
+        {
+          subjectType: 'product',
+          subjectId: '100',
+          subjectTags: [{ tagId: '301' }, { tagId: '302' }],
+        },
+        'Subject tags replace was a no-op',
+      );
+    });
+
     it('clears the tags of the subject for an empty list', async () => {
       repository.lockMany.mockResolvedValue([]);
 
@@ -119,12 +161,12 @@ describe('TagCommonReplaceCase', () => {
       });
 
       expect(view).toEqual({ outcome: 'replaced', tags: [], missingTagIds: [] });
-      expect(repository.unlink).toHaveBeenCalledWith({
+      expect(repository.deleteTagSubjects).toHaveBeenCalledWith({
         subjectType: 'order',
         subjectId: '600',
         tagIds: ['300', '301'],
       });
-      expect(repository.link).toHaveBeenCalledWith({
+      expect(repository.insertTagSubjects).toHaveBeenCalledWith({
         subjectType: 'order',
         subjectId: '600',
         tagIds: [],
@@ -132,7 +174,7 @@ describe('TagCommonReplaceCase', () => {
     });
 
     it('does not commit when a write fails', async () => {
-      repository.link.mockRejectedValue(new Error('connection lost'));
+      repository.insertTagSubjects.mockRejectedValue(new Error('connection lost'));
 
       await expect(
         replaceCase.execute({
@@ -146,7 +188,7 @@ describe('TagCommonReplaceCase', () => {
     });
 
     it('neither links nor commits when the unlink fails', async () => {
-      repository.unlink.mockRejectedValue(new Error('connection lost'));
+      repository.deleteTagSubjects.mockRejectedValue(new Error('connection lost'));
 
       await expect(
         replaceCase.execute({
@@ -155,7 +197,7 @@ describe('TagCommonReplaceCase', () => {
           tagIds: ['301', '302'],
         }),
       ).rejects.toThrow('connection lost');
-      expect(repository.link).not.toHaveBeenCalled();
+      expect(repository.insertTagSubjects).not.toHaveBeenCalled();
       expect(calls).not.toContain('commit');
     });
   });

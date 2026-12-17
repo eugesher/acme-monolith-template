@@ -23,11 +23,16 @@ export class ProductUpdateCase {
       ProductUpdateModel.reconstitute,
       (product) => product.update({ name }),
     );
-    const { product } = writeResult;
+    const { product, answer: isUpdated } = writeResult;
+    const productLoggerPayload = product.toLoggerPayload();
+
+    if (!isUpdated) {
+      this.logger.info(productLoggerPayload, 'Product update was a no-op');
+
+      return product.toSnapshot();
+    }
 
     await this.catalogCache.invalidate();
-
-    const productLoggerPayload = product.toLoggerPayload();
 
     this.logger.info(productLoggerPayload, 'Product updated');
 

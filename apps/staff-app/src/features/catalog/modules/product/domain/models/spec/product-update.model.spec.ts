@@ -18,23 +18,26 @@ describe('ProductUpdateModel', () => {
       });
     });
 
-    it('renames and bumps the version', () => {
-      product.update({ name: '  Desk lamp ' });
+    it('renames, bumps the version and answers true', () => {
+      const isUpdated = product.update({ name: '  Desk lamp ' });
 
+      expect(isUpdated).toBe(true);
       expect(product.toSnapshot().name).toBe('Desk lamp');
       expect(product.version).toBe(4);
     });
 
-    it('changes nothing without a name', () => {
-      product.update({ name: undefined });
+    it('changes nothing and answers false without a name', () => {
+      const isUpdated = product.update({ name: undefined });
 
+      expect(isUpdated).toBe(false);
       expect(product.toSnapshot().name).toBe('Lamp');
       expect(product.version).toBe(3);
     });
 
-    it('changes nothing when the trimmed name is the current one', () => {
-      product.update({ name: ' Lamp ' });
+    it('changes nothing and answers false when the trimmed name is the current one', () => {
+      const isUpdated = product.update({ name: ' Lamp ' });
 
+      expect(isUpdated).toBe(false);
       expect(product.version).toBe(3);
     });
 

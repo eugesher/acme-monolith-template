@@ -31,8 +31,8 @@ import { ProductStockCoreFacade } from './product-stock-core.facade';
     ProductStockCoreMoveRepository.PROVIDER,
     ProductStockCorePostSubtractQueueAdapter.PROVIDER,
     ProductStockCoreTransactionAdapter.PROVIDER,
-    ProductStockCoreConfigRedisCommandTimeoutMsProvider,
     ProductStockCoreConfigEnqueueRetryAttemptsProvider,
+    ProductStockCoreConfigRedisCommandTimeoutMsProvider,
   ],
 })
 export class ProductStockCoreModule {}

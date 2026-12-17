@@ -10,14 +10,14 @@ export class NotePersistenceBuilder extends SelectQueryBuilder<Note> {
 
     this.selectNote()
       .selectBody()
-      .where(`${this.alias}.id = :noteId`, { noteId })
+      .whereId(noteId)
       .andWhere(`${this.alias}.authorId = :authorId`, { authorId });
 
     return this;
   }
 
-  public forInserted(noteId: string): this {
-    this.selectNote().selectBody().where(`${this.alias}.id = :noteId`, { noteId });
+  public forOne(noteId: string): this {
+    this.selectNote().selectBody().whereId(noteId);
 
     return this;
   }
@@ -28,10 +28,11 @@ export class NotePersistenceBuilder extends SelectQueryBuilder<Note> {
     this.selectNote().where(`${this.alias}.authorId = :authorId`, { authorId });
 
     if (subjectType !== undefined) {
-      this.andWhere(`${this.alias}.subjectType = :subjectType`, { subjectType }).andWhere(
-        `${this.alias}.subjectId = :subjectId`,
-        { subjectId },
-      );
+      this.andWhere(`${this.alias}.subjectType = :subjectType`, { subjectType });
+    }
+
+    if (subjectId !== undefined) {
+      this.andWhere(`${this.alias}.subjectId = :subjectId`, { subjectId });
     }
 
     if (resolved !== undefined) {
@@ -61,6 +62,12 @@ export class NotePersistenceBuilder extends SelectQueryBuilder<Note> {
 
   private selectBody(): this {
     this.addSelect(`${this.alias}.body`);
+
+    return this;
+  }
+
+  private whereId(noteId: string): this {
+    this.andWhere(`${this.alias}.id = :noteId`, { noteId });
 
     return this;
   }

@@ -20,7 +20,7 @@ describe('NoteUpdateModel', () => {
     });
 
     it('replaces the body with the trimmed one, bumps the version and answers true', () => {
-      const isUpdated = note.update('  Supplier confirmed  ', undefined);
+      const isUpdated = note.update({ title: undefined, body: '  Supplier confirmed  ' });
 
       expect(isUpdated).toBe(true);
       expect(note.toSnapshot().body).toBe('Supplier confirmed');
@@ -28,15 +28,31 @@ describe('NoteUpdateModel', () => {
     });
 
     it('changes nothing and answers false when the trimmed body is the current one', () => {
-      const isUpdated = note.update('  Check the supplier ', undefined);
+      const isUpdated = note.update({ title: undefined, body: '  Check the supplier ' });
 
       expect(isUpdated).toBe(false);
       expect(note.toSnapshot().body).toBe('Check the supplier');
       expect(note.version).toBe(2);
     });
 
+    it('keeps the body when only the title is given', () => {
+      const isUpdated = note.update({ title: 'Supplier call', body: undefined });
+
+      expect(isUpdated).toBe(true);
+      expect(note.toSnapshot()).toEqual(
+        expect.objectContaining({ title: 'Supplier call', body: 'Check the supplier' }),
+      );
+    });
+
+    it('changes nothing and answers false when no field is given', () => {
+      const isUpdated = note.update({ title: undefined, body: undefined });
+
+      expect(isUpdated).toBe(false);
+      expect(note.version).toBe(2);
+    });
+
     it('refuses a blank body with NOTE_BODY_INVALID and keeps the note', () => {
-      expect(() => note.update('   ', undefined)).toThrow(
+      expect(() => note.update({ title: undefined, body: '   ' })).toThrow(
         expect.objectContaining({ code: 'NOTE_BODY_INVALID' }) as Error,
       );
       expect(note.toSnapshot().body).toBe('Check the supplier');
@@ -48,7 +64,7 @@ describe('NoteUpdateModel', () => {
       ['empty', ''],
       ['blank', '   '],
     ])('keeps the title when it is %s, even if the body changes', (_case, title) => {
-      const isUpdated = note.update('Supplier confirmed', title);
+      const isUpdated = note.update({ title, body: 'Supplier confirmed' });
 
       expect(isUpdated).toBe(true);
       expect(note.toSnapshot()).toEqual(
@@ -57,14 +73,14 @@ describe('NoteUpdateModel', () => {
     });
 
     it('changes nothing and answers false for a blank title and the current body', () => {
-      const isUpdated = note.update('Check the supplier', '   ');
+      const isUpdated = note.update({ title: '   ', body: 'Check the supplier' });
 
       expect(isUpdated).toBe(false);
       expect(note.version).toBe(2);
     });
 
     it('replaces the title with the trimmed one when given, without touching the body', () => {
-      const isUpdated = note.update('Check the supplier', '  Supplier call  ');
+      const isUpdated = note.update({ title: '  Supplier call  ', body: 'Check the supplier' });
 
       expect(isUpdated).toBe(true);
       expect(note.toSnapshot()).toEqual(
@@ -74,14 +90,14 @@ describe('NoteUpdateModel', () => {
     });
 
     it('changes nothing and answers false when the given title and the body are the current ones', () => {
-      const isUpdated = note.update('Check the supplier', ' Customer call ');
+      const isUpdated = note.update({ title: ' Customer call ', body: 'Check the supplier' });
 
       expect(isUpdated).toBe(false);
       expect(note.version).toBe(2);
     });
 
     it('refuses a title longer than 100 with NOTE_TITLE_INVALID and keeps the note', () => {
-      expect(() => note.update('Supplier confirmed', 't'.repeat(101))).toThrow(
+      expect(() => note.update({ title: 't'.repeat(101), body: 'Supplier confirmed' })).toThrow(
         expect.objectContaining({ code: 'NOTE_TITLE_INVALID' }) as Error,
       );
       expect(note.toSnapshot()).toEqual(
@@ -104,7 +120,7 @@ describe('NoteUpdateModel', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       });
 
-      expect(() => resolvedNote.update('Supplier confirmed', undefined)).toThrow(
+      expect(() => resolvedNote.update({ title: undefined, body: 'Supplier confirmed' })).toThrow(
         expect.objectContaining({
           code: 'NOTE_RESOLVED',
           message: 'Note 7 is resolved and can no longer be modified',
@@ -155,7 +171,7 @@ describe('NoteUpdateModel', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       });
 
-      note.update('Supplier confirmed', undefined);
+      note.update({ title: undefined, body: 'Supplier confirmed' });
 
       expect(
         note.toRevisionInsertPayload({ editorId: 'admin-1', correlationId: 'correlation-1' }),
@@ -185,7 +201,7 @@ describe('NoteUpdateModel', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       });
 
-      note.update('Check the supplier', 'Supplier call');
+      note.update({ title: 'Supplier call', body: 'Check the supplier' });
 
       expect(
         note.toRevisionInsertPayload({ editorId: 'admin-1', correlationId: 'correlation-1' }),

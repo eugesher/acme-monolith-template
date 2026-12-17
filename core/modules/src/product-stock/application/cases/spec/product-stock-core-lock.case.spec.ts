@@ -6,9 +6,9 @@ describe('ProductStockCoreLockCase', () => {
   let lockCase: ProductStockCoreLockCase;
 
   beforeEach(() => {
-    repository = { lockMany: jest.fn(), sumStock: jest.fn() };
+    repository = { lockMany: jest.fn(), sumProductStocks: jest.fn() };
     repository.lockMany.mockResolvedValue([{ id: '100' }, { id: '103' }]);
-    repository.sumStock.mockResolvedValue([{ productId: '100', quantity: 8 }]);
+    repository.sumProductStocks.mockResolvedValue([{ productId: '100', quantity: 8 }]);
     lockCase = new ProductStockCoreLockCase(repository);
   });
 
@@ -17,9 +17,9 @@ describe('ProductStockCoreLockCase', () => {
       const onHand = await lockCase.execute({ productIds: ['103', '100', '999'] });
 
       expect(repository.lockMany).toHaveBeenCalledWith(['103', '100', '999']);
-      expect(repository.sumStock).toHaveBeenCalledWith(['100', '103']);
+      expect(repository.sumProductStocks).toHaveBeenCalledWith(['100', '103']);
       expect(repository.lockMany.mock.invocationCallOrder[0]).toBeLessThan(
-        repository.sumStock.mock.invocationCallOrder[0],
+        repository.sumProductStocks.mock.invocationCallOrder[0],
       );
       expect(onHand).toEqual([
         { productId: '100', quantity: 8 },

@@ -1,139 +1,123 @@
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
-import { NoteAccessService } from '../../services/note-access.service';
-import { NoteWriteService } from '../../services/note-write.service';
+import { NoteResolveModel } from '../../../domain';
 import { NoteResolveCase } from '../note-resolve.case';
-import type {
-  INoteAccessRepositoryPort,
-  INoteResolveRepositoryPort,
-  INoteTransactionPort,
-} from '../../../outbound';
+import type { NoteWriteService } from '../../services/note-write.service';
 
 describe('NoteResolveCase', () => {
-  let accessRepository: jest.Mocked<INoteAccessRepositoryPort>;
-  let repository: jest.Mocked<INoteResolveRepositoryPort>;
-  let transaction: jest.Mocked<INoteTransactionPort>;
+  let writeService: jest.Mocked<Pick<NoteWriteService, 'write'>>;
   let logger: PinoLoggerMock;
   let resolveCase: NoteResolveCase;
 
   beforeEach(() => {
-    accessRepository = { findOwned: jest.fn() };
-    accessRepository.findOwned
-      .mockImplementationOnce(() =>
-        Promise.resolve({
+    writeService = { write: jest.fn() };
+    writeService.write.mockResolvedValue({
+      note: NoteResolveModel.reconstitute({
+        id: '7',
+        subjectType: 'product',
+        subjectId: '42',
+        title: 'Customer call',
+        body: 'Supplier confirmed',
+        authorId: '2',
+        resolved: true,
+        version: 3,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-03T00:00:00.000Z'),
+      }),
+      answer: true,
+    });
+    logger = makePinoLoggerMock();
+    resolveCase = new NoteResolveCase(writeService as unknown as NoteWriteService, logger);
+  });
+
+  describe('execute', () => {
+    it('resolves through the write service and answers the stored note', async () => {
+      const view = await resolveCase.execute({ noteId: '7', authorId: '2', expectedVersion: 2 });
+
+      expect(writeService.write).toHaveBeenCalledWith(
+        { noteId: '7', authorId: '2', expectedVersion: 2 },
+        NoteResolveModel.reconstitute,
+        expect.any(Function),
+      );
+      expect(view).toEqual({
+        id: '7',
+        subjectType: 'product',
+        subjectId: '42',
+        title: 'Customer call',
+        body: 'Supplier confirmed',
+        authorId: '2',
+        resolved: true,
+        version: 3,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-03T00:00:00.000Z',
+      });
+      expect(logger.info).toHaveBeenCalledWith({ id: '7', version: 3 }, 'Note resolved');
+    });
+
+    it('answers a note that was already resolved and logs a no-op', async () => {
+      writeService.write.mockResolvedValue({
+        note: NoteResolveModel.reconstitute({
           id: '7',
           subjectType: 'product',
           subjectId: '42',
           title: 'Customer call',
-          body: 'Check the supplier',
-          authorId: 'admin-1',
-          resolved: false,
-          version: 2,
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        }),
-      )
-      .mockImplementation(() =>
-        Promise.resolve({
-          id: '7',
-          subjectType: 'product',
-          subjectId: '42',
-          title: 'Customer call',
-          body: 'Check the supplier',
-          authorId: 'admin-1',
+          body: 'Supplier confirmed',
+          authorId: '2',
           resolved: true,
           version: 3,
           createdAt: new Date('2026-01-01T00:00:00.000Z'),
           updatedAt: new Date('2026-01-03T00:00:00.000Z'),
         }),
-      );
-    repository = { update: jest.fn() };
-    repository.update.mockResolvedValue(true);
-    transaction = { run: jest.fn() };
-    transaction.run.mockImplementation((work) => work());
-    logger = makePinoLoggerMock();
+        answer: false,
+      });
 
-    const accessService = new NoteAccessService(accessRepository);
-
-    resolveCase = new NoteResolveCase(
-      new NoteWriteService(accessService, 3, transaction, logger),
-      repository,
-      logger,
-    );
-  });
-
-  describe('execute', () => {
-    it('saves the resolved note against the version as read and answers the stored note', async () => {
       const view = await resolveCase.execute({
         noteId: '7',
-        authorId: 'admin-1',
+        authorId: '2',
         expectedVersion: undefined,
       });
-      const [command] = repository.update.mock.calls[0];
 
-      expect(command.versionAsRead).toBe(2);
-      expect(command.resolved).toBe(true);
-      expect(command.version).toBe(3);
       expect(view.resolved).toBe(true);
-      expect(view.version).toBe(3);
-      expect(view.updatedAt).toBe('2026-01-03T00:00:00.000Z');
-      expect(logger.info).toHaveBeenCalledWith({ id: '7', version: 3 }, 'Note resolved');
+      expect(logger.info).toHaveBeenCalledTimes(1);
+      expect(logger.info).toHaveBeenCalledWith({ id: '7', version: 3 }, 'Note resolve was a no-op');
     });
 
-    it('retries a lost race with a fresh read', async () => {
-      repository.update.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-      accessRepository.findOwned.mockReset().mockImplementation(() =>
-        Promise.resolve({
-          id: '7',
-          subjectType: 'product',
-          subjectId: '42',
-          title: 'Customer call',
-          body: 'Check the supplier',
-          authorId: 'admin-1',
-          resolved: false,
-          version: 2,
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        }),
-      );
+    it('logs nothing when the write fails', async () => {
+      writeService.write.mockRejectedValue(new Error('NOTE_NOT_FOUND'));
 
-      await resolveCase.execute({ noteId: '7', authorId: 'admin-1', expectedVersion: undefined });
-
-      expect(repository.update).toHaveBeenCalledTimes(2);
-      expect(logger.info).toHaveBeenCalledWith(
-        { id: '7', version: 2, attempt: 1, maxAttempts: 3 },
-        'Note write conflict — retrying with a fresh read',
-      );
-    });
-
-    it('refuses a stale If-Match with VERSION_MISMATCH and writes nothing', async () => {
       await expect(
-        resolveCase.execute({ noteId: '7', authorId: 'admin-1', expectedVersion: 1 }),
-      ).rejects.toMatchObject({ code: 'VERSION_MISMATCH', details: { currentVersion: 2 } });
-      expect(repository.update).not.toHaveBeenCalled();
+        resolveCase.execute({ noteId: '7', authorId: '2', expectedVersion: undefined }),
+      ).rejects.toThrow('NOTE_NOT_FOUND');
+      expect(logger.info).not.toHaveBeenCalled();
     });
 
-    it('refuses a resolved note with NOTE_RESOLVED and writes nothing', async () => {
-      accessRepository.findOwned.mockReset().mockResolvedValue({
+    it('hands the write service a change that resolves the note', async () => {
+      const note = NoteResolveModel.reconstitute({
         id: '7',
         subjectType: 'product',
         subjectId: '42',
         title: 'Customer call',
-        body: 'Check the supplier',
-        authorId: 'admin-1',
-        resolved: true,
+        body: 'Supplier confirmed',
+        authorId: '2',
+        resolved: false,
         version: 3,
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-03T00:00:00.000Z'),
       });
 
-      await expect(
-        resolveCase.execute({ noteId: '7', authorId: 'admin-1', expectedVersion: undefined }),
-      ).rejects.toMatchObject({
-        code: 'NOTE_RESOLVED',
-      });
-      expect(repository.update).not.toHaveBeenCalled();
-      expect(logger.info).not.toHaveBeenCalled();
+      await resolveCase.execute({ noteId: '7', authorId: '2', expectedVersion: undefined });
+
+      const [, , mutate] = writeService.write.mock.calls[0] as [
+        unknown,
+        unknown,
+        (note: NoteResolveModel) => unknown,
+        unknown?,
+      ];
+
+      const answer = mutate(note);
+
+      expect(answer).toBe(true);
+      expect(note.toSnapshot().resolved).toBe(true);
     });
   });
 });

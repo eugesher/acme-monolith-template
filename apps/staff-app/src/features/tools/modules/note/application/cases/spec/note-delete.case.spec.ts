@@ -27,8 +27,8 @@ describe('NoteDeleteCase', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       }),
     );
-    repository = { softDelete: jest.fn() };
-    repository.softDelete.mockResolvedValue(undefined);
+    repository = { delete: jest.fn() };
+    repository.delete.mockResolvedValue(undefined);
     logger = makePinoLoggerMock();
     deleteCase = new NoteDeleteCase(
       accessService as unknown as NoteAccessService,
@@ -47,7 +47,7 @@ describe('NoteDeleteCase', () => {
         { noteId: '7', authorId: 'admin-1' },
         NoteDeleteModel.reconstitute,
       );
-      expect(repository.softDelete).toHaveBeenCalledWith('7');
+      expect(repository.delete).toHaveBeenCalledWith('7');
       expect(logger.info).toHaveBeenCalledWith({ id: '7' }, 'Note deleted');
     });
 
@@ -57,12 +57,12 @@ describe('NoteDeleteCase', () => {
       await expect(deleteCase.execute({ noteId: '7', authorId: 'viewer-1' })).rejects.toThrow(
         'not found',
       );
-      expect(repository.softDelete).not.toHaveBeenCalled();
+      expect(repository.delete).not.toHaveBeenCalled();
       expect(logger.info).not.toHaveBeenCalled();
     });
 
     it('logs nothing when the delete fails', async () => {
-      repository.softDelete.mockRejectedValue(new Error('connection lost'));
+      repository.delete.mockRejectedValue(new Error('connection lost'));
 
       await expect(deleteCase.execute({ noteId: '7', authorId: 'admin-1' })).rejects.toThrow(
         'connection lost',

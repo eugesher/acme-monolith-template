@@ -23,7 +23,7 @@ export class NoteDeleteCase {
       { noteId, authorId },
       NoteDeleteModel.reconstitute,
     );
-    await this.repository.softDelete(noteId);
+    await this.repository.delete(noteId);
 
     const noteLoggerPayload = note.toLoggerPayload();
 

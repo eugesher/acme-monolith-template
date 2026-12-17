@@ -1,0 +1,16 @@
+name: Subject type filter
+description: |-
+  Lists the notes of admin about any product, newest first.
+
+  Expect: 200 OK, notes 202, 201 and 200
+  User: admin@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/tools/notes
+params:
+  - name: subjectType
+    value: product
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin

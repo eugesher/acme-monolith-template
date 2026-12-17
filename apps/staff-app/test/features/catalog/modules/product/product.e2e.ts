@@ -161,6 +161,17 @@ export class ProductE2E {
         }).toEqual(ProductE2EExpected.UPDATE_EMPTY_BODY);
       });
 
+      it('should refuse null as the name with 400', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .patch('/api/catalog/products/101')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({ name: null });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductE2EExpected.UPDATE_NULL_NAME,
+        );
+      });
+
       it('should refuse a stale If-Match with 412 and the current version', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/catalog/products/101')
@@ -240,7 +251,7 @@ export class ProductE2E {
         }).toEqual(ProductE2EExpected.ARCHIVE_SUCCESS);
       });
 
-      it('should refuse to archive an archived product with 409', async () => {
+      it('should keep an archived product as is and queue nothing', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
 
         const response = await request(this.ctx.app.getHttpServer())
