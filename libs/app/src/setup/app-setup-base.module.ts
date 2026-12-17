@@ -5,9 +5,9 @@ import { CacheModule } from '@acme-libs/cache';
 import { OrmModule } from '@acme-libs/database';
 import {
   HttpExceptionFilter,
-  HttpSecurityModule,
+  HttpSecuritySetupModule,
   StrictValidationPipe,
-  ThrottlerSetupModule,
+  ThrottleSetupModule,
 } from '@acme-libs/http';
 import { LocalStorageSetupModule } from '@acme-libs/local-storage';
 import { LoggerSetupModule, TracerSetupModule } from '@acme-libs/observability';
@@ -25,11 +25,11 @@ export class AppSetupBaseModule {
         config,
         BullSetupModule.forRoot(),
         CacheModule.forRoot(),
-        HttpSecurityModule.forRoot(),
+        HttpSecuritySetupModule.forRoot(),
         LocalStorageSetupModule.forRoot(),
         LoggerSetupModule.forRoot(appName),
         OrmModule.forRoot(entities),
-        ThrottlerSetupModule.forRoot(),
+        ThrottleSetupModule.forRoot(),
         TracerSetupModule.forRoot(),
         ...imports,
       ],

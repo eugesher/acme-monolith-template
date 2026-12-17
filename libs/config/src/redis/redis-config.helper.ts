@@ -1,7 +1,8 @@
 import type { ConfigService } from '@nestjs/config';
 
 import { TlsHelper } from '../tls/tls.helper';
-import type { IRedisConnection, IRedisFailFastConnection } from './types';
+import type { IRedisConnection } from './redis-connection.interface';
+import type { IRedisFailFastConnection } from './redis-fail-fast-connection.interface';
 
 export class RedisConfigHelper {
   public static connection(config: ConfigService): IRedisConnection {

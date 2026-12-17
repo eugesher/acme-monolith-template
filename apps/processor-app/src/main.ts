@@ -1,4 +1,4 @@
-import '@acme-libs/observability/tracer';
+import '@acme-libs/observability/tracer/tracer-start';
 
 import { NestFactory } from '@nestjs/core';
 import type { NestApplicationOptions } from '@nestjs/common';

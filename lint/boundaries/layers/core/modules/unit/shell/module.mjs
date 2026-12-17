@@ -8,6 +8,7 @@ export const coreModulesUnitShellModule = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-core/modules/*',
     '@acme-core/queues',
     '@acme-core/contracts/<unit>',

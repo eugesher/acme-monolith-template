@@ -1,6 +1,6 @@
 import { Global, Module, type ClassProvider } from '@nestjs/common';
 
-import { AuthJwtModule } from '@acme-libs/auth';
+import { AuthJwtSetupModule } from '@acme-libs/auth';
 import { AUTH_USER_VALIDATOR_PORT, type IAuthUserValidatorPort } from '@acme-libs/contracts/auth';
 
 import { AuthGlobalValidateSubjectCase } from '../application';
@@ -12,7 +12,7 @@ import { AuthGlobalFacade } from './auth-global.facade';
 
 @Global()
 @Module({
-  imports: [AuthJwtModule],
+  imports: [AuthJwtSetupModule],
   exports: [AUTH_USER_VALIDATOR_PORT],
   providers: [
     {

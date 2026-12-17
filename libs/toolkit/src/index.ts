@@ -3,20 +3,23 @@ export * from './concurrency/occ-retry.options';
 
 export * from './database/mysql-error.helper';
 
+export * from './deadline/deadline.helper';
+export * from './deadline/deadline.options';
+
 export * from './idempotency/body-fingerprint.helper';
+
+export * from './job-failure/job-failure.helper';
+export * from './job-failure/job-failure.options';
 
 export * from './pagination/page-window.interface';
 export * from './pagination/page.interface';
 export * from './pagination/pagination.helper';
 
-export * from './resilience/deadline/deadline.helper';
-export * from './resilience/deadline/deadline.options';
-export * from './resilience/job-failure/job-failure.helper';
-export * from './resilience/job-failure/job-failure.options';
-export * from './resilience/replay-retry/replay-retry.helper';
-export * from './resilience/replay-retry/replay-retry.options';
-export * from './resilience/semaphore/semaphore';
-export * from './resilience/semaphore/semaphore.options';
+export * from './replay-retry/replay-retry.helper';
+export * from './replay-retry/replay-retry.options';
+
+export * from './semaphore/semaphore';
+export * from './semaphore/semaphore.options';
 
 export * from './types/helper-logger.interface';
 export * from './types/utility.type';

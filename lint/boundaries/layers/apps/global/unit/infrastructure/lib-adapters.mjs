@@ -1,7 +1,7 @@
 export const appsGlobalUnitInfrastructureLibAdapters = {
   category: 'apps:global:unit:infrastructure:lib-adapters',
   pattern: 'apps/*/src/global/*/infrastructure/lib-adapters/**',
-  capture: ['app', 'unit'],
+  capture: ['app', 'unit', 'file'],
   allow: [
     '@nestjs/common',
 
@@ -11,7 +11,5 @@ export const appsGlobalUnitInfrastructureLibAdapters = {
     '@acme-libs/contracts/credentials',
 
     '@acme-<app>/global/<unit>/outbound/**',
-
-    '@acme-<app>/global/<unit>/infrastructure/lib-adapters',
   ],
 };

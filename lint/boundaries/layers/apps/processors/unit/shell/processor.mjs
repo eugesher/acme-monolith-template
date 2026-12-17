@@ -11,6 +11,7 @@ export const appsProcessorsUnitShellProcessor = {
     '@acme-libs/kernel',
     '@acme-libs/observability',
     '@acme-libs/toolkit',
+
     '@acme-core/queues',
     '@acme-core/contracts',
 

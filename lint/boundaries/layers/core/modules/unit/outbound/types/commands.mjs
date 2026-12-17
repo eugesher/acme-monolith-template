@@ -6,6 +6,7 @@ export const coreModulesUnitOutboundTypesCommands = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-core/contracts/<unit>',
 
     '@acme-core/modules/<unit>/outbound/**',

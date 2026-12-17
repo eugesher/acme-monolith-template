@@ -6,6 +6,7 @@ export const appsProcessorsUnitOutboundTypesRecords = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-core/entities',
 
     '@acme-<app>/processors/<unit>/outbound/**',
