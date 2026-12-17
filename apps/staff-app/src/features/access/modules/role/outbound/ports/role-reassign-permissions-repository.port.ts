@@ -6,7 +6,7 @@ import type {
 } from '../types';
 
 export interface IRoleReassignPermissionsRepositoryPort {
-  findRole(id: string): Promise<Nullable<IRoleReassignPermissionsRoleRecord>>;
+  lockRole(id: string): Promise<Nullable<IRoleReassignPermissionsRoleRecord>>;
   deleteRolePermissions(roleId: string): Promise<void>;
   insertRolePermissions(
     queries: IRoleReassignPermissionsRolePermissionInsertQuery[],

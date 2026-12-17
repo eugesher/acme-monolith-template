@@ -42,7 +42,7 @@ export class RoleReassignPermissionsCase {
     command: IRoleReassignPermissionsCommand,
   ): Promise<RoleReassignPermissionsModel> {
     const { roleId, permissionCodes, actorId } = command;
-    const roleRecord = await this.repository.findRole(roleId);
+    const roleRecord = await this.repository.lockRole(roleId);
 
     if (!roleRecord) {
       throw new RoleNotFoundException(roleId);

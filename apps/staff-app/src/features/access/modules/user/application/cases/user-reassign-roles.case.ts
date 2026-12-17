@@ -30,20 +30,7 @@ export class UserReassignRolesCase {
   ) {}
 
   public async execute(command: IUserReassignRolesCommand): Promise<IUserReassignRolesView> {
-    const { userId, roleIds } = command;
-    const userExists = await this.repository.existsUser(userId);
-
-    if (!userExists) {
-      throw new UserNotFoundException(userId);
-    }
-
-    const userRoles = UserStaffUserReassignRolesModel.create({ userId, roleIds });
-    const storedRoles = await this.repository.findMany(roleIds);
-
-    userRoles.assertRoles(storedRoles);
-
-    await this.transaction.run(() => this.reassign(userRoles, command));
-
+    const userRoles = await this.transaction.run(() => this.reassign(command));
     const userRolesLoggerPayload = userRoles.toLoggerPayload();
 
     this.logger.info(userRolesLoggerPayload, 'Roles reassigned');
@@ -52,10 +39,20 @@ export class UserReassignRolesCase {
   }
 
   private async reassign(
-    userRoles: UserStaffUserReassignRolesModel,
     command: IUserReassignRolesCommand,
-  ): Promise<void> {
+  ): Promise<UserStaffUserReassignRolesModel> {
     const { userId, roleIds, actorId } = command;
+    const lockedUser = await this.repository.lockUser(userId);
+
+    if (!lockedUser) {
+      throw new UserNotFoundException(userId);
+    }
+
+    const userRoles = UserStaffUserReassignRolesModel.create({ userId, roleIds });
+    const storedRoles = await this.repository.findMany(roleIds);
+
+    userRoles.assertRoles(storedRoles);
+
     const userRoleInsertQueries = userRoles.getUserRoles();
 
     await this.repository.deleteUserRolesExcept({ userId, roleIds });
@@ -66,5 +63,7 @@ export class UserReassignRolesCase {
     if (!isActorManager) {
       throw new UserOwnAccessLostException();
     }
+
+    return userRoles;
   }
 }

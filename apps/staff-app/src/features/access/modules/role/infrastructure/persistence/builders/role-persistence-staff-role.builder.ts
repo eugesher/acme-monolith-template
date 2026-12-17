@@ -11,8 +11,10 @@ export class RolePersistenceStaffRoleBuilder extends SelectQueryBuilder<StaffRol
     return this;
   }
 
-  public forOne(id: string): this {
-    this.selectRoleWithPermissions().where(`${this.alias}.id = :id`, { id });
+  public forLockOne(id: string): this {
+    this.selectRoleWithPermissions()
+      .where(`${this.alias}.id = :id`, { id })
+      .setLock('pessimistic_write');
 
     return this;
   }

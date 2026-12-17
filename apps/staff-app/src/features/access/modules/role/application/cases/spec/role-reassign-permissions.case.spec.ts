@@ -19,12 +19,12 @@ describe('RoleReassignPermissionsCase', () => {
   beforeEach(() => {
     calls = [];
     repository = {
-      findRole: jest.fn(),
+      lockRole: jest.fn(),
       deleteRolePermissions: jest.fn(),
       insertRolePermissions: jest.fn(),
     };
-    repository.findRole.mockImplementation(() => {
-      calls.push('findRole');
+    repository.lockRole.mockImplementation(() => {
+      calls.push('lockRole');
 
       return Promise.resolve({
         id: '2',
@@ -67,7 +67,7 @@ describe('RoleReassignPermissionsCase', () => {
     );
   });
 
-  it('reassigns the permissions of the role in one transaction', async () => {
+  it('locks the role and reassigns its permissions in one transaction', async () => {
     const view = await reassignPermissionsCase.execute({
       roleId: '2',
       permissionCodes: [PermissionCodeEnum.ACCESS_MANAGE, PermissionCodeEnum.PRODUCT_READ],
@@ -79,6 +79,7 @@ describe('RoleReassignPermissionsCase', () => {
       name: 'editor',
       permissionCodes: ['access:manage', 'product:read'],
     });
+    expect(repository.lockRole).toHaveBeenCalledWith('2');
     expect(repository.deleteRolePermissions).toHaveBeenCalledWith('2');
     expect(repository.insertRolePermissions).toHaveBeenCalledWith([
       { roleId: '2', code: 'access:manage' },
@@ -86,7 +87,7 @@ describe('RoleReassignPermissionsCase', () => {
     ]);
     expect(calls).toEqual([
       'begin',
-      'findRole',
+      'lockRole',
       'deleteRolePermissions',
       'insertRolePermissions',
       'isManager',
@@ -120,7 +121,7 @@ describe('RoleReassignPermissionsCase', () => {
   });
 
   it('rejects an unknown role', async () => {
-    repository.findRole.mockResolvedValue(null);
+    repository.lockRole.mockResolvedValue(null);
 
     const reassign = reassignPermissionsCase.execute({
       roleId: '1',

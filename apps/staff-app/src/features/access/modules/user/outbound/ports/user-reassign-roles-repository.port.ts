@@ -1,11 +1,14 @@
+import type { Nullable } from '@acme-libs/toolkit';
+
 import type {
   IUserReassignRolesStaffRoleRecord,
+  IUserReassignRolesStaffUserRecord,
   IUserReassignRolesStaffUserRoleDeleteQuery,
   IUserReassignRolesStaffUserRoleInsertQuery,
 } from '../types';
 
 export interface IUserReassignRolesRepositoryPort {
-  existsUser(id: string): Promise<boolean>;
+  lockUser(id: string): Promise<Nullable<IUserReassignRolesStaffUserRecord>>;
   findMany(ids: readonly string[]): Promise<IUserReassignRolesStaffRoleRecord[]>;
   deleteUserRolesExcept(query: IUserReassignRolesStaffUserRoleDeleteQuery): Promise<void>;
   insertUserRolesIgnore(queries: IUserReassignRolesStaffUserRoleInsertQuery[]): Promise<void>;

@@ -19,15 +19,15 @@ describe('UserReassignRolesCase', () => {
   beforeEach(() => {
     calls = [];
     repository = {
-      existsUser: jest.fn(),
+      lockUser: jest.fn(),
       findMany: jest.fn(),
       deleteUserRolesExcept: jest.fn(),
       insertUserRolesIgnore: jest.fn(),
     };
-    repository.existsUser.mockImplementation(() => {
-      calls.push('existsUser');
+    repository.lockUser.mockImplementation(() => {
+      calls.push('lockUser');
 
-      return Promise.resolve(true);
+      return Promise.resolve({ id: 'user-1' });
     });
     repository.findMany.mockImplementation(() => {
       calls.push('findMany');
@@ -64,7 +64,7 @@ describe('UserReassignRolesCase', () => {
     reassignRolesCase = new UserReassignRolesCase(repository, access, transaction, logger);
   });
 
-  it('deletes the other roles and inserts the given ones in one transaction', async () => {
+  it('locks the user, deletes the other roles and inserts the given ones in one transaction', async () => {
     const view = await reassignRolesCase.execute({
       userId: 'user-1',
       roleIds: ['2', '3'],
@@ -72,6 +72,7 @@ describe('UserReassignRolesCase', () => {
     });
 
     expect(view).toEqual({ id: 'user-1', roleIds: ['2', '3'] });
+    expect(repository.lockUser).toHaveBeenCalledWith('user-1');
     expect(repository.deleteUserRolesExcept).toHaveBeenCalledWith({
       userId: 'user-1',
       roleIds: ['2', '3'],
@@ -81,9 +82,9 @@ describe('UserReassignRolesCase', () => {
       { userId: 'user-1', roleId: '3' },
     ]);
     expect(calls).toEqual([
-      'existsUser',
-      'findMany',
       'begin',
+      'lockUser',
+      'findMany',
       'deleteUserRolesExcept',
       'insertUserRolesIgnore',
       'isManager',
@@ -113,8 +114,8 @@ describe('UserReassignRolesCase', () => {
     expect(logger.info).not.toHaveBeenCalled();
   });
 
-  it('rejects an unknown user and opens no transaction', async () => {
-    repository.existsUser.mockResolvedValue(false);
+  it('rejects an unknown user and changes nothing', async () => {
+    repository.lockUser.mockResolvedValue(null);
 
     const reassign = reassignRolesCase.execute({
       userId: 'ghost',
@@ -125,10 +126,11 @@ describe('UserReassignRolesCase', () => {
     await expect(reassign).rejects.toMatchObject({
       code: IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND,
     });
-    expect(transaction.run).not.toHaveBeenCalled();
+    expect(repository.deleteUserRolesExcept).not.toHaveBeenCalled();
+    expect(calls).not.toContain('commit');
   });
 
-  it('rejects a role that is not stored and opens no transaction', async () => {
+  it('rejects a role that is not stored and changes nothing', async () => {
     const reassign = reassignRolesCase.execute({
       userId: 'user-1',
       roleIds: ['2', '99'],
@@ -139,7 +141,7 @@ describe('UserReassignRolesCase', () => {
       code: IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
       message: 'Role 99 was not found',
     });
-    expect(calls).toEqual(['existsUser', 'findMany']);
+    expect(calls).toEqual(['begin', 'lockUser', 'findMany']);
   });
 
   it('clears the roles with an empty list', async () => {

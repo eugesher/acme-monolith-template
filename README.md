@@ -3897,6 +3897,8 @@ FOR SHARE;
 | archiving a product | the product row | `FOR UPDATE` |
 | replacing the tags of a product or order | the product or order row | `FOR UPDATE` |
 | the same | the chosen tags | `FOR SHARE` |
+| replacing a staff user's roles | the staff user row | `FOR UPDATE` |
+| replacing a role's permissions | the role row and its permissions | `FOR UPDATE` |
 
 **Stock.** Stock isn't stored anywhere: it's the sum of the `product_stock` rows, and every movement is a new row with `+n` or `-n`. So there's no "stock" to lock, and the product row in the `product` table plays the role of the lock. An order in `customer-app` goes like this:
 
@@ -3949,6 +3951,8 @@ So with any new lock:
 **Archiving.** The product core module takes `FOR UPDATE` on the product row, checks the version and the status and updates the row. Until the archive commits, an order for that product waits on its own `FOR UPDATE`, and then sees that the product is no longer active.
 
 **Tags.** Replacing a product's tags locks the product itself (`FOR UPDATE`), so two replacements on one product go one after another, and the chosen tags with a shared lock (`FOR SHARE`). Deleting or renaming a tag waits until the replacement commits, while replacements on different products with the same tag don't get in each other's way.
+
+**Roles and permissions.** Replacing [a staff user's roles or a role's permissions](#staff-permissions) deletes the old rows and inserts the new ones. Without a lock, two replacements for one staff user would deadlock on these rows, and one of them would answer 500. So the first query of the transaction takes `FOR UPDATE` on the staff user or the role, and the second replacement waits for the first one to commit. What's left in the database is the whole set of the one that came last, not a mix of the two.
 
 **When the wait is too long.** A lock is held until the end of the transaction, so between the lock and the commit there should be nothing that waits on others: network calls to Redis or external services, slow computations. They're usually fast, but if a service is overloaded or unreachable, the wait stretches to its timeout, and a slow computation is always slow, and all that time the locks and the connection are held. Such work goes before the transaction or after the commit. For example, customer registration computes the argon2 password hash, which is slow on purpose, before writing to the database. If MySQL still finds a deadlock, it rolls back one of the transactions, and if a wait takes longer than `innodb_lock_wait_timeout` (50 seconds by default), the wait fails. The template doesn't retry in that case: the request answers 500, and the client app can send it again.
 

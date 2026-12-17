@@ -128,6 +128,41 @@ export class RoleE2E {
         }
       });
 
+      it('should apply simultaneous replacements of one role one after another', async () => {
+        try {
+          const reassignPermissions = (code: string) =>
+            request(this.ctx.app.getHttpServer())
+              .put('/api/access/roles/3/permissions')
+              .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+              .send({ permissionCodes: [code] });
+
+          const responses = await Promise.all(
+            [
+              'product:write',
+              'tag:write',
+              'product:write',
+              'tag:write',
+              'product:write',
+              'tag:write',
+            ].map((code) => reassignPermissions(code)),
+          );
+
+          const staffRolePermissionsData = await this.ctx.dataSource.query(
+            'SELECT * FROM staff_role_permissions WHERE role_id = 3 ORDER BY code',
+          );
+
+          expect({
+            responses: responses.map(({ status }) => ({ status })),
+            state: { database: { staff_role_permissions: staffRolePermissionsData } },
+          }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_CONCURRENT);
+        } finally {
+          await this.ctx.dataSource.query('DELETE FROM staff_role_permissions WHERE role_id = 3');
+          await this.ctx.dataSource.query(
+            "INSERT INTO staff_role_permissions (role_id, code) VALUES (3, 'ledger:read'), (3, 'product:read'), (3, 'order:read'), (3, 'queue:read'), (3, 'tag:read')",
+          );
+        }
+      });
+
       it('should answer 404 for an unknown role', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/access/roles/99/permissions')
