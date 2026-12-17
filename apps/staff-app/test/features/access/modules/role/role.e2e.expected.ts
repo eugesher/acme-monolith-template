@@ -126,6 +126,16 @@ export class RoleE2EExpected {
       },
     },
   };
+  public static readonly REASSIGN_PERMISSIONS_CONCURRENT = {
+    responses: Array.from({ length: 6 }, () => ({ status: HttpStatus.OK })),
+    state: {
+      database: {
+        staff_role_permissions: [
+          { role_id: '3', code: expect.stringMatching(/^(product|tag):write$/) },
+        ],
+      },
+    },
+  };
   public static readonly REASSIGN_PERMISSIONS_EMPTY = {
     response: {
       status: HttpStatus.OK,

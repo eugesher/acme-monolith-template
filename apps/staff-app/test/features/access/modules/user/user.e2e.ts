@@ -171,6 +171,32 @@ export class UserE2E {
         }
       });
 
+      it('should apply simultaneous replacements of one user one after another', async () => {
+        try {
+          const reassignRoles = (roleId: string) =>
+            request(this.ctx.app.getHttpServer())
+              .put('/api/access/users/4/roles')
+              .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+              .send({ roleIds: [roleId] });
+
+          const responses = await Promise.all(
+            ['1', '2', '1', '2', '1', '2'].map((roleId) => reassignRoles(roleId)),
+          );
+
+          const staffUserRolesData = await staffUserRolesOf('4');
+
+          expect({
+            responses: responses.map(({ status }) => ({ status })),
+            state: { database: { staff_user_roles: staffUserRolesData } },
+          }).toEqual(UserE2EExpected.REASSIGN_ROLES_CONCURRENT);
+        } finally {
+          await this.ctx.dataSource.query('DELETE FROM staff_user_roles WHERE user_id = 4');
+          await this.ctx.dataSource.query(
+            'INSERT INTO staff_user_roles (user_id, role_id) VALUES (4, 3)',
+          );
+        }
+      });
+
       it('should reassign the roles and answer 200', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/access/users/4/roles')

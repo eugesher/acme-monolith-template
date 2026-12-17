@@ -82,6 +82,14 @@ export class UserE2EExpected {
     response: { status: HttpStatus.OK, body: { id: '4', roleIds: [] } },
     state: { database: { staff_user_roles: [] } },
   };
+  public static readonly REASSIGN_ROLES_CONCURRENT = {
+    responses: Array.from({ length: 6 }, () => ({ status: HttpStatus.OK })),
+    state: {
+      database: {
+        staff_user_roles: [{ user_id: '4', role_id: expect.stringMatching(/^[12]$/) }],
+      },
+    },
+  };
   public static readonly REASSIGN_ROLES_SUCCESS = {
     response: { status: HttpStatus.OK, body: { id: '4', roleIds: ['2', '3'] } },
     state: {

@@ -1,10 +1,13 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
 import { In, Not } from 'typeorm';
 
+import type { Nullable } from '@acme-libs/toolkit';
+
 import {
   USER_REASSIGN_ROLES_REPOSITORY_PORT,
   type IUserReassignRolesRepositoryPort,
   type IUserReassignRolesStaffRoleRecord,
+  type IUserReassignRolesStaffUserRecord,
   type IUserReassignRolesStaffUserRoleDeleteQuery,
   type IUserReassignRolesStaffUserRoleInsertQuery,
 } from '../../../outbound';
@@ -20,8 +23,8 @@ export class UserReassignRolesRepository
     useClass: UserReassignRolesRepository,
   };
 
-  public async existsUser(id: string): Promise<boolean> {
-    return await this.staffUserRepository.existsBy({ id });
+  public async lockUser(id: string): Promise<Nullable<IUserReassignRolesStaffUserRecord>> {
+    return await this.createStaffUserBuilder().forLockOne(id).getOne();
   }
 
   public async findMany(ids: readonly string[]): Promise<IUserReassignRolesStaffRoleRecord[]> {

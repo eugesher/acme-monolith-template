@@ -20,8 +20,8 @@ export class RoleReassignPermissionsRepository
     useClass: RoleReassignPermissionsRepository,
   };
 
-  public async findRole(id: string): Promise<Nullable<IRoleReassignPermissionsRoleRecord>> {
-    return await this.createStaffRoleBuilder().forOne(id).getOne();
+  public async lockRole(id: string): Promise<Nullable<IRoleReassignPermissionsRoleRecord>> {
+    return await this.createStaffRoleBuilder().forLockOne(id).getOne();
   }
 
   public async deleteRolePermissions(roleId: string): Promise<void> {
