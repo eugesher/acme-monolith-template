@@ -1,16 +1,10 @@
 import { UserPersistenceHost } from '../../host/user-persistence.host';
-import type {
-  IUserDisableStaffUserUpdateQuery,
-  IUserEnableStaffUserUpdateQuery,
-} from '../../../../outbound';
+import type { IUserDisableUpdateQuery, IUserEnableUpdateQuery } from '../../../../outbound';
 
 export abstract class UserBaseRepository extends UserPersistenceHost {
-  public async updateStatus(
-    query: IUserDisableStaffUserUpdateQuery | IUserEnableStaffUserUpdateQuery,
-  ): Promise<boolean> {
+  public async update(query: IUserDisableUpdateQuery | IUserEnableUpdateQuery): Promise<void> {
     const { id, status } = query;
-    const updateResult = await this.staffUserRepository.update({ id }, { status });
 
-    return updateResult.affected === 1;
+    await this.staffUserRepository.update({ id }, { status });
   }
 }

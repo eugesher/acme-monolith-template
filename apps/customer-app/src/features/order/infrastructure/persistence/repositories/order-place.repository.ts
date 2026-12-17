@@ -20,7 +20,9 @@ export class OrderPlaceRepository
     useClass: OrderPlaceRepository,
   };
 
-  public async findActiveMany(productIds: readonly string[]): Promise<IOrderPlaceProductRecord[]> {
+  public async findActiveProducts(
+    productIds: readonly string[],
+  ): Promise<IOrderPlaceProductRecord[]> {
     if (productIds.length === 0) {
       return [];
     }
@@ -28,7 +30,7 @@ export class OrderPlaceRepository
     return await this.createProductBuilder().forActiveMany(productIds).getMany();
   }
 
-  public async insertOrder(query: IOrderPlaceInsertQuery): Promise<string> {
+  public async insert(query: IOrderPlaceInsertQuery): Promise<string> {
     return await this.orderRepository.insertOne(query);
   }
 
@@ -36,7 +38,7 @@ export class OrderPlaceRepository
     await this.orderProductRepository.insert(queries);
   }
 
-  public async findPlaced(orderId: string): Promise<IOrderPlaceRecord> {
-    return await this.createOrderBuilder().forPlaced(orderId).getOneOrFail();
+  public async findInserted(orderId: string): Promise<IOrderPlaceRecord> {
+    return await this.createOrderBuilder().forInserted(orderId).getOneOrFail();
   }
 }

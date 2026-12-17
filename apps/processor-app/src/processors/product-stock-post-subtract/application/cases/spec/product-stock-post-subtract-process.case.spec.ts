@@ -3,45 +3,45 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { ProductStockPostSubtractProcessCase } from '../product-stock-post-subtract-process.case';
 import type {
-  IProductStockPostSubtractArchivePort,
-  IProductStockPostSubtractOnHandPort,
+  IProductStockPostSubtractInventoryPort,
+  IProductStockPostSubtractLifecyclePort,
   IProductStockPostSubtractProcessRepositoryPort,
   IProductStockPostSubtractTransactionPort,
 } from '../../../outbound';
+import type { IProductStockPostSubtractProcessCommand } from '../../types';
 
 describe('ProductStockPostSubtractProcessCase', () => {
   let calls: string[];
+  let command: IProductStockPostSubtractProcessCommand;
   let repository: jest.Mocked<IProductStockPostSubtractProcessRepositoryPort>;
-  let onHand: jest.Mocked<IProductStockPostSubtractOnHandPort>;
-  let archive: jest.Mocked<IProductStockPostSubtractArchivePort>;
+  let inventory: jest.Mocked<IProductStockPostSubtractInventoryPort>;
+  let lifecycle: jest.Mocked<IProductStockPostSubtractLifecyclePort>;
   let transaction: jest.Mocked<IProductStockPostSubtractTransactionPort>;
   let logger: PinoLoggerMock;
   let processCase: ProductStockPostSubtractProcessCase;
 
   beforeEach(() => {
     calls = [];
+    command = {
+      productIds: ['106', '107'],
+      actorType: LedgerActorTypeEnum.CUSTOMER,
+      actorId: '101',
+    };
     repository = { findActiveMany: jest.fn() };
-    repository.findActiveMany.mockImplementation((productIds: string[]) => {
+    repository.findActiveMany.mockImplementation((productIds) => {
       calls.push('findActiveMany');
 
-      const active = productIds.filter((productId) => productId !== '102');
-
-      return Promise.resolve(active.map((id) => ({ id })));
+      return Promise.resolve(productIds.map((id) => ({ id })));
     });
-    onHand = { lock: jest.fn() };
-    onHand.lock.mockImplementation(() => {
-      calls.push('lock');
+    inventory = { lock: jest.fn() };
+    inventory.lock.mockImplementation(({ productIds }) => {
+      calls.push(`lock ${productIds.join()}`);
 
-      return Promise.resolve([
-        { productId: '100', quantity: 6 },
-        { productId: '102', quantity: 0 },
-        { productId: '106', quantity: 0 },
-        { productId: '107', quantity: -1 },
-      ]);
+      return Promise.resolve(productIds.map((productId) => ({ productId, quantity: 0 })));
     });
-    archive = { archive: jest.fn() };
-    archive.archive.mockImplementation(() => {
-      calls.push('archive');
+    lifecycle = { archive: jest.fn() };
+    lifecycle.archive.mockImplementation(({ productId }) => {
+      calls.push(`archive ${productId}`);
 
       return Promise.resolve({ archived: true });
     });
@@ -58,69 +58,81 @@ describe('ProductStockPostSubtractProcessCase', () => {
     logger = makePinoLoggerMock();
     processCase = new ProductStockPostSubtractProcessCase(
       repository,
-      onHand,
-      archive,
+      inventory,
+      lifecycle,
       transaction,
       logger,
     );
   });
 
   describe('execute', () => {
-    it('locks the products and sums their stock before it reads their status', async () => {
-      await processCase.execute({
-        productIds: ['100', '102', '106', '107'],
-        actorType: LedgerActorTypeEnum.CUSTOMER,
-        actorId: '101',
-      });
+    it('archives every product in a transaction of its own, under the lock of its stock', async () => {
+      await processCase.execute(command);
 
-      expect(onHand.lock).toHaveBeenCalledWith({ productIds: ['100', '102', '106', '107'] });
-      expect(repository.findActiveMany).toHaveBeenCalledWith(['102', '106', '107']);
-      expect(calls).toEqual(['begin', 'lock', 'findActiveMany', 'archive', 'archive', 'commit']);
-    });
-
-    it('archives the published products that have no stock left and logs each one', async () => {
-      await processCase.execute({
-        productIds: ['100', '102', '106', '107'],
-        actorType: LedgerActorTypeEnum.CUSTOMER,
-        actorId: '101',
-      });
-
-      expect(archive.archive.mock.calls).toEqual([
+      expect(calls).toEqual([
+        'findActiveMany',
+        'begin',
+        'lock 106',
+        'archive 106',
+        'commit',
+        'begin',
+        'lock 107',
+        'archive 107',
+        'commit',
+      ]);
+      expect(lifecycle.archive.mock.calls).toEqual([
         [{ productId: '106', actorType: 'customer', actorId: '101' }],
         [{ productId: '107', actorType: 'customer', actorId: '101' }],
       ]);
-      expect(logger.info).toHaveBeenCalledWith(
-        { productId: '106' },
-        'Out-of-stock product archived',
-      );
-      expect(logger.info).toHaveBeenCalledWith(
-        { productId: '107' },
-        'Out-of-stock product archived',
-      );
+      expect(logger.info.mock.calls).toEqual([
+        [{ productIds: ['106', '107'] }, 'Sold-out products archived'],
+      ]);
     });
 
-    it('leaves a draft without stock as it is', async () => {
-      onHand.lock.mockResolvedValue([{ productId: '102', quantity: 0 }]);
+    it('keeps a product that still has stock', async () => {
+      inventory.lock.mockResolvedValueOnce([{ productId: '106', quantity: 6 }]);
 
-      await processCase.execute({
-        productIds: ['102'],
-        actorType: LedgerActorTypeEnum.CUSTOMER,
-        actorId: '101',
-      });
+      await processCase.execute(command);
 
-      expect(archive.archive).not.toHaveBeenCalled();
+      expect(lifecycle.archive).toHaveBeenCalledTimes(1);
+      expect(logger.info.mock.calls).toEqual([
+        [{ productIds: ['107'] }, 'Sold-out products archived'],
+      ]);
     });
 
-    it('logs nothing for a product the core module did not archive', async () => {
-      archive.archive.mockResolvedValue({ archived: false });
+    it('opens no transaction for a draft', async () => {
+      repository.findActiveMany.mockResolvedValue([]);
 
-      await processCase.execute({
-        productIds: ['106'],
-        actorType: LedgerActorTypeEnum.CUSTOMER,
-        actorId: '101',
-      });
+      await processCase.execute(command);
+
+      expect(repository.findActiveMany).toHaveBeenCalledWith(['106', '107']);
+      expect(transaction.run).not.toHaveBeenCalled();
+      expect(logger.info).not.toHaveBeenCalled();
+    });
+
+    it('leaves a product the core module did not archive out of the log', async () => {
+      lifecycle.archive.mockResolvedValueOnce({ archived: false });
+
+      await processCase.execute(command);
+
+      expect(logger.info.mock.calls).toEqual([
+        [{ productIds: ['107'] }, 'Sold-out products archived'],
+      ]);
+    });
+
+    it('logs nothing when no product was archived', async () => {
+      lifecycle.archive.mockResolvedValue({ archived: false });
+
+      await processCase.execute(command);
 
       expect(logger.info).not.toHaveBeenCalled();
+    });
+
+    it('lets an error out, so the queue retries the job', async () => {
+      lifecycle.archive.mockRejectedValue(new Error('deadlock'));
+
+      await expect(processCase.execute(command)).rejects.toThrow('deadlock');
+      expect(calls).not.toContain('commit');
     });
   });
 });

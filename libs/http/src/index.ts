@@ -3,6 +3,7 @@ export * from './concurrency/if-match.decorator';
 
 export * from './errors/api-error-responses.decorator';
 export * from './errors/api-error-responses.options';
+export * from './errors/api-overload-response.decorator';
 export * from './errors/error.response.dto';
 
 export * from './filters/domain-http-exception.filter';

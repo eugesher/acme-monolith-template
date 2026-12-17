@@ -1,7 +1,7 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
 
 import {
-  LEDGER_LIST_ENTRIES_REPOSITORY_PORT,
+  LEDGER_GET_MANY_REPOSITORY_PORT,
   type ILedgerGetManyListQuery,
   type ILedgerGetManyRecord,
   type ILedgerGetManyRepositoryPort,
@@ -14,7 +14,7 @@ export class LedgerGetManyRepository
   implements ILedgerGetManyRepositoryPort
 {
   public static readonly PROVIDER: ClassProvider<ILedgerGetManyRepositoryPort> = {
-    provide: LEDGER_LIST_ENTRIES_REPOSITORY_PORT,
+    provide: LEDGER_GET_MANY_REPOSITORY_PORT,
     useClass: LedgerGetManyRepository,
   };
 

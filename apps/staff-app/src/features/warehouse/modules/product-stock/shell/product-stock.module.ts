@@ -8,8 +8,8 @@ import { ProductStockAddCase } from '../application';
 import {
   ProductStockAddRepository,
   ProductStockIdempotencyCoreAdapter,
+  ProductStockInventoryCoreAdapter,
   ProductStockLedgerCoreAdapter,
-  ProductStockMovementCoreAdapter,
   ProductStockTransactionAdapter,
 } from '../infrastructure';
 import { ProductStockController } from './product-stock.controller';
@@ -21,7 +21,7 @@ import { ProductStockController } from './product-stock.controller';
     ProductStockAddCase,
     ProductStockAddRepository.PROVIDER,
     ProductStockIdempotencyCoreAdapter.PROVIDER,
-    ProductStockMovementCoreAdapter.PROVIDER,
+    ProductStockInventoryCoreAdapter.PROVIDER,
     ProductStockLedgerCoreAdapter.PROVIDER,
     ProductStockTransactionAdapter.PROVIDER,
   ],

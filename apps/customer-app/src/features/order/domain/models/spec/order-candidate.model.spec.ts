@@ -61,17 +61,17 @@ describe('OrderCandidateModel', () => {
   });
 
   describe('assertProducts', () => {
-    it('refuses a product that is not active with ORDER_PRODUCT_NOT_FOUND', () => {
+    it('refuses products that are not active with ORDER_PRODUCT_NOT_FOUND and names each once', () => {
       const candidate = OrderCandidateModel.create({
         customerId: 'customer-1',
-        productIds: ['100', '999'],
+        productIds: ['100', '999', '998', '999'],
       });
 
       expect(() => candidate.assertProducts([{ id: '100' }])).toThrow(
         expect.objectContaining({
           code: 'ORDER_PRODUCT_NOT_FOUND',
-          message: 'Product 999 was not found',
-          details: { productId: '999' },
+          message: 'Some of the products do not exist',
+          details: { missingProductIds: ['999', '998'] },
         }) as Error,
       );
     });

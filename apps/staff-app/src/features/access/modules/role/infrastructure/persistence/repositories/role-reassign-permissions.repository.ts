@@ -1,12 +1,14 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
+import { In } from 'typeorm';
 
 import type { Nullable } from '@acme-libs/toolkit';
 
 import {
   ROLE_REASSIGN_PERMISSIONS_REPOSITORY_PORT,
+  type IRoleReassignPermissionsDeleteQuery,
+  type IRoleReassignPermissionsInsertQuery,
+  type IRoleReassignPermissionsRecord,
   type IRoleReassignPermissionsRepositoryPort,
-  type IRoleReassignPermissionsRolePermissionInsertQuery,
-  type IRoleReassignPermissionsRoleRecord,
 } from '../../../outbound';
 import { RolePersistenceHost } from '../host/role-persistence.host';
 
@@ -20,21 +22,29 @@ export class RoleReassignPermissionsRepository
     useClass: RoleReassignPermissionsRepository,
   };
 
-  public async lockRole(id: string): Promise<Nullable<IRoleReassignPermissionsRoleRecord>> {
-    return await this.createStaffRoleBuilder().forLockOne(id).getOne();
+  public async lockOne(roleId: string): Promise<Nullable<IRoleReassignPermissionsRecord>> {
+    return await this.createStaffRoleBuilder().forLockOne(roleId).getOne();
   }
 
-  public async deleteRolePermissions(roleId: string): Promise<void> {
-    await this.staffRolePermissionRepository.delete({ roleId });
-  }
+  public async insertRolePermissions(query: IRoleReassignPermissionsInsertQuery): Promise<void> {
+    const { roleId, codes } = query;
 
-  public async insertRolePermissions(
-    queries: IRoleReassignPermissionsRolePermissionInsertQuery[],
-  ): Promise<void> {
-    if (queries.length === 0) {
+    if (codes.length === 0) {
       return;
     }
 
-    await this.staffRolePermissionRepository.insert(queries);
+    const rolePermissionRows = codes.map((code) => ({ roleId, code }));
+
+    await this.staffRolePermissionRepository.insert(rolePermissionRows);
+  }
+
+  public async deleteRolePermissions(query: IRoleReassignPermissionsDeleteQuery): Promise<void> {
+    const { roleId, codes } = query;
+
+    if (codes.length === 0) {
+      return;
+    }
+
+    await this.staffRolePermissionRepository.delete({ roleId, code: In(codes) });
   }
 }

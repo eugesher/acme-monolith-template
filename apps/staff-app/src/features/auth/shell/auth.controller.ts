@@ -2,11 +2,11 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseFilters } from '@
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser, Public } from '@acme-libs/auth';
-import { ApiErrorResponses, AuthThrottle } from '@acme-libs/http';
-import { IdentityExceptionCodeEnum } from '@acme-libs/kernel';
+import { ApiErrorResponses, ApiOverloadResponse, AuthThrottle } from '@acme-libs/http';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import { AuthLoginCase, AuthMeCase } from '../application';
+import { AuthExceptionCodeEnum } from '../domain';
 import {
   AuthAccessTokenResponseDto,
   AuthHttpExceptionFilter,
@@ -32,12 +32,13 @@ export class AuthController {
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,
     codes: [
-      IdentityExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
-      IdentityExceptionCodeEnum.AUTH_USER_INACTIVE,
+      AuthExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
+      AuthExceptionCodeEnum.AUTH_USER_INACTIVE,
     ],
   })
-  public async login(@Body() body: AuthLoginRequestDto): Promise<AuthAccessTokenResponseDto> {
-    const { email, password } = body;
+  @ApiOverloadResponse()
+  public async login(@Body() request: AuthLoginRequestDto): Promise<AuthAccessTokenResponseDto> {
+    const { email, password } = request;
 
     return await this.loginCase.execute({ email, password });
   }
@@ -47,7 +48,7 @@ export class AuthController {
   @ApiOkResponse({ type: AuthMeResponseDto })
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,
-    codes: [IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND],
+    codes: [AuthExceptionCodeEnum.AUTH_USER_NOT_FOUND],
   })
   public async me(@CurrentUser() user: IAuthCurrentUserView): Promise<AuthMeResponseDto> {
     const { id } = user;

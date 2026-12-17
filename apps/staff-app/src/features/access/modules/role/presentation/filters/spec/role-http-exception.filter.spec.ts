@@ -4,6 +4,7 @@ import { HttpExceptionFilter } from '@acme-libs/http';
 import { makePinoLoggerMock } from '@acme-libs/testing';
 
 import {
+  RoleNameInvalidException,
   RoleNameTakenException,
   RoleNotFoundException,
   RoleOwnAccessLostException,
@@ -37,9 +38,10 @@ describe('RoleHttpExceptionFilter', () => {
   });
 
   it.each([
-    ['AUTH_ROLE_NOT_FOUND', 404, new RoleNotFoundException('admin', 'domain message')],
-    ['AUTH_ROLE_NAME_TAKEN', 409, new RoleNameTakenException('admin', 'domain message')],
-    ['AUTH_OWN_ACCESS_LOST', 409, new RoleOwnAccessLostException('domain message')],
+    ['ROLE_NAME_INVALID', 400, new RoleNameInvalidException(64, 'domain message')],
+    ['ROLE_NOT_FOUND', 404, new RoleNotFoundException('admin', 'domain message')],
+    ['ROLE_NAME_TAKEN', 409, new RoleNameTakenException('admin', 'domain message')],
+    ['ROLE_OWN_ACCESS_LOST', 409, new RoleOwnAccessLostException('domain message')],
   ])(
     'maps %s to %i with the code and the domain message in the body',
     (code, status, exception) => {

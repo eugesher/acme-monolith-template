@@ -1,7 +1,7 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
 
 import {
-  ROLE_LIST_REPOSITORY_PORT,
+  ROLE_GET_MANY_REPOSITORY_PORT,
   type IRoleGetManyRecord,
   type IRoleGetManyRepositoryPort,
 } from '../../../outbound';
@@ -13,7 +13,7 @@ export class RoleGetManyRepository
   implements IRoleGetManyRepositoryPort
 {
   public static readonly PROVIDER: ClassProvider<IRoleGetManyRepositoryPort> = {
-    provide: ROLE_LIST_REPOSITORY_PORT,
+    provide: ROLE_GET_MANY_REPOSITORY_PORT,
     useClass: RoleGetManyRepository,
   };
 

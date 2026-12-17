@@ -1,9 +1,9 @@
 import type { Customer } from '@acme-core/entities';
 
-import type { AuthRegisterCustomerInsertOutcomeEnum } from '../enums/auth-register-customer-insert-outcome.enum';
+import type { AuthRegisterInsertOutcomeEnum } from '../enums/auth-register-insert-outcome.enum';
 
-export type IAuthRegisterCustomerInsertRecord =
-  | (Pick<Customer, 'id' | 'createdAt'> & {
-      outcome: AuthRegisterCustomerInsertOutcomeEnum.INSERTED;
-    })
-  | { outcome: AuthRegisterCustomerInsertOutcomeEnum.DUPLICATE };
+export type IAuthRegisterRecord = Pick<Customer, 'id' | 'email' | 'createdAt'>;
+
+export type IAuthRegisterInsertRecord =
+  | (Pick<Customer, 'id'> & { outcome: AuthRegisterInsertOutcomeEnum.INSERTED })
+  | { outcome: AuthRegisterInsertOutcomeEnum.DUPLICATE };

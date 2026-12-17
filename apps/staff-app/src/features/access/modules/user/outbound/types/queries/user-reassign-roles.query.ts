@@ -1,7 +1,9 @@
 import type { StaffUserRole } from '@acme-staff/common/entities';
 
-export interface IUserReassignRolesStaffUserRoleDeleteQuery extends Pick<StaffUserRole, 'userId'> {
-  roleIds: readonly string[];
-}
+export type IUserReassignRolesInsertQuery = Pick<StaffUserRole, 'userId'> & {
+  roleIds: string[];
+};
 
-export type IUserReassignRolesStaffUserRoleInsertQuery = Pick<StaffUserRole, 'userId' | 'roleId'>;
+export type IUserReassignRolesDeleteQuery = Pick<StaffUserRole, 'userId'> & {
+  roleIds: string[];
+};

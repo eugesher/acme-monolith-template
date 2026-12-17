@@ -2,11 +2,11 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseFilters } from '@
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser, Public } from '@acme-libs/auth';
-import { ApiErrorResponses, AuthThrottle } from '@acme-libs/http';
-import { IdentityExceptionCodeEnum } from '@acme-libs/kernel';
+import { ApiErrorResponses, ApiOverloadResponse, AuthThrottle } from '@acme-libs/http';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import { AuthLoginCase, AuthRegisterCase } from '../application';
+import { AuthExceptionCodeEnum } from '../domain';
 import {
   AuthAccessTokenResponseDto,
   AuthHttpExceptionFilter,
@@ -33,13 +33,14 @@ export class AuthController {
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,
     codes: [
-      IdentityExceptionCodeEnum.AUTH_EMAIL_INVALID,
-      IdentityExceptionCodeEnum.AUTH_PASSWORD_TOO_WEAK,
-      IdentityExceptionCodeEnum.AUTH_EMAIL_TAKEN,
+      AuthExceptionCodeEnum.AUTH_EMAIL_INVALID,
+      AuthExceptionCodeEnum.AUTH_PASSWORD_TOO_WEAK,
+      AuthExceptionCodeEnum.AUTH_EMAIL_TAKEN,
     ],
   })
-  public async register(@Body() body: AuthRegisterRequestDto): Promise<AuthRegisterResponseDto> {
-    const { email, password } = body;
+  @ApiOverloadResponse()
+  public async register(@Body() request: AuthRegisterRequestDto): Promise<AuthRegisterResponseDto> {
+    const { email, password } = request;
 
     return await this.registerCase.execute({ email, password });
   }
@@ -53,12 +54,13 @@ export class AuthController {
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,
     codes: [
-      IdentityExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
-      IdentityExceptionCodeEnum.AUTH_USER_INACTIVE,
+      AuthExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
+      AuthExceptionCodeEnum.AUTH_USER_INACTIVE,
     ],
   })
-  public async login(@Body() body: AuthLoginRequestDto): Promise<AuthAccessTokenResponseDto> {
-    const { email, password } = body;
+  @ApiOverloadResponse()
+  public async login(@Body() request: AuthLoginRequestDto): Promise<AuthAccessTokenResponseDto> {
+    const { email, password } = request;
 
     return await this.loginCase.execute({ email, password });
   }

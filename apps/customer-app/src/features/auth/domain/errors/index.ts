@@ -1,3 +1,5 @@
+export * from './codes/auth-exception-code.enum';
+
 export * from './exceptions/auth-email-invalid.exception';
 export * from './exceptions/auth-email-taken.exception';
 export * from './exceptions/auth-invalid-credentials.exception';

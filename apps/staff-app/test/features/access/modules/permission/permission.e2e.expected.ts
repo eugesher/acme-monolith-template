@@ -5,7 +5,7 @@ export class PermissionE2EExpected {
     response: {
       status: HttpStatus.OK,
       body: {
-        codes: [
+        data: [
           'ledger:read',
           'access:manage',
           'product:read',

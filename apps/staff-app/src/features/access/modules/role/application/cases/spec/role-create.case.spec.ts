@@ -1,8 +1,8 @@
-import { IdentityExceptionCodeEnum, PermissionCodeEnum } from '@acme-libs/kernel';
+import { PermissionCodeEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import {
-  RoleCreateStaffRoleInsertOutcomeEnum,
+  RoleCreateInsertOutcomeEnum,
   type IRoleCreateRepositoryPort,
   type IRoleTransactionPort,
 } from '../../../outbound';
@@ -17,16 +17,28 @@ describe('RoleCreateCase', () => {
 
   beforeEach(() => {
     calls = [];
-    repository = { insertRole: jest.fn(), insertRolePermissions: jest.fn() };
-    repository.insertRole.mockImplementation(() => {
-      calls.push('insertRole');
+    repository = { insert: jest.fn(), insertRolePermissions: jest.fn(), findInserted: jest.fn() };
+    repository.insert.mockImplementation(() => {
+      calls.push('insert');
 
-      return Promise.resolve({ outcome: RoleCreateStaffRoleInsertOutcomeEnum.INSERTED, id: '7' });
+      return Promise.resolve({ outcome: RoleCreateInsertOutcomeEnum.INSERTED, id: '7' });
     });
     repository.insertRolePermissions.mockImplementation(() => {
       calls.push('insertRolePermissions');
 
       return Promise.resolve();
+    });
+    repository.findInserted.mockImplementation(() => {
+      calls.push('findInserted');
+
+      return Promise.resolve({
+        id: '7',
+        name: 'auditor',
+        rolePermissions: [
+          { code: PermissionCodeEnum.LEDGER_READ },
+          { code: PermissionCodeEnum.ORDER_READ },
+        ],
+      });
     });
     transaction = { run: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
@@ -45,7 +57,7 @@ describe('RoleCreateCase', () => {
   describe('execute', () => {
     it('stores the role with its unique permission codes in one transaction', async () => {
       const view = await createCase.execute({
-        name: 'auditor',
+        name: ' auditor ',
         permissionCodes: [
           PermissionCodeEnum.LEDGER_READ,
           PermissionCodeEnum.ORDER_READ,
@@ -58,31 +70,39 @@ describe('RoleCreateCase', () => {
         name: 'auditor',
         permissionCodes: ['ledger:read', 'order:read'],
       });
-      expect(repository.insertRole).toHaveBeenCalledWith({ name: 'auditor' });
+      expect(repository.insert).toHaveBeenCalledWith({ name: 'auditor' });
       expect(repository.insertRolePermissions).toHaveBeenCalledWith([
         { roleId: '7', code: 'ledger:read' },
         { roleId: '7', code: 'order:read' },
       ]);
-      expect(calls).toEqual(['begin', 'insertRole', 'insertRolePermissions', 'commit']);
+      expect(repository.findInserted).toHaveBeenCalledWith('7');
+      expect(calls).toEqual(['begin', 'insert', 'insertRolePermissions', 'findInserted', 'commit']);
       expect(logger.info).toHaveBeenCalledWith({ id: '7' }, 'Role created');
     });
 
     it('stores a role without permissions', async () => {
+      repository.findInserted.mockResolvedValue({ id: '7', name: 'auditor', rolePermissions: [] });
+
       const view = await createCase.execute({ name: 'auditor', permissionCodes: [] });
 
       expect(view).toEqual({ id: '7', name: 'auditor', permissionCodes: [] });
       expect(repository.insertRolePermissions).toHaveBeenCalledWith([]);
     });
 
+    it('rejects a blank name before opening the transaction', async () => {
+      const create = createCase.execute({ name: '   ', permissionCodes: [] });
+
+      await expect(create).rejects.toMatchObject({ code: 'ROLE_NAME_INVALID' });
+      expect(transaction.run).not.toHaveBeenCalled();
+    });
+
     it('refuses a taken name and rolls the transaction back', async () => {
-      repository.insertRole.mockResolvedValue({
-        outcome: RoleCreateStaffRoleInsertOutcomeEnum.DUPLICATE,
-      });
+      repository.insert.mockResolvedValue({ outcome: RoleCreateInsertOutcomeEnum.DUPLICATE });
 
       const create = createCase.execute({ name: 'admin', permissionCodes: [] });
 
       await expect(create).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_ROLE_NAME_TAKEN,
+        code: 'ROLE_NAME_TAKEN',
         message: 'Role name admin is already taken',
       });
       expect(calls).not.toContain('commit');
@@ -91,7 +111,7 @@ describe('RoleCreateCase', () => {
 
     it('rethrows any other error of the repository', async () => {
       const failure = new Error('connection lost');
-      repository.insertRole.mockRejectedValue(failure);
+      repository.insert.mockRejectedValue(failure);
 
       const create = createCase.execute({ name: 'auditor', permissionCodes: [] });
 

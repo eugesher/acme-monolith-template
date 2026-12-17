@@ -57,7 +57,7 @@ describe('OrderHttpExceptionFilter', () => {
       422,
       new OrderIdempotencyKeyReusedException('key-1', 'domain message'),
     ],
-    ['ORDER_PRODUCT_NOT_FOUND', 422, new OrderProductNotFoundException('100', 'domain message')],
+    ['ORDER_PRODUCT_NOT_FOUND', 422, new OrderProductNotFoundException(['100'], 'domain message')],
   ])(
     'maps %s to %i with the code and the domain message in the body',
     (code, status, exception) => {

@@ -9,15 +9,15 @@ import {
 } from '../../domain';
 import {
   ORDER_IDEMPOTENCY_PORT,
+  ORDER_INVENTORY_PORT,
   ORDER_LEDGER_PORT,
   ORDER_PLACE_REPOSITORY_PORT,
-  ORDER_PRODUCT_STOCK_PORT,
   ORDER_TRANSACTION_PORT,
   OrderIdempotencyOutcomeEnum,
   type IOrderIdempotencyPort,
+  type IOrderInventoryPort,
   type IOrderLedgerPort,
   type IOrderPlaceRepositoryPort,
-  type IOrderProductStockPort,
   type IOrderTransactionPort,
 } from '../../outbound';
 import type { IOrderPlaceCommand, IOrderView } from '../types';
@@ -27,10 +27,10 @@ export class OrderPlaceCase {
   constructor(
     @Inject(ORDER_PLACE_REPOSITORY_PORT)
     private readonly repository: IOrderPlaceRepositoryPort,
-    @Inject(ORDER_PRODUCT_STOCK_PORT)
-    private readonly productStock: IOrderProductStockPort,
     @Inject(ORDER_IDEMPOTENCY_PORT)
     private readonly idempotency: IOrderIdempotencyPort,
+    @Inject(ORDER_INVENTORY_PORT)
+    private readonly inventory: IOrderInventoryPort,
     @Inject(ORDER_LEDGER_PORT)
     private readonly ledger: IOrderLedgerPort,
     @Inject(ORDER_TRANSACTION_PORT)
@@ -77,7 +77,7 @@ export class OrderPlaceCase {
     const { customerId, idempotencyKey } = command;
 
     try {
-      return await this.transaction.run(() => this.persist(command, claimId));
+      return await this.transaction.run(() => this.place(command, claimId));
     } catch (error) {
       await this.idempotency.release({ customerId, key: idempotencyKey, claimId });
 
@@ -85,31 +85,33 @@ export class OrderPlaceCase {
     }
   }
 
-  private async persist(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
+  private async place(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
     const { customerId, productIds, idempotencyKey } = command;
     const orderCandidate = OrderCandidateModel.create({ customerId, productIds });
 
     orderCandidate.validate();
 
-    const stockQuantities = await this.productStock.lock({
+    const stockQuantities = await this.inventory.lock({
       productIds: orderCandidate.distinctProductIds,
     });
-    const activeProducts = await this.repository.findActiveMany(orderCandidate.distinctProductIds);
+    const activeProducts = await this.repository.findActiveProducts(
+      orderCandidate.distinctProductIds,
+    );
 
     orderCandidate.assertProducts(activeProducts);
     orderCandidate.assertStockQuantities(stockQuantities);
 
     const orderInsertPayload = orderCandidate.toInsertPayload();
-    const orderId = await this.repository.insertOrder(orderInsertPayload);
+    const orderId = await this.repository.insert(orderInsertPayload);
     const orderProducts = orderCandidate.createOrderProducts(orderId);
 
     await this.repository.insertOrderProducts(orderProducts);
 
-    const orderRecord = await this.repository.findPlaced(orderId);
+    const orderRecord = await this.repository.findInserted(orderId);
     const order = OrderPlaceModel.reconstitute(orderRecord);
     const movements = order.getProductStockMovements();
 
-    await this.productStock.withdraw({ movements, customerId });
+    await this.inventory.withdraw({ movements, customerId });
 
     const orderView = order.toSnapshot();
 

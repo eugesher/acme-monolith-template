@@ -1,4 +1,6 @@
-export * from './enums/role-create-staff-role-insert-outcome.enum';
+export * from './commands/role-identity.command';
+
+export * from './enums/role-create-insert-outcome.enum';
 
 export * from './queries/role-create.query';
 export * from './queries/role-reassign-permissions.query';

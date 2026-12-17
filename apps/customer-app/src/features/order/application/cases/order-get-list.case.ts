@@ -3,13 +3,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { PaginationHelper } from '@acme-libs/toolkit';
 
 import { OrderGetListModel } from '../../domain';
-import { ORDER_GET_MANY_REPOSITORY_PORT, type IOrderGetListRepositoryPort } from '../../outbound';
+import { ORDER_GET_LIST_REPOSITORY_PORT, type IOrderGetListRepositoryPort } from '../../outbound';
 import type { IOrderGetListCommand, IOrderGetListView } from '../types';
 
 @Injectable()
 export class OrderGetListCase {
   constructor(
-    @Inject(ORDER_GET_MANY_REPOSITORY_PORT)
+    @Inject(ORDER_GET_LIST_REPOSITORY_PORT)
     private readonly repository: IOrderGetListRepositoryPort,
   ) {}
 

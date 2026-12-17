@@ -8,8 +8,8 @@ import {
   ProductStockPostSubtractReportWorkerFailedCase,
 } from '../application';
 import {
-  ProductStockPostSubtractArchiveCoreAdapter,
-  ProductStockPostSubtractOnHandCoreAdapter,
+  ProductStockPostSubtractInventoryCoreAdapter,
+  ProductStockPostSubtractLifecycleCoreAdapter,
   ProductStockPostSubtractProcessRepository,
   ProductStockPostSubtractTransactionAdapter,
 } from '../infrastructure';
@@ -22,8 +22,8 @@ import { ProductStockPostSubtractProcessor } from './product-stock-post-subtract
     ProductStockPostSubtractProcessCase,
     ProductStockPostSubtractReportWorkerFailedCase,
     ProductStockPostSubtractProcessRepository.PROVIDER,
-    ProductStockPostSubtractOnHandCoreAdapter.PROVIDER,
-    ProductStockPostSubtractArchiveCoreAdapter.PROVIDER,
+    ProductStockPostSubtractInventoryCoreAdapter.PROVIDER,
+    ProductStockPostSubtractLifecycleCoreAdapter.PROVIDER,
     ProductStockPostSubtractTransactionAdapter.PROVIDER,
   ],
 })

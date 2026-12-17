@@ -1,7 +1,7 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
 
 import {
-  ORDER_GET_MANY_REPOSITORY_PORT,
+  ORDER_GET_LIST_REPOSITORY_PORT,
   type IOrderGetListQuery,
   type IOrderGetListRecord,
   type IOrderGetListRepositoryPort,
@@ -14,7 +14,7 @@ export class OrderGetListRepository
   implements IOrderGetListRepositoryPort
 {
   public static readonly PROVIDER: ClassProvider<IOrderGetListRepositoryPort> = {
-    provide: ORDER_GET_MANY_REPOSITORY_PORT,
+    provide: ORDER_GET_LIST_REPOSITORY_PORT,
     useClass: OrderGetListRepository,
   };
 

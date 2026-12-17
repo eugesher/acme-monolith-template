@@ -7,6 +7,8 @@ import type { IPermissionGetManyView } from '../types';
 @Injectable()
 export class PermissionGetManyCase {
   public execute(): IPermissionGetManyView {
-    return { codes: Object.values(PermissionCodeEnum) };
+    const data = Object.values(PermissionCodeEnum);
+
+    return { data };
   }
 }

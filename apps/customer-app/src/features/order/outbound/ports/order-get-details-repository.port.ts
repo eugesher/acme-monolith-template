@@ -6,4 +6,4 @@ export interface IOrderGetDetailsRepositoryPort {
   findOwned(query: IOrderGetDetailsFindOwnedQuery): Promise<Nullable<IOrderGetDetailsRecord>>;
 }
 
-export const ORDER_GET_ONE_REPOSITORY_PORT = Symbol('ORDER_GET_ONE_REPOSITORY_PORT');
+export const ORDER_GET_DETAILS_REPOSITORY_PORT = Symbol('ORDER_GET_DETAILS_REPOSITORY_PORT');

@@ -1,7 +1,11 @@
-import type { StaffRole } from '@acme-staff/common/entities';
+import type { StaffRole, StaffRolePermission } from '@acme-staff/common/entities';
 
-import type { RoleCreateStaffRoleInsertOutcomeEnum } from '../enums/role-create-staff-role-insert-outcome.enum';
+import type { RoleCreateInsertOutcomeEnum } from '../enums/role-create-insert-outcome.enum';
 
-export type IRoleCreateStaffRoleInsertRecord =
-  | (Pick<StaffRole, 'id'> & { outcome: RoleCreateStaffRoleInsertOutcomeEnum.INSERTED })
-  | { outcome: RoleCreateStaffRoleInsertOutcomeEnum.DUPLICATE };
+export type IRoleCreateRecord = Pick<StaffRole, 'id' | 'name'> & {
+  rolePermissions: Pick<StaffRolePermission, 'code'>[];
+};
+
+export type IRoleCreateInsertRecord =
+  | (Pick<StaffRole, 'id'> & { outcome: RoleCreateInsertOutcomeEnum.INSERTED })
+  | { outcome: RoleCreateInsertOutcomeEnum.DUPLICATE };

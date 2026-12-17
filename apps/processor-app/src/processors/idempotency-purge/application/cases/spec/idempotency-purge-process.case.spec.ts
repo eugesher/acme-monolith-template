@@ -14,7 +14,7 @@ describe('IdempotencyPurgeProcessCase', () => {
     repository.deleteCreatedBefore.mockResolvedValue(3);
     repository.deleteInFlightCreatedBefore.mockResolvedValue(2);
     logger = makePinoLoggerMock();
-    processCase = new IdempotencyPurgeProcessCase(repository, 24, 5, logger);
+    processCase = new IdempotencyPurgeProcessCase(repository, 5, 24, logger);
   });
 
   afterEach(() => {

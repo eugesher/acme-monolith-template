@@ -1,42 +1,72 @@
-import { IdentityExceptionCodeEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import {
-  AuthRegisterCustomerInsertOutcomeEnum,
+  AuthRegisterInsertOutcomeEnum,
   type IAuthCredentialsPort,
   type IAuthLedgerPort,
   type IAuthRegisterRepositoryPort,
+  type IAuthTransactionPort,
 } from '../../../outbound';
 import { AuthRegisterCase } from '../auth-register.case';
 
 describe('AuthRegisterCase', () => {
-  let ledger: jest.Mocked<IAuthLedgerPort>;
+  let calls: string[];
   let repository: jest.Mocked<IAuthRegisterRepositoryPort>;
   let credentials: jest.Mocked<IAuthCredentialsPort>;
+  let ledger: jest.Mocked<IAuthLedgerPort>;
+  let transaction: jest.Mocked<IAuthTransactionPort>;
   let logger: PinoLoggerMock;
   let registerCase: AuthRegisterCase;
 
   beforeEach(() => {
-    ledger = { appendRegistered: jest.fn() };
-    ledger.appendRegistered.mockResolvedValue(undefined);
-    repository = { insert: jest.fn() };
-    repository.insert.mockResolvedValue({
-      outcome: AuthRegisterCustomerInsertOutcomeEnum.INSERTED,
-      id: '105',
-      createdAt: new Date('2026-01-05T08:00:00.000Z'),
+    calls = [];
+    repository = { insert: jest.fn(), findInserted: jest.fn() };
+    repository.insert.mockImplementation(() => {
+      calls.push('insert');
+
+      return Promise.resolve({ outcome: AuthRegisterInsertOutcomeEnum.INSERTED, id: '105' });
+    });
+    repository.findInserted.mockImplementation(() => {
+      calls.push('findInserted');
+
+      return Promise.resolve({
+        id: '105',
+        email: 'eve@example.com',
+        createdAt: new Date('2026-01-05T08:00:00.000Z'),
+      });
     });
     credentials = {
       issueAccessToken: jest.fn(),
       hashPassword: jest.fn(),
       verifyPassword: jest.fn(),
     };
-    credentials.hashPassword.mockResolvedValue('argon-hash');
+    credentials.hashPassword.mockImplementation(() => {
+      calls.push('hashPassword');
+
+      return Promise.resolve('argon-hash');
+    });
+    ledger = { appendRegistered: jest.fn() };
+    ledger.appendRegistered.mockImplementation(() => {
+      calls.push('appendRegistered');
+
+      return Promise.resolve();
+    });
+    transaction = { run: jest.fn() };
+    transaction.run.mockImplementation(async (work) => {
+      calls.push('begin');
+
+      const result = await work();
+
+      calls.push('commit');
+
+      return result;
+    });
     logger = makePinoLoggerMock();
-    registerCase = new AuthRegisterCase(repository, credentials, ledger, logger);
+    registerCase = new AuthRegisterCase(repository, credentials, ledger, transaction, logger);
   });
 
   describe('execute', () => {
-    it('hashes the password and stores an active customer', async () => {
+    it('hashes the password and stores an active customer in one transaction', async () => {
       const view = await registerCase.execute({
         email: 'Eve@Example.com',
         password: 'correct-horse-battery',
@@ -49,6 +79,15 @@ describe('AuthRegisterCase', () => {
         passwordHash: 'argon-hash',
         status: 'active',
       });
+      expect(repository.findInserted).toHaveBeenCalledWith('105');
+      expect(calls).toEqual([
+        'hashPassword',
+        'begin',
+        'insert',
+        'findInserted',
+        'commit',
+        'appendRegistered',
+      ]);
       expect(logger.info).toHaveBeenCalledWith({ id: '105' }, 'Customer registered');
     });
 
@@ -56,7 +95,7 @@ describe('AuthRegisterCase', () => {
       const register = registerCase.execute({ email: 'eve@example.com', password: 'short' });
 
       await expect(register).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_PASSWORD_TOO_WEAK,
+        code: 'AUTH_PASSWORD_TOO_WEAK',
       });
       expect(credentials.hashPassword).not.toHaveBeenCalled();
     });
@@ -68,14 +107,14 @@ describe('AuthRegisterCase', () => {
       });
 
       await expect(register).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_EMAIL_INVALID,
+        code: 'AUTH_EMAIL_INVALID',
       });
       expect(repository.insert).not.toHaveBeenCalled();
     });
 
     it('refuses a duplicate email of the repository as taken without logging a sign-up', async () => {
       repository.insert.mockResolvedValue({
-        outcome: AuthRegisterCustomerInsertOutcomeEnum.DUPLICATE,
+        outcome: AuthRegisterInsertOutcomeEnum.DUPLICATE,
       });
 
       const register = registerCase.execute({
@@ -84,9 +123,10 @@ describe('AuthRegisterCase', () => {
       });
 
       await expect(register).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_EMAIL_TAKEN,
+        code: 'AUTH_EMAIL_TAKEN',
         message: 'Email is already registered',
       });
+      expect(calls).not.toContain('commit');
       expect(logger.info).not.toHaveBeenCalled();
     });
 

@@ -14,12 +14,12 @@ import { IdempotencyPurgeProcessor } from './idempotency-purge.processor';
   imports: [IdempotencyPurgeQueue.register()],
   providers: [
     IdempotencyPurgeProcessor,
-    IdempotencyPurgeScheduleCase,
     IdempotencyPurgeProcessCase,
+    IdempotencyPurgeScheduleCase,
     IdempotencyPurgeProcessRepository.PROVIDER,
     IdempotencyPurgeScheduleQueueAdapter.PROVIDER,
-    IdempotencyPurgeConfigIdempotencyKeyTtlHoursProvider,
     IdempotencyPurgeConfigIdempotencyInFlightTtlMinutesProvider,
+    IdempotencyPurgeConfigIdempotencyKeyTtlHoursProvider,
   ],
 })
 export class IdempotencyPurgeModule {}

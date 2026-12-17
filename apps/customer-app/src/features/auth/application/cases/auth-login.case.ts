@@ -3,7 +3,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import { EmailValue } from '@acme-core/domain';
 
-import { AuthCustomerLoginModel, AuthInvalidCredentialsException } from '../../domain';
+import { AuthInvalidCredentialsException, AuthLoginModel } from '../../domain';
 import {
   AUTH_CREDENTIALS_PORT,
   AUTH_LOGIN_REPOSITORY_PORT,
@@ -28,7 +28,7 @@ export class AuthLoginCase {
     const customerEmail = EmailValue.create(email);
 
     const customerRecord = await this.repository.findByEmail(customerEmail.address);
-    const customer = customerRecord ? AuthCustomerLoginModel.reconstitute(customerRecord) : null;
+    const customer = customerRecord ? AuthLoginModel.reconstitute(customerRecord) : null;
 
     const passwordHash = customer?.passwordHash ?? null;
     const isPasswordValid = await this.credentials.verifyPassword({ passwordHash, password });
