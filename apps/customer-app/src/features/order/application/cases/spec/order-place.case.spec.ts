@@ -5,9 +5,9 @@ import {
   type IOrderIdempotencyInFlightView,
   type IOrderIdempotencyMismatchView,
   type IOrderIdempotencyPort,
+  type IOrderInventoryPort,
   type IOrderLedgerPort,
   type IOrderPlaceRepositoryPort,
-  type IOrderProductStockPort,
   type IOrderTransactionPort,
 } from '../../../outbound';
 import { OrderPlaceCase } from '../order-place.case';
@@ -15,8 +15,8 @@ import { OrderPlaceCase } from '../order-place.case';
 describe('OrderPlaceCase', () => {
   let calls: string[];
   let repository: jest.Mocked<IOrderPlaceRepositoryPort>;
-  let productStock: jest.Mocked<IOrderProductStockPort>;
   let idempotency: jest.Mocked<IOrderIdempotencyPort>;
+  let inventory: jest.Mocked<IOrderInventoryPort>;
   let ledger: jest.Mocked<IOrderLedgerPort>;
   let transaction: jest.Mocked<IOrderTransactionPort>;
   let logger: PinoLoggerMock;
@@ -25,18 +25,18 @@ describe('OrderPlaceCase', () => {
   beforeEach(() => {
     calls = [];
     repository = {
-      findActiveMany: jest.fn(),
-      insertOrder: jest.fn(),
+      findActiveProducts: jest.fn(),
+      insert: jest.fn(),
       insertOrderProducts: jest.fn(),
-      findPlaced: jest.fn(),
+      findInserted: jest.fn(),
     };
-    repository.findActiveMany.mockImplementation(() => {
-      calls.push('findActiveMany');
+    repository.findActiveProducts.mockImplementation(() => {
+      calls.push('findActiveProducts');
 
       return Promise.resolve([{ id: '100' }, { id: '103' }]);
     });
-    repository.insertOrder.mockImplementation(() => {
-      calls.push('insertOrder');
+    repository.insert.mockImplementation(() => {
+      calls.push('insert');
 
       return Promise.resolve('610');
     });
@@ -45,8 +45,8 @@ describe('OrderPlaceCase', () => {
 
       return Promise.resolve();
     });
-    repository.findPlaced.mockImplementation(() => {
-      calls.push('findPlaced');
+    repository.findInserted.mockImplementation(() => {
+      calls.push('findInserted');
 
       return Promise.resolve({
         id: '610',
@@ -58,20 +58,6 @@ describe('OrderPlaceCase', () => {
           { id: '622', product: { id: '100', sku: 'SKU-0001', name: 'Lamp' } },
         ],
       });
-    });
-    productStock = { lock: jest.fn(), withdraw: jest.fn() };
-    productStock.lock.mockImplementation(() => {
-      calls.push('lock');
-
-      return Promise.resolve([
-        { productId: '100', quantity: 8 },
-        { productId: '103', quantity: 3 },
-      ]);
-    });
-    productStock.withdraw.mockImplementation(() => {
-      calls.push('withdraw');
-
-      return Promise.resolve();
     });
     idempotency = { claim: jest.fn(), complete: jest.fn(), release: jest.fn() };
     idempotency.claim.mockImplementation(() => {
@@ -86,6 +72,20 @@ describe('OrderPlaceCase', () => {
     });
     idempotency.release.mockImplementation(() => {
       calls.push('release');
+
+      return Promise.resolve();
+    });
+    inventory = { lock: jest.fn(), withdraw: jest.fn() };
+    inventory.lock.mockImplementation(() => {
+      calls.push('lock');
+
+      return Promise.resolve([
+        { productId: '100', quantity: 8 },
+        { productId: '103', quantity: 3 },
+      ]);
+    });
+    inventory.withdraw.mockImplementation(() => {
+      calls.push('withdraw');
 
       return Promise.resolve();
     });
@@ -106,14 +106,7 @@ describe('OrderPlaceCase', () => {
       return result;
     });
     logger = makePinoLoggerMock();
-    placeCase = new OrderPlaceCase(
-      repository,
-      productStock,
-      idempotency,
-      ledger,
-      transaction,
-      logger,
-    );
+    placeCase = new OrderPlaceCase(repository, idempotency, inventory, ledger, transaction, logger);
   });
 
   describe('execute', () => {
@@ -129,15 +122,15 @@ describe('OrderPlaceCase', () => {
         key: 'key-1',
         body: { productIds: ['100', '103', '100'] },
       });
-      expect(productStock.lock).toHaveBeenCalledWith({ productIds: ['100', '103'] });
-      expect(repository.findActiveMany).toHaveBeenCalledWith(['100', '103']);
-      expect(repository.insertOrder).toHaveBeenCalledWith({ customerId: 'customer-1' });
+      expect(inventory.lock).toHaveBeenCalledWith({ productIds: ['100', '103'] });
+      expect(repository.findActiveProducts).toHaveBeenCalledWith(['100', '103']);
+      expect(repository.insert).toHaveBeenCalledWith({ customerId: 'customer-1' });
       expect(repository.insertOrderProducts).toHaveBeenCalledWith([
         { orderId: '610', productId: '100' },
         { orderId: '610', productId: '103' },
         { orderId: '610', productId: '100' },
       ]);
-      expect(repository.findPlaced).toHaveBeenCalledWith('610');
+      expect(repository.findInserted).toHaveBeenCalledWith('610');
       expect(view).toEqual({
         id: '610',
         createdAt: '2026-01-05T08:00:00.000Z',
@@ -147,7 +140,7 @@ describe('OrderPlaceCase', () => {
           { id: '622', product: { id: '100', sku: 'SKU-0001', name: 'Lamp' } },
         ],
       });
-      expect(productStock.withdraw).toHaveBeenCalledWith({
+      expect(inventory.withdraw).toHaveBeenCalledWith({
         movements: [
           { productId: '100', orderProductId: '620' },
           { productId: '103', orderProductId: '621' },
@@ -165,10 +158,10 @@ describe('OrderPlaceCase', () => {
         'claim',
         'begin',
         'lock',
-        'findActiveMany',
-        'insertOrder',
+        'findActiveProducts',
+        'insert',
         'insertOrderProducts',
-        'findPlaced',
+        'findInserted',
         'withdraw',
         'complete',
         'commit',
@@ -225,8 +218,8 @@ describe('OrderPlaceCase', () => {
       });
 
       expect(view).toEqual({ id: '610' });
-      expect(productStock.lock).not.toHaveBeenCalled();
-      expect(repository.insertOrder).not.toHaveBeenCalled();
+      expect(inventory.lock).not.toHaveBeenCalled();
+      expect(repository.insert).not.toHaveBeenCalled();
       expect(ledger.appendPlaced).not.toHaveBeenCalled();
       expect(logger.info).toHaveBeenCalledWith(
         { idempotencyKey: 'key-1' },
@@ -257,7 +250,7 @@ describe('OrderPlaceCase', () => {
           idempotencyKey: 'key-1',
         }),
       ).rejects.toMatchObject({ code, message });
-      expect(productStock.lock).not.toHaveBeenCalled();
+      expect(inventory.lock).not.toHaveBeenCalled();
       expect(idempotency.release).not.toHaveBeenCalled();
     });
 
@@ -272,7 +265,7 @@ describe('OrderPlaceCase', () => {
         code: 'ORDER_STOCK_INSUFFICIENT',
         message: 'Product 103 has 3 in stock, 4 requested',
       });
-      expect(calls).toEqual(['claim', 'begin', 'lock', 'findActiveMany', 'release']);
+      expect(calls).toEqual(['claim', 'begin', 'lock', 'findActiveProducts', 'release']);
       expect(idempotency.release).toHaveBeenCalledWith({
         customerId: 'customer-1',
         key: 'key-1',

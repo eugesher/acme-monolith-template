@@ -1,3 +1,3 @@
-export * from './data/auth-staff-user-login-reconstitute.interface';
+export * from './data/auth-login-reconstitute.interface';
 
-export * from './snapshots/auth-staff-user-login-logger-payload.interface';
+export * from './snapshots/auth-login-logger-payload.interface';

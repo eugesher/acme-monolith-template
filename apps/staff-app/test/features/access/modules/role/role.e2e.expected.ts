@@ -4,47 +4,55 @@ export class RoleE2EExpected {
   public static readonly GET_MANY_SUCCESS = {
     response: {
       status: HttpStatus.OK,
-      body: [
-        {
-          id: '1',
-          name: 'admin',
-          permissionCodes: [
-            'access:manage',
-            'ledger:read',
-            'order:read',
-            'order:write',
-            'product:archive',
-            'product:read',
-            'product:restock',
-            'product:write',
-            'queue:delete',
-            'queue:read',
-            'queue:retry',
-            'tag:read',
-            'tag:write',
-          ],
-        },
-        {
-          id: '2',
-          name: 'editor',
-          permissionCodes: [
-            'ledger:read',
-            'order:read',
-            'order:write',
-            'product:archive',
-            'product:read',
-            'product:restock',
-            'product:write',
-            'tag:read',
-            'tag:write',
-          ],
-        },
-        {
-          id: '3',
-          name: 'viewer',
-          permissionCodes: ['ledger:read', 'order:read', 'product:read', 'queue:read', 'tag:read'],
-        },
-      ],
+      body: {
+        data: [
+          {
+            id: '1',
+            name: 'admin',
+            permissionCodes: [
+              'access:manage',
+              'ledger:read',
+              'order:read',
+              'order:write',
+              'product:archive',
+              'product:read',
+              'product:restock',
+              'product:write',
+              'queue:delete',
+              'queue:read',
+              'queue:retry',
+              'tag:read',
+              'tag:write',
+            ],
+          },
+          {
+            id: '2',
+            name: 'editor',
+            permissionCodes: [
+              'ledger:read',
+              'order:read',
+              'order:write',
+              'product:archive',
+              'product:read',
+              'product:restock',
+              'product:write',
+              'tag:read',
+              'tag:write',
+            ],
+          },
+          {
+            id: '3',
+            name: 'viewer',
+            permissionCodes: [
+              'ledger:read',
+              'order:read',
+              'product:read',
+              'queue:read',
+              'tag:read',
+            ],
+          },
+        ],
+      },
     },
   };
   public static readonly CREATE_SUCCESS = {
@@ -76,7 +84,7 @@ export class RoleE2EExpected {
     response: {
       status: HttpStatus.CONFLICT,
       body: {
-        code: 'AUTH_ROLE_NAME_TAKEN',
+        code: 'ROLE_NAME_TAKEN',
         details: null,
         message: 'Role name admin is already taken',
         statusCode: HttpStatus.CONFLICT,
@@ -108,7 +116,7 @@ export class RoleE2EExpected {
     response: {
       status: HttpStatus.NOT_FOUND,
       body: {
-        code: 'AUTH_ROLE_NOT_FOUND',
+        code: 'ROLE_NOT_FOUND',
         details: null,
         message: 'Role 99 was not found',
         statusCode: HttpStatus.NOT_FOUND,
@@ -119,7 +127,7 @@ export class RoleE2EExpected {
     response: {
       status: HttpStatus.CONFLICT,
       body: {
-        code: 'AUTH_OWN_ACCESS_LOST',
+        code: 'ROLE_OWN_ACCESS_LOST',
         details: null,
         message: 'This change would leave you without access:manage',
         statusCode: HttpStatus.CONFLICT,

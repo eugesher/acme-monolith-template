@@ -1,74 +1,67 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
-import {
-  UserEmailTakenException,
-  UserStaffUserCandidateModel,
-  UserStaffUserRegisterModel,
-} from '../../domain';
+import { UserCandidateModel, UserEmailTakenException, UserRegisterModel } from '../../domain';
 import {
   USER_CREDENTIALS_PORT,
   USER_REGISTER_REPOSITORY_PORT,
   USER_TRANSACTION_PORT,
-  UserRegisterStaffUserInsertOutcomeEnum,
+  UserRegisterInsertOutcomeEnum,
   type IUserCredentialsPort,
   type IUserRegisterRepositoryPort,
   type IUserTransactionPort,
 } from '../../outbound';
-import type { IUserRegisterCommand, IUserRegisterView } from '../types';
+import type { IUserRegisterCommand, IUserView } from '../types';
 
 @Injectable()
 export class UserRegisterCase {
   constructor(
     @Inject(USER_REGISTER_REPOSITORY_PORT)
     private readonly repository: IUserRegisterRepositoryPort,
-    @Inject(USER_TRANSACTION_PORT)
-    private readonly transaction: IUserTransactionPort,
     @Inject(USER_CREDENTIALS_PORT)
     private readonly credentials: IUserCredentialsPort,
+    @Inject(USER_TRANSACTION_PORT)
+    private readonly transaction: IUserTransactionPort,
     @InjectPinoLogger(UserRegisterCase.name)
     private readonly logger: PinoLogger,
   ) {}
 
-  public async execute(command: IUserRegisterCommand): Promise<IUserRegisterView> {
+  public async execute(command: IUserRegisterCommand): Promise<IUserView> {
     const { email, password, roleIds } = command;
 
-    UserStaffUserCandidateModel.assertPasswordStrength(password);
+    UserCandidateModel.assertPasswordStrength(password);
 
     const passwordHash = await this.credentials.hashPassword(password);
-    const userCandidate = UserStaffUserCandidateModel.create({ email, passwordHash, roleIds });
+    const userCandidate = UserCandidateModel.create({ email, passwordHash, roleIds });
 
     userCandidate.assertEmail();
 
-    const user = await this.transaction.run(() => this.register(userCandidate));
-    const userLoggerPayload = user.toLoggerPayload();
+    const registeredUser = await this.transaction.run(() => this.register(userCandidate));
+    const userLoggerPayload = registeredUser.toLoggerPayload();
 
     this.logger.info(userLoggerPayload, 'User registered');
 
-    return user.toSnapshot();
+    return registeredUser.toSnapshot();
   }
 
-  private async register(
-    candidate: UserStaffUserCandidateModel,
-  ): Promise<UserStaffUserRegisterModel> {
+  private async register(candidate: UserCandidateModel): Promise<UserRegisterModel> {
     const userInsertPayload = candidate.toInsertPayload();
-    const insertResult = await this.repository.insertUser(userInsertPayload);
+    const insertResult = await this.repository.insert(userInsertPayload);
 
-    if (insertResult.outcome === UserRegisterStaffUserInsertOutcomeEnum.DUPLICATE) {
+    if (insertResult.outcome === UserRegisterInsertOutcomeEnum.DUPLICATE) {
       throw new UserEmailTakenException();
     }
 
-    const { id } = insertResult;
-    const storedRoles = await this.repository.findMany(candidate.distinctRoleIds);
+    const roles = await this.repository.findRoles(candidate.distinctRoleIds);
 
-    candidate.assertRoles(storedRoles);
+    candidate.assertRoles(roles);
 
-    const userRoles = candidate.createUserRoles(id);
+    const userRoles = candidate.createUserRoles(insertResult.id);
 
     await this.repository.insertUserRoles(userRoles);
 
-    const registeredUser = candidate.toRegistered(id);
+    const userRecord = await this.repository.findInserted(insertResult.id);
 
-    return UserStaffUserRegisterModel.reconstitute(registeredUser);
+    return UserRegisterModel.reconstitute(userRecord);
   }
 }

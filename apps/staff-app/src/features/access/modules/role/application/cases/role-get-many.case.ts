@@ -1,19 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { RoleGetManyModel } from '../../domain';
-import { ROLE_LIST_REPOSITORY_PORT, type IRoleGetManyRepositoryPort } from '../../outbound';
-import type { IRoleView } from '../types';
+import { ROLE_GET_MANY_REPOSITORY_PORT, type IRoleGetManyRepositoryPort } from '../../outbound';
+import type { IRoleGetManyView } from '../types';
 
 @Injectable()
 export class RoleGetManyCase {
   constructor(
-    @Inject(ROLE_LIST_REPOSITORY_PORT)
+    @Inject(ROLE_GET_MANY_REPOSITORY_PORT)
     private readonly repository: IRoleGetManyRepositoryPort,
   ) {}
 
-  public async execute(): Promise<IRoleView[]> {
-    const roleRecords = await this.repository.list();
+  public async execute(): Promise<IRoleGetManyView> {
+    const records = await this.repository.list();
+    const data = RoleGetManyModel.toViewData(records);
 
-    return RoleGetManyModel.toViewData(roleRecords);
+    return { data };
   }
 }

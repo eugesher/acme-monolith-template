@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsEnum, IsString, MaxLength, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsEnum, IsString, MaxLength, MinLength } from 'class-validator';
 
 import { PermissionCodeEnum } from '@acme-libs/kernel';
 
@@ -14,8 +14,10 @@ export class RoleCreateRequestDto {
     enum: PermissionCodeEnum,
     isArray: true,
     example: [PermissionCodeEnum.LEDGER_READ],
+    maxItems: Object.keys(PermissionCodeEnum).length,
   })
   @IsArray()
+  @ArrayMaxSize(Object.keys(PermissionCodeEnum).length)
   @IsEnum(PermissionCodeEnum, { each: true })
   public permissionCodes: PermissionCodeEnum[];
 }

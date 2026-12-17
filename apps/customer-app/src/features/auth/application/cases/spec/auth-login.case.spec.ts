@@ -1,4 +1,4 @@
-import { IdentityExceptionCodeEnum, UserStatusEnum } from '@acme-libs/kernel';
+import { UserStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { AuthLoginCase } from '../auth-login.case';
@@ -51,7 +51,7 @@ describe('AuthLoginCase', () => {
       const login = loginCase.execute({ email: 'ghost@example.com', password: 'correct-horse' });
 
       await expect(login).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
+        code: 'AUTH_INVALID_CREDENTIALS',
         message: 'Invalid credentials',
       });
       expect(credentials.verifyPassword).toHaveBeenCalledWith({
@@ -67,7 +67,7 @@ describe('AuthLoginCase', () => {
       const login = loginCase.execute({ email: 'ann@example.com', password: 'wrong-horse' });
 
       await expect(login).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
+        code: 'AUTH_INVALID_CREDENTIALS',
         message: 'Invalid credentials',
       });
       expect(credentials.issueAccessToken).not.toHaveBeenCalled();
@@ -87,7 +87,7 @@ describe('AuthLoginCase', () => {
       const login = loginCase.execute({ email: 'ann@example.com', password: 'correct-horse' });
 
       await expect(login).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_USER_INACTIVE,
+        code: 'AUTH_USER_INACTIVE',
       });
       expect(credentials.issueAccessToken).not.toHaveBeenCalled();
     });

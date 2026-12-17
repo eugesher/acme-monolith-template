@@ -6,8 +6,8 @@ import {
   type IProductStockIdempotencyInFlightView,
   type IProductStockIdempotencyMismatchView,
   type IProductStockIdempotencyPort,
+  type IProductStockInventoryPort,
   type IProductStockLedgerPort,
-  type IProductStockMovementPort,
   type IProductStockTransactionPort,
 } from '../../../outbound';
 import { ProductStockAddCase } from '../product-stock-add.case';
@@ -15,8 +15,8 @@ import { ProductStockAddCase } from '../product-stock-add.case';
 describe('ProductStockAddCase', () => {
   let calls: string[];
   let repository: jest.Mocked<IProductStockAddRepositoryPort>;
-  let movement: jest.Mocked<IProductStockMovementPort>;
   let idempotency: jest.Mocked<IProductStockIdempotencyPort>;
+  let inventory: jest.Mocked<IProductStockInventoryPort>;
   let ledger: jest.Mocked<IProductStockLedgerPort>;
   let transaction: jest.Mocked<IProductStockTransactionPort>;
   let logger: PinoLoggerMock;
@@ -29,21 +29,6 @@ describe('ProductStockAddCase', () => {
       calls.push('findOne');
 
       return Promise.resolve({ id: '12', sku: 'SKU-0001' });
-    });
-    movement = { lock: jest.fn(), add: jest.fn() };
-    movement.lock.mockImplementation(() => {
-      calls.push('lock');
-
-      return Promise.resolve();
-    });
-    movement.add.mockImplementation(() => {
-      calls.push('add');
-
-      return Promise.resolve({
-        productStockId: '700',
-        createdAt: '2026-01-05T08:00:00.000Z',
-        quantity: 15,
-      });
     });
     idempotency = { claim: jest.fn(), complete: jest.fn(), release: jest.fn() };
     idempotency.claim.mockImplementation(() => {
@@ -60,6 +45,21 @@ describe('ProductStockAddCase', () => {
       calls.push('release');
 
       return Promise.resolve();
+    });
+    inventory = { lock: jest.fn(), add: jest.fn() };
+    inventory.lock.mockImplementation(() => {
+      calls.push('lock');
+
+      return Promise.resolve();
+    });
+    inventory.add.mockImplementation(() => {
+      calls.push('add');
+
+      return Promise.resolve({
+        productStockId: '700',
+        createdAt: '2026-01-05T08:00:00.000Z',
+        quantity: 15,
+      });
     });
     ledger = { appendAdded: jest.fn() };
     ledger.appendAdded.mockImplementation(() => {
@@ -80,8 +80,8 @@ describe('ProductStockAddCase', () => {
     logger = makePinoLoggerMock();
     addCase = new ProductStockAddCase(
       repository,
-      movement,
       idempotency,
+      inventory,
       ledger,
       transaction,
       logger,
@@ -93,21 +93,21 @@ describe('ProductStockAddCase', () => {
       const view = await addCase.execute({
         productId: '12',
         quantity: 5,
-        staffUserId: 'staff-1',
+        actorId: 'staff-1',
         idempotencyKey: 'key-1',
       });
 
       expect(idempotency.claim).toHaveBeenCalledWith({
-        staffUserId: 'staff-1',
+        actorId: 'staff-1',
         key: 'key-1',
         body: { productId: '12', quantity: 5 },
       });
-      expect(movement.lock).toHaveBeenCalledWith({ productId: '12' });
+      expect(inventory.lock).toHaveBeenCalledWith({ productId: '12' });
       expect(repository.findOne).toHaveBeenCalledWith('12');
-      expect(movement.add).toHaveBeenCalledWith({ productId: '12', quantity: 5 });
+      expect(inventory.add).toHaveBeenCalledWith({ productId: '12', quantity: 5 });
       expect(view).toEqual({ productId: '12', quantity: 15 });
       expect(idempotency.complete).toHaveBeenCalledWith({
-        staffUserId: 'staff-1',
+        actorId: 'staff-1',
         key: 'key-1',
         claimId: '7',
         response: view,
@@ -128,7 +128,7 @@ describe('ProductStockAddCase', () => {
       await addCase.execute({
         productId: '12',
         quantity: 5,
-        staffUserId: 'staff-1',
+        actorId: 'staff-1',
         idempotencyKey: 'key-1',
       });
 
@@ -155,12 +155,12 @@ describe('ProductStockAddCase', () => {
       const view = await addCase.execute({
         productId: '12',
         quantity: 5,
-        staffUserId: 'staff-1',
+        actorId: 'staff-1',
         idempotencyKey: 'key-1',
       });
 
       expect(view).toEqual({ productId: '12', quantity: 10 });
-      expect(movement.lock).not.toHaveBeenCalled();
+      expect(inventory.lock).not.toHaveBeenCalled();
       expect(ledger.appendAdded).not.toHaveBeenCalled();
       expect(logger.info).toHaveBeenCalledWith(
         { idempotencyKey: 'key-1' },
@@ -192,11 +192,11 @@ describe('ProductStockAddCase', () => {
         addCase.execute({
           productId: '12',
           quantity: 5,
-          staffUserId: 'staff-1',
+          actorId: 'staff-1',
           idempotencyKey: 'key-1',
         }),
       ).rejects.toMatchObject({ code, message });
-      expect(movement.lock).not.toHaveBeenCalled();
+      expect(inventory.lock).not.toHaveBeenCalled();
       expect(idempotency.release).not.toHaveBeenCalled();
     });
 
@@ -207,16 +207,16 @@ describe('ProductStockAddCase', () => {
         addCase.execute({
           productId: '999',
           quantity: 5,
-          staffUserId: 'staff-1',
+          actorId: 'staff-1',
           idempotencyKey: 'key-1',
         }),
       ).rejects.toMatchObject({
         code: 'PRODUCT_STOCK_PRODUCT_NOT_FOUND',
         message: 'Product 999 was not found',
       });
-      expect(movement.add).not.toHaveBeenCalled();
+      expect(inventory.add).not.toHaveBeenCalled();
       expect(idempotency.release).toHaveBeenCalledWith({
-        staffUserId: 'staff-1',
+        actorId: 'staff-1',
         key: 'key-1',
         claimId: '7',
       });
@@ -229,12 +229,12 @@ describe('ProductStockAddCase', () => {
         addCase.execute({
           productId: '12',
           quantity: 5,
-          staffUserId: 'staff-1',
+          actorId: 'staff-1',
           idempotencyKey: 'key-1',
         }),
       ).rejects.toThrow('lock wait timeout');
       expect(idempotency.release).toHaveBeenCalledWith({
-        staffUserId: 'staff-1',
+        actorId: 'staff-1',
         key: 'key-1',
         claimId: '7',
       });
@@ -248,7 +248,7 @@ describe('ProductStockAddCase', () => {
         addCase.execute({
           productId: '12',
           quantity: 5,
-          staffUserId: 'staff-1',
+          actorId: 'staff-1',
           idempotencyKey: 'key-1',
         }),
       ).rejects.toThrow('ledger down');

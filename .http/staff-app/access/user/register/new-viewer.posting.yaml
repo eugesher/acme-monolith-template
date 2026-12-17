@@ -2,9 +2,9 @@ name: New viewer
 description: |-
   Creates a staff user with the viewer role.
 
-  Expect: 201 Created, the new user with its email
+  Expect: 201 Created, the new staff user: id, email, status active and roleIds with 3
   The user can log in at once: auth/login/Editor with this email and password answers 200.
-  Send it again: 409 Conflict, code AUTH_EMAIL_TAKEN.
+  Send it again: 409 Conflict, code USER_EMAIL_TAKEN.
   User: admin@example.com, token signed by scripts.py
 method: POST
 url: $STAFF_APP_BASE_URL/access/users

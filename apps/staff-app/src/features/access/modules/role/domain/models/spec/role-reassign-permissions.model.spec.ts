@@ -27,38 +27,51 @@ describe('RoleReassignPermissionsModel', () => {
   });
 
   describe('reassignPermissions', () => {
-    it('reassigns the codes, without duplicates', () => {
-      role.reassignPermissions([
-        PermissionCodeEnum.ACCESS_MANAGE,
+    it('answers the codes to link and to unlink, without duplicates', () => {
+      const changes = role.reassignPermissions([
         PermissionCodeEnum.PRODUCT_READ,
         PermissionCodeEnum.ACCESS_MANAGE,
+        PermissionCodeEnum.PRODUCT_READ,
       ]);
 
+      expect(changes).toEqual({
+        isChanged: true,
+        link: { roleId: '2', codes: ['product:read'] },
+        unlink: { roleId: '2', codes: ['ledger:read'] },
+      });
       expect(role.toSnapshot()).toMatchObject({
         permissionCodes: ['access:manage', 'product:read'],
       });
     });
 
-    it('clears the codes with an empty list', () => {
-      role.reassignPermissions([]);
+    it('answers no change for the same codes in another order', () => {
+      const changes = role.reassignPermissions([
+        PermissionCodeEnum.LEDGER_READ,
+        PermissionCodeEnum.ACCESS_MANAGE,
+      ]);
 
+      expect(changes).toEqual({
+        isChanged: false,
+        link: { roleId: '2', codes: [] },
+        unlink: { roleId: '2', codes: [] },
+      });
+    });
+
+    it('clears the codes with an empty list', () => {
+      const changes = role.reassignPermissions([]);
+
+      expect(changes).toMatchObject({
+        isChanged: true,
+        unlink: { codes: ['access:manage', 'ledger:read'] },
+      });
       expect(role.toSnapshot()).toMatchObject({ permissionCodes: [] });
     });
   });
 
-  describe('getRolePermissions', () => {
-    it('answers a row of the role for every permission code', () => {
-      expect(role.getRolePermissions()).toEqual([
-        { roleId: '2', code: 'access:manage' },
-        { roleId: '2', code: 'ledger:read' },
-      ]);
-    });
-  });
-
   describe('toLoggerPayload', () => {
-    it('answers the name of the role and its permissions', () => {
+    it('answers the id of the role and its permissions', () => {
       expect(role.toLoggerPayload()).toEqual({
-        name: 'editor',
+        id: '2',
         rolePermissions: [{ code: 'access:manage' }, { code: 'ledger:read' }],
       });
     });

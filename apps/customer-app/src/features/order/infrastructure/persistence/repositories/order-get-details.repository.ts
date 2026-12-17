@@ -3,7 +3,7 @@ import { Injectable, type ClassProvider } from '@nestjs/common';
 import type { Nullable } from '@acme-libs/toolkit';
 
 import {
-  ORDER_GET_ONE_REPOSITORY_PORT,
+  ORDER_GET_DETAILS_REPOSITORY_PORT,
   type IOrderGetDetailsFindOwnedQuery,
   type IOrderGetDetailsRecord,
   type IOrderGetDetailsRepositoryPort,
@@ -16,7 +16,7 @@ export class OrderGetDetailsRepository
   implements IOrderGetDetailsRepositoryPort
 {
   public static readonly PROVIDER: ClassProvider<IOrderGetDetailsRepositoryPort> = {
-    provide: ORDER_GET_ONE_REPOSITORY_PORT,
+    provide: ORDER_GET_DETAILS_REPOSITORY_PORT,
     useClass: OrderGetDetailsRepository,
   };
 

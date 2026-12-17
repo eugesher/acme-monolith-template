@@ -1,9 +1,13 @@
-import type { StaffRole, StaffUser } from '@acme-staff/common/entities';
+import type { StaffRole, StaffUser, StaffUserRole } from '@acme-staff/common/entities';
 
-import type { UserRegisterStaffUserInsertOutcomeEnum } from '../enums/user-register-staff-user-insert-outcome.enum';
+import type { UserRegisterInsertOutcomeEnum } from '../enums/user-register-insert-outcome.enum';
 
-export type IUserRegisterStaffRoleRecord = Pick<StaffRole, 'id'>;
+export type IUserRegisterRecord = Pick<StaffUser, 'id' | 'email' | 'status'> & {
+  userRoles: Pick<StaffUserRole, 'roleId'>[];
+};
 
-export type IUserRegisterStaffUserInsertRecord =
-  | (Pick<StaffUser, 'id'> & { outcome: UserRegisterStaffUserInsertOutcomeEnum.INSERTED })
-  | { outcome: UserRegisterStaffUserInsertOutcomeEnum.DUPLICATE };
+export type IUserRegisterRoleRecord = Pick<StaffRole, 'id'>;
+
+export type IUserRegisterInsertRecord =
+  | (Pick<StaffUser, 'id'> & { outcome: UserRegisterInsertOutcomeEnum.INSERTED })
+  | { outcome: UserRegisterInsertOutcomeEnum.DUPLICATE };

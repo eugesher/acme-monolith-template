@@ -34,4 +34,15 @@ describe('AuthPersistenceCustomerBuilder', () => {
       ]);
     });
   });
+
+  describe('forInserted', () => {
+    it('selects the id, the email and the creation time of the customer', () => {
+      const builder = new AuthPersistenceCustomerBuilder(baseBuilder).forInserted('105');
+
+      expect(builder.getQueryAndParameters()).toEqual([
+        'SELECT `Customer`.`id` AS `Customer_id`, `Customer`.`email` AS `Customer_email`, `Customer`.`createdAt` AS `Customer_createdAt` FROM `customer` `Customer` WHERE `Customer`.`id` = ?',
+        ['105'],
+      ]);
+    });
+  });
 });

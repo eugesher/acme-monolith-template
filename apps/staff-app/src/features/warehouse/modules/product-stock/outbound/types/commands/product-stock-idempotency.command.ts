@@ -1,18 +1,18 @@
 export interface IProductStockIdempotencyClaimCommand {
-  staffUserId: string;
+  actorId: string;
   key: string;
   body: object;
 }
 
 export interface IProductStockIdempotencyCompleteCommand {
-  staffUserId: string;
+  actorId: string;
   key: string;
   claimId: string;
   response: object;
 }
 
 export interface IProductStockIdempotencyReleaseCommand {
-  staffUserId: string;
+  actorId: string;
   key: string;
   claimId: string;
 }

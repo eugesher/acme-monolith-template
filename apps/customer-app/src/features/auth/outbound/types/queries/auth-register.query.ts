@@ -1,3 +1,3 @@
 import type { Customer } from '@acme-core/entities';
 
-export type IAuthRegisterCustomerInsertQuery = Pick<Customer, 'email' | 'passwordHash' | 'status'>;
+export type IAuthRegisterInsertQuery = Pick<Customer, 'email' | 'passwordHash' | 'status'>;

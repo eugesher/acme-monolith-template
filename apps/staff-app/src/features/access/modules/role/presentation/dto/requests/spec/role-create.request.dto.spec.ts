@@ -1,6 +1,8 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 
+import { PermissionCodeEnum } from '@acme-libs/kernel';
+
 import { RoleCreateRequestDto } from '../role-create.request.dto';
 
 describe('RoleCreateRequestDto', () => {
@@ -22,6 +24,15 @@ describe('RoleCreateRequestDto', () => {
       { name: 'auditor', permissionCodes: ['no:code'] },
       'permissionCodes',
       'isEnum',
+    ],
+    [
+      'more codes than there are',
+      {
+        name: 'auditor',
+        permissionCodes: [...Object.values(PermissionCodeEnum), PermissionCodeEnum.LEDGER_READ],
+      },
+      'permissionCodes',
+      'arrayMaxSize',
     ],
     ['a missing name', { permissionCodes: [] }, 'name', 'isString'],
     ['an empty name', { name: '', permissionCodes: [] }, 'name', 'minLength'],

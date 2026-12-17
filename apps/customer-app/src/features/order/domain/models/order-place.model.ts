@@ -4,24 +4,20 @@ import type {
   IOrderPlaceLoggerPayload,
   IOrderPlaceReconstitute,
   IOrderProductReferenceSnapshot,
-  IOrderProductSnapshot,
   IOrderProductStockMovement,
 } from '../types';
 
 export class OrderPlaceModel extends OrderAggregate {
-  private constructor(
-    id: string,
-    orderProducts: readonly IOrderProductSnapshot[],
-    createdAt: Date,
-    private readonly customerId: string,
-  ) {
-    super(id, orderProducts, createdAt);
+  private readonly customerId: string;
+
+  private constructor(record: IOrderPlaceReconstitute) {
+    super(record);
+
+    this.customerId = record.customerId;
   }
 
   public static reconstitute(record: IOrderPlaceReconstitute): OrderPlaceModel {
-    const { id, customerId, createdAt, orderProducts } = record;
-
-    return new OrderPlaceModel(id, orderProducts, createdAt, customerId);
+    return new OrderPlaceModel(record);
   }
 
   public getProductStockMovements(): IOrderProductStockMovement[] {

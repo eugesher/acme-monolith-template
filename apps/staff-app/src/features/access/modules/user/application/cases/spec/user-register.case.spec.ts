@@ -1,8 +1,8 @@
-import { IdentityExceptionCodeEnum } from '@acme-libs/kernel';
+import { UserStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import {
-  UserRegisterStaffUserInsertOutcomeEnum,
+  UserRegisterInsertOutcomeEnum,
   type IUserCredentialsPort,
   type IUserRegisterRepositoryPort,
   type IUserTransactionPort,
@@ -12,24 +12,26 @@ import { UserRegisterCase } from '../user-register.case';
 describe('UserRegisterCase', () => {
   let calls: string[];
   let repository: jest.Mocked<IUserRegisterRepositoryPort>;
-  let transaction: jest.Mocked<IUserTransactionPort>;
   let credentials: jest.Mocked<IUserCredentialsPort>;
+  let transaction: jest.Mocked<IUserTransactionPort>;
   let logger: PinoLoggerMock;
   let registerCase: UserRegisterCase;
 
   beforeEach(() => {
     calls = [];
-    repository = { insertUser: jest.fn(), findMany: jest.fn(), insertUserRoles: jest.fn() };
-    repository.insertUser.mockImplementation(() => {
-      calls.push('insertUser');
+    repository = {
+      insert: jest.fn(),
+      findRoles: jest.fn(),
+      insertUserRoles: jest.fn(),
+      findInserted: jest.fn(),
+    };
+    repository.insert.mockImplementation(() => {
+      calls.push('insert');
 
-      return Promise.resolve({
-        outcome: UserRegisterStaffUserInsertOutcomeEnum.INSERTED,
-        id: '5',
-      });
+      return Promise.resolve({ outcome: UserRegisterInsertOutcomeEnum.INSERTED, id: '5' });
     });
-    repository.findMany.mockImplementation(() => {
-      calls.push('findMany');
+    repository.findRoles.mockImplementation(() => {
+      calls.push('findRoles');
 
       return Promise.resolve([{ id: '2' }]);
     });
@@ -37,6 +39,22 @@ describe('UserRegisterCase', () => {
       calls.push('insertUserRoles');
 
       return Promise.resolve();
+    });
+    repository.findInserted.mockImplementation(() => {
+      calls.push('findInserted');
+
+      return Promise.resolve({
+        id: '5',
+        email: 'editor@example.com',
+        status: UserStatusEnum.ACTIVE,
+        userRoles: [{ roleId: '2' }],
+      });
+    });
+    credentials = { hashPassword: jest.fn() };
+    credentials.hashPassword.mockImplementation(() => {
+      calls.push('hashPassword');
+
+      return Promise.resolve('argon-hash');
     });
     transaction = { run: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
@@ -48,14 +66,8 @@ describe('UserRegisterCase', () => {
 
       return result;
     });
-    credentials = { hashPassword: jest.fn() };
-    credentials.hashPassword.mockImplementation(() => {
-      calls.push('hashPassword');
-
-      return Promise.resolve('argon-hash');
-    });
     logger = makePinoLoggerMock();
-    registerCase = new UserRegisterCase(repository, transaction, credentials, logger);
+    registerCase = new UserRegisterCase(repository, credentials, transaction, logger);
   });
 
   describe('execute', () => {
@@ -63,41 +75,49 @@ describe('UserRegisterCase', () => {
       const view = await registerCase.execute({
         email: 'Editor@Example.com',
         password: 'correct-horse-battery',
-        roleIds: ['2'],
+        roleIds: ['2', '2'],
       });
 
-      expect(view).toEqual({ id: '5', email: 'editor@example.com' });
+      expect(view).toEqual({
+        id: '5',
+        email: 'editor@example.com',
+        status: 'active',
+        roleIds: ['2'],
+      });
       expect(credentials.hashPassword).toHaveBeenCalledWith('correct-horse-battery');
-      expect(repository.insertUser).toHaveBeenCalledWith({
+      expect(repository.insert).toHaveBeenCalledWith({
         email: 'editor@example.com',
         passwordHash: 'argon-hash',
         status: 'active',
       });
-      expect(repository.findMany).toHaveBeenCalledWith(['2']);
+      expect(repository.findRoles).toHaveBeenCalledWith(['2']);
       expect(repository.insertUserRoles).toHaveBeenCalledWith([{ userId: '5', roleId: '2' }]);
+      expect(repository.findInserted).toHaveBeenCalledWith('5');
       expect(calls).toEqual([
         'hashPassword',
         'begin',
-        'insertUser',
-        'findMany',
+        'insert',
+        'findRoles',
         'insertUserRoles',
+        'findInserted',
         'commit',
       ]);
       expect(logger.info).toHaveBeenCalledWith({ id: '5' }, 'User registered');
     });
 
-    it('refuses a role that is not stored and rolls the transaction back', async () => {
+    it('refuses roles that are not stored and rolls the transaction back', async () => {
       const register = registerCase.execute({
         email: 'editor@example.com',
         password: 'correct-horse-battery',
-        roleIds: ['2', '99'],
+        roleIds: ['2', '98', '99'],
       });
 
       await expect(register).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_ROLE_NOT_FOUND,
-        message: 'Role 99 was not found',
+        code: 'USER_ROLE_NOT_FOUND',
+        message: 'Some of the roles do not exist',
+        details: { missingRoleIds: ['98', '99'] },
       });
-      expect(calls).toEqual(['hashPassword', 'begin', 'insertUser', 'findMany']);
+      expect(calls).toEqual(['hashPassword', 'begin', 'insert', 'findRoles']);
     });
 
     it('rejects a weak password before hashing it', async () => {
@@ -107,9 +127,7 @@ describe('UserRegisterCase', () => {
         roleIds: [],
       });
 
-      await expect(register).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_PASSWORD_TOO_WEAK,
-      });
+      await expect(register).rejects.toMatchObject({ code: 'USER_PASSWORD_TOO_WEAK' });
       expect(credentials.hashPassword).not.toHaveBeenCalled();
     });
 
@@ -120,16 +138,12 @@ describe('UserRegisterCase', () => {
         roleIds: [],
       });
 
-      await expect(register).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_EMAIL_INVALID,
-      });
+      await expect(register).rejects.toMatchObject({ code: 'USER_EMAIL_INVALID' });
       expect(transaction.run).not.toHaveBeenCalled();
     });
 
     it('refuses a duplicate email of the repository as taken and rolls the transaction back', async () => {
-      repository.insertUser.mockResolvedValue({
-        outcome: UserRegisterStaffUserInsertOutcomeEnum.DUPLICATE,
-      });
+      repository.insert.mockResolvedValue({ outcome: UserRegisterInsertOutcomeEnum.DUPLICATE });
 
       const register = registerCase.execute({
         email: 'editor@example.com',
@@ -138,7 +152,7 @@ describe('UserRegisterCase', () => {
       });
 
       await expect(register).rejects.toMatchObject({
-        code: IdentityExceptionCodeEnum.AUTH_EMAIL_TAKEN,
+        code: 'USER_EMAIL_TAKEN',
         message: 'Email is already registered',
       });
       expect(calls).not.toContain('commit');
@@ -146,7 +160,7 @@ describe('UserRegisterCase', () => {
     });
 
     it('passes a failing insert through as is and rolls the transaction back', async () => {
-      repository.insertUser.mockRejectedValue(new Error('deadlock'));
+      repository.insert.mockRejectedValue(new Error('deadlock'));
 
       const register = registerCase.execute({
         email: 'editor@example.com',

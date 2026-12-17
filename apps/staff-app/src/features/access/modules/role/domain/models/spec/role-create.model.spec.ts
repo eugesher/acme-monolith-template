@@ -9,16 +9,19 @@ describe('RoleCreateModel', () => {
     role = RoleCreateModel.reconstitute({
       id: '7',
       name: 'auditor',
-      permissionCodes: [PermissionCodeEnum.LEDGER_READ],
+      rolePermissions: [
+        { code: PermissionCodeEnum.ORDER_READ },
+        { code: PermissionCodeEnum.LEDGER_READ },
+      ],
     });
   });
 
   describe('toSnapshot', () => {
-    it('answers the created role with its name and permission codes', () => {
+    it('answers the created role with its name and permission codes sorted', () => {
       expect(role.toSnapshot()).toEqual({
         id: '7',
         name: 'auditor',
-        permissionCodes: ['ledger:read'],
+        permissionCodes: ['ledger:read', 'order:read'],
       });
     });
   });

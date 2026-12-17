@@ -1,11 +1,9 @@
 import { RoleAggregate } from '../aggregates/role.aggregate';
-import type { IRoleCreateLoggerPayload, IRoleCreateReconstitute } from '../types';
+import type { IRoleCreateLoggerPayload, IRoleReconstitute } from '../types';
 
 export class RoleCreateModel extends RoleAggregate {
-  public static reconstitute(record: IRoleCreateReconstitute): RoleCreateModel {
-    const { id, name, permissionCodes } = record;
-
-    return new RoleCreateModel(id, name, permissionCodes);
+  public static reconstitute(this: void, record: IRoleReconstitute): RoleCreateModel {
+    return new RoleCreateModel(record);
   }
 
   public toLoggerPayload(): IRoleCreateLoggerPayload {
