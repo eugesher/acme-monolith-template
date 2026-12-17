@@ -3,8 +3,19 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import { UserStatusEnum } from '@acme-libs/kernel';
 
-import { UserNotFoundException, UserStaffUserStatusModel } from '../../domain';
-import { USER_DISABLE_REPOSITORY_PORT, type IUserDisableRepositoryPort } from '../../outbound';
+import {
+  UserNotFoundException,
+  UserOwnAccessLostException,
+  UserStaffUserStatusModel,
+} from '../../domain';
+import {
+  USER_ACCESS_PORT,
+  USER_DISABLE_REPOSITORY_PORT,
+  USER_TRANSACTION_PORT,
+  type IUserAccessPort,
+  type IUserDisableRepositoryPort,
+  type IUserTransactionPort,
+} from '../../outbound';
 import type { IUserDisableCommand, IUserStatusView } from '../types';
 
 @Injectable()
@@ -12,6 +23,10 @@ export class UserDisableCase {
   constructor(
     @Inject(USER_DISABLE_REPOSITORY_PORT)
     private readonly repository: IUserDisableRepositoryPort,
+    @Inject(USER_ACCESS_PORT)
+    private readonly access: IUserAccessPort,
+    @Inject(USER_TRANSACTION_PORT)
+    private readonly transaction: IUserTransactionPort,
     @InjectPinoLogger(UserDisableCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -22,6 +37,20 @@ export class UserDisableCase {
 
     user.assertNotSelf(actorId);
 
+    await this.transaction.run(() => this.disable(user, command));
+
+    const userLoggerPayload = user.toLoggerPayload();
+
+    this.logger.info(userLoggerPayload, 'User disabled');
+
+    return user.toSnapshot();
+  }
+
+  private async disable(
+    user: UserStaffUserStatusModel,
+    command: IUserDisableCommand,
+  ): Promise<void> {
+    const { userId, actorId } = command;
     const userUpdatePayload = user.toUpdatePayload();
     const isUpdated = await this.repository.updateStatus(userUpdatePayload);
 
@@ -29,10 +58,10 @@ export class UserDisableCase {
       throw new UserNotFoundException(userId);
     }
 
-    const userLoggerPayload = user.toLoggerPayload();
+    const isActorManager = await this.access.isManager(actorId);
 
-    this.logger.info(userLoggerPayload, 'User disabled');
-
-    return user.toSnapshot();
+    if (!isActorManager) {
+      throw new UserOwnAccessLostException();
+    }
   }
 }

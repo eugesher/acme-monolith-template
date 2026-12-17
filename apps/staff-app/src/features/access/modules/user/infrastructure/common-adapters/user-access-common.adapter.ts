@@ -18,7 +18,7 @@ export class UserAccessCommonAdapter implements IUserAccessPort {
   ) {}
 
   public async isManager(userId: string): Promise<boolean> {
-    const subject = await this.authCommon.findSubject({ userId });
+    const subject = await this.authCommon.lockSubject({ userId });
 
     return subject?.permissionCodes.includes(PermissionCodeEnum.ACCESS_MANAGE) ?? false;
   }

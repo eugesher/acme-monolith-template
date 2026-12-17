@@ -2,8 +2,11 @@ import { Module, type ClassProvider } from '@nestjs/common';
 
 import { AUTH_COMMON_PORT, type IAuthCommonPort } from '@acme-staff/contracts/auth';
 
-import { AuthCommonFindSubjectCase } from '../application';
-import { AuthCommonFindSubjectRepository } from '../infrastructure';
+import { AuthCommonFindSubjectCase, AuthCommonLockSubjectCase } from '../application';
+import {
+  AuthCommonFindSubjectRepository,
+  AuthCommonLockSubjectRepository,
+} from '../infrastructure';
 import { AuthCommonFacade } from './auth-common.facade';
 
 @Module({
@@ -14,7 +17,9 @@ import { AuthCommonFacade } from './auth-common.facade';
       useClass: AuthCommonFacade,
     } satisfies ClassProvider<IAuthCommonPort>,
     AuthCommonFindSubjectCase,
+    AuthCommonLockSubjectCase,
     AuthCommonFindSubjectRepository.PROVIDER,
+    AuthCommonLockSubjectRepository.PROVIDER,
   ],
 })
 export class AuthCommonModule {}
