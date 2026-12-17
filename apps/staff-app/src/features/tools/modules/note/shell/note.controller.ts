@@ -84,10 +84,6 @@ export class NoteController {
   @Get()
   @ApiOperation({ summary: 'Browse your notes, newest first, optionally of one subject' })
   @ApiOkResponse({ type: NoteSummaryPageResponseDto })
-  @ApiErrorResponses({
-    filterStatus: NoteHttpExceptionFilter.STATUS,
-    codes: [NoteExceptionCodeEnum.NOTE_SUBJECT_INVALID],
-  })
   public async getList(
     @Query() query: NoteGetListQueryDto,
     @CurrentUser() user: IAuthCurrentUserView,
@@ -126,7 +122,7 @@ export class NoteController {
   @ApiIfMatchHeader()
   @ApiOperation({
     summary:
-      'Rewrite the body, and the title if given, of one of your notes and record the revision',
+      'Update the fields of one of your notes and record the revision (optimistic concurrency)',
   })
   @ApiOkResponse({ type: NoteResponseDto })
   @ApiErrorResponses({
@@ -148,21 +144,23 @@ export class NoteController {
   ): Promise<NoteResponseDto> {
     const { noteId } = params;
     const { title, body } = request;
-    const { id: editorId } = user;
+    const { id: authorId } = user;
 
-    return await this.updateCase.execute({ noteId, title, body, editorId, expectedVersion });
+    return await this.updateCase.execute({ noteId, title, body, authorId, expectedVersion });
   }
 
   @Post(':noteId/resolve')
   @HttpCode(HttpStatus.OK)
   @ApiIfMatchHeader()
-  @ApiOperation({ summary: 'Resolve one of your notes for good; it can no longer be updated' })
+  @ApiOperation({
+    summary:
+      'Resolve one of your notes for good, it can no longer be updated (optimistic concurrency)',
+  })
   @ApiOkResponse({ type: NoteResponseDto })
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
     codes: [
       NoteExceptionCodeEnum.NOTE_NOT_FOUND,
-      NoteExceptionCodeEnum.NOTE_RESOLVED,
       NoteExceptionCodeEnum.NOTE_VERSION_CONFLICT,
       NoteExceptionCodeEnum.NOTE_VERSION_MISMATCH,
     ],

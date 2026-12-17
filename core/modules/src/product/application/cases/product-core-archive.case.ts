@@ -43,6 +43,10 @@ export class ProductCoreArchiveCase {
       this.logger.info({ id: productId, version: currentVersion }, 'Product archived');
     }
 
+    if (outcome === ProductCoreArchiveOutcomeEnum.ALREADY_ARCHIVED) {
+      this.logger.info({ id: productId, version: currentVersion }, 'Product archive was a no-op');
+    }
+
     return archiveView;
   }
 

@@ -18,14 +18,14 @@ describe('ProductStockCoreMoveCase', () => {
   let moveCase: ProductStockCoreMoveCase;
 
   beforeEach(() => {
-    repository = { lockMany: jest.fn(), insertMany: jest.fn(), sumStock: jest.fn() };
+    repository = { lockMany: jest.fn(), insertMany: jest.fn(), sumProductStocks: jest.fn() };
     repository.lockMany.mockResolvedValue([{ id: '100' }, { id: '103' }]);
     repository.insertMany.mockResolvedValue([
       { id: '700', createdAt: new Date('2026-01-05T08:00:00.000Z') },
       { id: '701', createdAt: new Date('2026-01-05T08:00:00.000Z') },
       { id: '702', createdAt: new Date('2026-01-05T08:00:00.000Z') },
     ]);
-    repository.sumStock.mockResolvedValue([
+    repository.sumProductStocks.mockResolvedValue([
       { productId: '100', quantity: 6 },
       { productId: '103', quantity: 2 },
     ]);
@@ -54,7 +54,7 @@ describe('ProductStockCoreMoveCase', () => {
         { productId: '103', quantity: 2, orderProductId: null },
         { productId: '100', quantity: 1, orderProductId: null },
       ]);
-      expect(repository.sumStock).toHaveBeenCalledWith(['100', '103']);
+      expect(repository.sumProductStocks).toHaveBeenCalledWith(['100', '103']);
       expect(view).toEqual({
         productStocks: [
           { id: '700', createdAt: '2026-01-05T08:00:00.000Z' },
@@ -95,7 +95,7 @@ describe('ProductStockCoreMoveCase', () => {
         repository.insertMany.mock.invocationCallOrder[0],
       );
       expect(repository.insertMany.mock.invocationCallOrder[0]).toBeLessThan(
-        repository.sumStock.mock.invocationCallOrder[0],
+        repository.sumProductStocks.mock.invocationCallOrder[0],
       );
     });
 
@@ -121,8 +121,8 @@ describe('ProductStockCoreMoveCase', () => {
 
         return Promise.resolve([{ id: '700', createdAt: new Date('2026-01-05T08:00:00.000Z') }]);
       });
-      repository.sumStock.mockImplementation(() => {
-        calls.push('sumStock');
+      repository.sumProductStocks.mockImplementation(() => {
+        calls.push('sumProductStocks');
 
         return Promise.resolve([{ productId: '100', quantity: 5 }]);
       });
@@ -133,7 +133,7 @@ describe('ProductStockCoreMoveCase', () => {
       });
 
       expect(transaction.run).toHaveBeenCalledTimes(1);
-      expect(calls).toEqual(['begin', 'lockMany', 'insertMany', 'sumStock', 'commit']);
+      expect(calls).toEqual(['begin', 'lockMany', 'insertMany', 'sumProductStocks', 'commit']);
     });
 
     it('lets a failed lock reject before it writes', async () => {

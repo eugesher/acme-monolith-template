@@ -10,7 +10,7 @@ export class NoteDeleteRepository extends NotePersistenceHost implements INoteDe
     useClass: NoteDeleteRepository,
   };
 
-  public async softDelete(noteId: string): Promise<void> {
+  public async delete(noteId: string): Promise<void> {
     await this.noteRepository.softDelete({ id: noteId });
   }
 }

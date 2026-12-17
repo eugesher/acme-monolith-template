@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
+
+import { IsOptionalField } from '@acme-libs/http';
 
 export class NoteCreateRequestDto {
   @ApiProperty({ example: 'product', description: 'The kind of thing the note is about' })
@@ -7,7 +9,12 @@ export class NoteCreateRequestDto {
   @Matches(/^[a-z][a-z-]{1,63}$/, { message: 'subjectType must be lowercase letters and dashes' })
   public subjectType: string;
 
-  @ApiProperty({ example: '42', description: 'An opaque id within that kind, never a foreign key' })
+  @ApiProperty({
+    example: '42',
+    description: 'An opaque id within that kind, never a foreign key',
+    minLength: 1,
+    maxLength: 64,
+  })
   @IsString()
   @MinLength(1)
   @MaxLength(64)
@@ -15,14 +22,19 @@ export class NoteCreateRequestDto {
 
   @ApiPropertyOptional({
     example: 'Refund call',
-    description: 'At most 100 characters; when left out or blank, the start of the body',
+    description: 'When left out or blank, the start of the body',
+    maxLength: 100,
   })
-  @IsOptional()
+  @IsOptionalField()
   @IsString()
   @MaxLength(100)
   public title?: string;
 
-  @ApiProperty({ example: 'Customer called about this; refunded manually.' })
+  @ApiProperty({
+    example: 'Customer called about this; refunded manually.',
+    minLength: 1,
+    maxLength: 4000,
+  })
   @IsString()
   @MinLength(1)
   @MaxLength(4000)

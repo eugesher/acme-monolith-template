@@ -6,11 +6,15 @@ export class NoteResolveModel extends NoteAggregate {
     return new NoteResolveModel(record);
   }
 
-  public resolve(): void {
-    this.assertOpen();
+  public resolve(): boolean {
+    if (this.resolved) {
+      return false;
+    }
 
     this.resolved = true;
     this.bumpVersion();
+
+    return true;
   }
 
   public toLoggerPayload(): INoteResolveLoggerPayload {

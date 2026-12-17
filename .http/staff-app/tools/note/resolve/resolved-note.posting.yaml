@@ -2,7 +2,7 @@ name: Resolved note
 description: |-
   Resolves note 202, which is already resolved.
 
-  Expect: 409 Conflict, code NOTE_RESOLVED
+  Expect: 200 OK, note 202 unchanged at version 2
   User: admin@example.com, token signed by scripts.py
 method: POST
 url: $STAFF_APP_BASE_URL/tools/notes/202/resolve

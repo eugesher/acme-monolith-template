@@ -19,8 +19,8 @@ import { TagCommonFacade } from './tag-common.facade';
   exports: [TAG_COMMON_PORT],
   providers: [
     { provide: TAG_COMMON_PORT, useClass: TagCommonFacade } satisfies ClassProvider<ITagCommonPort>,
-    TagCommonFindSubjectIdsCase,
     TagCommonFindCase,
+    TagCommonFindSubjectIdsCase,
     TagCommonReplaceCase,
     TagCommonFindRepository.PROVIDER,
     TagCommonFindSubjectIdsRepository.PROVIDER,

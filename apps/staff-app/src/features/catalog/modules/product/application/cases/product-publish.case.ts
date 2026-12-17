@@ -4,11 +4,11 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { ProductOutOfStockException, ProductPublishModel } from '../../domain';
 import {
   PRODUCT_CATALOG_CACHE_PORT,
+  PRODUCT_INVENTORY_PORT,
   PRODUCT_LEDGER_PORT,
-  PRODUCT_ON_HAND_PORT,
   type IProductCatalogCachePort,
+  type IProductInventoryPort,
   type IProductLedgerPort,
-  type IProductOnHandPort,
 } from '../../outbound';
 import { ProductWriteService } from '../services/product-write.service';
 import type { IProductPublishCommand, IProductView } from '../types';
@@ -17,10 +17,10 @@ import type { IProductPublishCommand, IProductView } from '../types';
 export class ProductPublishCase {
   constructor(
     private readonly writeService: ProductWriteService,
-    @Inject(PRODUCT_ON_HAND_PORT)
-    private readonly onHand: IProductOnHandPort,
     @Inject(PRODUCT_CATALOG_CACHE_PORT)
     private readonly catalogCache: IProductCatalogCachePort,
+    @Inject(PRODUCT_INVENTORY_PORT)
+    private readonly inventory: IProductInventoryPort,
     @Inject(PRODUCT_LEDGER_PORT)
     private readonly ledger: IProductLedgerPort,
     @InjectPinoLogger(ProductPublishCase.name)
@@ -36,16 +36,18 @@ export class ProductPublishCase {
       () => this.assertInStock(productId),
     );
     const { product, answer: previousStatus } = writeResult;
+    const productLoggerPayload = product.toLoggerPayload();
 
-    await this.catalogCache.invalidate();
+    if (previousStatus === undefined) {
+      this.logger.info(productLoggerPayload, 'Product publish was a no-op');
 
-    if (previousStatus) {
-      const productLedgerPayload = product.toLedgerPayload(previousStatus, actorId);
-
-      await this.ledger.appendPublished(productLedgerPayload);
+      return product.toSnapshot();
     }
 
-    const productLoggerPayload = product.toLoggerPayload();
+    const productLedgerPayload = product.toLedgerPayload(previousStatus, actorId);
+
+    await this.catalogCache.invalidate();
+    await this.ledger.appendPublished(productLedgerPayload);
 
     this.logger.info(productLoggerPayload, 'Product published');
 
@@ -53,7 +55,7 @@ export class ProductPublishCase {
   }
 
   private async assertInStock(productId: string): Promise<void> {
-    const stockOnHand = await this.onHand.lock({ productIds: [productId] });
+    const stockOnHand = await this.inventory.lock({ productIds: [productId] });
     const isInStock = stockOnHand.some((row) => row.quantity > 0);
 
     if (!isInStock) {

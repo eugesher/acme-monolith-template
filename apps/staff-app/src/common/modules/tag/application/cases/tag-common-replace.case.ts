@@ -7,7 +7,7 @@ import {
   type ITagCommonReplaceView,
 } from '@acme-staff/contracts/tag';
 
-import { TagCommonSubjectTagsReplaceModel } from '../../domain';
+import { TagCommonReplaceModel } from '../../domain';
 import {
   TAG_COMMON_REPLACE_REPOSITORY_PORT,
   TAG_COMMON_TRANSACTION_PORT,
@@ -31,15 +31,23 @@ export class TagCommonReplaceCase {
     const replaceView = await this.transaction.run(() => this.replace(command));
     const { outcome, tags } = replaceView;
 
-    if (outcome === TagCommonReplaceOutcomeEnum.REPLACED) {
-      const replaceLoggerPayload = TagCommonSubjectTagsReplaceModel.toLoggerPayload({
-        subjectType,
-        subjectId,
-        tags,
-      });
-
-      this.logger.info(replaceLoggerPayload, 'Subject tags replaced');
+    if (outcome === TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND) {
+      return replaceView;
     }
+
+    const replaceLoggerPayload = TagCommonReplaceModel.toLoggerPayload({
+      subjectType,
+      subjectId,
+      tags,
+    });
+
+    if (outcome === TagCommonReplaceOutcomeEnum.UNCHANGED) {
+      this.logger.info(replaceLoggerPayload, 'Subject tags replace was a no-op');
+
+      return replaceView;
+    }
+
+    this.logger.info(replaceLoggerPayload, 'Subject tags replaced');
 
     return replaceView;
   }
@@ -47,24 +55,31 @@ export class TagCommonReplaceCase {
   private async replace(command: ITagCommonReplaceCommand): Promise<ITagCommonReplaceView> {
     const { subjectType, subjectId, tagIds } = command;
     const tags = await this.repository.lockMany(tagIds);
-    const missingTagIds = TagCommonSubjectTagsReplaceModel.missingTagIds(tagIds, tags);
+    const missingTagIds = TagCommonReplaceModel.missingTagIds(tagIds, tags);
 
     if (missingTagIds.length > 0) {
       return { outcome: TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND, tags: [], missingTagIds };
     }
 
-    const subjectTagRecords = await this.repository.findLinked({ subjectType, subjectId });
-    const subjectTags = TagCommonSubjectTagsReplaceModel.reconstitute({
+    const subjectTagRecords = await this.repository.findTagSubjects({ subjectType, subjectId });
+    const subjectTags = TagCommonReplaceModel.reconstitute({
       subjectType,
       subjectId,
       subjectTags: subjectTagRecords,
     });
     const subjectTagChanges = subjectTags.replace(tags);
+    const tagSnapshots = TagCommonReplaceModel.toSnapshots(tags);
 
-    await this.repository.unlink(subjectTagChanges.unlink);
-    await this.repository.link(subjectTagChanges.link);
+    if (!subjectTagChanges.isChanged) {
+      return {
+        outcome: TagCommonReplaceOutcomeEnum.UNCHANGED,
+        tags: tagSnapshots,
+        missingTagIds: [],
+      };
+    }
 
-    const tagSnapshots = TagCommonSubjectTagsReplaceModel.toSnapshots(tags);
+    await this.repository.deleteTagSubjects(subjectTagChanges.unlink);
+    await this.repository.insertTagSubjects(subjectTagChanges.link);
 
     return { outcome: TagCommonReplaceOutcomeEnum.REPLACED, tags: tagSnapshots, missingTagIds: [] };
   }

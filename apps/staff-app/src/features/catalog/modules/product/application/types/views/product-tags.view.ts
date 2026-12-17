@@ -1,5 +1,5 @@
 export interface IProductTagsView {
-  tags: {
+  data: {
     id: string;
     name: string;
   }[];

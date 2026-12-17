@@ -24,7 +24,7 @@ export class ProductStockCoreLockCase {
     const { productIds } = command;
     const lockedProducts = await this.repository.lockMany(productIds);
     const lockedIds = ProductStockCoreOnHandModel.toProductIds(lockedProducts);
-    const stockSums = await this.repository.sumStock(lockedIds);
+    const stockSums = await this.repository.sumProductStocks(lockedIds);
     const onHand = ProductStockCoreOnHandModel.reconstitute({
       products: lockedProducts,
       stockSums,

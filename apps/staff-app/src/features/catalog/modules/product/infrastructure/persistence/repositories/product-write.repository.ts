@@ -5,11 +5,11 @@ import {
   type IProductWriteRepositoryPort,
   type IProductWriteUpdateQuery,
 } from '../../../outbound';
-import { ProductBaseRepository } from './base/product-base.repository';
+import { ProductPersistenceHost } from '../host/product-persistence.host';
 
 @Injectable()
 export class ProductWriteRepository
-  extends ProductBaseRepository
+  extends ProductPersistenceHost
   implements IProductWriteRepositoryPort
 {
   public static readonly PROVIDER: ClassProvider<IProductWriteRepositoryPort> = {

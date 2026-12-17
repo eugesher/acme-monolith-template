@@ -12,7 +12,7 @@ export class ProductCreateRequestDto {
   })
   public sku: string;
 
-  @ApiProperty({ example: 'Reference product' })
+  @ApiProperty({ minLength: 1, maxLength: 255, example: 'Reference product' })
   @IsString()
   @MinLength(1)
   @MaxLength(255)

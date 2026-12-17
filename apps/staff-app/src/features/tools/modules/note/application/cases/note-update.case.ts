@@ -6,7 +6,7 @@ import { CorrelationContextHelper } from '@acme-libs/observability';
 import { NoteUpdateModel } from '../../domain';
 import { NOTE_UPDATE_REPOSITORY_PORT, type INoteUpdateRepositoryPort } from '../../outbound';
 import { NoteWriteService } from '../services/note-write.service';
-import type { INoteUpdateCommand, INoteUpdateSaveCommand, INoteView } from '../types';
+import type { INoteUpdateCommand, INoteView } from '../types';
 
 @Injectable()
 export class NoteUpdateCase {
@@ -19,36 +19,31 @@ export class NoteUpdateCase {
   ) {}
 
   public async execute(command: INoteUpdateCommand): Promise<INoteView> {
-    const { noteId, title, body, editorId, expectedVersion } = command;
+    const { noteId, title, body, authorId, expectedVersion } = command;
     const writeResult = await this.writeService.write(
-      { noteId, authorId: editorId, expectedVersion },
+      { noteId, authorId, expectedVersion },
       NoteUpdateModel.reconstitute,
-      (note) => note.update(body, title),
-      (saveCommand) => this.save({ ...saveCommand, editorId }),
+      (note) => note.update({ title, body }),
+      (note) => this.insertRevision(note, authorId),
     );
     const { note, answer: isUpdated } = writeResult;
-    const message = isUpdated ? 'Note updated' : 'Note update was a no-op';
     const noteLoggerPayload = note.toLoggerPayload();
 
-    this.logger.info(noteLoggerPayload, message);
+    if (!isUpdated) {
+      this.logger.info(noteLoggerPayload, 'Note update was a no-op');
+
+      return note.toSnapshot();
+    }
+
+    this.logger.info(noteLoggerPayload, 'Note updated');
 
     return note.toSnapshot();
   }
 
-  private async save(command: INoteUpdateSaveCommand): Promise<boolean> {
-    const { note, versionAsRead, editorId } = command;
-    const noteUpdatePayload = note.toUpdatePayload(versionAsRead);
-    const isUpdated = await this.repository.update(noteUpdatePayload);
-
-    if (!isUpdated) {
-      return false;
-    }
-
+  private async insertRevision(note: NoteUpdateModel, editorId: string): Promise<void> {
     const correlationId = CorrelationContextHelper.current(NoteUpdateCase.name);
     const noteRevisionInsertPayload = note.toRevisionInsertPayload({ editorId, correlationId });
 
-    await this.repository.appendRevision(noteRevisionInsertPayload);
-
-    return true;
+    await this.repository.insertRevision(noteRevisionInsertPayload);
   }
 }
