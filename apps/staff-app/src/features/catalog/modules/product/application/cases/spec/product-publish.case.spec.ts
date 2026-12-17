@@ -3,11 +3,16 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { ProductPublishModel } from '../../../domain';
 import { ProductPublishCase } from '../product-publish.case';
-import type { IProductCatalogCachePort, IProductLedgerPort } from '../../../outbound';
+import type {
+  IProductCatalogCachePort,
+  IProductLedgerPort,
+  IProductOnHandPort,
+} from '../../../outbound';
 import type { ProductWriteService } from '../../services/product-write.service';
 
 describe('ProductPublishCase', () => {
   let writeService: jest.Mocked<Pick<ProductWriteService, 'write'>>;
+  let onHand: jest.Mocked<IProductOnHandPort>;
   let catalogCache: jest.Mocked<IProductCatalogCachePort>;
   let ledger: jest.Mocked<IProductLedgerPort>;
   let logger: PinoLoggerMock;
@@ -27,6 +32,7 @@ describe('ProductPublishCase', () => {
       }),
       answer: ProductStatusEnum.DRAFT,
     });
+    onHand = { lock: jest.fn() };
     ledger = { appendCreated: jest.fn(), appendPublished: jest.fn() };
     ledger.appendPublished.mockResolvedValue(undefined);
     catalogCache = { invalidate: jest.fn() };
@@ -34,6 +40,7 @@ describe('ProductPublishCase', () => {
     logger = makePinoLoggerMock();
     publishCase = new ProductPublishCase(
       writeService as unknown as ProductWriteService,
+      onHand,
       catalogCache,
       ledger,
       logger,
@@ -47,6 +54,7 @@ describe('ProductPublishCase', () => {
       expect(writeService.write).toHaveBeenCalledWith(
         { productId: '12', expectedVersion: 1 },
         ProductPublishModel.reconstitute,
+        expect.any(Function),
         expect.any(Function),
       );
       expect(ledger.appendPublished).toHaveBeenCalledWith({
@@ -135,6 +143,7 @@ describe('ProductPublishCase', () => {
         unknown,
         unknown,
         (product: ProductPublishModel) => unknown,
+        unknown?,
       ];
 
       const answer = mutate(product);
@@ -142,5 +151,30 @@ describe('ProductPublishCase', () => {
       expect(product.toSnapshot().status).toBe('active');
       expect(answer).toBe('draft');
     });
+
+    it('hands the write service a check that passes a product in stock', async () => {
+      onHand.lock.mockResolvedValue([{ productId: '12', quantity: 1 }]);
+      await publishCase.execute({ productId: '12', expectedVersion: 1, actorId: '2' });
+
+      const [, , , verify] = writeService.write.mock.calls[0];
+
+      await expect(verify?.()).resolves.toBeUndefined();
+      expect(onHand.lock).toHaveBeenCalledWith({ productIds: ['12'] });
+    });
+
+    it.each([0, -1])(
+      'hands the write service a check that refuses a product with %i units',
+      async (quantity) => {
+        onHand.lock.mockResolvedValue([{ productId: '12', quantity }]);
+        await publishCase.execute({ productId: '12', expectedVersion: 1, actorId: '2' });
+
+        const [, , , verify] = writeService.write.mock.calls[0];
+
+        await expect(verify?.()).rejects.toMatchObject({
+          code: 'PRODUCT_OUT_OF_STOCK',
+          message: 'Product 12 has no stock, restock it before publishing',
+        });
+      },
+    );
   });
 });

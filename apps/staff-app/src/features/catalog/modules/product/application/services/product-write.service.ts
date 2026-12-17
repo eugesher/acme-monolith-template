@@ -40,11 +40,12 @@ export class ProductWriteService {
     command: IProductWriteCommand,
     reconstitute: (record: IProductReconstitute) => TProduct,
     mutate: (product: TProduct) => TAnswer,
+    verify?: () => Promise<void>,
   ): Promise<IProductWriteView<TProduct, TAnswer>> {
     const { productId, expectedVersion } = command;
     const maxAttempts = expectedVersion === undefined ? this.occRetryAttempts : 1;
 
-    return await OccRetryHelper.run(() => this.attempt(command, reconstitute, mutate), {
+    return await OccRetryHelper.run(() => this.attempt(command, reconstitute, mutate, verify), {
       subject: 'Product',
       logger: this.logger,
       maxAttempts,
@@ -70,6 +71,7 @@ export class ProductWriteService {
     command: IProductWriteCommand,
     reconstitute: (record: IProductReconstitute) => TProduct,
     mutate: (product: TProduct) => TAnswer,
+    verify?: () => Promise<void>,
   ): Promise<IProductWriteView<TProduct, TAnswer>> {
     const { productId, expectedVersion } = command;
     const product = await this.accessService.load({ productId }, reconstitute);
@@ -86,7 +88,7 @@ export class ProductWriteService {
 
     const productUpdatePayload = product.toUpdatePayload(versionAsRead);
     const savedProduct = await this.transaction.run(() =>
-      this.save(productUpdatePayload, reconstitute),
+      this.save(productUpdatePayload, reconstitute, verify),
     );
 
     return { product: savedProduct, answer };
@@ -95,6 +97,7 @@ export class ProductWriteService {
   private async save<TProduct extends ProductAggregate>(
     productUpdatePayload: IProductUpdatePayload,
     reconstitute: (record: IProductReconstitute) => TProduct,
+    verify?: () => Promise<void>,
   ): Promise<TProduct> {
     const { id: productId } = productUpdatePayload;
     const isUpdated = await this.repository.update(productUpdatePayload);
@@ -104,6 +107,8 @@ export class ProductWriteService {
 
       throw new ProductWriteConflictError(productId, currentProduct.version);
     }
+
+    await verify?.();
 
     return await this.load(productId, reconstitute);
   }

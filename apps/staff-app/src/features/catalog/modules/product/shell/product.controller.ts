@@ -140,6 +140,7 @@ export class ProductController {
     filterStatus: ProductHttpExceptionFilter.STATUS,
     codes: [
       ProductExceptionCodeEnum.PRODUCT_NOT_FOUND,
+      ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK,
       ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT,
       ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH,
     ],

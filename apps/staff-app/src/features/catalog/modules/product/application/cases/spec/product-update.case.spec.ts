@@ -109,6 +109,7 @@ describe('ProductUpdateCase', () => {
         unknown,
         unknown,
         (product: ProductUpdateModel) => void,
+        unknown?,
       ];
 
       mutate(product);
