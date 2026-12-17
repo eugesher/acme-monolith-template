@@ -3,21 +3,22 @@ import { APP_GUARD, Reflector } from '@nestjs/core';
 import { ThrottlerModule, type ThrottlerModuleOptions } from '@nestjs/throttler';
 import type { DynamicModule, ExecutionContext } from '@nestjs/common';
 
+import type { AppNameEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
 import { ThrottleMetadataKeyEnum } from './throttle-metadata-key.enum';
 import { ThrottleRedisStorage } from './throttle-redis.storage';
-import { ThrottleStorageModule } from './throttle-storage.module';
+import { ThrottleStorageSetupModule } from './throttle-storage-setup.module';
 import { ThrottleTrustProxySetup } from './throttle-trust-proxy.setup';
 import { ThrottleGuard } from './throttle.guard';
 
 export class ThrottleSetupModule {
-  public static forRoot(): DynamicModule {
+  public static forRoot(appName: AppNameEnum): DynamicModule {
     return {
       module: ThrottleSetupModule,
       imports: [
         ThrottlerModule.forRootAsync({
-          imports: [ThrottleStorageModule],
+          imports: [ThrottleStorageSetupModule.forRoot(appName)],
           inject: [ConfigService, Reflector, ThrottleRedisStorage],
           useFactory: (
             config: ConfigService,

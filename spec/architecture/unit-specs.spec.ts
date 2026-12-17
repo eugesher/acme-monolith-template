@@ -12,7 +12,7 @@ describe('unit specs', () => {
       'apps/__specs-fixture__/src/processors/catalog-events/infrastructure/common-adapters/catalog-events-idempotency-common.adapter.ts',
       'apps/__specs-fixture__/src/common/modules/idempotency/infrastructure/core-adapters/idempotency-common-identity-core.adapter.ts',
       'apps/__specs-fixture__/src/common/modules/idempotency/infrastructure/common-adapters/idempotency-common-audit-common.adapter.ts',
-      'apps/__specs-fixture__/src/global/auth/infrastructure/common-adapters/auth-global-subject-common.adapter.ts',
+      'apps/__specs-fixture__/src/global/auth/infrastructure/common-adapters/auth-global-identity-common.adapter.ts',
       'apps/__specs-fixture__/src/global/auth/infrastructure/lib-adapters/auth-global-credentials-lib.adapter.ts',
       'core/modules/src/__specs-fixture__/infrastructure/core-adapters/product-core-ledger-core.adapter.ts',
       'core/modules/src/__specs-fixture__/infrastructure/config/product-core-config.provider.ts',
@@ -38,7 +38,7 @@ describe('unit specs', () => {
     ],
     [
       'apps/__specs-fixture__/src/global/auth/infrastructure/common-adapters',
-      'auth-global-subject-common.adapter',
+      'auth-global-identity-common.adapter',
     ],
     [
       'apps/__specs-fixture__/src/global/auth/infrastructure/lib-adapters',
@@ -83,7 +83,7 @@ describe('unit specs', () => {
     ],
     [
       'apps/__specs-fixture__/src/global/auth/infrastructure/common-adapters',
-      'auth-global-subject-common.adapter',
+      'auth-global-identity-common.adapter',
     ],
     [
       'apps/__specs-fixture__/src/global/auth/infrastructure/lib-adapters',

@@ -1,6 +1,6 @@
 import type { Nullable } from '@acme-libs/toolkit';
 
-export interface ILedgerAppendProcessorPayload {
+export interface ILedgerAppendQueuePayload {
   operationKey: string;
   subjectType: string;
   subjectId: string;

@@ -1,13 +1,13 @@
 import type { Nullable } from '@acme-libs/toolkit';
 
 export interface ILedgerAppendEntryCandidate {
-  operationKey: string;
-  subjectType: string;
-  subjectId: string;
-  action: string;
-  actorType: string;
-  actorId: Nullable<string>;
-  payload: Record<string, unknown>;
-  correlationId: string;
-  occurredAt: Date;
+  readonly operationKey: string;
+  readonly subjectType: string;
+  readonly subjectId: string;
+  readonly action: string;
+  readonly actorType: string;
+  readonly actorId: Nullable<string>;
+  readonly payload: Record<string, unknown>;
+  readonly correlationId: string;
+  readonly occurredAt: Date;
 }

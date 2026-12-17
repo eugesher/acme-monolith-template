@@ -10,20 +10,22 @@ describe('CredentialsVerifyAccessTokenCase', () => {
     verifyAccessTokenCase = new CredentialsVerifyAccessTokenCase(accessToken);
   });
 
-  it('answers the subject of a token that verifies', async () => {
-    accessToken.verify.mockResolvedValue({ sub: 'user-1' });
+  describe('execute', () => {
+    it('answers the subject of a token that verifies', async () => {
+      accessToken.verify.mockResolvedValue({ sub: 'user-1' });
 
-    const claims = await verifyAccessTokenCase.execute('access-token');
+      const claims = await verifyAccessTokenCase.execute('access-token');
 
-    expect(claims).toEqual({ sub: 'user-1' });
-    expect(accessToken.verify).toHaveBeenCalledWith('access-token');
-  });
+      expect(claims).toEqual({ sub: 'user-1' });
+      expect(accessToken.verify).toHaveBeenCalledWith('access-token');
+    });
 
-  it('answers no subject for a token that does not verify', async () => {
-    accessToken.verify.mockResolvedValue(null);
+    it('answers no subject for a token that does not verify', async () => {
+      accessToken.verify.mockResolvedValue(null);
 
-    const claims = await verifyAccessTokenCase.execute('access-token');
+      const claims = await verifyAccessTokenCase.execute('access-token');
 
-    expect(claims).toBeNull();
+      expect(claims).toBeNull();
+    });
   });
 });

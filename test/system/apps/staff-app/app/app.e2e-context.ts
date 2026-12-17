@@ -8,10 +8,10 @@ import { LedgerAppendQueue } from '@acme-core/queues';
 import { AppModule as ProcessorAppModule } from '@acme-processor/app';
 import { AppModule } from '@acme-staff/app';
 import type { Maybe } from '@acme-libs/toolkit';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 export class AppE2EContext extends E2EContext {
-  public get ledgerAppendQueue(): Queue<ILedgerAppendProcessorPayload> {
+  public get ledgerAppendQueue(): Queue<ILedgerAppendQueuePayload> {
     this.assertInitialized(this._ledgerAppendQueue);
 
     return this._ledgerAppendQueue;
@@ -32,7 +32,7 @@ export class AppE2EContext extends E2EContext {
   private static readonly POLL_INTERVAL_MS = 500;
   private static readonly POLL_ATTEMPTS = 30;
 
-  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendProcessorPayload>>;
+  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendQueuePayload>>;
   private _accessTokenAsAdmin: Maybe<string>;
   private _accessTokenAsEditor: Maybe<string>;
   private _processor: Maybe<INestApplication>;
@@ -55,7 +55,7 @@ export class AppE2EContext extends E2EContext {
     await this.processor.init();
     await super.init();
 
-    this._ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
+    this._ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendQueuePayload>>(
       getQueueToken(LedgerAppendQueue.NAME),
     );
     this._accessTokenAsAdmin = this.jwtService.sign({ sub: '1' });

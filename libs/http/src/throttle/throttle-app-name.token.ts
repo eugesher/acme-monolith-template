@@ -1,0 +1,1 @@
+export const THROTTLE_APP_NAME_TOKEN = Symbol('THROTTLE_APP_NAME_TOKEN');

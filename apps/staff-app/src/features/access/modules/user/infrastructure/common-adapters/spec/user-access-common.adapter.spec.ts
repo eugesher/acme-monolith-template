@@ -4,12 +4,12 @@ import type { IAuthCommonPort } from '@acme-staff/contracts/auth';
 import { UserAccessCommonAdapter } from '../user-access-common.adapter';
 
 describe('UserAccessCommonAdapter', () => {
-  let authCommon: jest.Mocked<IAuthCommonPort>;
+  let auth: jest.Mocked<IAuthCommonPort>;
   let adapter: UserAccessCommonAdapter;
 
   beforeEach(() => {
-    authCommon = { findSubject: jest.fn(), lockSubject: jest.fn() };
-    adapter = new UserAccessCommonAdapter(authCommon);
+    auth = { findSubject: jest.fn(), lockSubject: jest.fn() };
+    adapter = new UserAccessCommonAdapter(auth);
   });
 
   describe('isManager', () => {
@@ -19,7 +19,7 @@ describe('UserAccessCommonAdapter', () => {
     ])(
       'answers %s for an active user with the permissions %j',
       async (expected, permissionCodes) => {
-        authCommon.lockSubject.mockResolvedValue({
+        auth.lockSubject.mockResolvedValue({
           id: 'admin-1',
           email: 'admin@example.com',
           roles: ['admin'],
@@ -29,12 +29,12 @@ describe('UserAccessCommonAdapter', () => {
         const isManager = await adapter.isManager('admin-1');
 
         expect(isManager).toBe(expected);
-        expect(authCommon.lockSubject).toHaveBeenCalledWith({ userId: 'admin-1' });
+        expect(auth.lockSubject).toHaveBeenCalledWith({ userId: 'admin-1' });
       },
     );
 
     it('answers false when no active user matches', async () => {
-      authCommon.lockSubject.mockResolvedValue(null);
+      auth.lockSubject.mockResolvedValue(null);
 
       const isManager = await adapter.isManager('ghost');
 

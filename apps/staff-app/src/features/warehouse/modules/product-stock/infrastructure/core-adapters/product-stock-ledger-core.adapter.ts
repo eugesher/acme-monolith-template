@@ -24,7 +24,7 @@ export class ProductStockLedgerCoreAdapter implements IProductStockLedgerPort {
   public async appendAdded(command: IProductStockLedgerAppendAddedCommand): Promise<void> {
     const { productStockId, subjectId, actorId, occurredAt, payload } = command;
 
-    await this.ledger.appendEnqueue({
+    await this.ledger.enqueue({
       operationKey: `product-restocked:${productStockId}`,
       subjectType: LedgerSubjectTypeEnum.PRODUCT,
       subjectId,

@@ -4,8 +4,8 @@ import { IdempotencyStatusEnum } from '@acme-libs/kernel';
 
 import {
   IDEMPOTENCY_CORE_COMPLETE_REPOSITORY_PORT,
-  type IIdempotencyCoreCompleteQuery,
   type IIdempotencyCoreCompleteRepositoryPort,
+  type IIdempotencyCoreCompleteUpdateQuery,
 } from '../../../outbound';
 import { IdempotencyCorePersistenceHost } from '../host/idempotency-core-persistence.host';
 
@@ -19,7 +19,7 @@ export class IdempotencyCoreCompleteRepository
     useClass: IdempotencyCoreCompleteRepository,
   };
 
-  public async complete(query: IIdempotencyCoreCompleteQuery): Promise<boolean> {
+  public async update(query: IIdempotencyCoreCompleteUpdateQuery): Promise<boolean> {
     const { claimId, responseBody } = query;
     const updateResult = await this.idempotencyKeyRepository.update(
       { id: claimId, status: IdempotencyStatusEnum.IN_FLIGHT },

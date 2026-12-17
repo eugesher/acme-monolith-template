@@ -1,7 +1,7 @@
 import request from 'supertest';
 
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { ProductE2EExpected } from './product.e2e.expected';
 import type { AppE2EContext } from '../../../../app/app.e2e-context';
@@ -91,8 +91,9 @@ export class ProductE2E {
           'SELECT * FROM product WHERE id > ? ORDER BY id',
           [lastId],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -237,8 +238,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
         expect({
@@ -259,8 +261,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -286,8 +289,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 101');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
         expect({
@@ -308,8 +312,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 100');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -329,8 +334,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -368,9 +374,7 @@ export class ProductE2E {
               'SELECT status, version FROM product WHERE id = 190',
             );
             const ledgerAppendQueueData =
-              await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(
-                LedgerAppendQueue.NAME,
-              );
+              await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(LedgerAppendQueue.NAME);
             const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
             await this.ctx.dataSource.query(

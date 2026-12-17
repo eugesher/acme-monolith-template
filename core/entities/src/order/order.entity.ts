@@ -7,6 +7,7 @@ import {
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
+  type Relation,
 } from 'typeorm';
 
 import { Customer } from '../customer/customer.entity';
@@ -23,7 +24,7 @@ export class Order {
 
   @ManyToOne(() => Customer)
   @JoinColumn({ name: 'customer_id', foreignKeyConstraintName: 'fk_order_customer' })
-  public readonly customer: Customer;
+  public readonly customer: Relation<Customer>;
 
   @CreateDateColumn({ type: 'timestamp', precision: 0, default: () => 'CURRENT_TIMESTAMP' })
   public readonly createdAt: Date;

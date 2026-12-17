@@ -6,17 +6,17 @@ import { E2EContext } from '@acme-libs/testing';
 import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/queues';
 import { AppModule } from '@acme-processor/app';
 import type { Maybe } from '@acme-libs/toolkit';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
-import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
+import type { IProductStockPostSubtractQueuePayload } from '@acme-core/contracts/product-stock';
 
 export class AppE2EContext extends E2EContext {
-  public get ledgerAppendQueue(): Queue<ILedgerAppendProcessorPayload> {
+  public get ledgerAppendQueue(): Queue<ILedgerAppendQueuePayload> {
     this.assertInitialized(this._ledgerAppendQueue);
 
     return this._ledgerAppendQueue;
   }
 
-  public get productStockPostSubtractQueue(): Queue<IProductStockPostSubtractPayload> {
+  public get productStockPostSubtractQueue(): Queue<IProductStockPostSubtractQueuePayload> {
     this.assertInitialized(this._productStockPostSubtractQueue);
 
     return this._productStockPostSubtractQueue;
@@ -43,8 +43,8 @@ export class AppE2EContext extends E2EContext {
   private static readonly POLL_INTERVAL_MS = 100;
   private static readonly POLL_ATTEMPTS = 100;
 
-  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendProcessorPayload>>;
-  private _productStockPostSubtractQueue: Maybe<Queue<IProductStockPostSubtractPayload>>;
+  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendQueuePayload>>;
+  private _productStockPostSubtractQueue: Maybe<Queue<IProductStockPostSubtractQueuePayload>>;
   private _productSoldOutArchiveQueue: Maybe<Queue>;
   private _productSoldOutArchiveQueueJobSchedulers: Maybe<JobSchedulerJson[]>;
   private _idempotencyPurgeQueue: Maybe<Queue>;
@@ -56,11 +56,11 @@ export class AppE2EContext extends E2EContext {
   public override async init(): Promise<void> {
     await super.init();
 
-    this._ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
+    this._ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendQueuePayload>>(
       getQueueToken(LedgerAppendQueue.NAME),
     );
     this._productStockPostSubtractQueue = this.moduleFixture.get<
-      Queue<IProductStockPostSubtractPayload>
+      Queue<IProductStockPostSubtractQueuePayload>
     >(getQueueToken(ProductStockPostSubtractQueue.NAME));
     this._productSoldOutArchiveQueue = this.moduleFixture.get<Queue>(
       getQueueToken('product-sold-out-archive'),

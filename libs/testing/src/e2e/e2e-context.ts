@@ -1,5 +1,5 @@
 import { getQueueToken } from '@nestjs/bullmq';
-import { RequestMethod } from '@nestjs/common';
+import { RequestMethod, type INestApplication, type Type } from '@nestjs/common';
 import {
   METHOD_METADATA,
   PARAMTYPES_METADATA,
@@ -10,11 +10,9 @@ import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import { ConfigService } from '@nestjs/config';
 import { MetadataScanner, ModulesContainer, Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
-import type { INestApplication, Type } from '@nestjs/common';
-import type { TestingModule } from '@nestjs/testing';
 import type { Job, Queue } from 'bullmq';
 
 import { AppBootstrap } from '@acme-libs/app';

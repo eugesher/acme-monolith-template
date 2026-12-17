@@ -1,15 +1,15 @@
 import type { Nullable } from '@acme-libs/toolkit';
 
 export interface ILedgerGetManySnapshot {
-  id: string;
-  operationKey: string;
-  subjectType: string;
-  subjectId: string;
-  action: string;
-  actorType: Nullable<string>;
-  actorId: Nullable<string>;
-  payload: Record<string, unknown>;
-  correlationId: string;
-  occurredAt: string;
-  recordedAt: string;
+  readonly id: string;
+  readonly operationKey: string;
+  readonly subjectType: string;
+  readonly subjectId: string;
+  readonly action: string;
+  readonly actorType: Nullable<string>;
+  readonly actorId: Nullable<string>;
+  readonly payload: Record<string, unknown>;
+  readonly correlationId: string;
+  readonly occurredAt: string;
+  readonly recordedAt: string;
 }

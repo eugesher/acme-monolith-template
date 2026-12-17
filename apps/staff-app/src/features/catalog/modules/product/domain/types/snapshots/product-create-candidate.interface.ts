@@ -1,8 +1,8 @@
 import type { ProductStatusEnum } from '@acme-libs/kernel';
 
 export interface IProductCreateCandidate {
-  sku: string;
-  name: string;
-  status: ProductStatusEnum;
-  version: number;
+  readonly sku: string;
+  readonly name: string;
+  readonly status: ProductStatusEnum;
+  readonly version: number;
 }

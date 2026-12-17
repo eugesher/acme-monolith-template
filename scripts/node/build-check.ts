@@ -1,8 +1,7 @@
-import { spawn } from 'child_process';
+import { spawn, type ChildProcess } from 'child_process';
 import { parse } from 'dotenv';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import type { ChildProcess } from 'child_process';
 
 interface ICheckResult {
   app: string;

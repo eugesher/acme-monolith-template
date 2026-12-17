@@ -1,1 +1,1 @@
-export * from './commands/ledger-core-queue.command';
+export * from './commands/ledger-core-append.command';

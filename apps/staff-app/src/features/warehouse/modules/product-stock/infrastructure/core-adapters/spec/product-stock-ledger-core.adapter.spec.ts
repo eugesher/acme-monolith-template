@@ -7,8 +7,8 @@ describe('ProductStockLedgerCoreAdapter', () => {
   let adapter: ProductStockLedgerCoreAdapter;
 
   beforeEach(() => {
-    ledger = { appendEnqueue: jest.fn() };
-    ledger.appendEnqueue.mockResolvedValue(undefined);
+    ledger = { enqueue: jest.fn() };
+    ledger.enqueue.mockResolvedValue(undefined);
     adapter = new ProductStockLedgerCoreAdapter(ledger);
   });
 
@@ -22,7 +22,7 @@ describe('ProductStockLedgerCoreAdapter', () => {
         payload: { sku: 'SKU-0001', quantity: 5 },
       });
 
-      expect(ledger.appendEnqueue).toHaveBeenCalledWith({
+      expect(ledger.enqueue).toHaveBeenCalledWith({
         operationKey: 'product-restocked:700',
         subjectType: 'product',
         subjectId: '12',

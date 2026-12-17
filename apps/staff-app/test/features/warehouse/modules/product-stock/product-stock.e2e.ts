@@ -2,7 +2,7 @@ import request from 'supertest';
 
 import { BodyFingerprintHelper } from '@acme-libs/toolkit';
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { ProductStockE2EExpected } from './product-stock.e2e.expected';
 import type { AppE2EContext } from '../../../../app/app.e2e-context';
@@ -34,8 +34,9 @@ export class ProductStockE2E {
           'SELECT * FROM idempotency_key WHERE idempotency_key = ? ORDER BY id',
           ['e2e-restock-key'],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
         expect({
@@ -128,8 +129,9 @@ export class ProductStockE2E {
         const productStockData = await this.ctx.dataSource.query(
           'SELECT quantity FROM product_stock WHERE product_id = 105 ORDER BY id',
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },

@@ -189,7 +189,7 @@ describe('App', () => {
 
   describe('Ledger', () => {
     ledgerE2E.getMany();
-    ledgerE2E.appendEnqueue();
+    ledgerE2E.enqueue();
   });
 
   describe('Queue', () => {

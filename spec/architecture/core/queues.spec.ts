@@ -42,7 +42,7 @@ describe('core queues (@acme-core/queues)', () => {
 
   it.each([
     'apps/staff-app/src/features/queue/infrastructure/queue/queue-registry.adapter.ts',
-    'core/modules/src/ledger/infrastructure/queue/ledger-core-queue.adapter.ts',
+    'core/modules/src/ledger/infrastructure/queue/ledger-core-append-queue.adapter.ts',
     'apps/processor-app/src/processors/ledger-append/shell/ledger-append.processor.ts',
     'apps/staff-app/test/app/app.e2e-context.ts',
     'test/system/apps/staff-app/app/app.e2e-context.ts',

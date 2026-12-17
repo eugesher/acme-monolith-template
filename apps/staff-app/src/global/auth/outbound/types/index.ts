@@ -1,3 +1,3 @@
-export * from './commands/auth-global-subject.command';
+export * from './commands/auth-global-identity.command';
 
-export * from './views/auth-global-subject.view';
+export * from './views/auth-global-identity.view';

@@ -8,8 +8,8 @@ describe('ProductCoreLedgerCoreAdapter', () => {
   let adapter: ProductCoreLedgerCoreAdapter;
 
   beforeEach(() => {
-    ledger = { appendEnqueue: jest.fn() };
-    ledger.appendEnqueue.mockResolvedValue();
+    ledger = { enqueue: jest.fn() };
+    ledger.enqueue.mockResolvedValue();
     adapter = new ProductCoreLedgerCoreAdapter(ledger);
   });
 
@@ -24,8 +24,8 @@ describe('ProductCoreLedgerCoreAdapter', () => {
         payload: { sku: 'SKU-0001', previousStatus: ProductStatusEnum.ACTIVE },
       });
 
-      expect(ledger.appendEnqueue).toHaveBeenCalledTimes(1);
-      expect(ledger.appendEnqueue).toHaveBeenCalledWith({
+      expect(ledger.enqueue).toHaveBeenCalledTimes(1);
+      expect(ledger.enqueue).toHaveBeenCalledWith({
         operationKey: 'product-archived:12:4',
         subjectType: 'product',
         subjectId: '12',

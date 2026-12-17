@@ -29,7 +29,7 @@ export class AppSetupBaseModule {
         LocalStorageSetupModule.forRoot(),
         LoggerSetupModule.forRoot(appName),
         OrmModule.forRoot(entities),
-        ThrottleSetupModule.forRoot(),
+        ThrottleSetupModule.forRoot(appName),
         TracerSetupModule.forRoot(),
         ...imports,
       ],

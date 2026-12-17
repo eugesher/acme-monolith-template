@@ -305,14 +305,14 @@ describe('app entry points', () => {
   ])('%s MAY import the ledger record payload of the core ledger', async (file) => {
     await expect({
       file,
-      code: 'import type { ILedgerAppendProcessorPayload } from "@acme-core/contracts/__ledger-fixture__";',
+      code: 'import type { ILedgerAppendQueuePayload } from "@acme-core/contracts/__ledger-fixture__";',
     }).toPassArchitectureLint();
   });
 
   it('a processor MAY import the post-subtract payload of the core product stock', async () => {
     await expect({
       file: 'apps/processor-app/src/processors/product-stock-post-subtract/shell/product-stock-post-subtract.processor.ts',
-      code: 'import type { IProductStockPostSubtractPayload } from "@acme-core/contracts/__product-stock-fixture__";',
+      code: 'import type { IProductStockPostSubtractQueuePayload } from "@acme-core/contracts/__product-stock-fixture__";',
     }).toPassArchitectureLint();
   });
 

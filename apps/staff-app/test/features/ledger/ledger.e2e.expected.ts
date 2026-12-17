@@ -73,7 +73,7 @@ export class LedgerE2EExpected {
       },
     },
   };
-  public static readonly APPEND_ENQUEUE_SAME_OPERATION_KEY = {
+  public static readonly ENQUEUE_SAME_OPERATION_KEY = {
     state: {
       queues: {
         ledgerAppend: [

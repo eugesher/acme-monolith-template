@@ -24,7 +24,7 @@ export class AuthLedgerCoreAdapter implements IAuthLedgerPort {
   public async appendRegistered(command: IAuthLedgerAppendRegisteredCommand): Promise<void> {
     const { subjectId, actorId, occurredAt } = command;
 
-    await this.ledger.appendEnqueue({
+    await this.ledger.enqueue({
       operationKey: `customer-registered:${subjectId}`,
       subjectType: LedgerSubjectTypeEnum.CUSTOMER,
       subjectId,
