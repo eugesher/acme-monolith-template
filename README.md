@@ -67,7 +67,7 @@ The template is MIT-licensed, and its text is in `LICENSE`.
 
 **[:arrow_up: Contents](#contents)**
 
-Everything you need to get the project running on your machine: what to install, how to run the three apps on top of local infrastructure, how to work with migrations and tests, which scripts there are, and what to do when something doesn't work. If you just want to see the project up and running, [Quick start](#quick-start) at the end has the same steps as one list of commands.
+Everything you need to get the project running on your machine: what to install, how to run the three apps on top of local infrastructure, how to work with migrations and tests, which scripts there are, what to do when something doesn't work, and how to turn the template into your own project. If you just want to see the project up and running, [Quick start](#quick-start) at the end has the same steps as one list of commands.
 
 1. [What you need](#what-you-need)
 2. [Run locally](#run-locally)
@@ -75,7 +75,8 @@ Everything you need to get the project running on your machine: what to install,
 4. [Tests](#tests)
 5. [Scripts](#scripts)
 6. [When something doesn't work](#when-something-doesnt-work)
-7. [Quick start](#quick-start)
+7. [How to start a project from the template](#how-to-start-a-project-from-the-template)
+8. [Quick start](#quick-start)
 
 ---
 
@@ -1002,6 +1003,7 @@ Some versions are updated by hand:
 | `scripts/node/build-check.ts` | `yarn test:build:run`: starts the [build](#build) of each app and waits until it's ready |
 | `scripts/node/migration-create.ts` | `yarn migration:create <Name>`: an empty migration with `up` and `down` in `migrations/snapshots` |
 | `scripts/node/admin-create.ts` | creates the [first admin](#first-administrator) |
+| `scripts/node/project-rename.ts` | `yarn project:rename <name>`: [renames the project](#rename-the-project) |
 
 The TypeScript scripts run straight through `node`, with no build: Node 26 strips the types on its own.
 
@@ -1057,6 +1059,48 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | an e2e test case fails with a diff between its object and a constant from `*.e2e.expected.ts` | the route answers or writes something other than the constant says | if the change is intended, update the constant and review its diff | [How an e2e suite is built](#how-an-e2e-suite-is-built) |
 | `yarn lint:all` says a file doesn't fall into any category | the file is in a folder the architecture lint doesn't know | put it in an existing [layer](#terms) or add a category | [Architecture lint](#architecture-lint) |
 | `yarn test:unit:coverage` fails on the threshold | some file is covered below the threshold | add specs for the uncovered branches from the `coverage/unit` report | [How unit tests are built](#how-unit-tests-are-built) |
+
+---
+
+---
+
+### How to start a project from the template
+
+**[:arrow_up: Getting started](#getting-started)**
+
+1. [Rename the project](#rename-the-project)
+
+---
+
+#### Rename the project
+
+**[:arrow_up: How to start a project from the template](#how-to-start-a-project-from-the-template)**
+
+The name `acme` is in about a thousand files, and one command changes it everywhere. If the test infrastructure is up, stop it first with `yarn test:e2e:infra:down`: after the rename it's another Compose project on the same ports.
+
+```bash
+yarn install
+yarn project:rename my-shop
+```
+
+The new name is in kebab-case, starts with a letter and is at most 28 characters long: MySQL allows 32 in a user name, and the [separate app user](#security-in-production) has `_app` added to it. The script makes the other forms itself:
+
+| Before | After | Where |
+| --- | --- | --- |
+| `acme` | `my-shop` | import aliases `@my-shop-libs`, the architecture lint, Compose projects and volumes, the MySQL user, the Redis key and queue prefixes |
+| `acme-monolith-template` | `my-shop` | the package name |
+| `acme_db` | `my_shop_db` | the database |
+| `ACME_*` | `MY_SHOP_*` | shell variables in the examples of this README |
+| `ACME` | `My Shop` | the titles in the [API reference](#api-reference) and of this README |
+
+The script changes only files git tracks and won't start with uncommitted changes, so the whole rename is one diff. Then it runs `yarn install`, `yarn lint:fix` and prettier: the name in `yarn.lock` and the line lengths change. If `acme` is somewhere in a form the script has no rule for, it prints these places and changes nothing. Rewrite them or add a rule to `renamerOf` in `scripts/node/project-rename.ts`.
+
+After the rename:
+
+1. Run `yarn typecheck`, `yarn lint:all` and `yarn test:unit`, look through the diff and commit it.
+2. Create the [env files](#env-files) again from `.env.example`: git doesn't track `.env`, so the old name stays there.
+3. Bring the test infrastructure up again: `yarn test:e2e:infra:up`.
+4. Delete `scripts/node/project-rename.ts`, its line in [the `scripts/` folder](#the-scripts-folder), the `project:rename` command in `package.json` and this section. The name `acme` is left only in the script and here.
 
 ---
 
@@ -6936,6 +6980,7 @@ The "how to do" and "how to check" recipes spread across the sections, in one li
 | Task | Section |
 | --- | --- |
 | **Do** |  |
+| [Start a project from the template](#how-to-start-a-project-from-the-template) | [Getting started](#getting-started) |
 | [Add a route test](#how-to-add-a-route-test) | [Tests](#tests) |
 | [Walk through the domain by hand](#how-to-walk-through-the-domain-by-hand) | [Reference domain](#reference-domain) |
 | [Add a feature](#how-to-add-a-feature) | [Architecture](#architecture) |

@@ -5,7 +5,7 @@ const app = '@acme-(?!(libs|core)/)[^/]+';
 const sections = [
   [
     ['nestjs', '^@nestjs/'],
-    ['dependencies', '^(?!@acme|\\.)'],
+    ['dependencies', '^(?!@acme-|\\.)'],
   ],
   [
     ['acme-libs-contracts', '^@acme-libs/contracts(/|$)'],

@@ -53,6 +53,7 @@
     "migration:run": "yarn migration:cli migration:run",
     "migration:revert": "yarn migration:cli migration:revert",
     "migration:show": "yarn migration:cli migration:show",
+    "project:rename": "node ./scripts/node/project-rename.ts",
     "postinstall": "husky || true"
   },
   "dependencies": {
