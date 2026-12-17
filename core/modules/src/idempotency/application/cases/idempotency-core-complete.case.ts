@@ -21,7 +21,7 @@ export class IdempotencyCoreCompleteCase {
       claimId,
       response,
     });
-    const isCompleted = await this.repository.complete(completeUpdatePayload);
+    const isCompleted = await this.repository.update(completeUpdatePayload);
 
     if (!isCompleted) {
       throw new Error(

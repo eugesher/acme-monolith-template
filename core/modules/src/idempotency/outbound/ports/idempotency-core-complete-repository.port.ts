@@ -1,7 +1,7 @@
-import type { IIdempotencyCoreCompleteQuery } from '../types';
+import type { IIdempotencyCoreCompleteUpdateQuery } from '../types';
 
 export interface IIdempotencyCoreCompleteRepositoryPort {
-  complete(query: IIdempotencyCoreCompleteQuery): Promise<boolean>;
+  update(query: IIdempotencyCoreCompleteUpdateQuery): Promise<boolean>;
 }
 
 export const IDEMPOTENCY_CORE_COMPLETE_REPOSITORY_PORT = Symbol(

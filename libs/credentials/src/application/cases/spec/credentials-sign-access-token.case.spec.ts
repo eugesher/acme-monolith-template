@@ -11,10 +11,12 @@ describe('CredentialsSignAccessTokenCase', () => {
     signAccessTokenCase = new CredentialsSignAccessTokenCase(accessToken);
   });
 
-  it('signs an access token for the subject', async () => {
-    const token = await signAccessTokenCase.execute({ sub: 'user-1' });
+  describe('execute', () => {
+    it('signs an access token for the subject', async () => {
+      const token = await signAccessTokenCase.execute({ sub: 'user-1' });
 
-    expect(token).toBe('access-token');
-    expect(accessToken.sign).toHaveBeenCalledWith({ sub: 'user-1' });
+      expect(token).toBe('access-token');
+      expect(accessToken.sign).toHaveBeenCalledWith({ sub: 'user-1' });
+    });
   });
 });

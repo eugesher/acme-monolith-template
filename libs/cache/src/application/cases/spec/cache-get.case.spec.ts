@@ -21,30 +21,32 @@ describe('CacheGetCase', () => {
     } as ICacheTracerPort);
   });
 
-  it('returns undefined on a miss and marks the span as a miss', async () => {
-    const value = await getCase.execute('k');
+  describe('execute', () => {
+    it('returns undefined on a miss and marks the span as a miss', async () => {
+      const value = await getCase.execute('k');
 
-    expect(value).toBeUndefined();
-    expect(store.get).toHaveBeenCalledWith('k');
-    expect(spans).toEqual([
-      { name: 'cache.get', attributes: { 'cache.key': 'k', 'cache.hit': false } },
-    ]);
-  });
+      expect(value).toBeUndefined();
+      expect(store.get).toHaveBeenCalledWith('k');
+      expect(spans).toEqual([
+        { name: 'cache.get', attributes: { 'cache.key': 'k', 'cache.hit': false } },
+      ]);
+    });
 
-  it('returns the stored value on a hit and marks the span as a hit', async () => {
-    store.get.mockResolvedValue({ a: 1 });
+    it('returns the stored value on a hit and marks the span as a hit', async () => {
+      store.get.mockResolvedValue({ a: 1 });
 
-    const value = await getCase.execute('k');
+      const value = await getCase.execute('k');
 
-    expect(value).toEqual({ a: 1 });
-    expect(spans).toEqual([
-      { name: 'cache.get', attributes: { 'cache.key': 'k', 'cache.hit': true } },
-    ]);
-  });
+      expect(value).toEqual({ a: 1 });
+      expect(spans).toEqual([
+        { name: 'cache.get', attributes: { 'cache.key': 'k', 'cache.hit': true } },
+      ]);
+    });
 
-  it('lets a failed read reject', async () => {
-    store.get.mockRejectedValue(new Error('read failed'));
+    it('lets a failed read reject', async () => {
+      store.get.mockRejectedValue(new Error('read failed'));
 
-    await expect(getCase.execute('k')).rejects.toThrow('read failed');
+      await expect(getCase.execute('k')).rejects.toThrow('read failed');
+    });
   });
 });

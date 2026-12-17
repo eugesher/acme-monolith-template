@@ -4,28 +4,27 @@ import type { Queue } from 'bullmq';
 
 import { DeadlineHelper } from '@acme-libs/toolkit';
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import {
-  LEDGER_CORE_QUEUE_PORT,
-  type ILedgerCoreQueueAddCommand,
-  type ILedgerCoreQueuePort,
+  LEDGER_CORE_APPEND_PORT,
+  type ILedgerCoreAppendEnqueueCommand,
+  type ILedgerCoreAppendPort,
 } from '../../outbound';
 
 @Injectable()
-export class LedgerCoreQueueAdapter implements ILedgerCoreQueuePort {
-  public static readonly PROVIDER: ClassProvider<ILedgerCoreQueuePort> = {
-    provide: LEDGER_CORE_QUEUE_PORT,
-    useClass: LedgerCoreQueueAdapter,
+export class LedgerCoreAppendQueueAdapter implements ILedgerCoreAppendPort {
+  public static readonly PROVIDER: ClassProvider<ILedgerCoreAppendPort> = {
+    provide: LEDGER_CORE_APPEND_PORT,
+    useClass: LedgerCoreAppendQueueAdapter,
   };
 
   constructor(
     @InjectQueue(LedgerAppendQueue.NAME)
-    private readonly queue: Queue<ILedgerAppendProcessorPayload>,
+    private readonly queue: Queue<ILedgerAppendQueuePayload>,
   ) {}
 
-  public async add(command: ILedgerCoreQueueAddCommand): Promise<void> {
-    const { record, timeoutMs } = command;
+  public async enqueue(command: ILedgerCoreAppendEnqueueCommand): Promise<void> {
     const {
       operationKey,
       subjectType,
@@ -36,7 +35,8 @@ export class LedgerCoreQueueAdapter implements ILedgerCoreQueuePort {
       payload,
       occurredAt,
       correlationId,
-    } = record;
+      timeoutMs,
+    } = command;
 
     await DeadlineHelper.race(
       () =>

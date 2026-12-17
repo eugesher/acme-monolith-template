@@ -3,11 +3,11 @@ import { Module, type ClassProvider } from '@nestjs/common';
 import { LedgerAppendQueue } from '@acme-core/queues';
 import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
 
-import { LedgerCoreAppendEnqueueCase } from '../application';
+import { LedgerCoreEnqueueCase } from '../application';
 import {
-  LedgerCoreConfigAppendEnqueueRetryAttemptsProvider,
+  LedgerCoreAppendQueueAdapter,
+  LedgerCoreConfigEnqueueRetryAttemptsProvider,
   LedgerCoreConfigRedisCommandTimeoutMsProvider,
-  LedgerCoreQueueAdapter,
 } from '../infrastructure';
 import { LedgerCoreFacade } from './ledger-core.facade';
 
@@ -19,10 +19,10 @@ import { LedgerCoreFacade } from './ledger-core.facade';
       provide: LEDGER_CORE_PORT,
       useClass: LedgerCoreFacade,
     } satisfies ClassProvider<ILedgerCorePort>,
-    LedgerCoreAppendEnqueueCase,
-    LedgerCoreQueueAdapter.PROVIDER,
+    LedgerCoreEnqueueCase,
+    LedgerCoreAppendQueueAdapter.PROVIDER,
+    LedgerCoreConfigEnqueueRetryAttemptsProvider,
     LedgerCoreConfigRedisCommandTimeoutMsProvider,
-    LedgerCoreConfigAppendEnqueueRetryAttemptsProvider,
   ],
 })
 export class LedgerCoreModule {}

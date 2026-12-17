@@ -24,7 +24,7 @@ export class OrderLedgerCoreAdapter implements IOrderLedgerPort {
   public async appendPlaced(command: IOrderLedgerAppendPlacedCommand): Promise<void> {
     const { subjectId, actorId, occurredAt, payload } = command;
 
-    await this.ledger.appendEnqueue({
+    await this.ledger.enqueue({
       operationKey: `order-placed:${subjectId}`,
       subjectType: LedgerSubjectTypeEnum.ORDER,
       subjectId,

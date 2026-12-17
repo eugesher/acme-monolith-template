@@ -7,8 +7,8 @@ describe('OrderLedgerCoreAdapter', () => {
   let adapter: OrderLedgerCoreAdapter;
 
   beforeEach(() => {
-    ledger = { appendEnqueue: jest.fn() };
-    ledger.appendEnqueue.mockResolvedValue(undefined);
+    ledger = { enqueue: jest.fn() };
+    ledger.enqueue.mockResolvedValue(undefined);
     adapter = new OrderLedgerCoreAdapter(ledger);
   });
 
@@ -27,8 +27,8 @@ describe('OrderLedgerCoreAdapter', () => {
         },
       });
 
-      expect(ledger.appendEnqueue).toHaveBeenCalledTimes(1);
-      expect(ledger.appendEnqueue).toHaveBeenCalledWith({
+      expect(ledger.enqueue).toHaveBeenCalledTimes(1);
+      expect(ledger.enqueue).toHaveBeenCalledWith({
         operationKey: 'order-placed:610',
         subjectType: 'order',
         subjectId: '610',

@@ -14,18 +14,6 @@ describe('product stock core config providers', () => {
     getOrThrow = jest.fn().mockReturnValue(7);
   });
 
-  describe('ProductStockCoreConfigRedisCommandTimeoutMsProvider', () => {
-    it('provides REDIS_COMMAND_TIMEOUT_MS under the product stock core token', () => {
-      const value = ProductStockCoreConfigRedisCommandTimeoutMsProvider.useFactory({ getOrThrow });
-
-      expect(ProductStockCoreConfigRedisCommandTimeoutMsProvider.provide).toBe(
-        PRODUCT_STOCK_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN,
-      );
-      expect(value).toBe(7);
-      expect(getOrThrow).toHaveBeenCalledWith('REDIS_COMMAND_TIMEOUT_MS');
-    });
-  });
-
   describe('ProductStockCoreConfigEnqueueRetryAttemptsProvider', () => {
     it('provides ENQUEUE_RETRY_ATTEMPTS under the product stock core token', () => {
       const value = ProductStockCoreConfigEnqueueRetryAttemptsProvider.useFactory({ getOrThrow });
@@ -35,6 +23,18 @@ describe('product stock core config providers', () => {
       );
       expect(value).toBe(7);
       expect(getOrThrow).toHaveBeenCalledWith('ENQUEUE_RETRY_ATTEMPTS');
+    });
+  });
+
+  describe('ProductStockCoreConfigRedisCommandTimeoutMsProvider', () => {
+    it('provides REDIS_COMMAND_TIMEOUT_MS under the product stock core token', () => {
+      const value = ProductStockCoreConfigRedisCommandTimeoutMsProvider.useFactory({ getOrThrow });
+
+      expect(ProductStockCoreConfigRedisCommandTimeoutMsProvider.provide).toBe(
+        PRODUCT_STOCK_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN,
+      );
+      expect(value).toBe(7);
+      expect(getOrThrow).toHaveBeenCalledWith('REDIS_COMMAND_TIMEOUT_MS');
     });
   });
 });

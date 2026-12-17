@@ -20,7 +20,7 @@ class QueueResponseJobCountsDto {
 }
 
 export class QueueResponseDto {
-  @ApiResponseProperty({ example: QueueNameEnum.LEDGER_APPEND_QUEUE })
+  @ApiResponseProperty({ example: QueueNameEnum.LEDGER_APPEND })
   public name: string;
 
   @ApiResponseProperty({ example: false })

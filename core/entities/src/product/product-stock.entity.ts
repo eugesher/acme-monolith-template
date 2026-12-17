@@ -6,6 +6,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  type Relation,
 } from 'typeorm';
 
 import { OrderProduct } from '../order/order-product.entity';
@@ -22,7 +23,7 @@ export class ProductStock {
 
   @ManyToOne(() => Product)
   @JoinColumn({ name: 'product_id', foreignKeyConstraintName: 'fk_product_stock_product' })
-  public readonly product: Product;
+  public readonly product: Relation<Product>;
 
   @Column({ type: 'int' })
   public readonly quantity: number;
@@ -36,7 +37,7 @@ export class ProductStock {
     name: 'order_product_id',
     foreignKeyConstraintName: 'fk_product_stock_order_product',
   })
-  public readonly orderProduct: OrderProduct | null;
+  public readonly orderProduct: Relation<OrderProduct> | null;
 
   @CreateDateColumn({ type: 'timestamp', precision: 0, default: () => 'CURRENT_TIMESTAMP' })
   public readonly createdAt: Date;

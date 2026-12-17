@@ -15,16 +15,18 @@ describe('OrmGetRepositoryCase', () => {
     getRepositoryCase = new OrmGetRepositoryCase(host);
   });
 
-  it('answers a hosted repository over the repository of the host', () => {
-    const manager = { name: 'manager' } as unknown as EntityManager;
-    const queryRunner = { name: 'runner' } as unknown as QueryRunner;
-    const repository = new Repository(Item, manager, queryRunner);
-    host.getRepository.mockReturnValue(repository);
+  describe('execute', () => {
+    it('answers a hosted repository over the repository of the host', () => {
+      const manager = { name: 'manager' } as unknown as EntityManager;
+      const queryRunner = { name: 'runner' } as unknown as QueryRunner;
+      const repository = new Repository(Item, manager, queryRunner);
+      host.getRepository.mockReturnValue(repository);
 
-    const result = getRepositoryCase.execute(Item);
+      const result = getRepositoryCase.execute(Item);
 
-    expect(result).toBeInstanceOf(HostedRepository);
-    expect(result).toMatchObject({ target: Item, manager, queryRunner });
-    expect(host.getRepository).toHaveBeenCalledWith(Item);
+      expect(result).toBeInstanceOf(HostedRepository);
+      expect(result).toMatchObject({ target: Item, manager, queryRunner });
+      expect(host.getRepository).toHaveBeenCalledWith(Item);
+    });
   });
 });

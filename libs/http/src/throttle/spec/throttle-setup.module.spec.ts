@@ -4,6 +4,8 @@ import { APP_FILTER, NestFactory } from '@nestjs/core';
 import { getStorageToken, type ThrottlerStorage } from '@nestjs/throttler';
 import { LoggerModule, PinoLogger } from 'nestjs-pino';
 
+import { AppNameEnum } from '@acme-libs/kernel';
+
 import { HttpExceptionFilter } from '../../filters/http-exception.filter';
 import { AuthThrottle } from '../auth-throttle.decorator';
 import { ThrottleRedisStorage } from '../throttle-redis.storage';
@@ -60,7 +62,7 @@ describe('ThrottleSetupModule', () => {
       imports: [
         LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
         ConfigStubModule,
-        ThrottleSetupModule.forRoot(),
+        ThrottleSetupModule.forRoot(AppNameEnum.STAFF_APP),
       ],
       controllers: [FixtureController],
       providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],

@@ -5,7 +5,7 @@ import { CorrelationContextHelper } from '@acme-libs/observability';
 import { LedgerAppendQueue } from '@acme-core/queues';
 import {
   LEDGER_CORE_PORT,
-  type ILedgerAppendProcessorPayload,
+  type ILedgerAppendQueuePayload,
   type ILedgerCorePort,
 } from '@acme-core/contracts/ledger';
 
@@ -64,8 +64,8 @@ export class LedgerE2E {
     });
   }
 
-  public appendEnqueue(): void {
-    describe('LEDGER_CORE_PORT appendEnqueue', () => {
+  public enqueue(): void {
+    describe('LEDGER_CORE_PORT enqueue', () => {
       it('should keep one job for a record enqueued twice under the same operation key', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
         const ledger = this.ctx.moduleFixture.get<ILedgerCorePort>(LEDGER_CORE_PORT);
@@ -81,15 +81,16 @@ export class LedgerE2E {
         };
 
         await CorrelationContextHelper.run(async () => {
-          await ledger.appendEnqueue(record);
-          await ledger.appendEnqueue(record);
+          await ledger.enqueue(record);
+          await ledger.enqueue(record);
         }, 'e2e00000-0000-4000-8000-000000000019');
 
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({ state: { queues: { ledgerAppend: ledgerAppendQueueData } } }).toEqual(
-          LedgerE2EExpected.APPEND_ENQUEUE_SAME_OPERATION_KEY,
+          LedgerE2EExpected.ENQUEUE_SAME_OPERATION_KEY,
         );
       });
     });

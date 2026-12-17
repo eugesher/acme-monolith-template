@@ -1,11 +1,11 @@
 export interface INoteGetListSnapshot {
-  id: string;
-  subjectType: string;
-  subjectId: string;
-  title: string;
-  authorId: string;
-  resolved: boolean;
-  version: number;
-  createdAt: string;
-  updatedAt: string;
+  readonly id: string;
+  readonly subjectType: string;
+  readonly subjectId: string;
+  readonly title: string;
+  readonly authorId: string;
+  readonly resolved: boolean;
+  readonly version: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
 }

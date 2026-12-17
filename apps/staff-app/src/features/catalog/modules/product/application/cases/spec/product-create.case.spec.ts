@@ -4,9 +4,10 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 import {
   ProductCreateInsertOutcomeEnum,
   type IProductCreateRepositoryPort,
+  type IProductLedgerPort,
+  type IProductTransactionPort,
 } from '../../../outbound';
 import { ProductCreateCase } from '../product-create.case';
-import type { IProductLedgerPort, IProductTransactionPort } from '../../../outbound';
 
 describe('ProductCreateCase', () => {
   let repository: jest.Mocked<IProductCreateRepositoryPort>;

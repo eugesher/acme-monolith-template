@@ -5,7 +5,10 @@ import { AUTH_USER_VALIDATOR_PORT, type IAuthUserValidatorPort } from '@acme-lib
 import { AuthCommonModule } from '@acme-staff/common/modules';
 
 import { AuthGlobalValidateSubjectCase } from '../application';
-import { AuthGlobalCredentialsLibAdapter, AuthGlobalSubjectCommonAdapter } from '../infrastructure';
+import {
+  AuthGlobalCredentialsLibAdapter,
+  AuthGlobalIdentityCommonAdapter,
+} from '../infrastructure';
 import { AuthGlobalFacade } from './auth-global.facade';
 
 @Global()
@@ -18,7 +21,7 @@ import { AuthGlobalFacade } from './auth-global.facade';
       useClass: AuthGlobalFacade,
     } satisfies ClassProvider<IAuthUserValidatorPort>,
     AuthGlobalValidateSubjectCase,
-    AuthGlobalSubjectCommonAdapter.PROVIDER,
+    AuthGlobalIdentityCommonAdapter.PROVIDER,
     AuthGlobalCredentialsLibAdapter.PROVIDER,
   ],
 })

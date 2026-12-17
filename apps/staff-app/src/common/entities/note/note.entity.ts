@@ -9,8 +9,8 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
   VersionColumn,
+  type Relation,
 } from 'typeorm';
-import type { Relation } from 'typeorm';
 
 import { StaffUser } from '../staff/staff-user.entity';
 

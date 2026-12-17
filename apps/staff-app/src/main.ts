@@ -18,7 +18,7 @@ void (async () => {
     const bootstrap = AppBootstrap.create(app, appName);
 
     await bootstrap.execute();
-  } catch (error: unknown) {
+  } catch (error) {
     logger.error(error, `${appName} bootstrap error`);
 
     process.exit(1);

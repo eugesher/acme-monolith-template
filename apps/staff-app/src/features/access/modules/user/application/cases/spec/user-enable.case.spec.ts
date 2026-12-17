@@ -16,22 +16,24 @@ describe('UserEnableCase', () => {
     enableCase = new UserEnableCase(repository, logger);
   });
 
-  it('stores the active status and answers it', async () => {
-    const view = await enableCase.execute({ userId: '3' });
+  describe('execute', () => {
+    it('stores the active status and answers it', async () => {
+      const view = await enableCase.execute({ userId: '3' });
 
-    expect(view).toEqual({ id: '3', status: 'active' });
-    expect(repository.updateStatus).toHaveBeenCalledWith({ id: '3', status: 'active' });
-    expect(logger.info).toHaveBeenCalledWith({ id: '3' }, 'User enabled');
-  });
-
-  it('rejects an unknown user', async () => {
-    repository.updateStatus.mockResolvedValue(false);
-
-    const enable = enableCase.execute({ userId: '99' });
-
-    await expect(enable).rejects.toMatchObject({
-      code: IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND,
+      expect(view).toEqual({ id: '3', status: 'active' });
+      expect(repository.updateStatus).toHaveBeenCalledWith({ id: '3', status: 'active' });
+      expect(logger.info).toHaveBeenCalledWith({ id: '3' }, 'User enabled');
     });
-    expect(logger.info).not.toHaveBeenCalled();
+
+    it('rejects an unknown user', async () => {
+      repository.updateStatus.mockResolvedValue(false);
+
+      const enable = enableCase.execute({ userId: '99' });
+
+      await expect(enable).rejects.toMatchObject({
+        code: IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND,
+      });
+      expect(logger.info).not.toHaveBeenCalled();
+    });
   });
 });

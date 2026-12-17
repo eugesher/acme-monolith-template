@@ -29,34 +29,36 @@ describe('CacheDelByPrefixCase', () => {
     );
   });
 
-  it('unlinks the keys under the prefix and counts them on the span', async () => {
-    const unlinked = await delByPrefixCase.execute('acme:r:1:');
+  describe('execute', () => {
+    it('unlinks the keys under the prefix and counts them on the span', async () => {
+      const unlinked = await delByPrefixCase.execute('acme:r:1:');
 
-    expect(unlinked).toBe(2);
-    expect(store.unlinkByPrefix).toHaveBeenCalledWith('acme:r:1:');
-    expect(spans).toEqual([
-      {
-        name: 'cache.delByPrefix',
-        attributes: { 'cache.prefix': 'acme:r:1:', 'cache.keys_unlinked': 2 },
-      },
-    ]);
-  });
+      expect(unlinked).toBe(2);
+      expect(store.unlinkByPrefix).toHaveBeenCalledWith('acme:r:1:');
+      expect(spans).toEqual([
+        {
+          name: 'cache.delByPrefix',
+          attributes: { 'cache.prefix': 'acme:r:1:', 'cache.keys_unlinked': 2 },
+        },
+      ]);
+    });
 
-  it('logs a failed invalidation and returns 0 instead of failing the caller', async () => {
-    store.unlinkByPrefix.mockRejectedValue(new Error('scan failed'));
+    it('logs a failed invalidation and returns 0 instead of failing the caller', async () => {
+      store.unlinkByPrefix.mockRejectedValue(new Error('scan failed'));
 
-    const unlinked = await delByPrefixCase.execute('acme:r:1:');
+      const unlinked = await delByPrefixCase.execute('acme:r:1:');
 
-    expect(unlinked).toBe(0);
-    expect(logger.warn).toHaveBeenCalledWith(
-      { err: new Error('scan failed'), prefix: 'acme:r:1:' },
-      'Cache invalidation failed, entries expire on TTL',
-    );
-    expect(spans).toEqual([
-      {
-        name: 'cache.delByPrefix',
-        attributes: { 'cache.prefix': 'acme:r:1:', 'cache.error': 'unlink' },
-      },
-    ]);
+      expect(unlinked).toBe(0);
+      expect(logger.warn).toHaveBeenCalledWith(
+        { err: new Error('scan failed'), prefix: 'acme:r:1:' },
+        'Cache invalidation failed, entries expire on TTL',
+      );
+      expect(spans).toEqual([
+        {
+          name: 'cache.delByPrefix',
+          attributes: { 'cache.prefix': 'acme:r:1:', 'cache.error': 'unlink' },
+        },
+      ]);
+    });
   });
 });

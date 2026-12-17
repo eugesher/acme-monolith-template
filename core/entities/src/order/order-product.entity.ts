@@ -1,4 +1,12 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  type Relation,
+} from 'typeorm';
 
 import { Product } from '../product/product.entity';
 import { Order } from './order.entity';
@@ -14,7 +22,7 @@ export class OrderProduct {
 
   @ManyToOne(() => Order, (order) => order.orderProducts)
   @JoinColumn({ name: 'order_id', foreignKeyConstraintName: 'fk_order_product_order' })
-  public readonly order: Order;
+  public readonly order: Relation<Order>;
 
   @Index('idx_order_product_product')
   @Column({ type: 'bigint', unsigned: true })
@@ -22,5 +30,5 @@ export class OrderProduct {
 
   @ManyToOne(() => Product)
   @JoinColumn({ name: 'product_id', foreignKeyConstraintName: 'fk_order_product_product' })
-  public readonly product: Product;
+  public readonly product: Relation<Product>;
 }

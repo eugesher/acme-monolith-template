@@ -324,9 +324,10 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 import {
   ProductCreateInsertOutcomeEnum,
   type IProductCreateRepositoryPort,
+  type IProductLedgerPort,
+  type IProductTransactionPort,
 } from '../../../outbound';
 import { ProductCreateCase } from '../product-create.case';
-import type { IProductLedgerPort, IProductTransactionPort } from '../../../outbound';
 
 describe('ProductCreateCase', () => {
   let repository: jest.Mocked<IProductCreateRepositoryPort>;
@@ -407,7 +408,7 @@ A test case has up to four groups of lines separated by blank lines: preparation
 import request from 'supertest';
 
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { ProductE2EExpected } from './product.e2e.expected';
 
@@ -426,8 +427,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
         expect({
@@ -514,7 +516,7 @@ A matcher checks only the format, so after `toEqual` a generated value gets exac
 import request from 'supertest';
 
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { ProductE2EExpected } from './product.e2e.expected';
 
@@ -538,8 +540,9 @@ export class ProductE2E {
           'SELECT * FROM product WHERE id > ? ORDER BY id',
           [lastId],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -662,7 +665,7 @@ export class E2EContext {
 }
 ```
 
-**Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `extractQueueData()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue with `drainQueue()`. The payload type is the type argument: `extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME)`. A test case that reads a queue first calls `drainQueue()`, so it sees only the jobs of its own request: test cases that don't check the jobs leave them in the queue.
+**Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `extractQueueData()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue with `drainQueue()`. The payload type is the type argument: `extractQueueData<ILedgerAppendQueuePayload>(LedgerAppendQueue.NAME)`. A test case that reads a queue first calls `drainQueue()`, so it sees only the jobs of its own request: test cases that don't check the jobs leave them in the queue.
 
 ```ts
 // libs/testing/src/e2e/e2e-context.ts
@@ -794,8 +797,7 @@ export class E2EContext {
 import type { Redis } from 'ioredis';
 
 import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
-import { CACHE_REDIS_CLIENT_TOKEN } from '@acme-libs/testing';
-import { E2EContext } from '@acme-libs/testing';
+import { CACHE_REDIS_CLIENT_TOKEN, E2EContext } from '@acme-libs/testing';
 import { AppModule } from '@acme-staff/app';
 import type { Maybe } from '@acme-libs/toolkit';
 
@@ -1115,12 +1117,12 @@ The order below goes from the code that uses the domain to the shared code under
 
 1. `customer-app`. Delete `catalog` and `order` in `src/features` and `test/features`. Remove them from `features/index.ts` in both places, from `AppModule` and from `test/app/app.e2e-spec.ts`: the routes, the DTOs and the `describe` blocks.
 2. `processor-app`. Delete `product-sold-out-archive` and `product-stock-post-subtract` in `src/processors`, and `product` and `product-stock` in `test/processors`. Remove them from `processors/index.ts` in both places, from `AppModule`, and from `app.e2e-spec.ts` and `app.e2e-context.ts` in `test/app`.
-3. `staff-app`. Delete the groups `catalog`, `sales`, `tools` and `warehouse` in `src/features` and `test/features`, and `tag` in `src/common/modules` and `src/contracts`. Remove them from the same places as in `customer-app` and from `common/modules/index.ts`. In the `queue` feature, remove `ProductStockPostSubtractQueue` from `QueueModule`, `QueueRegistryAdapter`, its spec and the e2e test. In the `ledger` e2e test, delete `appendEnqueue()`, its expected constant and its call in `app.e2e-spec.ts`: nothing in `staff-app` writes to the ledger anymore, so `LEDGER_CORE_PORT` isn't there.
+3. `staff-app`. Delete the groups `catalog`, `sales`, `tools` and `warehouse` in `src/features` and `test/features`, and `tag` in `src/common/modules` and `src/contracts`. Remove them from the same places as in `customer-app` and from `common/modules/index.ts`. In the `queue` feature, remove `ProductStockPostSubtractQueue` from `QueueModule`, `QueueRegistryAdapter`, its spec and the e2e test. In the `ledger` e2e test, delete `enqueue()`, its expected constant and its call in `app.e2e-spec.ts`: nothing in `staff-app` writes to the ledger anymore, so `LEDGER_CORE_PORT` isn't there.
 4. System suites. In `test/system/apps`, delete `order` in `customer-app/features`, and `catalog` and `warehouse` in `staff-app/features`. Remove them from `features/index.ts` and `app-system.e2e-spec.ts`.
 5. `core`. Delete `product` and `product-stock` in `core/modules/src` and `core/contracts/src`, and `product-stock-post-subtract.queue.ts` in `core/queues/src/definitions` with its line in `index.ts`. Delete their four projects from `nest-cli.json`.
 6. Tables:
    - delete `order` and `product` in `core/entities/src`, and `note` and `tag` in `apps/staff-app/src/common/entities`. Remove them from the `index.ts` of both and from `app/setup/entities/index.ts` of each app;
-   - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema` and `CreateTagSchema`. In `TightenCollationsSizesForeignKeys`, delete the `note` and `note_revision` queries in `up` and `down`;
+   - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema`, `CreateTagSchema` and `ChangeProductStatusToVarchar`. In `TightenCollationsSizesForeignKeys`, delete the `note` and `note_revision` queries in `up` and `down`;
    - delete the seed files of the eight tables in `test/infra/seed/data`: `product`, `product_stock`, `order`, `order_product`, `note`, `note_revision`, `tag` and `tag_subject`.
 7. Shared values:
    - delete the `PRODUCT_*`, `ORDER_*` and `TAG_*` values in `PermissionCodeEnum`, the `PRODUCT` and `ORDER` values in `LedgerActionEnum` and `LedgerSubjectTypeEnum`, `PRODUCT_STOCK_POST_SUBTRACT` in `QueueNameEnum`, the `catalog` folder in `libs/kernel/src`, and the catalog keys in `CACHE_KEYS`;
@@ -1486,7 +1488,7 @@ Any of the three apps can run in several copies: the shared state lives in MySQL
 
 | What | Across copies |
 | --- | --- |
-| [throttling](#throttling) | shared: the counters are in Redis |
+| [throttling](#throttling) | shared: the counters are in Redis, separate for each app |
 | [catalog cache](#caching) | shared, in Redis |
 | [idempotency keys](#idempotency) | shared, in MySQL |
 | [row locks](#row-locks) and [row version](#row-version) | work across copies: MySQL holds them |
@@ -2086,14 +2088,14 @@ export class AuthIdentityCommonAdapter implements IAuthIdentityPort {
   /*...*/
   constructor(
     @Inject(AUTH_COMMON_PORT)
-    private readonly authCommon: IAuthCommonPort,
+    private readonly auth: IAuthCommonPort,
   ) {}
 
   public async findSubject(
     command: IAuthIdentityFindSubjectCommand,
   ): Promise<Nullable<IAuthIdentitySubjectView>> {
     const { userId } = command;
-    const subject = await this.authCommon.findSubject({ userId });
+    const subject = await this.auth.findSubject({ userId });
 
     return subject ? { id: subject.id, email: subject.email, roles: subject.roles } : null;
   }
@@ -2312,7 +2314,7 @@ A feature doesn't import another feature. Everything it needs from outside it ge
 
 1. The feature declares a port in `outbound` in its own terms, like `PRODUCT_LEDGER_PORT` with `appendCreated` and `appendPublished`.
 2. The feature's case calls that port.
-3. An adapter in `infrastructure/core-adapters` implements the port and turns the call into a core module command: `ProductLedgerCoreAdapter` calls `LEDGER_CORE_PORT.appendEnqueue` from `@acme-core/contracts`.
+3. An adapter in `infrastructure/core-adapters` implements the port and turns the call into a core module command: `ProductLedgerCoreAdapter` calls `LEDGER_CORE_PORT.enqueue` from `@acme-core/contracts`.
 4. The feature's `shell` module imports `LedgerCoreModule`, which provides the facade under the `LEDGER_CORE_PORT` token.
 
 ```mermaid
@@ -2330,7 +2332,7 @@ flowchart TD
     subgraph L["ledger core module"]
         FA["facade<br/>LEDGER_CORE_PORT"]
     end
-    AD -- "appendEnqueue" --> FA
+    AD -- "enqueue" --> FA
     FA --> Q[("ledger-append<br/>queue")]
 ```
 
@@ -2378,7 +2380,7 @@ export class ProductLedgerCoreAdapter implements IProductLedgerPort {
   public async appendCreated(command: IProductLedgerAppendCreatedCommand): Promise<void> {
     const { subjectId, actorId, occurredAt, payload } = command;
 
-    await this.ledger.appendEnqueue({
+    await this.ledger.enqueue({
       operationKey: `product-created:${subjectId}`,
       subjectType: LedgerSubjectTypeEnum.PRODUCT,
       subjectId,
@@ -2444,7 +2446,7 @@ The product feature in `staff-app` is `apps/staff-app/src/features/catalog/modul
 | `infrastructure` | `persistence/transaction/product-transaction.adapter.ts` | the transaction through `TRANSACTION_PORT` from `libs/local-storage` |
 | `infrastructure` | `core-adapters/product-inventory-core.adapter.ts` | the product's stock under a lock through `PRODUCT_STOCK_CORE_PORT.lock` |
 | `infrastructure` | `cache/product-catalog-cache.adapter.ts` | invalidating the catalog cache through `CACHE_PORT` from `libs/cache` |
-| `infrastructure` | `core-adapters/product-ledger-core.adapter.ts` | the operation key and the `LEDGER_CORE_PORT.appendEnqueue` command |
+| `infrastructure` | `core-adapters/product-ledger-core.adapter.ts` | the operation key and the `LEDGER_CORE_PORT.enqueue` command |
 
 How the request goes:
 
@@ -2617,7 +2619,7 @@ There are two exceptions. `EnvHelper`, `TlsHelper`, `RedisConfigHelper` and `Tra
 
 - Common module symbols carry `Common`, core module symbols carry `Core`: `TagCommonModule`, `TAG_COMMON_PORT`, `LedgerCoreModule`, `LEDGER_CORE_PORT`. Features have no infix. So a feature and a core module can share a name (`product`), and the name tells you where it lives.
 - A feature inside a group is named without the group: `RoleModule`, not `AccessRoleModule`.
-- A file is named after its module and role: `product-ledger-core.adapter.ts`, `ledger-core-append-enqueue.case.ts`.
+- A file is named after its module and role: `product-ledger-core.adapter.ts`, `ledger-core-enqueue.case.ts`.
 
 ---
 
@@ -2794,7 +2796,7 @@ export class AppSetupBaseModule {
         LocalStorageSetupModule.forRoot(),
         LoggerSetupModule.forRoot(appName),
         OrmModule.forRoot(entities),
-        ThrottleSetupModule.forRoot(),
+        ThrottleSetupModule.forRoot(appName),
         TracerSetupModule.forRoot(),
         ...imports,
       ],
@@ -3196,7 +3198,10 @@ import { AUTH_USER_VALIDATOR_PORT, type IAuthUserValidatorPort } from '@acme-lib
 import { AuthCommonModule } from '@acme-staff/common/modules';
 
 import { AuthGlobalValidateSubjectCase } from '../application';
-import { AuthGlobalCredentialsLibAdapter, AuthGlobalSubjectCommonAdapter } from '../infrastructure';
+import {
+  AuthGlobalCredentialsLibAdapter,
+  AuthGlobalIdentityCommonAdapter,
+} from '../infrastructure';
 import { AuthGlobalFacade } from './auth-global.facade';
 
 @Global()
@@ -3209,7 +3214,7 @@ import { AuthGlobalFacade } from './auth-global.facade';
       useClass: AuthGlobalFacade,
     } satisfies ClassProvider<IAuthUserValidatorPort>,
     AuthGlobalValidateSubjectCase,
-    AuthGlobalSubjectCommonAdapter.PROVIDER,
+    AuthGlobalIdentityCommonAdapter.PROVIDER,
     AuthGlobalCredentialsLibAdapter.PROVIDER,
   ],
 })
@@ -5030,17 +5035,17 @@ A ledger job is deduplicated by its [operation key](#ledger-entries) (for exampl
 Here's how the ledger core module adds a job: the case retries the add, and the adapter caps each attempt with a timeout and sets the dedup key.
 
 ```ts
-// core/modules/src/ledger/application/cases/ledger-core-append-enqueue.case.ts
+// core/modules/src/ledger/application/cases/ledger-core-enqueue.case.ts
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import { ReplayRetryHelper } from '@acme-libs/toolkit';
-import type { ILedgerCoreAppendEnqueueCommand } from '@acme-core/contracts/ledger';
+import type { ILedgerCoreEnqueueCommand } from '@acme-core/contracts/ledger';
 
-export class LedgerCoreAppendEnqueueCase {
+export class LedgerCoreEnqueueCase {
   /*...*/
-  public async execute(command: ILedgerCoreAppendEnqueueCommand): Promise<void> {
+  public async execute(command: ILedgerCoreEnqueueCommand): Promise<void> {
     const { operationKey, subjectType, subjectId, actorType, actorId } = command;
-    const correlationId = CorrelationContextHelper.current(LedgerCoreAppendEnqueueCase.name);
-    const ledgerRecord = { ...command, correlationId };
+    const correlationId = CorrelationContextHelper.current(LedgerCoreEnqueueCase.name);
+    const ledgerRecord = { ...command, correlationId, timeoutMs: this.enqueueTimeoutMs };
     const context = { subjectType, subjectId, actorType, actorId, operationKey };
 
     await ReplayRetryHelper.run(() => this.enqueueOne(ledgerRecord), {
@@ -5058,16 +5063,15 @@ export class LedgerCoreAppendEnqueueCase {
 ```
 
 ```ts
-// core/modules/src/ledger/infrastructure/queue/ledger-core-queue.adapter.ts
+// core/modules/src/ledger/infrastructure/queue/ledger-core-append-queue.adapter.ts
 import { DeadlineHelper } from '@acme-libs/toolkit';
 import { LedgerAppendQueue } from '@acme-core/queues';
 
-import type { ILedgerCoreQueueAddCommand, ILedgerCoreQueuePort } from '../../outbound';
+import type { ILedgerCoreAppendEnqueueCommand, ILedgerCoreAppendPort } from '../../outbound';
 
-export class LedgerCoreQueueAdapter implements ILedgerCoreQueuePort {
+export class LedgerCoreAppendQueueAdapter implements ILedgerCoreAppendPort {
   /*...*/
-  public async add(command: ILedgerCoreQueueAddCommand): Promise<void> {
-    const { record, timeoutMs } = command;
+  public async enqueue(command: ILedgerCoreAppendEnqueueCommand): Promise<void> {
     const {
       operationKey,
       subjectType,
@@ -5078,7 +5082,8 @@ export class LedgerCoreQueueAdapter implements ILedgerCoreQueuePort {
       payload,
       occurredAt,
       correlationId,
-    } = record;
+      timeoutMs,
+    } = command;
 
     await DeadlineHelper.race(
       () =>
@@ -5125,7 +5130,7 @@ import type { Job, JobsOptions } from 'bullmq';
 
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { LedgerAppendProcessCase, LedgerAppendReportWorkerFailedCase } from '../application';
 
@@ -5138,7 +5143,7 @@ export class LedgerAppendProcessor extends WorkerHost {
     super();
   }
 
-  public async process(job: Job<ILedgerAppendProcessorPayload>): Promise<void> {
+  public async process(job: Job<ILedgerAppendQueuePayload>): Promise<void> {
     const { data } = job;
     const {
       operationKey,
@@ -5169,10 +5174,7 @@ export class LedgerAppendProcessor extends WorkerHost {
   }
 
   @OnWorkerEvent('failed')
-  public async onWorkerFailed(
-    job: Job<ILedgerAppendProcessorPayload>,
-    error: Error,
-  ): Promise<void> {
+  public async onWorkerFailed(job: Job<ILedgerAppendQueuePayload>, error: Error): Promise<void> {
     const { data, attemptsMade, opts } = job;
     const { operationKey, correlationId } = data;
     const { attempts } = opts as Required<Pick<JobsOptions, 'attempts'>>;
@@ -5458,7 +5460,7 @@ void (async () => {
     const bootstrap = AppBootstrap.create(app, appName);
 
     await bootstrap.execute();
-  } catch (error: unknown) {
+  } catch (error) {
     logger.error(error, `${appName} bootstrap error`);
 
     process.exit(1);
@@ -6097,28 +6099,27 @@ export const LedgerCoreConfigRedisCommandTimeoutMsProvider: FactoryProvider<numb
 ```
 
 ```ts
-// core/modules/src/ledger/application/cases/ledger-core-append-enqueue.case.ts
+// core/modules/src/ledger/application/cases/ledger-core-enqueue.case.ts
 import { Inject } from '@nestjs/common';
 
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerCoreEnqueueCommand } from '@acme-core/contracts/ledger';
 
 import { LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN } from '../../outbound';
 
-export class LedgerCoreAppendEnqueueCase {
+export class LedgerCoreEnqueueCase {
   constructor(
     /*...*/
     @Inject(LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN)
-    private readonly timeoutMs: number,
+    private readonly enqueueTimeoutMs: number,
     /*...*/
   ) {}
-  /*...*/
-  private async enqueueOne(record: ILedgerAppendProcessorPayload): Promise<void> {
-    const { operationKey, subjectType, subjectId } = record;
 
-    await this.queue.add({ record, timeoutMs: this.timeoutMs });
-
-    this.logger.info({ subjectType, subjectId, operationKey }, 'Ledger record enqueued');
+  public async execute(command: ILedgerCoreEnqueueCommand): Promise<void> {
+    /*...*/
+    const ledgerRecord = { ...command, correlationId, timeoutMs: this.enqueueTimeoutMs };
+    /*...*/
   }
+  /*...*/
 }
 ```
 
@@ -6547,7 +6548,7 @@ If you change `AUTH_ARGON2_*` in `staff-app`, set the same ones in `env/migratio
 - There's one counter per "route + client IP" pair. 300 a minute is per route, not for the whole API.
 - The window is fixed: the first request opens it for `THROTTLE_TTL_MS`, and when it's over, the counter starts again.
 - The app finds the client's IP using `HTTP_TRUST_PROXY_HOPS`. [Security in production](#security-in-production) explains how to set it.
-- The counters live in Redis under `throttle:<hash>` keys, so all copies of the app count together.
+- The counters live in Redis under `throttle:<app>:<hash>` keys, so all copies of an app count together, and each app counts on its own: logins to `staff-app` don't use up the limit of `customer-app`.
 - Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and the login routes also get the same ones with an `-auth` suffix.
 - Over the limit, you get 429 `TOO_MANY_REQUESTS` and a `Retry-After` header (`Retry-After-auth` for the auth limit): how many seconds until the window ends.
 - If Redis is down, requests go through with no limit, and a warning goes to the log. The API shouldn't fail because of a counter.
@@ -6621,7 +6622,7 @@ export class ThrottleRedisStorage implements ThrottlerStorage, OnApplicationShut
       const evalReply = await this.redis.eval(
         ThrottleRedisStorage.INCREMENT_SCRIPT,
         1,
-        `${ThrottleRedisStorage.KEY_PREFIX}${key}`,
+        `${ThrottleRedisStorage.KEY_PREFIX}${this.appName}:${key}`,
         ttl,
       );
       const [totalHits, ttlMs] = evalReply as [number, number];

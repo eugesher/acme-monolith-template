@@ -4,7 +4,7 @@ import type { Queue } from 'bullmq';
 
 import { DeadlineHelper } from '@acme-libs/toolkit';
 import { ProductStockPostSubtractQueue } from '@acme-core/queues';
-import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
+import type { IProductStockPostSubtractQueuePayload } from '@acme-core/contracts/product-stock';
 
 import {
   PRODUCT_STOCK_CORE_POST_SUBTRACT_PORT,
@@ -21,7 +21,7 @@ export class ProductStockCorePostSubtractQueueAdapter implements IProductStockCo
 
   constructor(
     @InjectQueue(ProductStockPostSubtractQueue.NAME)
-    private readonly queue: Queue<IProductStockPostSubtractPayload>,
+    private readonly queue: Queue<IProductStockPostSubtractQueuePayload>,
   ) {}
 
   public async enqueue(command: IProductStockCorePostSubtractEnqueueCommand): Promise<void> {
