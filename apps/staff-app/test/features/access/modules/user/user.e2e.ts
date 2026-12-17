@@ -259,6 +259,32 @@ export class UserE2E {
         }
       });
 
+      it('should keep one of the last two admins who take the admin role from each other at once', async () => {
+        try {
+          await this.makeEditorAdmin();
+
+          const reassignRoles = (userId: string, accessToken: string) =>
+            request(this.ctx.app.getHttpServer())
+              .put(`/api/access/users/${userId}/roles`)
+              .auth(accessToken, { type: 'bearer' })
+              .send({ roleIds: ['2'] });
+
+          const responses = await Promise.all([
+            reassignRoles('2', this.ctx.accessTokenAsAdmin),
+            reassignRoles('1', this.ctx.accessTokenAsEditor),
+          ]);
+
+          const activeManagersData = await this.activeManagers();
+
+          expect({
+            responses: { ok: responses.filter(({ ok }) => ok).length },
+            state: { database: { active_managers: activeManagersData } },
+          }).toEqual(UserE2EExpected.LAST_ADMINS_CONCURRENT);
+        } finally {
+          await this.restoreAdmins();
+        }
+      });
+
       it('should answer 404 for an unknown user', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .put('/api/access/users/99/roles')
@@ -323,6 +349,28 @@ export class UserE2E {
         }).toEqual(UserE2EExpected.DISABLE_SELF);
       });
 
+      it('should keep one of the last two admins who disable each other at once', async () => {
+        try {
+          await this.makeEditorAdmin();
+
+          const responses = await Promise.all([
+            post('2'),
+            request(this.ctx.app.getHttpServer())
+              .post('/api/access/users/1/disable')
+              .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' }),
+          ]);
+
+          const activeManagersData = await this.activeManagers();
+
+          expect({
+            responses: { ok: responses.filter(({ ok }) => ok).length },
+            state: { database: { active_managers: activeManagersData } },
+          }).toEqual(UserE2EExpected.LAST_ADMINS_CONCURRENT);
+        } finally {
+          await this.restoreAdmins();
+        }
+      });
+
       it('should answer 404 for an unknown user', async () => {
         const response = await post('99');
 
@@ -384,6 +432,26 @@ export class UserE2E {
         );
       });
     });
+  }
+
+  private async makeEditorAdmin(): Promise<void> {
+    await this.ctx.dataSource.query(
+      'INSERT INTO staff_user_roles (user_id, role_id) VALUES (2, 1)',
+    );
+  }
+
+  private async restoreAdmins(): Promise<void> {
+    await this.ctx.dataSource.query("UPDATE staff_user SET status = 'active' WHERE id IN (1, 2)");
+    await this.ctx.dataSource.query('DELETE FROM staff_user_roles WHERE user_id IN (1, 2)');
+    await this.ctx.dataSource.query(
+      'INSERT INTO staff_user_roles (user_id, role_id) VALUES (1, 1), (2, 2)',
+    );
+  }
+
+  private async activeManagers(): Promise<unknown> {
+    return await this.ctx.dataSource.query(
+      "SELECT DISTINCT staff_user.id FROM staff_user JOIN staff_user_roles ON staff_user_roles.user_id = staff_user.id JOIN staff_role_permissions ON staff_role_permissions.role_id = staff_user_roles.role_id WHERE staff_user.status = 'active' AND staff_role_permissions.code = 'access:manage'",
+    );
   }
 
   private async getMeAsViewer(): Promise<request.Response> {

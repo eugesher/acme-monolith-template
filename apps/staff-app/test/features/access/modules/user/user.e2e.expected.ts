@@ -154,6 +154,10 @@ export class UserE2EExpected {
       },
     },
   };
+  public static readonly LAST_ADMINS_CONCURRENT = {
+    responses: { ok: 1 },
+    state: { database: { active_managers: [{ id: expect.stringMatching(/^[12]$/) }] } },
+  };
   public static readonly DISABLE_SUCCESS = {
     response: { status: HttpStatus.OK, body: { id: '3', status: 'disabled' } },
     state: {

@@ -8,7 +8,7 @@ describe('RoleAccessCommonAdapter', () => {
   let adapter: RoleAccessCommonAdapter;
 
   beforeEach(() => {
-    authCommon = { findSubject: jest.fn() };
+    authCommon = { findSubject: jest.fn(), lockSubject: jest.fn() };
     adapter = new RoleAccessCommonAdapter(authCommon);
   });
 
@@ -19,7 +19,7 @@ describe('RoleAccessCommonAdapter', () => {
     ])(
       'answers %s for an active user with the permissions %j',
       async (expected, permissionCodes) => {
-        authCommon.findSubject.mockResolvedValue({
+        authCommon.lockSubject.mockResolvedValue({
           id: 'admin-1',
           email: 'admin@example.com',
           roles: ['admin'],
@@ -29,12 +29,12 @@ describe('RoleAccessCommonAdapter', () => {
         const isManager = await adapter.isManager('admin-1');
 
         expect(isManager).toBe(expected);
-        expect(authCommon.findSubject).toHaveBeenCalledWith({ userId: 'admin-1' });
+        expect(authCommon.lockSubject).toHaveBeenCalledWith({ userId: 'admin-1' });
       },
     );
 
     it('answers false when no active user matches', async () => {
-      authCommon.findSubject.mockResolvedValue(null);
+      authCommon.lockSubject.mockResolvedValue(null);
 
       const isManager = await adapter.isManager('ghost');
 

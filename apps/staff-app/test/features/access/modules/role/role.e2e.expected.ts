@@ -136,6 +136,12 @@ export class RoleE2EExpected {
       },
     },
   };
+  public static readonly REASSIGN_PERMISSIONS_LAST_ADMINS_CONCURRENT = {
+    responses: { ok: 1 },
+    state: {
+      database: { staff_role_permissions: [{ role_id: expect.stringMatching(/^[12]$/) }] },
+    },
+  };
   public static readonly REASSIGN_PERMISSIONS_EMPTY = {
     response: {
       status: HttpStatus.OK,

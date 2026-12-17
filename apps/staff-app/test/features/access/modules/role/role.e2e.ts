@@ -194,6 +194,47 @@ export class RoleE2E {
         expect(staffRolePermissionsData).toEqual(arrangedStaffRolePermissionsData);
       });
 
+      it('should keep one of the last two admins who take access:manage from the role of each other at once', async () => {
+        try {
+          await this.ctx.dataSource.query(
+            "INSERT INTO staff_role_permissions (role_id, code) VALUES (2, 'access:manage')",
+          );
+
+          const dropAccessManage = async (roleId: string, accessToken: string) => {
+            const storedPermissionsData: { code: string }[] = await this.ctx.dataSource.query(
+              "SELECT code FROM staff_role_permissions WHERE role_id = ? AND code <> 'access:manage'",
+              [roleId],
+            );
+
+            return () =>
+              request(this.ctx.app.getHttpServer())
+                .put(`/api/access/roles/${roleId}/permissions`)
+                .auth(accessToken, { type: 'bearer' })
+                .send({ permissionCodes: storedPermissionsData.map(({ code }) => code) });
+          };
+          const dropFromEditor = await dropAccessManage('2', this.ctx.accessTokenAsAdmin);
+          const dropFromAdmin = await dropAccessManage('1', this.ctx.accessTokenAsEditor);
+
+          const responses = await Promise.all([dropFromEditor(), dropFromAdmin()]);
+
+          const managerRolesData = await this.ctx.dataSource.query(
+            "SELECT role_id FROM staff_role_permissions WHERE code = 'access:manage'",
+          );
+
+          expect({
+            responses: { ok: responses.filter(({ ok }) => ok).length },
+            state: { database: { staff_role_permissions: managerRolesData } },
+          }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_LAST_ADMINS_CONCURRENT);
+        } finally {
+          await this.ctx.dataSource.query(
+            "DELETE FROM staff_role_permissions WHERE code = 'access:manage'",
+          );
+          await this.ctx.dataSource.query(
+            "INSERT INTO staff_role_permissions (role_id, code) VALUES (1, 'access:manage')",
+          );
+        }
+      });
+
       it('should clear the permissions of the role for an empty list', async () => {
         try {
           const response = await request(this.ctx.app.getHttpServer())

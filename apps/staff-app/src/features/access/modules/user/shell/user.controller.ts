@@ -95,6 +95,7 @@ export class UserController {
     codes: [
       IdentityExceptionCodeEnum.AUTH_USER_NOT_FOUND,
       IdentityExceptionCodeEnum.AUTH_SELF_DISABLE,
+      IdentityExceptionCodeEnum.AUTH_OWN_ACCESS_LOST,
     ],
   })
   public async disable(

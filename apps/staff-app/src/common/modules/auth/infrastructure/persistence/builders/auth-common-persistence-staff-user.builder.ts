@@ -29,4 +29,10 @@ export class AuthCommonPersistenceStaffUserBuilder extends SelectQueryBuilder<St
 
     return this;
   }
+
+  public forLockActiveOne(id: string): this {
+    this.forActiveOne(id).setLock('pessimistic_read');
+
+    return this;
+  }
 }
