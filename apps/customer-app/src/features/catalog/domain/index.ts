@@ -1,3 +1,3 @@
-export * from './models/catalog-get-product-list.model';
+export * from './models/catalog-get-products.model';
 
 export * from './types';

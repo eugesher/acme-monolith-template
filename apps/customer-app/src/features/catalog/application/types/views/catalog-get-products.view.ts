@@ -1,6 +1,6 @@
 import type { IPage } from '@acme-libs/toolkit';
 
-export type ICatalogGetProductListView = IPage<{
+export type ICatalogGetProductsView = IPage<{
   id: string;
   sku: string;
   name: string;

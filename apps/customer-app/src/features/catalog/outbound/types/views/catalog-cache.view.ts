@@ -1,5 +1,5 @@
 import type { IPage } from '@acme-libs/toolkit';
 
-import type { ICatalogGetProductListRecordItem } from '../records/catalog-get-product-list.record';
+import type { ICatalogGetProductsRecordItem } from '../records/catalog-get-products.record';
 
-export type ICatalogCacheProductListView = IPage<ICatalogGetProductListRecordItem>;
+export type ICatalogCacheReadView = IPage<ICatalogGetProductsRecordItem>;

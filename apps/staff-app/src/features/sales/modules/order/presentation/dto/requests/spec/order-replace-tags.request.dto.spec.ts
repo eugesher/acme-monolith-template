@@ -1,14 +1,14 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 
-import { OrderTagsReplaceRequestDto } from '../order-tags-replace.request.dto';
+import { OrderReplaceTagsRequestDto } from '../order-replace-tags.request.dto';
 
-describe('OrderTagsReplaceRequestDto', () => {
+describe('OrderReplaceTagsRequestDto', () => {
   it.each([
     ['a list of tag ids', ['302', '18446744073709551615']],
     ['an empty list', []],
   ])('accepts %s', (_case, tagIds) => {
-    const dto = plainToInstance(OrderTagsReplaceRequestDto, { tagIds });
+    const dto = plainToInstance(OrderReplaceTagsRequestDto, { tagIds });
 
     const errors = validateSync(dto);
 
@@ -25,7 +25,7 @@ describe('OrderTagsReplaceRequestDto', () => {
       ['arrayMaxSize'],
     ],
   ])('rejects %s', (_case, body, constraints) => {
-    const dto = plainToInstance(OrderTagsReplaceRequestDto, body);
+    const dto = plainToInstance(OrderReplaceTagsRequestDto, body);
 
     const errors = validateSync(dto);
 

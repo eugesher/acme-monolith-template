@@ -20,7 +20,7 @@ export class CatalogE2E {
     });
   }
 
-  public getProductList(): void {
+  public getProducts(): void {
     describe('GET /api/products', () => {
       it('should list every active product by id, whatever its stock', async () => {
         const response = await request(this.ctx.app.getHttpServer())
@@ -28,7 +28,7 @@ export class CatalogE2E {
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
         expect({ response: { status: response.status, body: response.body } }).toEqual(
-          CatalogE2EExpected.GET_PRODUCT_LIST_SUCCESS,
+          CatalogE2EExpected.GET_PRODUCTS_SUCCESS,
         );
       });
 
@@ -39,7 +39,7 @@ export class CatalogE2E {
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
         expect({ response: { status: response.status, body: response.body } }).toEqual(
-          CatalogE2EExpected.GET_PRODUCT_LIST_PAGE,
+          CatalogE2EExpected.GET_PRODUCTS_PAGE,
         );
       });
 
@@ -64,7 +64,7 @@ export class CatalogE2E {
               ttl: catalogCacheTtl,
             },
           },
-        }).toEqual(CatalogE2EExpected.GET_PRODUCT_LIST_CACHED);
+        }).toEqual(CatalogE2EExpected.GET_PRODUCTS_CACHED);
         expect(catalogCacheTtl).toBeGreaterThan(55_000);
         expect(catalogCacheTtl).toBeLessThanOrEqual(60_000);
       });
@@ -85,7 +85,7 @@ export class CatalogE2E {
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
         expect({ response: { status: response.status, body: response.body } }).toEqual(
-          CatalogE2EExpected.GET_PRODUCT_LIST_FROM_CACHE,
+          CatalogE2EExpected.GET_PRODUCTS_FROM_CACHE,
         );
       });
 
@@ -96,7 +96,7 @@ export class CatalogE2E {
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
         expect({ response: { status: response.status, body: response.body } }).toEqual(
-          CatalogE2EExpected.GET_PRODUCT_LIST_ZERO_LIMIT,
+          CatalogE2EExpected.GET_PRODUCTS_ZERO_LIMIT,
         );
       });
     });

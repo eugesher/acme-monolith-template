@@ -28,6 +28,6 @@ export class OrderGetTagsCase {
 
     const tags = await this.tag.find({ orderId });
 
-    return { tags };
+    return { data: tags };
   }
 }

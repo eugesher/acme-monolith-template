@@ -132,6 +132,29 @@ export class TagE2EExpected {
       },
     },
   };
+  public static readonly UPDATE_EMPTY_BODY = {
+    response: {
+      status: HttpStatus.OK,
+      body: {
+        id: '390',
+        name: 'seasonal',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    },
+    state: {
+      database: {
+        tag: [
+          {
+            id: '390',
+            name: 'seasonal',
+            created_at: new Date('2026-01-01T00:00:00.000Z'),
+            updated_at: new Date('2026-01-01T00:00:00.000Z'),
+          },
+        ],
+      },
+    },
+  };
   public static readonly UPDATE_NAME_TAKEN = {
     response: {
       status: HttpStatus.CONFLICT,

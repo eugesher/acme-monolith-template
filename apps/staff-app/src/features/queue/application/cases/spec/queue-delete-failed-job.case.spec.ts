@@ -2,17 +2,17 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { QueueDeleteFailedJobCase } from '../queue-delete-failed-job.case';
 import type { IQueueRegistryPort } from '../../../outbound';
-import type { QueueFailedJobService } from '../../services/queue-failed-job.service';
+import type { QueueAccessService } from '../../services/queue-access.service';
 
 describe('QueueDeleteFailedJobCase', () => {
-  let failedJobService: jest.Mocked<Pick<QueueFailedJobService, 'ensure'>>;
+  let accessService: jest.Mocked<Pick<QueueAccessService, 'assertJobFailed'>>;
   let registry: jest.Mocked<IQueueRegistryPort>;
   let logger: PinoLoggerMock;
   let deleteFailedJobCase: QueueDeleteFailedJobCase;
 
   beforeEach(() => {
-    failedJobService = { ensure: jest.fn() };
-    failedJobService.ensure.mockResolvedValue(undefined);
+    accessService = { assertJobFailed: jest.fn() };
+    accessService.assertJobFailed.mockResolvedValue(undefined);
     registry = {
       has: jest.fn(),
       listJobCounts: jest.fn(),
@@ -24,7 +24,7 @@ describe('QueueDeleteFailedJobCase', () => {
     registry.removeJob.mockResolvedValue({ record: { subjectId: '5' } });
     logger = makePinoLoggerMock();
     deleteFailedJobCase = new QueueDeleteFailedJobCase(
-      failedJobService as unknown as QueueFailedJobService,
+      accessService as unknown as QueueAccessService,
       registry,
       logger,
     );
@@ -35,10 +35,10 @@ describe('QueueDeleteFailedJobCase', () => {
       await deleteFailedJobCase.execute({
         queueName: 'ledger-append',
         jobId: '7',
-        staffUserId: '1',
+        actorId: '1',
       });
 
-      expect(failedJobService.ensure).toHaveBeenCalledWith({
+      expect(accessService.assertJobFailed).toHaveBeenCalledWith({
         queueName: 'ledger-append',
         jobId: '7',
       });
@@ -47,7 +47,7 @@ describe('QueueDeleteFailedJobCase', () => {
         {
           queueName: 'ledger-append',
           jobId: '7',
-          staffUserId: '1',
+          actorId: '1',
           data: { record: { subjectId: '5' } },
         },
         'Failed job deleted',
@@ -55,10 +55,10 @@ describe('QueueDeleteFailedJobCase', () => {
     });
 
     it('removes nothing when the check refuses the job', async () => {
-      failedJobService.ensure.mockRejectedValue(new Error('not failed'));
+      accessService.assertJobFailed.mockRejectedValue(new Error('not failed'));
 
       await expect(
-        deleteFailedJobCase.execute({ queueName: 'ledger-append', jobId: '7', staffUserId: '1' }),
+        deleteFailedJobCase.execute({ queueName: 'ledger-append', jobId: '7', actorId: '1' }),
       ).rejects.toThrow('not failed');
       expect(registry.removeJob).not.toHaveBeenCalled();
       expect(logger.warn).not.toHaveBeenCalled();

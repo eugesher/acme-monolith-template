@@ -1,18 +1,18 @@
 import { Module } from '@nestjs/common';
 
-import { CatalogGetProductListCase } from '../application';
+import { CatalogGetProductsCase } from '../application';
 import {
   CatalogCacheAdapter,
   CatalogConfigCacheTtlMsDefaultProvider,
-  CatalogGetProductListRepository,
+  CatalogGetProductsRepository,
 } from '../infrastructure';
 import { CatalogController } from './catalog.controller';
 
 @Module({
   controllers: [CatalogController],
   providers: [
-    CatalogGetProductListCase,
-    CatalogGetProductListRepository.PROVIDER,
+    CatalogGetProductsCase,
+    CatalogGetProductsRepository.PROVIDER,
     CatalogCacheAdapter.PROVIDER,
     CatalogConfigCacheTtlMsDefaultProvider,
   ],

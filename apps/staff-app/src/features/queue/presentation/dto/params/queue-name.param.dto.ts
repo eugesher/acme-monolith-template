@@ -4,7 +4,7 @@ import { IsString, MaxLength } from 'class-validator';
 import { QueueNameEnum } from '@acme-libs/kernel';
 
 export class QueueNameParamDto {
-  @ApiProperty({ example: QueueNameEnum.LEDGER_APPEND })
+  @ApiProperty({ example: QueueNameEnum.LEDGER_APPEND, maxLength: 64 })
   @IsString()
   @MaxLength(64)
   public queueName: string;

@@ -10,5 +10,5 @@ class OrderTagsResponseItemDto {
 
 export class OrderTagsResponseDto {
   @ApiResponseProperty({ type: [OrderTagsResponseItemDto] })
-  public tags: OrderTagsResponseItemDto[];
+  public data: OrderTagsResponseItemDto[];
 }

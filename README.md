@@ -1831,7 +1831,7 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
    ```
 
 4. Take the `traceId` from the order's log line in `customer-app` and open the trace in Jaeger: inside you'll see `FOR UPDATE`, the inserts, `COMMIT` and the Redis commands that put the jobs into the queue. The work of `processor-app` is a [separate trace](#traces), found by the same `correlationId` in the logs.
-5. Walk the product lifecycle with the `catalog/product/create`, `publish` and `archive` requests of the `staff-app` collection, and the customer catalog with `catalog/get-product-list` of the `customer-app` collection.
+5. Walk the product lifecycle with the `catalog/product/create`, `publish` and `archive` requests of the `staff-app` collection, and the customer catalog with `catalog/get-products` of the `customer-app` collection.
 
    ```bash
    ACME_PRODUCT_ID=$(curl -s -X POST "$ACME_STAFF/catalog/products" \
@@ -3005,7 +3005,7 @@ Lists take `page` and `limit` in the query (`PageQueryDto`) and answer like this
 { "page": 1, "limit": 20, "count": 20, "pageCount": 3, "total": 42, "data": [] }
 ```
 
-By default `page=1` and `limit=20`. Values that are too big aren't an error: `limit` is capped at 100, `page` at 1000. But zero, a negative or a fractional number is 400 `VALIDATION_FAILED`. The DTO checks the format, and the case caps the values with `PaginationHelper.clampPageWindow`:
+A list without pages (roles, permission codes, queues, the tags of a product or an order) answers with `data` alone. By default `page=1` and `limit=20`. Values that are too big aren't an error: `limit` is capped at 100, `page` at 1000. But zero, a negative or a fractional number is 400 `VALIDATION_FAILED`. The DTO checks the format, and the case caps the values with `PaginationHelper.clampPageWindow`:
 
 ```ts
 // libs/http/src/pagination/page.query.dto.ts
@@ -4716,24 +4716,22 @@ On shutdown the app [closes its Redis connection](#stopping-an-app).
 
 What happens on `GET /api/products?page=1&limit=2` in `customer-app`:
 
-1. `CatalogGetProductListCase` [fixes up](#pagination) `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function: it calls the case's private method `listPage`, which reads the page from the database through the repository. The case doesn't call `compute` itself. `CacheWrapCase` from `libs/cache` calls it inside `wrap`, and only on a miss: in the same process, inside the [span](#traces) `cache.wrap` of the request that missed the key first. The case knows nothing about keys or hits.
+1. `CatalogGetProductsCase` [fixes up](#pagination) `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function: it calls the case's private method `listPage`, which reads the page from the database through the repository. The case doesn't call `compute` itself. `CacheWrapCase` from `libs/cache` calls it inside `wrap`, and only on a miss: in the same process, inside the [span](#traces) `cache.wrap` of the request that missed the key first. The case knows nothing about keys or hits.
 2. `CatalogCacheAdapter` builds the key `acme:catalog:v1:page:1:limit:2` and calls `CACHE_PORT.wrap`.
 3. `wrap` looks the key up in Redis. If it's there, it returns it and the database isn't read. If not, it calls `compute` and stores the result with the TTL. An empty result (`null` or `undefined`) doesn't go into the cache.
 
 The case and the adapter:
 
 ```ts
-// apps/customer-app/src/features/catalog/application/cases/catalog-get-product-list.case.ts
+// apps/customer-app/src/features/catalog/application/cases/catalog-get-products.case.ts
 import { PaginationHelper, type IPageWindow } from '@acme-libs/toolkit';
 
-import { CatalogGetProductListModel } from '../../domain';
-import type { ICatalogGetProductListCommand, ICatalogGetProductListView } from '../types';
+import { CatalogGetProductsModel } from '../../domain';
+import type { ICatalogGetProductsCommand, ICatalogGetProductsView } from '../types';
 
-export class CatalogGetProductListCase {
+export class CatalogGetProductsCase {
   /*...*/
-  public async execute(
-    command: ICatalogGetProductListCommand,
-  ): Promise<ICatalogGetProductListView> {
+  public async execute(command: ICatalogGetProductsCommand): Promise<ICatalogGetProductsView> {
     const pageWindow = PaginationHelper.clampPageWindow({ query: command });
     const { page, limit } = pageWindow;
 
@@ -4745,10 +4743,10 @@ export class CatalogGetProductListCase {
     });
   }
 
-  private async listPage(pageWindow: IPageWindow): Promise<ICatalogGetProductListView> {
+  private async listPage(pageWindow: IPageWindow): Promise<ICatalogGetProductsView> {
     const { page, limit, offset } = pageWindow;
     const [records, total] = await this.repository.list({ limit, offset });
-    const data = CatalogGetProductListModel.toViewData(records);
+    const data = CatalogGetProductsModel.toViewData(records);
 
     return PaginationHelper.toPage({ data, page, limit, total });
   }
@@ -4761,15 +4759,13 @@ import { CACHE_KEYS } from '@acme-libs/contracts/cache';
 
 import type {
   ICatalogCachePort,
-  ICatalogCacheProductListReadCommand,
-  ICatalogCacheProductListView,
+  ICatalogCacheReadCommand,
+  ICatalogCacheReadView,
 } from '../../outbound';
 
 export class CatalogCacheAdapter implements ICatalogCachePort {
   /*...*/
-  public async read(
-    command: ICatalogCacheProductListReadCommand,
-  ): Promise<ICatalogCacheProductListView> {
+  public async read(command: ICatalogCacheReadCommand): Promise<ICatalogCacheReadView> {
     const { page, limit, ttlMs, compute } = command;
     const key = CACHE_KEYS.catalogPage(page, limit);
 
@@ -4945,7 +4941,7 @@ This works when there aren't many keys, since every write invalidates them all. 
 
 The easiest way is the [Posting collections](#the-http-collections) in `.http/`: they sign the right users' tokens themselves, so you don't need to log in.
 
-Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-product-list/first-page.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query inside, and the second one has `cache.hit=true` and no MySQL query inside. Both requests still read the customer from MySQL outside `cache.wrap`: the [token check](#authorization-on-a-request) does that on every request.
+Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-products/first-page.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query inside, and the second one has `cache.hit=true` and no MySQL query inside. Both requests still read the customer from MySQL outside `cache.wrap`: the [token check](#authorization-on-a-request) does that on every request.
 
 ```bash
 curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"

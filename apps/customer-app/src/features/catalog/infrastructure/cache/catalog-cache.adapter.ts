@@ -5,8 +5,8 @@ import { CACHE_KEYS, CACHE_PORT, type ICachePort } from '@acme-libs/contracts/ca
 import {
   CATALOG_CACHE_PORT,
   type ICatalogCachePort,
-  type ICatalogCacheProductListReadCommand,
-  type ICatalogCacheProductListView,
+  type ICatalogCacheReadCommand,
+  type ICatalogCacheReadView,
 } from '../../outbound';
 
 @Injectable()
@@ -21,9 +21,7 @@ export class CatalogCacheAdapter implements ICatalogCachePort {
     private readonly cache: ICachePort,
   ) {}
 
-  public async read(
-    command: ICatalogCacheProductListReadCommand,
-  ): Promise<ICatalogCacheProductListView> {
+  public async read(command: ICatalogCacheReadCommand): Promise<ICatalogCacheReadView> {
     const { page, limit, ttlMs, compute } = command;
     const key = CACHE_KEYS.catalogPage(page, limit);
 

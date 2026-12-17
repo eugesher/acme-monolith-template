@@ -1,9 +1,9 @@
-import { QueueFailedJobService } from '../queue-failed-job.service';
+import { QueueAccessService } from '../queue-access.service';
 import type { IQueueRegistryPort } from '../../../outbound';
 
-describe('QueueFailedJobService', () => {
+describe('QueueAccessService', () => {
   let registry: jest.Mocked<IQueueRegistryPort>;
-  let service: QueueFailedJobService;
+  let service: QueueAccessService;
 
   beforeEach(() => {
     registry = {
@@ -16,12 +16,30 @@ describe('QueueFailedJobService', () => {
     };
     registry.has.mockReturnValue(true);
     registry.findJobState.mockResolvedValue('failed');
-    service = new QueueFailedJobService(registry);
+    service = new QueueAccessService(registry);
   });
 
-  describe('ensure', () => {
+  describe('assertExists', () => {
+    it('passes a known queue', () => {
+      expect(() => service.assertExists({ queueName: 'ledger-append' })).not.toThrow();
+      expect(registry.has).toHaveBeenCalledWith('ledger-append');
+    });
+
+    it('refuses an unknown queue with QUEUE_NOT_FOUND', () => {
+      registry.has.mockReturnValue(false);
+
+      expect(() => service.assertExists({ queueName: 'unknown' })).toThrow(
+        expect.objectContaining({
+          code: 'QUEUE_NOT_FOUND',
+          message: 'Queue unknown was not found',
+        }) as Error,
+      );
+    });
+  });
+
+  describe('assertJobFailed', () => {
     it('passes a failed job of a known queue', async () => {
-      await service.ensure({ queueName: 'ledger-append', jobId: '7' });
+      await service.assertJobFailed({ queueName: 'ledger-append', jobId: '7' });
 
       expect(registry.has).toHaveBeenCalledWith('ledger-append');
       expect(registry.findJobState).toHaveBeenCalledWith({
@@ -33,7 +51,9 @@ describe('QueueFailedJobService', () => {
     it('refuses an unknown queue with QUEUE_NOT_FOUND', async () => {
       registry.has.mockReturnValue(false);
 
-      await expect(service.ensure({ queueName: 'unknown', jobId: '7' })).rejects.toMatchObject({
+      await expect(
+        service.assertJobFailed({ queueName: 'unknown', jobId: '7' }),
+      ).rejects.toMatchObject({
         code: 'QUEUE_NOT_FOUND',
         message: 'Queue unknown was not found',
       });
@@ -44,7 +64,7 @@ describe('QueueFailedJobService', () => {
       registry.findJobState.mockResolvedValue(null);
 
       await expect(
-        service.ensure({ queueName: 'ledger-append', jobId: '7' }),
+        service.assertJobFailed({ queueName: 'ledger-append', jobId: '7' }),
       ).rejects.toMatchObject({
         code: 'QUEUE_JOB_NOT_FOUND',
         message: 'Job 7 was not found in queue ledger-append',
@@ -55,7 +75,7 @@ describe('QueueFailedJobService', () => {
       registry.findJobState.mockResolvedValue('waiting');
 
       await expect(
-        service.ensure({ queueName: 'ledger-append', jobId: '7' }),
+        service.assertJobFailed({ queueName: 'ledger-append', jobId: '7' }),
       ).rejects.toMatchObject({
         code: 'QUEUE_JOB_NOT_FAILED',
         message: 'Job 7 of queue ledger-append is waiting, not failed',

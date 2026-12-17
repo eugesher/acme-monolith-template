@@ -4,18 +4,20 @@ export class QueueE2EExpected {
   public static readonly GET_MANY_SUCCESS = {
     response: {
       status: HttpStatus.OK,
-      body: [
-        {
-          name: 'ledger-append',
-          paused: false,
-          jobCounts: { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
-        },
-        {
-          name: 'product-stock-post-subtract',
-          paused: false,
-          jobCounts: { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
-        },
-      ],
+      body: {
+        data: [
+          {
+            name: 'ledger-append',
+            paused: false,
+            jobCounts: { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
+          },
+          {
+            name: 'product-stock-post-subtract',
+            paused: false,
+            jobCounts: { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
+          },
+        ],
+      },
     },
   };
   public static readonly GET_FAILED_JOBS_SUCCESS = {

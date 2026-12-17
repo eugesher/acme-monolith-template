@@ -1,4 +1,6 @@
+import type { Maybe } from '@acme-libs/toolkit';
+
 export interface ITagUpdateCommand {
   tagId: string;
-  name: string;
+  name: Maybe<string>;
 }

@@ -13,26 +13,41 @@ describe('TagUpdateModel', () => {
   });
 
   describe('update', () => {
-    it('takes the trimmed new name', () => {
-      tag.update(' handle-with-care ');
+    it('takes the trimmed new name and answers true', () => {
+      const isUpdated = tag.update({ name: ' handle-with-care ' });
 
-      expect(tag.name).toBe('handle-with-care');
+      expect(isUpdated).toBe(true);
+      expect(tag.toSnapshot().name).toBe('handle-with-care');
+    });
+
+    it('changes nothing and answers false without a name', () => {
+      const isUpdated = tag.update({ name: undefined });
+
+      expect(isUpdated).toBe(false);
+      expect(tag.toSnapshot().name).toBe('fragile');
+    });
+
+    it('changes nothing and answers false when the trimmed name is the current one', () => {
+      const isUpdated = tag.update({ name: ' fragile ' });
+
+      expect(isUpdated).toBe(false);
+      expect(tag.toSnapshot().name).toBe('fragile');
     });
 
     it('keeps the old name when the new one is invalid', () => {
-      expect(() => tag.update(' ')).toThrow(
+      expect(() => tag.update({ name: ' ' })).toThrow(
         expect.objectContaining({
           code: 'TAG_NAME_INVALID',
           message: 'Tag.name must be a non-empty string of at most 64 characters',
         }) as Error,
       );
-      expect(tag.name).toBe('fragile');
+      expect(tag.toSnapshot().name).toBe('fragile');
     });
   });
 
   describe('toUpdatePayload', () => {
     it('answers the row to update with the new name', () => {
-      tag.update('handle-with-care');
+      tag.update({ name: 'handle-with-care' });
 
       expect(tag.toUpdatePayload()).toEqual({ id: '300', name: 'handle-with-care' });
     });

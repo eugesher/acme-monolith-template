@@ -2,17 +2,17 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { QueueRetryFailedJobCase } from '../queue-retry-failed-job.case';
 import type { IQueueRegistryPort } from '../../../outbound';
-import type { QueueFailedJobService } from '../../services/queue-failed-job.service';
+import type { QueueAccessService } from '../../services/queue-access.service';
 
 describe('QueueRetryFailedJobCase', () => {
-  let failedJobService: jest.Mocked<Pick<QueueFailedJobService, 'ensure'>>;
+  let accessService: jest.Mocked<Pick<QueueAccessService, 'assertJobFailed'>>;
   let registry: jest.Mocked<IQueueRegistryPort>;
   let logger: PinoLoggerMock;
   let retryFailedJobCase: QueueRetryFailedJobCase;
 
   beforeEach(() => {
-    failedJobService = { ensure: jest.fn() };
-    failedJobService.ensure.mockResolvedValue(undefined);
+    accessService = { assertJobFailed: jest.fn() };
+    accessService.assertJobFailed.mockResolvedValue(undefined);
     registry = {
       has: jest.fn(),
       listJobCounts: jest.fn(),
@@ -24,7 +24,7 @@ describe('QueueRetryFailedJobCase', () => {
     registry.retryJob.mockResolvedValue(undefined);
     logger = makePinoLoggerMock();
     retryFailedJobCase = new QueueRetryFailedJobCase(
-      failedJobService as unknown as QueueFailedJobService,
+      accessService as unknown as QueueAccessService,
       registry,
       logger,
     );
@@ -35,25 +35,25 @@ describe('QueueRetryFailedJobCase', () => {
       await retryFailedJobCase.execute({
         queueName: 'ledger-append',
         jobId: '7',
-        staffUserId: '1',
+        actorId: '1',
       });
 
-      expect(failedJobService.ensure).toHaveBeenCalledWith({
+      expect(accessService.assertJobFailed).toHaveBeenCalledWith({
         queueName: 'ledger-append',
         jobId: '7',
       });
       expect(registry.retryJob).toHaveBeenCalledWith({ queueName: 'ledger-append', jobId: '7' });
       expect(logger.info).toHaveBeenCalledWith(
-        { queueName: 'ledger-append', jobId: '7', staffUserId: '1' },
+        { queueName: 'ledger-append', jobId: '7', actorId: '1' },
         'Failed job returned to the queue',
       );
     });
 
     it('retries nothing when the check refuses the job', async () => {
-      failedJobService.ensure.mockRejectedValue(new Error('not failed'));
+      accessService.assertJobFailed.mockRejectedValue(new Error('not failed'));
 
       await expect(
-        retryFailedJobCase.execute({ queueName: 'ledger-append', jobId: '7', staffUserId: '1' }),
+        retryFailedJobCase.execute({ queueName: 'ledger-append', jobId: '7', actorId: '1' }),
       ).rejects.toThrow('not failed');
       expect(registry.retryJob).not.toHaveBeenCalled();
       expect(logger.info).not.toHaveBeenCalled();
