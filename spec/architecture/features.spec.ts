@@ -369,23 +369,16 @@ describe('features', () => {
       }).toPassArchitectureLint();
     });
 
-    it('infrastructure/lib-adapters MAY take the health port', async () => {
-      await expect({
-        file: 'apps/__features-fixture__/src/features/product/infrastructure/lib-adapters/__fixture__.ts',
-        code: 'import { HEALTH_LIB_PORT } from "@acme-libs/contracts/health";',
-      }).toPassArchitectureLint();
-    });
-
     it.each([
       'application/cases/__fixture__.ts',
       'infrastructure/persistence/__fixture__.ts',
       'shell/__fixture__.controller.ts',
     ])(
-      '%s may NOT take the credentials or health port — a lib port is reached through infrastructure/lib-adapters',
+      '%s may NOT take the credentials port — a lib port is reached through infrastructure/lib-adapters',
       async (file) => {
         await expect({
           file: `apps/__features-fixture__/src/features/product/${file}`,
-          code: 'import { CREDENTIALS_PORT } from "@acme-libs/contracts/credentials";\nimport { HEALTH_LIB_PORT } from "@acme-libs/contracts/health";',
+          code: 'import { CREDENTIALS_PORT } from "@acme-libs/contracts/credentials";',
         }).toBreakRule('boundaries/dependencies');
       },
     );
@@ -579,7 +572,7 @@ describe('features', () => {
 
     it('an app may NOT reach another app', async () => {
       await expect({
-        file: 'apps/__features-other-fixture__/src/features/health/shell/__fixture__.module.ts',
+        file: 'apps/__features-other-fixture__/src/features/order/shell/__fixture__.module.ts',
         code: 'import { x } from "../../../../../__features-fixture__/src/features/product";',
       }).toBreakRule('boundaries/dependencies');
     });

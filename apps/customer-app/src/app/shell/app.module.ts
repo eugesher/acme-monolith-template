@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 
-import { AuthModule, CatalogModule, HealthModule, OrderModule } from '@acme-customer/features';
+import { HealthLibModule } from '@acme-libs/health';
+import { AppNameEnum } from '@acme-libs/kernel';
+import { AuthModule, CatalogModule, OrderModule } from '@acme-customer/features';
 import { AuthGlobalModule } from '@acme-customer/global';
 
 import { AppSetupModule } from '../setup/app-setup.module';
@@ -11,7 +13,7 @@ import { AppSetupModule } from '../setup/app-setup.module';
     AuthGlobalModule,
     AuthModule,
     CatalogModule,
-    HealthModule,
+    HealthLibModule.forRoot(AppNameEnum.CUSTOMER_APP),
     OrderModule,
   ],
 })

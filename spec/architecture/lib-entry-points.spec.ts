@@ -45,7 +45,6 @@ describe('lib entry points', () => {
     '@acme-libs/contracts/database/ports/orm.port',
     '@acme-libs/cache/infrastructure/store/cache-store.adapter',
     '@acme-libs/contracts/cache/ports/cache.port',
-    '@acme-libs/contracts/health/ports/health-lib.port',
     '@acme-libs/contracts/auth/ports/auth-user-validator.port',
     '@acme-libs/contracts/credentials/ports/credentials.port',
   ])('a feature may NOT reach a deep path into a lib: %s', async (source) => {
@@ -228,10 +227,10 @@ describe('lib entry points', () => {
     }).toPassArchitectureLint();
   });
 
-  it('the health probes MAY import the cache contracts and their own contracts by their aliases', async () => {
+  it('the health probes MAY import the cache contracts by their alias', async () => {
     await expect({
       file: 'libs/health/src/infrastructure/probes/__fixture__.ts',
-      code: 'import { CACHE_KEYS, CACHE_PORT } from "@acme-libs/contracts/cache";\nimport { IHealthLibDependencyView } from "@acme-libs/contracts/health";',
+      code: 'import { CACHE_KEYS, CACHE_PORT } from "@acme-libs/contracts/cache";',
     }).toPassArchitectureLint();
   });
 
@@ -242,7 +241,7 @@ describe('lib entry points', () => {
     }).toBreakRule('boundaries/dependencies');
   });
 
-  it('a controller may NOT import the health lib root, only a module wires it', async () => {
+  it('a controller may NOT import the health lib root, only the AppModule mounts it', async () => {
     await expect({
       file: 'apps/staff-app/src/features/product/shell/__fixture__.controller.ts',
       code: 'import { HealthLibModule } from "@acme-libs/health";',

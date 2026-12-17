@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 
+import { HealthLibModule } from '@acme-libs/health';
+import { AppNameEnum } from '@acme-libs/kernel';
 import {
   AccessModule,
   AuthModule,
   CatalogModule,
-  HealthModule,
   LedgerModule,
   QueueModule,
   SalesModule,
@@ -22,7 +23,7 @@ import { AppSetupModule } from '../setup/app-setup.module';
     AccessModule,
     AuthModule,
     CatalogModule,
-    HealthModule,
+    HealthLibModule.forRoot(AppNameEnum.STAFF_APP),
     LedgerModule,
     QueueModule,
     SalesModule,

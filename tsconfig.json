@@ -31,8 +31,6 @@
       "@acme-customer/global/*": ["./apps/customer-app/src/global/*"],
       "@acme-processor/app": ["./apps/processor-app/src/app"],
       "@acme-processor/app/*": ["./apps/processor-app/src/app/*"],
-      "@acme-processor/features": ["./apps/processor-app/src/features"],
-      "@acme-processor/features/*": ["./apps/processor-app/src/features/*"],
       "@acme-processor/processors": ["./apps/processor-app/src/processors"],
       "@acme-processor/processors/*": ["./apps/processor-app/src/processors/*"],
       "@acme-staff/app": ["./apps/staff-app/src/app"],

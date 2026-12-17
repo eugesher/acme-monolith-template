@@ -1,4 +1,4 @@
-import type { IHealthLibDependenciesView } from '@acme-libs/contracts/health';
+import type { IHealthLibDependenciesView } from '../types';
 
 export interface IHealthLibDependencyProbePort {
   probeAll(): Promise<IHealthLibDependenciesView>;

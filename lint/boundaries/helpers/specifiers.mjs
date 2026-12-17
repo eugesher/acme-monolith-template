@@ -5,7 +5,7 @@ const to = (categories, captured) => ({
   to: { file: captured ? { categories, captured } : { categories } },
 });
 
-const libLayers = ['shell', 'application', 'infrastructure', 'outbound'];
+const libLayers = ['shell', 'application', 'infrastructure', 'outbound', 'presentation'];
 
 const libFolders = ['naming', 'repository'];
 

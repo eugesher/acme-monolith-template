@@ -4,14 +4,12 @@ import { DataSource } from 'typeorm';
 import { HealthDependencyStatusEnum } from '@acme-libs/kernel';
 import { DeadlineHelper } from '@acme-libs/toolkit';
 import { CACHE_KEYS, CACHE_PORT, type ICachePort } from '@acme-libs/contracts/cache';
-import type {
-  IHealthLibDependenciesView,
-  IHealthLibDependencyView,
-} from '@acme-libs/contracts/health';
 
 import {
   HEALTH_LIB_DEPENDENCY_PROBE_PORT,
+  type IHealthLibDependenciesView,
   type IHealthLibDependencyProbePort,
+  type IHealthLibDependencyView,
 } from '../../outbound';
 
 @Injectable()

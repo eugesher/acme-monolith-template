@@ -1870,7 +1870,7 @@ All three work with one MySQL and one Redis, and they talk to each other only th
 
 | Area | What's there | Import alias |
 | --- | --- | --- |
-| `apps` | three apps, each with its own features | `@acme-staff/*`, `@acme-customer/*`, `@acme-processor/*` |
+| `apps` | three apps, each with its own features or processors | `@acme-staff/*`, `@acme-customer/*`, `@acme-processor/*` |
 | `core` | what two or more apps need: modules, entities, contracts | `@acme-core/*` |
 | `libs` | tech with no business logic: HTTP, cache, queues, auth, logs | `@acme-libs/*` |
 
@@ -1930,7 +1930,7 @@ Each module has its own model, even over one table: each takes only what it need
 | Folder | What's there |
 | --- | --- |
 | `app` | `AppModule` and the app setup (`setup/config`) |
-| `features` | features, each with its own routes. In `staff-app` features are grouped (`access`, `catalog`, `tools`…) |
+| `features` | `staff-app` and `customer-app` only: features, each with its own routes. In `staff-app` features are grouped (`access`, `catalog`, `tools`…) |
 | `processors` | `processor-app` only: queue and schedule handlers |
 | `global` | global modules, like `global/auth`, which the auth guards use to find the user |
 | `common` | `staff-app` only: common modules (`auth`, `tag`) and the entities only it needs |
@@ -2482,7 +2482,7 @@ Neither the case nor the model knows there's TypeORM, Redis and a queue behind t
 | `credentials` | argon2 password hashing and JWT tokens |
 | `database` | the TypeORM connection, snake_case column names, the base repository |
 | `domain` | base domain classes: `Entity`, `VersionedEntity`, `ValueObject`, `DomainException` |
-| `health` | [liveness and readiness](#health) |
+| `health` | [liveness and readiness](#health): the checks and the controller all three apps share |
 | `http` | everything [HTTP](#http): the error filter, input validation, limits, CORS, `If-Match`, `Idempotency-Key`, pagination |
 | `kernel` | the shared vocabulary: enums for apps, permissions, statuses, ledger actions, queue names |
 | `local-storage` | the request context on `nestjs-cls`: [`correlationId`](#correlation-id) and transaction |
@@ -2554,7 +2554,7 @@ A few more structural lint rules:
 What the lint can't check, the specs in `spec/` do. They run with the unit tests (`yarn test:unit`):
 
 - an app with a route that has `@RequiresPermission()` mounts `AuthPermissionModule`: without it, nobody checks the permission;
-- every route handler has a test case in its module's e2e class, and the suite runs that test case;
+- every route handler has a test case in its module's e2e class, and the suite runs that test case. A controller from `libs/` needs this in every app that mounts it;
 - every lib Nest module and every request, query and param DTO with validation has its own spec next to it, even though code coverage won't ask for that. Controllers and facades have no specs: the e2e suites run them;
 - a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `findOne` in `ProductBaseRepository`. The base repository extends [`<Module>PersistenceHost`](#database-on-a-request), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
 - jest finds exactly the specs git holds: none drops out of the run because of the config;
@@ -5584,7 +5584,7 @@ export class SpanRedactHelper {
 
 **[:arrow_up: Observability](#observability)**
 
-Each app has two routes that need no authorization:
+Each app has two routes that need no authorization. One `HealthController` from `libs/health` serves them: `HealthLibModule.forRoot(<app name>)` in `AppModule` registers it.
 
 | Route | What it checks | Response |
 | --- | --- | --- |
@@ -5598,12 +5598,12 @@ Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Re
 import { HealthDependencyStatusEnum } from '@acme-libs/kernel';
 import { DeadlineHelper } from '@acme-libs/toolkit';
 import { CACHE_KEYS } from '@acme-libs/contracts/cache';
+
 import type {
   IHealthLibDependenciesView,
+  IHealthLibDependencyProbePort,
   IHealthLibDependencyView,
-} from '@acme-libs/contracts/health';
-
-import type { IHealthLibDependencyProbePort } from '../../outbound';
+} from '../../outbound';
 
 export class HealthLibDependencyProbeAdapter implements IHealthLibDependencyProbePort {
   /*...*/

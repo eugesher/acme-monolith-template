@@ -5,6 +5,9 @@ export const appsAppShell = {
   allow: [
     '@nestjs/common',
 
+    '@acme-libs/health',
+    '@acme-libs/kernel',
+
     '@acme-<app>/features',
     '@acme-<app>/global',
     '@acme-<app>/processors',

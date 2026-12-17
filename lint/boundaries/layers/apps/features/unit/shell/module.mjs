@@ -6,7 +6,6 @@ export const appsFeaturesUnitShellModule = {
     '@nestjs/common',
 
     '@acme-libs/domain',
-    '@acme-libs/health',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
     '@acme-core/modules/*',

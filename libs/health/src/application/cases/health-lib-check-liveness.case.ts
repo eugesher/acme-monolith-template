@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { HealthLivenessStatusEnum, type AppNameEnum } from '@acme-libs/kernel';
-import type { IHealthLibLivenessView } from '@acme-libs/contracts/health';
 
 import {
   HEALTH_LIB_APP_NAME_TOKEN,
   HEALTH_LIB_UPTIME_PORT,
+  type IHealthLibLivenessView,
   type IHealthLibUptimePort,
 } from '../../outbound';
 

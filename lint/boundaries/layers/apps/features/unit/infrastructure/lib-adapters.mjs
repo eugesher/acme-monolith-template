@@ -9,7 +9,6 @@ export const appsFeaturesUnitInfrastructureLibAdapters = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
     '@acme-libs/contracts/credentials',
-    '@acme-libs/contracts/health',
 
     '@acme-<app>/features/<unit>/outbound/**',
   ],

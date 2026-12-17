@@ -377,15 +377,15 @@ describe('common modules (common/modules/<module>)', () => {
 
     it.each([
       [
-        'apps/__common-other-fixture__/src/features/health/shell/__fixture__.controller.ts',
+        'apps/__common-other-fixture__/src/features/product/shell/__fixture__.controller.ts',
         '../../../../../__common-fixture__/src/contracts/idempotency',
       ],
       [
-        'apps/__common-other-fixture__/src/features/health/infrastructure/common-adapters/__fixture__.ts',
+        'apps/__common-other-fixture__/src/features/product/infrastructure/common-adapters/__fixture__.ts',
         '../../../../../../__common-fixture__/src/contracts/idempotency',
       ],
       [
-        'apps/__common-other-fixture__/src/features/health/shell/__fixture__.module.ts',
+        'apps/__common-other-fixture__/src/features/product/shell/__fixture__.module.ts',
         '../../../../../__common-fixture__/src/common/modules',
       ],
       [
@@ -401,34 +401,34 @@ describe('common modules (common/modules/<module>)', () => {
 
   describe('core by app', () => {
     it.each([
-      ['staff-app', 'auth'],
-      ['customer-app', 'auth'],
-      ['processor-app', 'health'],
-    ])('%s MAY import the port of any core module in its core adapters', async (app, feature) => {
+      ['staff-app', 'features/auth'],
+      ['customer-app', 'features/auth'],
+      ['processor-app', 'processors/ledger-append'],
+    ])('%s MAY import the port of any core module in its core adapters', async (app, unit) => {
       await expect({
-        file: `apps/${app}/src/features/${feature}/infrastructure/core-adapters/__fixture__.ts`,
+        file: `apps/${app}/src/${unit}/infrastructure/core-adapters/__fixture__.ts`,
         code: 'import { LEDGER_CORE_PORT } from "@acme-core/contracts/__ledger-fixture__";',
       }).toPassArchitectureLint();
     });
 
     it.each([
-      ['staff-app', 'auth'],
-      ['customer-app', 'auth'],
-      ['processor-app', 'health'],
-    ])('%s MAY import any core entity in its persistence', async (app, feature) => {
+      ['staff-app', 'features/auth'],
+      ['customer-app', 'features/auth'],
+      ['processor-app', 'processors/ledger-append'],
+    ])('%s MAY import any core entity in its persistence', async (app, unit) => {
       await expect({
-        file: `apps/${app}/src/features/${feature}/infrastructure/persistence/__fixture__.ts`,
+        file: `apps/${app}/src/${unit}/infrastructure/persistence/__fixture__.ts`,
         code: 'import { Customer, Product } from "@acme-core/entities";',
       }).toPassArchitectureLint();
     });
 
     it.each([
-      ['staff-app', 'auth'],
-      ['customer-app', 'auth'],
-      ['processor-app', 'health'],
-    ])('%s MAY mount any core module', async (app, feature) => {
+      ['staff-app', 'features/auth'],
+      ['customer-app', 'features/auth'],
+      ['processor-app', 'processors/ledger-append'],
+    ])('%s MAY mount any core module', async (app, unit) => {
       await expect({
-        file: `apps/${app}/src/features/${feature}/shell/${feature}.module.ts`,
+        file: `apps/${app}/src/${unit}/shell/__fixture__.module.ts`,
         code: 'import { LedgerCoreModule } from "@acme-core/modules/__ledger-fixture__";',
       }).toPassArchitectureLint();
     });
