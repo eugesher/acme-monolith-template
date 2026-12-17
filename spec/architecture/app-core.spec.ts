@@ -12,7 +12,7 @@ describe('app → core', () => {
       'core/modules/src/__ledger-fixture__/application/index.ts',
       'core/contracts/src/__ledger-fixture__/index.ts',
       'core/entities/src/index.ts',
-      'libs/contracts/src/health/index.ts',
+      'libs/contracts/src/credentials/index.ts',
     ]);
   });
 
@@ -54,10 +54,10 @@ describe('app → core', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('presentation may NOT reach the health lib contracts — a lib adapter does', async () => {
+    it('presentation may NOT reach the credentials lib contracts — a lib adapter does', async () => {
       await expect({
         file: 'apps/__core-link-fixture__/src/features/product/shell/__fixture__.controller.ts',
-        code: 'import { x } from "../../../../../../libs/contracts/src/health";',
+        code: 'import { x } from "../../../../../../libs/contracts/src/credentials";',
       }).toBreakRule('boundaries/dependencies');
     });
 

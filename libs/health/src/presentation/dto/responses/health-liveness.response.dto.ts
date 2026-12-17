@@ -1,7 +1,6 @@
 import { ApiResponseProperty } from '@nestjs/swagger';
 
-import { AppNameEnum } from '@acme-libs/kernel';
-import { HealthLivenessStatusEnum } from '@acme-libs/kernel';
+import { AppNameEnum, HealthLivenessStatusEnum } from '@acme-libs/kernel';
 
 export class HealthLivenessResponseDto {
   @ApiResponseProperty({
@@ -10,7 +9,7 @@ export class HealthLivenessResponseDto {
   })
   public status: HealthLivenessStatusEnum;
 
-  @ApiResponseProperty({ example: AppNameEnum.PROCESSOR_APP })
+  @ApiResponseProperty({ example: AppNameEnum.STAFF_APP })
   public app: string;
 
   @ApiResponseProperty({ example: 128 })

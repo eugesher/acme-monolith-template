@@ -4,6 +4,7 @@ import {
   repositoryEndpoints,
   repositorySources,
   routeHandlersOf,
+  type IE2ESources,
 } from './support/e2e-endpoints';
 
 describe('e2e endpoints', () => {
@@ -21,11 +22,17 @@ describe('e2e endpoints', () => {
           handler: 'place',
         },
         {
-          controller: 'apps/processor-app/src/features/health/shell/health.controller.ts',
+          controller: 'libs/health/src/shell/health.controller.ts',
           handler: 'liveness',
         },
       ]),
     );
+  });
+
+  it('finds every app that mounts the controller of a lib', () => {
+    const apps = repositorySources.appsMounting('health');
+
+    expect(apps).toEqual(['customer-app', 'processor-app', 'staff-app']);
   });
 
   it('every route handler has a case in the e2e class of its module, and the suite runs it', () => {
@@ -56,6 +63,13 @@ describe('e2e endpoints', () => {
     ])('mirrors the path of %s into the test of its app', (_case, controller, e2eFile) => {
       expect(e2eFilesOf(controller)).toEqual([e2eFile, 'libs/testing/src/e2e/item/item.e2e.ts']);
     });
+
+    it.each(['libs/item/src/shell/item.controller.ts', 'libs/x/src/part/shell/item.controller.ts'])(
+      'takes the shared section alone for a controller of a lib: %s',
+      (controller) => {
+        expect(e2eFilesOf(controller)).toEqual(['libs/testing/src/e2e/item/item.e2e.ts']);
+      },
+    );
 
     it.each([
       [
@@ -99,6 +113,7 @@ describe('e2e endpoints', () => {
         {
           read: (file) => (file in files ? files[file] : null),
           testFiles: () => Object.keys(files),
+          appsMounting: () => [],
         },
       );
 
@@ -125,10 +140,44 @@ describe('e2e endpoints', () => {
         {
           read: (file) => (file in files ? files[file] : null),
           testFiles: () => Object.keys(files),
+          appsMounting: () => [],
         },
       );
 
       expect(violations).toEqual([]);
+    });
+
+    describe('a controller of a lib', () => {
+      const endpoint = { controller: 'libs/item/src/shell/item.controller.ts', handler: 'create' };
+      const files: Record<string, string> = {
+        'libs/testing/src/e2e/item/item.e2e.ts':
+          'export class ItemE2E { public create(): void { it("creates", () => {}); } }',
+        'apps/x/test/app/app.e2e-spec.ts': 'const itemE2E = ItemE2E.of(ctx); itemE2E.create();',
+        'apps/y/test/app/app.e2e-spec.ts': 'const itemE2E = ItemE2E.of(ctx);',
+      };
+      const sourcesOf = (apps: string[]): IE2ESources => ({
+        read: (file) => (file in files ? files[file] : null),
+        testFiles: (app) => Object.keys(files).filter((file) => file.startsWith(`apps/${app}/`)),
+        appsMounting: () => apps,
+      });
+
+      it('is accepted when the suite of every app that mounts it runs the case', () => {
+        const violations = endpointViolations([endpoint], sourcesOf(['x']));
+
+        expect(violations).toEqual([]);
+      });
+
+      it('is rejected for each app that mounts it and never runs the case', () => {
+        const violations = endpointViolations([endpoint], sourcesOf(['x', 'y']));
+
+        expect(violations).toEqual(['ItemE2E.create is never run by the suite of y']);
+      });
+
+      it('is rejected when no app mounts it', () => {
+        const violations = endpointViolations([endpoint], sourcesOf([]));
+
+        expect(violations).toEqual(['libs/item/src/shell/item.controller.ts is mounted by no app']);
+      });
     });
   });
 });

@@ -5,13 +5,13 @@ import { DataSource } from 'typeorm';
 
 import { AppNameEnum } from '@acme-libs/kernel';
 import { CACHE_PORT } from '@acme-libs/contracts/cache';
-import { HEALTH_LIB_PORT, type IHealthLibPort } from '@acme-libs/contracts/health';
 
 import { HealthLibModule } from '../health-lib.module';
+import { HealthController } from '../health.controller';
 
 describe('HealthLibModule', () => {
   let context: INestApplicationContext;
-  let port: IHealthLibPort;
+  let controller: HealthController;
 
   beforeEach(async () => {
     @Global()
@@ -37,7 +37,7 @@ describe('HealthLibModule', () => {
     class TestModule {}
 
     context = await NestFactory.createApplicationContext(TestModule, { logger: false });
-    port = context.get(HEALTH_LIB_PORT);
+    controller = context.get(HealthController);
   });
 
   afterEach(async () => {
@@ -46,7 +46,7 @@ describe('HealthLibModule', () => {
   });
 
   it('answers liveness with the deployable it was given', () => {
-    const view = port.checkLiveness();
+    const view = controller.liveness();
 
     expect(view).toEqual({
       status: 'ok',
@@ -55,8 +55,10 @@ describe('HealthLibModule', () => {
     });
   });
 
-  it('answers readiness from the real probes', async () => {
-    const view = await port.checkReadiness();
+  it('answers readiness from the real probes, with 503 while a dependency is down', async () => {
+    const status = jest.fn();
+
+    const view = await controller.readiness({ status });
 
     expect(view).toEqual({
       status: 'not-ready',
@@ -66,5 +68,6 @@ describe('HealthLibModule', () => {
         cache: { status: 'error', latencyMs: null },
       },
     });
+    expect(status).toHaveBeenCalledWith(503);
   });
 });

@@ -8,7 +8,7 @@ export const libs = [
   {
     category: 'libs',
     files:
-      '!{shell,*/shell,application,*/application,infrastructure,*/infrastructure,outbound,*/outbound}/**',
+      '!{shell,*/shell,application,*/application,infrastructure,*/infrastructure,outbound,*/outbound,presentation,*/presentation}/**',
     allow: ['@acme-libs/<lib>'],
   },
 ];

@@ -15,7 +15,7 @@ describe('app entry points', () => {
       'apps/__entry-fixture__/src/app/setup/app-setup.module.ts',
       'apps/__entry-fixture__/src/app/setup/entities/index.ts',
       'apps/__entry-fixture__/src/features/index.ts',
-      'apps/__entry-fixture__/src/features/health/shell/health.module.ts',
+      'apps/__entry-fixture__/src/features/product/shell/product.module.ts',
       'apps/__entry-fixture__/src/processors/index.ts',
       'apps/__entry-fixture__/src/processors/ledger/shell/ledger.module.ts',
       'apps/__entry-fixture__/src/common/modules/index.ts',
@@ -51,7 +51,7 @@ describe('app entry points', () => {
   it.each([
     [
       'apps/__entry-fixture__/src/app/shell/app.module.ts',
-      '../../features/health/shell/health.module',
+      '../../features/product/shell/product.module',
     ],
     [
       'apps/__entry-fixture__/src/app/shell/app.module.ts',
@@ -175,7 +175,7 @@ describe('app entry points', () => {
       '../../../../../../libs/credentials/src',
     ],
     [
-      'apps/__entry-fixture__/src/features/health/shell/__fixture__.controller.ts',
+      'apps/__entry-fixture__/src/features/product/shell/__fixture__.controller.ts',
       '../../../../../../libs/app/src',
     ],
   ])('%s may NOT reach %s, only the app setup module does', async (file, source) => {
@@ -210,7 +210,7 @@ describe('app entry points', () => {
     async (file, source) => {
       await expect({
         file,
-        code: `import { HealthModule } from "${source}";`,
+        code: `import { ProductModule } from "${source}";`,
       }).toPassArchitectureLint();
     },
   );
@@ -223,7 +223,7 @@ describe('app entry points', () => {
   ])('%s may NOT import the features of another app by %s', async (file, source) => {
     await expect({
       file,
-      code: `import { HealthModule } from "${source}";`,
+      code: `import { ProductModule } from "${source}";`,
     }).toBreakRule('boundaries/dependencies');
   });
 
@@ -239,7 +239,7 @@ describe('app entry points', () => {
       'apps/__other-entry-fixture__/src/app/shell/app.module.ts',
       '../../../../__entry-fixture__/src/processors',
     ],
-    ['apps/__entry-fixture__/src/features/health/shell/health.module.ts', '../../../processors'],
+    ['apps/__entry-fixture__/src/features/product/shell/product.module.ts', '../../../processors'],
     ['apps/__entry-fixture__/src/main.ts', './processors'],
   ])('%s may NOT import the processors index by %s', async (file, source) => {
     await expect({
@@ -249,49 +249,40 @@ describe('app entry points', () => {
   });
 
   it.each([
-    ['apps/__entry-fixture__/src/features/health/shell/__fixture__.controller.ts', '../..'],
+    ['apps/__entry-fixture__/src/features/product/shell/__fixture__.controller.ts', '../..'],
     ['apps/__entry-fixture__/src/main.ts', './features'],
   ])(
     '%s may NOT import the features index by %s, only the app root wires features',
     async (file, source) => {
       await expect({
         file,
-        code: `import { HealthModule } from "${source}";`,
+        code: `import { ProductModule } from "${source}";`,
       }).toBreakRule('boundaries/dependencies');
     },
   );
 
-  it('a feature root MAY import the health lib by its alias', async () => {
+  it('the AppModule MAY mount the health lib for its own app', async () => {
     await expect({
-      file: 'apps/customer-app/src/features/health/shell/health.module.ts',
-      code: 'import { HealthLibModule } from "@acme-libs/health";',
+      file: 'apps/customer-app/src/app/shell/app.module.ts',
+      code: 'import { HealthLibModule } from "@acme-libs/health";\nimport { AppNameEnum } from "@acme-libs/kernel";',
     }).toPassArchitectureLint();
   });
 
-  it('a feature lib adapter MAY import the health lib contracts by their alias', async () => {
+  it.each([
+    'apps/customer-app/src/features/order/shell/order.module.ts',
+    'apps/customer-app/src/features/order/shell/__fixture__.controller.ts',
+    'apps/processor-app/src/processors/ledger-append/shell/ledger-append.module.ts',
+    'apps/customer-app/src/app/setup/app-setup.module.ts',
+  ])('%s may NOT import the health lib, only the AppModule mounts it', async (file) => {
     await expect({
-      file: 'apps/customer-app/src/features/health/infrastructure/lib-adapters/__fixture__.ts',
-      code: 'import { HEALTH_LIB_PORT } from "@acme-libs/contracts/health";',
-    }).toPassArchitectureLint();
-  });
-
-  it('a feature presentation may NOT import the health lib contracts', async () => {
-    await expect({
-      file: 'apps/customer-app/src/features/health/shell/__fixture__.controller.ts',
-      code: 'import { HEALTH_LIB_PORT } from "@acme-libs/contracts/health";',
-    }).toBreakRule('boundaries/dependencies');
-  });
-
-  it('a feature presentation may NOT import the health lib root', async () => {
-    await expect({
-      file: 'apps/customer-app/src/features/health/shell/__fixture__.controller.ts',
+      file,
       code: 'import { HealthLibModule } from "@acme-libs/health";',
     }).toBreakRule('boundaries/dependencies');
   });
 
   it.each([
-    'apps/staff-app/src/features/health/shell/health.module.ts',
-    'apps/customer-app/src/features/health/shell/health.module.ts',
+    'apps/staff-app/src/features/product/shell/product.module.ts',
+    'apps/customer-app/src/features/product/shell/product.module.ts',
     'apps/processor-app/src/processors/idempotency-purge/shell/idempotency-purge.module.ts',
   ])('%s MAY mount the idempotency core module by its alias', async (file) => {
     await expect({
@@ -302,7 +293,7 @@ describe('app entry points', () => {
 
   it('a staff-app feature presentation MAY import the header decorators of the http lib', async () => {
     await expect({
-      file: 'apps/staff-app/src/features/health/shell/__fixture__.controller.ts',
+      file: 'apps/staff-app/src/features/product/shell/__fixture__.controller.ts',
       code: 'import { IdempotencyKey, IfMatch } from "@acme-libs/http";',
     }).toPassArchitectureLint();
   });
@@ -346,8 +337,8 @@ describe('app entry points', () => {
   });
 
   it.each([
-    'apps/staff-app/src/features/health/infrastructure/core-adapters/__fixture__.ts',
-    'apps/customer-app/src/features/health/infrastructure/core-adapters/__fixture__.ts',
+    'apps/staff-app/src/features/product/infrastructure/core-adapters/__fixture__.ts',
+    'apps/customer-app/src/features/product/infrastructure/core-adapters/__fixture__.ts',
     'apps/processor-app/src/processors/idempotency-purge/infrastructure/core-adapters/__fixture__.ts',
   ])('%s MAY import the idempotency core contracts by their alias', async (file) => {
     await expect({
@@ -358,11 +349,11 @@ describe('app entry points', () => {
 
   it.each([
     [
-      'apps/staff-app/src/features/health/application/__fixture__.ts',
+      'apps/staff-app/src/features/product/application/__fixture__.ts',
       '@acme-core/contracts/__idempotency-fixture__',
     ],
     [
-      'apps/staff-app/src/features/health/infrastructure/core-adapters/__fixture__.ts',
+      'apps/staff-app/src/features/product/infrastructure/core-adapters/__fixture__.ts',
       '@acme-core/modules/__idempotency-fixture__',
     ],
   ])('%s may NOT import %s', async (file, source) => {
@@ -373,11 +364,11 @@ describe('app entry points', () => {
 
   it.each([
     [
-      'apps/__other-entry-fixture__/src/features/health/shell/health.module.ts',
+      'apps/__other-entry-fixture__/src/features/product/shell/product.module.ts',
       '../../../../../__entry-fixture__/src/common/modules',
     ],
     [
-      'apps/__other-entry-fixture__/src/features/health/shell/__fixture__.controller.ts',
+      'apps/__other-entry-fixture__/src/features/product/shell/__fixture__.controller.ts',
       '../../../../../__entry-fixture__/src/common/modules',
     ],
     [

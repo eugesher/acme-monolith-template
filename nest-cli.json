@@ -109,15 +109,6 @@
         "tsConfigPath": "libs/contracts/tsconfig.lib.json"
       }
     },
-    "contracts-health": {
-      "type": "library",
-      "root": "libs/contracts/src/health",
-      "entryFile": "index",
-      "sourceRoot": "libs/contracts/src/health",
-      "compilerOptions": {
-        "tsConfigPath": "libs/contracts/tsconfig.lib.json"
-      }
-    },
     "contracts-local-storage": {
       "type": "library",
       "root": "libs/contracts/src/local-storage",

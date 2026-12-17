@@ -144,6 +144,8 @@ import { libsDatabaseOrmApplication } from './libs/database-orm-application.mjs'
 import { libsDatabaseOrmShell } from './libs/database-orm-shell.mjs';
 import { libsDatabaseSpec } from './libs/database-spec.mjs';
 import { libsDatabase } from './libs/database.mjs';
+import { libsHealthPresentation } from './libs/health-presentation.mjs';
+import { libsHealthShell } from './libs/health-shell.mjs';
 import { libsHealth } from './libs/health.mjs';
 import { libsHttp } from './libs/http.mjs';
 import { libsInfrastructure } from './libs/infrastructure.mjs';
@@ -152,6 +154,7 @@ import { libsLocalStorage } from './libs/local-storage.mjs';
 import { libsObservability } from './libs/observability.mjs';
 import { libsOpenapi } from './libs/openapi.mjs';
 import { libsOutbound } from './libs/outbound.mjs';
+import { libsPresentation } from './libs/presentation.mjs';
 import { libsQueue } from './libs/queue.mjs';
 import { libsShellSpec } from './libs/shell-spec.mjs';
 import { libsShell } from './libs/shell.mjs';
@@ -320,6 +323,8 @@ export const layers = layersOf(import.meta.dirname, [
   libsTesting,
   libsAppSetup,
   libsAppBootstrap,
+  libsHealthPresentation,
+  libsHealthShell,
   rootSpec,
   libsDatabaseSpec,
   libsToolkit,
@@ -328,6 +333,7 @@ export const layers = layersOf(import.meta.dirname, [
   libsApplication,
   libsInfrastructure,
   libsOutbound,
+  libsPresentation,
   libsShellSpec,
   libsDatabaseOrmShell,
   libsDatabaseOrmApplication,

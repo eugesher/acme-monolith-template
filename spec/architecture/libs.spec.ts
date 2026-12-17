@@ -26,7 +26,6 @@ describe('libs', () => {
       'libs/contracts/src/cache/index.ts',
       'libs/contracts/src/credentials/index.ts',
       'libs/contracts/src/database/index.ts',
-      'libs/contracts/src/health/index.ts',
       'libs/contracts/src/local-storage/index.ts',
       'core/modules/src/__ledger-fixture__/index.ts',
       'apps/__libs-fixture__/src/features/product/index.ts',
@@ -162,7 +161,7 @@ describe('libs', () => {
     ['credentials', ['credentials']],
     ['database', ['database']],
     ['domain', []],
-    ['health', ['cache', 'health']],
+    ['health', ['cache']],
     ['http', []],
     ['kernel', []],
     ['local-storage', ['local-storage']],
@@ -172,7 +171,7 @@ describe('libs', () => {
     ['testing', []],
     ['toolkit', []],
   ])('%s may import only the contracts of %j', async (from, allowed) => {
-    const contracts = ['auth', 'cache', 'credentials', 'database', 'health', 'local-storage'];
+    const contracts = ['auth', 'cache', 'credentials', 'database', 'local-storage'];
 
     const reachable = contracts.filter((contract) => allowed.includes(contract));
     const unreachable = contracts.filter((contract) => !allowed.includes(contract));
@@ -199,7 +198,7 @@ describe('libs', () => {
     }).toPassArchitectureLint();
   });
 
-  it.each(['auth', 'cache', 'credentials', 'health'])(
+  it.each(['auth', 'cache', 'credentials'])(
     'the contracts of %s may NOT import typeorm',
     async (lib) => {
       await expect({
@@ -209,7 +208,7 @@ describe('libs', () => {
     },
   );
 
-  it.each(['auth', 'cache', 'credentials', 'database', 'health', 'local-storage'])(
+  it.each(['auth', 'cache', 'credentials', 'database', 'local-storage'])(
     'the contracts of %s MAY import the framework-free libs',
     async (lib) => {
       await expect({
@@ -414,6 +413,32 @@ describe('libs', () => {
       file: 'libs/health/src/infrastructure/probes/__fixture__.ts',
       code: 'import { Injectable } from "@nestjs/common";\nimport { PinoLogger } from "nestjs-pino";\nimport { DataSource } from "typeorm";',
     }).toPassArchitectureLint();
+  });
+
+  it('the shell of the health lib MAY import what its controller needs: the Nest packages and the public route decorator', async () => {
+    await expect({
+      file: 'libs/health/src/shell/__fixture__.controller.ts',
+      code: 'import { Controller, Get } from "@nestjs/common";\nimport { ApiTags } from "@nestjs/swagger";\nimport { Public } from "../../../auth/src";',
+    }).toPassArchitectureLint();
+  });
+
+  it('the presentation of the health lib MAY import @nestjs/swagger for its response DTOs', async () => {
+    await expect({
+      file: 'libs/health/src/presentation/dto/responses/__fixture__.ts',
+      code: 'import { ApiResponseProperty } from "@nestjs/swagger";',
+    }).toPassArchitectureLint();
+  });
+
+  it.each([
+    ['application/cases', '@nestjs/swagger'],
+    ['infrastructure/probes', '@nestjs/swagger'],
+    ['application/cases', '@acme-libs/auth'],
+    ['presentation/dto', '@acme-libs/auth'],
+  ])('the %s of the health lib may NOT import %s', async (folder, source) => {
+    await expect({
+      file: `libs/health/src/${folder}/__fixture__.ts`,
+      code: `import { x } from "${source}";`,
+    }).toBreakRule('boundaries/dependencies');
   });
 
   it.each(['ioredis', '@nestjs/typeorm', '@nestjs/config'])(

@@ -6,15 +6,13 @@ import {
   HealthReadinessStatusEnum,
   type AppNameEnum,
 } from '@acme-libs/kernel';
-import type {
-  IHealthLibDependenciesView,
-  IHealthLibReadinessView,
-} from '@acme-libs/contracts/health';
 
 import {
   HEALTH_LIB_APP_NAME_TOKEN,
   HEALTH_LIB_DEPENDENCY_PROBE_PORT,
+  type IHealthLibDependenciesView,
   type IHealthLibDependencyProbePort,
+  type IHealthLibReadinessView,
 } from '../../outbound';
 
 @Injectable()

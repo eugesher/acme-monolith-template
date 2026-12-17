@@ -326,11 +326,6 @@ describe('global modules (global/) — modules without controllers', () => {
       'cache',
       '../../../../../../../libs/contracts/src/cache',
     ],
-    [
-      'infrastructure/lib-adapters/__fixture__.ts',
-      'health',
-      '../../../../../../../libs/contracts/src/health',
-    ],
   ])(
     'the %s of a global module may NOT reach the %s lib contract it does not use',
     async (file, _lib, contracts) => {

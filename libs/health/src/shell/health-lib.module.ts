@@ -1,6 +1,5 @@
-import type { ClassProvider, DynamicModule } from '@nestjs/common';
+import type { DynamicModule } from '@nestjs/common';
 
-import { HEALTH_LIB_PORT, type IHealthLibPort } from '@acme-libs/contracts/health';
 import type { AppNameEnum } from '@acme-libs/kernel';
 
 import { HealthLibCheckLivenessCase, HealthLibCheckReadinessCase } from '../application';
@@ -9,18 +8,14 @@ import {
   HealthLibDependencyProbeAdapter,
   HealthLibUptimeAdapter,
 } from '../infrastructure';
-import { HealthLibFacade } from './health-lib.facade';
+import { HealthController } from './health.controller';
 
 export class HealthLibModule {
   public static forRoot(appName: AppNameEnum): DynamicModule {
     return {
       module: HealthLibModule,
-      exports: [HEALTH_LIB_PORT],
+      controllers: [HealthController],
       providers: [
-        {
-          provide: HEALTH_LIB_PORT,
-          useClass: HealthLibFacade,
-        } satisfies ClassProvider<IHealthLibPort>,
         HealthLibCheckLivenessCase,
         HealthLibCheckReadinessCase,
         HealthLibDependencyProbeAdapter.PROVIDER,

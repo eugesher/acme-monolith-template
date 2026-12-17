@@ -371,11 +371,7 @@ describe('libs by layer', () => {
       '../../../../../libs',
       'credentials',
     ],
-    [
-      'apps/__layers-fixture__/src/features/product/shell/__fixture__.module.ts',
-      '../../../../../../libs',
-      'health',
-    ],
+    ['apps/__layers-fixture__/src/app/shell/app.module.ts', '../../../../../libs', 'health'],
     [
       'apps/__layers-fixture__/src/global/auth/shell/__fixture__.module.ts',
       '../../../../../../libs',

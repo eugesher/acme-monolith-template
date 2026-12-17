@@ -30,6 +30,33 @@ describe('lib layers', () => {
     }).toBreakRule('boundaries/dependencies');
   });
 
+  it('the shell of a lib MAY reach its presentation', async () => {
+    await expect({
+      file: 'libs/health/src/shell/__fixture__.ts',
+      code: 'import { x } from "../presentation";',
+    }).toPassArchitectureLint();
+  });
+
+  it.each(['application', 'infrastructure', 'outbound'])(
+    'the %s of a lib may NOT reach its presentation',
+    async (from) => {
+      await expect({
+        file: `libs/health/src/${from}/__fixture__.ts`,
+        code: 'import { x } from "../presentation";',
+      }).toBreakRule('boundaries/dependencies');
+    },
+  );
+
+  it.each(['shell/health-lib.module', 'application', 'infrastructure', 'outbound'])(
+    'the presentation of a lib may NOT reach its %s',
+    async (source) => {
+      await expect({
+        file: 'libs/health/src/presentation/__fixture__.ts',
+        code: `import { x } from "../${source}";`,
+      }).toBreakRule('boundaries/dependencies');
+    },
+  );
+
   it('the layers of a lib part follow the same rules', async () => {
     await expect({
       file: 'libs/local-storage/src/transactional/application/__fixture__.ts',
