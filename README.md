@@ -861,14 +861,15 @@ You can't skip steps 2–4: a [structure spec](#structure-specs) checks that eve
 
 **[:arrow_up: Getting started](#getting-started)**
 
-[Running](#run-locally), [migrations](#migrations) and [tests](#tests) are covered above. Here are the rest of the `package.json` scripts, the git hooks and CI.
+[Running](#run-locally), [migrations](#migrations) and [tests](#tests) are covered above. Here are the rest of the `package.json` scripts, the git hooks, CI and dependency updates.
 
 1. [Code checks](#code-checks)
 2. [Build](#build)
 3. [Test data](#test-data)
 4. [Git hooks](#git-hooks)
 5. [CI](#ci)
-6. [The `scripts/` folder](#the-scripts-folder)
+6. [Dependency updates](#dependency-updates)
+7. [The `scripts/` folder](#the-scripts-folder)
 
 ---
 
@@ -960,6 +961,33 @@ The `audit` job runs on its own, and nothing waits for it: a new vulnerability s
 The actions in `ci.yml` are pinned to a full commit hash, with the version in a comment next to it: a tag can be moved to another commit, a hash can't.
 
 It's worth running the same locally before a push: if CI fails at step three, it never gets to the tests.
+
+---
+
+#### Dependency updates
+
+**[:arrow_up: Scripts](#scripts)**
+
+Once a week Dependabot looks for new versions and opens pull requests with them, and [CI](#ci) runs on each one. The settings are in `.github/dependabot.yml`:
+
+| What it updates | Pull requests |
+| --- | --- |
+| packages from `package.json` | one for all minor and patch versions, and a separate one for each major version |
+| actions in `ci.yml` | one per action: the commit hash and the version in the comment change together |
+| the Node image in the `Dockerfile` | one for all the build stages |
+| images in the root `docker-compose.yml` and in `test/infra/docker/docker-compose.yml` | one for both files, so that development and e2e stay on the same versions |
+
+The titles start with `build(deps)`, or with `build(deps-dev)` if only `devDependencies` change.
+
+Dependabot skips two updates, listed under `ignore`:
+
+- TypeScript 7 and newer: `typescript-eslint`, `ts-jest` and `@nestjs/swagger` don't support it yet. Remove the entry once they do;
+- MySQL 9.8 and newer: 9.7 is a long-term support (LTS) release, and the template stays on it.
+
+Some versions are updated by hand:
+
+- **Node.** Dependabot changes the version only in the `Dockerfile`, and the [structure spec](#structure-specs) fails such a pull request. Put the same version in `.nvmrc` in the same branch.
+- **Yarn and Corepack.** The Yarn version is in `packageManager` in `package.json`, the Corepack version is in `ci.yml` and in the `Dockerfile`.
 
 ---
 
@@ -2510,7 +2538,7 @@ What the lint can't check, the specs in `spec/` do. They run with the unit tests
 - a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `findOne` in `ProductBaseRepository`. The base repository extends [`<Module>PersistenceHost`](#database-on-a-request), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
 - jest finds exactly the specs git holds: none drops out of the run because of the config;
 - `nest-cli.json` has a project per import alias, and its folders, entry file and `tsconfig` exist;
-- `.nvmrc` holds a full Node version, and every Node image in the `Dockerfile` has the same one. CI takes its version from `.nvmrc`, so the tests and the image run on one Node. To update Node, change `.nvmrc` and the `Dockerfile` together;
+- `.nvmrc` holds a full Node version, and every Node image in the `Dockerfile` has the same one. CI takes its version from `.nvmrc`, so the tests and the image run on one Node. To update Node, change `.nvmrc` and the `Dockerfile` together: [Dependabot](#dependency-updates) changes only the `Dockerfile`;
 - a temporary exception from the rules is recorded in `spec/transition-windows.spec.ts` with an owner and a review date, and a window past its date fails the specs. There are no open windows right now;
 - the lint rules themselves catch violations and let the allowed through, in `spec/architecture/*.spec.ts`.
 
