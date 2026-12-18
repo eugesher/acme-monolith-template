@@ -1,7 +1,7 @@
 export const appsTest = {
   category: 'apps:test',
   pattern: 'apps/*/test/**',
-  capture: ['app'],
+  capture: ['app', 'file'],
   allow: [
     '@nestjs/bullmq',
     '@nestjs/common',
