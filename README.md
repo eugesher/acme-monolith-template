@@ -1413,6 +1413,8 @@ docker run --rm \
 
 If it worked, the script prints `Created admin <email>`; if not, it prints `Admin creation failed: <reason>` and exits with code 1. Then remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the file: the administrator's password shouldn't sit on disk. To check, log in to `staff-app` (`POST /api/auth/login`) with that email and password. The administrator creates the other staff users and [roles](#staff-permissions) through `/api/access`.
 
+The `staff-app` suite runs the script as a separate process on the e2e database, in `apps/staff-app/test/scripts/admin-create/admin-create.e2e.ts`: a new administrator logs in and gets `access:manage`, another email gets the same `admin` role, the script creates the role when there is none, and a taken email or a password under 12 characters changes nothing.
+
 ---
 
 ---
@@ -2658,6 +2660,7 @@ A few more structural lint rules:
 - Every file in `apps`, `core` and `libs` falls into exactly one category. A file in a folder the lint doesn't know is an error: a new folder means deciding what it may do. An import that doesn't belong to any category is an error too.
 - A lib is imported by its root: `@acme-libs/cache`, not `@acme-libs/cache/shell/...`. The only deeper imports allowed are the contracts (`@acme-libs/contracts/<lib>`) and `@acme-libs/observability/tracer/tracer-start`. `@acme-core/domain`, `@acme-core/entities`, `@acme-core/queues` and an app's entities `@acme-<app>/common/entities` are also imported by their root. Specs and e2e may go deeper.
 - Inside a module, an import from another layer goes through that layer's `index.ts`: `../outbound`, not `../outbound/ports/product-ledger.port`. The `types/` and `errors/` folders are imported through their `index.ts` too.
+- Only the e2e test of a script, `apps/<app>/test/scripts/<script>/<script>.e2e.ts`, may import `child_process`: it runs the script as a separate process. The other e2e tests may not.
 
 ---
 

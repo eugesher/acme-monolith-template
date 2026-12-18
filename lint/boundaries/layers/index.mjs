@@ -106,6 +106,7 @@ import { appsProcessorsUnitShellModule } from './apps/processors/unit/shell/modu
 import { appsProcessorsUnitShellProcessor } from './apps/processors/unit/shell/processor.mjs';
 import { appsProcessorsUnitShellProcessorSpec } from './apps/processors/unit/shell/processor-spec.mjs';
 import { appsProcessorsUnitIndex } from './apps/processors/unit/unit-index.mjs';
+import { appsTestScripts } from './apps/test/scripts.mjs';
 import { appsTest } from './apps/test/test.mjs';
 import { coreContracts } from './core/contracts.mjs';
 import { coreDomain } from './core/domain.mjs';
@@ -223,6 +224,7 @@ export const layers = layersOf(import.meta.dirname, [
   appsCommonEntities,
   appsContracts,
   appsTest,
+  appsTestScripts,
   appsFeaturesIndex,
   appsFeaturesUnitModulesIndex,
   appsFeaturesUnitShellModule,
