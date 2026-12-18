@@ -41,6 +41,11 @@ interface IE2EContextRoute {
   dtos: string[];
 }
 
+interface IE2EContextTimeZone {
+  name: string;
+  offsetsInMinutes: number[];
+}
+
 export class E2EContext {
   public get app(): INestApplication {
     return this.e2eContextState.app;
@@ -141,6 +146,15 @@ export class E2EContext {
 
       return [route, isPublic ? 'public' : (permission ?? 'authenticated')];
     });
+  }
+
+  public timeZone(): IE2EContextTimeZone {
+    return {
+      name: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      offsetsInMinutes: ['2026-01-15T12:00:00Z', '2026-07-15T12:00:00Z'].map((date) =>
+        new Date(date).getTimezoneOffset(),
+      ),
+    };
   }
 
   protected static async compile(appModule: Type<unknown>): Promise<TestingModule> {
