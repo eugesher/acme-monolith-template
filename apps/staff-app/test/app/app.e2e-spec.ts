@@ -47,6 +47,10 @@ describe('App', () => {
     await ctx.close();
   });
 
+  it('should run in America/New_York, the time zone of the e2e config', () => {
+    expect(ctx.timeZone()).toEqual({ name: 'America/New_York', offsetsInMinutes: [300, 240] });
+  });
+
   it('should migrate the database to the schema of every entity', async () => {
     const config = ctx.moduleFixture.get(ConfigService);
     const dataSource = new DataSource({
