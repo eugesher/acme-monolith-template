@@ -106,6 +106,7 @@ const run = async (env: IAdminEnv): Promise<void> => {
     database: env.DATABASE_NAME,
     ssl,
     timezone: 'Z',
+    extra: { allowPublicKeyRetrieval: ssl === undefined },
   });
 
   await dataSource.initialize();

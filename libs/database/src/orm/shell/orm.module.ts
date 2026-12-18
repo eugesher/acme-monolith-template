@@ -40,6 +40,7 @@ export class OrmModule {
         const poolSize = config.getOrThrow<number>('DATABASE_POOL_SIZE');
         const queueLimit = config.getOrThrow<number>('DATABASE_POOL_QUEUE_LIMIT');
         const ssl = TlsHelper.mysqlOptions(caPath);
+        const allowPublicKeyRetrieval = ssl === undefined;
         const namingStrategy = new SnakeNamingStrategy();
 
         return {
@@ -57,7 +58,7 @@ export class OrmModule {
           charset: 'utf8mb4',
           namingStrategy,
           poolSize,
-          extra: { queueLimit },
+          extra: { queueLimit, allowPublicKeyRetrieval },
         };
       },
     });
