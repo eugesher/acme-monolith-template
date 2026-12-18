@@ -25,6 +25,10 @@ describe('App', () => {
     await ctx.close();
   });
 
+  it('should run in America/New_York, the time zone of the e2e config', () => {
+    expect(ctx.timeZone()).toEqual({ name: 'America/New_York', offsetsInMinutes: [300, 240] });
+  });
+
   it('should mount these routes, each behind its access', () => {
     expect(ctx.routeAccess()).toEqual([
       ['POST /api/auth/login', 'public'],
