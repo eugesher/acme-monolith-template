@@ -28,6 +28,7 @@ export const typescript = {
       { allowStaticOnly: true, allowWithDecorator: true },
     ],
     '@typescript-eslint/no-invalid-void-type': ['error', { allowAsThisParameter: true }],
+    '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
     '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
     '@typescript-eslint/naming-convention': [
       'error',

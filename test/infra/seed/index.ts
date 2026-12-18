@@ -164,6 +164,7 @@ const dataSource = new DataSource({
   password: env.DATABASE_PASSWORD,
   database: env.DATABASE_NAME,
   timezone: 'Z',
+  extra: { allowPublicKeyRetrieval: true },
 });
 
 await dataSource.initialize();
