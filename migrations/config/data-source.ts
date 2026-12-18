@@ -50,5 +50,6 @@ export default new DataSource({
   database: env.DATABASE_NAME,
   ssl,
   timezone: 'Z',
+  extra: { allowPublicKeyRetrieval: ssl === undefined },
   migrations: [migrations],
 });

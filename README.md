@@ -3595,7 +3595,7 @@ export class OrmModule {
           charset: 'utf8mb4',
           namingStrategy,
           poolSize,
-          extra: { queueLimit },
+          extra: { queueLimit, allowPublicKeyRetrieval },
         };
       },
     });
@@ -4919,7 +4919,7 @@ Every cache call has a [span](#traces): `cache.wrap`, `cache.get` or `cache.delB
 | `REDIS_COMMAND_TIMEOUT_MS` | all apps       | timeout of one command, `500` in the examples |
 | `CACHE_TTL_MS_DEFAULT`     | `customer-app` | TTL of catalog pages, `60000` in the examples |
 
-The TypeORM query cache is off. If you want to turn it on with `cache: { type: 'ioredis' }`, check first which ioredis TypeORM expects: the TypeORM version the template ships (1.1.2) wants ioredis version 5 (`^5.0.4` in its `peerDependencies`), and the template has version 6. Yarn won't tell you: `.yarnrc.yml` silences that warning (`YN0060`).
+The TypeORM query cache is off. It can be turned on with `cache: { type: 'ioredis' }`: TypeORM accepts the ioredis version 6 the template ships (`^5.0.4 || ^6.0.0` in its `peerDependencies`).
 
 ---
 
@@ -6974,6 +6974,8 @@ The production variables themselves are listed in [Production env files](#produc
 `DATABASE_SSL_CA` and `REDIS_TLS_CA` turn on an encrypted connection (TLS) to MySQL and Redis. They hold the path to the certificate authority file the app uses to check that it's talking to the real server; an empty value means a connection without TLS. You need them when the database or Redis is hosted by a cloud provider that only accepts TLS: get the file from the provider, mount it into the containers and put its path here. The migrations connect to the database too, so `DATABASE_SSL_CA` goes into `env/migrations/.env` as well.
 
 With `DATABASE_SSL_CA`, the apps, the migrations and the creation of the first administrator also check the MySQL server name: `DATABASE_HOST` has to match a name in the server's certificate, otherwise the connection fails with `Hostname/IP does not match certificate's altnames`. Put a host name there, not an IP address: for an IP address, `mysql2` compares the certificate with the name `localhost`, so even a certificate issued for that address is rejected.
+
+Without `DATABASE_SSL_CA`, the apps, the migrations, the creation of the first administrator and the e2e seed let `mysql2` ask MySQL for its public key (`allowPublicKeyRetrieval`). MySQL needs it when a user logs in for the first time after the server starts: the password goes over encrypted with this key. Without TLS, anyone between the app and MySQL can swap the key and read the password, so a connection without TLS is only for a closed network, such as the one Compose creates.
 
 For example, with the files mounted at `/app/certs/`:
 
