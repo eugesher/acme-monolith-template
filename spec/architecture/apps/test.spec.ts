@@ -38,15 +38,33 @@ describe('e2e sections', () => {
     }).toPassArchitectureLint();
   });
 
-  it.each(['argon2', '@nestjs/core', '@nestjs/typeorm', '@nestjs/testing', 'nestjs-pino'])(
-    'the e2e code may NOT import %s',
-    async (source) => {
-      await expect({
-        file: 'apps/customer-app/test/app/__fixture__.ts',
-        code: `import * as x from "${source}";`,
-      }).toBreakRule('boundaries/dependencies');
-    },
-  );
+  it.each([
+    'argon2',
+    'child_process',
+    '@nestjs/core',
+    '@nestjs/typeorm',
+    '@nestjs/testing',
+    'nestjs-pino',
+  ])('the e2e code may NOT import %s', async (source) => {
+    await expect({
+      file: 'apps/customer-app/test/app/__fixture__.ts',
+      code: `import * as x from "${source}";`,
+    }).toBreakRule('boundaries/dependencies');
+  });
+
+  it('the e2e of a script MAY run it as a child process', async () => {
+    await expect({
+      file: 'apps/staff-app/test/scripts/__fixture__/__fixture__.e2e.ts',
+      code: 'import { spawnSync } from "child_process";',
+    }).toPassArchitectureLint();
+  });
+
+  it('an e2e section may NOT run a child process', async () => {
+    await expect({
+      file: 'apps/staff-app/test/features/__fixture__.e2e.ts',
+      code: 'import { spawnSync } from "child_process";',
+    }).toBreakRule('boundaries/dependencies');
+  });
 
   it('an e2e section MAY open a correlation context with the observability lib', async () => {
     await expect({

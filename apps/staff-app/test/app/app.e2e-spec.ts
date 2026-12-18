@@ -16,6 +16,7 @@ import {
   ToolsE2E,
   WarehouseE2E,
 } from '../features';
+import { AdminCreateE2E } from '../scripts';
 import { AppE2EContext } from './app.e2e-context';
 
 describe('App', () => {
@@ -32,6 +33,7 @@ describe('App', () => {
   const salesE2E = SalesE2E.of(ctx);
   const warehouseE2E = WarehouseE2E.of(ctx);
   const catalogE2E = CatalogE2E.of(ctx);
+  const adminCreateE2E = AdminCreateE2E.of(ctx);
 
   beforeAll(async () => {
     await ctx.init();
@@ -260,5 +262,9 @@ describe('App', () => {
 
   describe('Catalog', () => {
     catalogE2E.execute();
+  });
+
+  describe('AdminCreate', () => {
+    adminCreateE2E.run();
   });
 });
