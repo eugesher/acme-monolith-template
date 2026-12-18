@@ -108,7 +108,7 @@ sudo apt-get install libatomic1
 Enable Yarn with Corepack:
 
 ```bash
-npm install --global corepack # CI and the Dockerfile pin 0.36.0
+npm install --global corepack # CI and the Dockerfile pin 0.37.0
 corepack enable
 ```
 
@@ -228,7 +228,7 @@ The migrations live in `migrations/snapshots/`, and their SQL is written by hand
 
 | Command | What it does |
 | --- | --- |
-| `yarn migration:create <Name>` | creates `migrations/snapshots/<timestamp>-<Name>.ts` with empty `up` and `down`; the name is PascalCase |
+| `yarn migration:create <Name>` | creates `migrations/snapshots/<timestamp>-<Name>.ts`, where `up` and `down` each hold an empty `queryRunner.query` to fill in; the name is PascalCase |
 | `yarn migration:run` | applies the migrations that haven't run yet |
 | `yarn migration:revert` | reverts the last applied one, through its `down` |
 | `yarn migration:show` | lists the migrations, the applied ones marked `[X]` |
@@ -321,13 +321,12 @@ A case is built with `new`, without Nest: each [port](#terms) is an object of `j
 // apps/staff-app/src/features/catalog/modules/product/application/cases/spec/product-create.case.spec.ts
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
-import {
-  ProductCreateInsertOutcomeEnum,
-  type IProductCreateRepositoryPort,
-  type IProductLedgerPort,
-  type IProductTransactionPort,
-} from '../../../outbound';
 import { ProductCreateCase } from '../product-create.case';
+import type {
+  IProductCreateRepositoryPort,
+  IProductLedgerPort,
+  IProductTransactionPort,
+} from '../../../outbound';
 
 describe('ProductCreateCase', () => {
   let repository: jest.Mocked<IProductCreateRepositoryPort>;
@@ -356,7 +355,7 @@ A spec checks what the case passed to its ports and what it returned, the call o
 
 The coverage threshold applies to each file on its own, not on average: a file that falls short of it fails `yarn test:unit:coverage` and CI. The threshold lives in `coverageThreshold` in `jest/jest-unit.config.js`. It's four numbers for lines, branches, functions and statements, all 100 out of the box. To loosen or tighten the requirement, change them there. Coverage leaves out what has no logic or what e2e checks:
 
-- ports, tokens, enums, entities, DTOs, types, interfaces, constants, commands, queries, records and `index.ts`;
+- ports, tokens, enums, entities, DTOs, views (`*.view.ts`), types, interfaces, constants, commands, queries, records and `index.ts`;
 - Nest modules and queue definitions;
 - [repositories](#terms) and [persistence hosts](#terms): they work against a real MySQL, and e2e checks them;
 - controllers and [facades](#terms): e2e checks them too;
@@ -590,7 +589,7 @@ What tests of all apps share lives in `libs/testing`. [An app's context](#how-an
 
 | What | What for |
 | --- | --- |
-| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data and drains queues, watches root logger warnings, reads the running app's routes and their access, signs tokens for `staff-app` and `customer-app` |
+| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data and drains queues, watches root logger warnings, reads the running app's routes and their access, signs tokens for `staff-app` and `customer-app`, and with `timeZone()` reports the time zone the tests run in |
 | `HealthE2E` | `/api/health` and `/api/health/ready` test cases shared by the three apps |
 | `makePinoLoggerMock` | a `PinoLogger` mock for unit specs: a `jest.fn()` for each logger method |
 | `CACHE_REDIS_CLIENT_TOKEN` | the token the app keeps the cache Redis client under |
@@ -1003,7 +1002,7 @@ Some versions are updated by hand:
 | `scripts/bash/start-dev.sh` | `yarn start:dev` and `yarn start:debug`: starts the three apps together and stops all three on `Ctrl+C` or when one of the `yarn start:<mode>:<app>` processes exits; if an app itself crashes, `nest start --watch` restarts it after the next file change, and the other two keep running |
 | `scripts/node/e2e-run.ts` | `yarn test:e2e:run`: runs the suites one by one and prints one results table |
 | `scripts/node/build-check.ts` | `yarn test:build:run`: starts the [build](#build) of each app and waits until it's ready |
-| `scripts/node/migration-create.ts` | `yarn migration:create <Name>`: an empty migration with `up` and `down` in `migrations/snapshots` |
+| `scripts/node/migration-create.ts` | `yarn migration:create <Name>`: a migration in `migrations/snapshots` with an empty query in `up` and `down` |
 | `scripts/node/admin-create.ts` | creates the [first admin](#first-administrator) |
 | `scripts/node/project-rename.ts` | `yarn project:rename <name>`: [renames the project](#rename-the-project) |
 
@@ -1832,7 +1831,7 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
      -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
-4. Take the `traceId` from the order's log line in `customer-app` and open the trace in Jaeger: inside you'll see `FOR UPDATE`, the inserts, `COMMIT` and the Redis commands that put the jobs into the queue. The work of `processor-app` is a [separate trace](#traces), found by the same `correlationId` in the logs.
+4. Take the `traceId` from the order's log line in `customer-app` and open the trace in Jaeger: inside you'll see `FOR UPDATE`, the inserts, `COMMIT` and the Redis commands that put the jobs into the queue. The work of `processor-app` isn't in this trace: a [trace](#traces) doesn't continue through a queue, so you find that work by the same `correlationId` in the `processor-app` logs.
 5. Walk the product lifecycle with the `catalog/product/create`, `publish` and `archive` requests of the `staff-app` collection, and the customer catalog with `catalog/get-products` of the `customer-app` collection.
 
    ```bash
@@ -2045,6 +2044,7 @@ Features, processors, global, common and core modules are all built the same way
 | `application` | cases: one scenario, one class with `execute`. It calls the domain and the ports |
 | `infrastructure` | port implementations: `persistence` (TypeORM repositories), `core-adapters`, `common-adapters`, `lib-adapters`, `queue`, `cache`, `config` |
 | `presentation` | request and response DTOs, the module's error filter. Features only |
+| `queues` | the processor's own queue, when no other app uses it: its definition and the job type. Processors only |
 | `shell` | the Nest module that wires it all together, and the entry point: a feature's controller, a processor, a common or core module's facade |
 
 Who imports whom inside a feature is set by the [architecture lint](#architecture-lint):
@@ -3440,7 +3440,7 @@ Login and registration are throttled harder than the other routes, and passwords
 1. The password is at least 12 characters, otherwise 400 `AUTH_PASSWORD_TOO_WEAK`.
 2. The password is hashed and the email checked (a broken one: 400 `AUTH_EMAIL_INVALID`).
 3. The customer is inserted into `customer` and reread in the same transaction. The email has a unique index, so a taken email gives 409 `AUTH_EMAIL_TAKEN`, even if two registrations came in at the same time. The column ignores case but not accents (`utf8mb4_0900_as_ci`), the same in `staff_user`: `josé@example.com` and `jose@example.com` are two addresses.
-4. The response is 201 `{ id, email }` without a token: the customer then [logs in](#login) the regular way. A `customer-registered` entry goes to the ledger.
+4. The response is 201 `{ id, email }` without a token: the customer then [logs in](#login) the regular way. A `CustomerRegistered` entry goes to the ledger.
 
 Staff users don't register this way: only an administrator creates them through `POST /api/access/users`.
 
@@ -3459,8 +3459,8 @@ Staff users don't register this way: only an administrator creates them through 
 | `AUTH_ARGON2_PARALLELISM` | `staff-app`, `customer-app` | threads per hash, `1` in the examples |
 | `AUTH_ARGON2_MAX_CONCURRENCY` | `staff-app`, `customer-app` | how many hashes run at once, `4` in the examples |
 | `AUTH_ARGON2_QUEUE_TIMEOUT_MS` | `staff-app`, `customer-app` | how long to wait in the hash queue before 503, `10000` in the examples |
-| `THROTTLE_AUTH_LIMIT` | `staff-app`, `customer-app` | how many login and registration requests from one IP, `10` |
-| `THROTTLE_AUTH_TTL_MS` | `staff-app`, `customer-app` | within what window, `60000` in the examples |
+| `THROTTLE_AUTH_LIMIT` | all apps | how many login and registration requests from one IP, `10`; `processor-app` has no such routes, but its schema requires the variable too |
+| `THROTTLE_AUTH_TTL_MS` | all apps | within what window, `60000` in the examples |
 
 ---
 
@@ -4383,7 +4383,7 @@ Take an order:
 2. **The insert went through**: the key is ours. The case opens a transaction, writes the order, and in the same transaction moves its row (by `claimId`, and only while it's `in_flight`) to `completed` and stores the response in `response_body`. The order and the stored response commit together: there's never an order without a response or a response without an order. If no row is updated, the key isn't this request's anymore (more in [Stuck and old keys](#stuck-and-old-keys)): `complete` throws, and the order rolls back.
 3. **The insert hit the unique index**: the key already exists. The case reads that key's row and decides what to answer (below).
 
-After the commit, as usual, an `order-placed` entry goes to the [ledger](#ledger-entries). Here's how `OrderPlaceCase` does it:
+After the commit, as usual, an `OrderPlaced` entry goes to the [ledger](#ledger-entries). Here's how `OrderPlaceCase` does it:
 
 ```ts
 // apps/customer-app/src/features/order/application/cases/order-place.case.ts
@@ -4996,7 +4996,7 @@ Queues are BullMQ on top of the same Redis as the cache. The apps use them to ha
 | `acme:queue:idempotency-purge` | BullMQ, every 5 min on a [schedule](#scheduled-jobs) that `processor-app` registers on startup | deletes old and stuck idempotency keys |
 | `acme:queue:product-sold-out-archive` | BullMQ, every 5 min on a [schedule](#scheduled-jobs) that `processor-app` registers on startup | archives active products with zero or less in stock |
 
-The ledger gets customer registrations, orders, product creation, publishing and archiving, and restocks. Archiving a product that ran out of stock after an order (`processor-app` does it through the product core module) lands in the ledger as a regular `product-archived` with the order's [`correlationId`](#correlation-id). The scheduled archiving writes the same entry with the `correlationId` of its own run.
+The ledger gets customer registrations, orders, product creation, publishing and archiving, and restocks. Archiving a product that ran out of stock after an order (`processor-app` does it through the product core module) lands in the ledger as a regular `ProductArchived` with the order's [`correlationId`](#correlation-id). The scheduled archiving writes the same entry with the `correlationId` of its own run.
 
 The shared queues (`acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract`) are defined in `core/queues`, and the shape of their jobs in `@acme-core/contracts`, where every app can see them. A queue that only one processor knows about lives in that processor's `queues/` folder, like `acme:queue:idempotency-purge` and `acme:queue:product-sold-out-archive`.
 
@@ -5021,7 +5021,7 @@ At startup `processor-app` also registers two schedules: the idempotency key pur
 Take an order, `POST /api/orders` in `customer-app`:
 
 1. The order, its `order_product` rows and the stock movements are written in one transaction.
-2. After the commit, an `order-placed` entry goes to `acme:queue:ledger-append`, and the order's products go to `acme:queue:product-stock-post-subtract` to have their stock checked.
+2. After the commit, an `OrderPlaced` entry goes to `acme:queue:ledger-append`, and the order's products go to `acme:queue:product-stock-post-subtract` to have their stock checked.
 3. Both jobs carry the customer's id, and it ends up in the [ledger entries](#ledger-entries). They also carry the request's [`correlationId`](#correlation-id), so everything `processor-app` does with them later shows up in the logs under the same id.
 
 A job is added only after the commit: if the transaction rolls back, no job ends up in the queue for a write that never happened. Where the feature opens the transaction itself, the job is added on the next line after it; where a core module writes inside a transaction it didn't open, the job goes through [`afterCommit`](#after-commit-hooks).
@@ -5117,7 +5117,7 @@ export class LedgerCoreAppendQueueAdapter implements ILedgerCoreAppendPort {
 `processor-app` takes a job, opens a context with its [`correlationId`](#correlation-id) and calls its case:
 
 - a job from `acme:queue:ledger-append`: the processor writes an entry to the `ledger_entry` table in MySQL. If an entry with that operation key already exists, it writes nothing and logs that the entry was already there;
-- a job from `acme:queue:product-stock-post-subtract`: the processor takes the products of the job that are still active and handles them one by one, each in its own transaction: it locks the product's stock and archives the product if it has zero or less in stock. Archiving goes through the product core module, so it also invalidates the catalog cache and sends `product-archived` to the ledger.
+- a job from `acme:queue:product-stock-post-subtract`: the processor takes the products of the job that are still active and handles them one by one, each in its own transaction: it locks the product's stock and archives the product if it has zero or less in stock. Archiving goes through the product core module, so it also invalidates the catalog cache and sends `ProductArchived` to the ledger.
 
 Jobs aren't validated: the template's own apps add them, typed by the contract. If you change the shape of a job, the jobs already in Redis keep the old shape until they've all run, so for a while the processor gets both.
 
@@ -5313,7 +5313,7 @@ export class ProductSoldOutArchiveProcessCase {
 }
 ```
 
-The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. The product core module archives it, invalidates the catalog cache and sends `product-archived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a product whose check job was lost or failed. If a run fails, it logs a warning and completes anyway; products archived before the failure stay archived, and the rest wait for the next run.
+The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. The product core module archives it, invalidates the catalog cache and sends `ProductArchived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a product whose check job was lost or failed. If a run fails, it logs a warning and completes anyway; products archived before the failure stay archived, and the rest wait for the next run.
 
 ---
 
@@ -5366,7 +5366,7 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the [Post
      -d '{"productIds":["100"]}'
    ```
 
-2. Look at the ledger: `.http/staff-app/ledger/get-many/one-correlation-id.posting.yaml` with the order's `correlationId` shows the `order-placed` entry. If it isn't there and `processor-app` is running, check `QUEUE_PREFIX` in all three apps.
+2. Look at the ledger: `.http/staff-app/ledger/get-many/one-correlation-id.posting.yaml` with the order's `correlationId` shows the `OrderPlaced` entry. If it isn't there and `processor-app` is running, check `QUEUE_PREFIX` in all three apps.
 
    ```bash
    curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" \
@@ -5432,7 +5432,7 @@ Logs and traces take different paths: logs go to stdout, where the environment c
 
 - The first line of `main.ts` is `import '@acme-libs/observability/tracer/tracer-start'`. The tracer has to start before Nest, `mysql2` and ioredis load, otherwise auto-instrumentation can't hook into them. The env file is already read by then: Node loads it with the `--env-file` flag before any app code runs.
 - The tracer starts only when `OTEL_SDK_DISABLED=false`. It's off in `.env.test`.
-- While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the app plugs it in. If startup fails before that, `BootstrapLogger` writes the error with the same settings, and the process exits with code 1.
+- While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the app plugs it in. If a module fails to build (a config error, a missing provider), Nest itself catches the error inside `NestFactory.create`: it prints the error with its own console logger (`[Nest] … ERROR [ExceptionHandler]`), not with pino, so in production that line isn't JSON either, and it exits the process with code 1. `BootstrapLogger` writes the errors that come later, from `bootstrap.execute()`, such as a taken port, and the process exits with code 1 too.
 - The observability variables are required by the config schema: without `LOG_LEVEL` or any of the `OTEL_*` ones except `OTEL_DIAG_LOG_LEVEL`, the app won't start.
 - On shutdown, the app waits for the tracer to send the [spans](#traces) it has collected.
 
@@ -5897,7 +5897,7 @@ All settings come from environment variables, and none of them has a default: if
 
 1. Node reads `env/apps/<app>/.env` with the `--env-file` flag before any app code runs, so the [tracer and the logger](#observability-at-startup), which start before Nest, already see their variables.
 2. The app's `ConfigSetupModule` reads the same file again (`.env.test` when `NODE_ENV=test`) and checks every variable with a Joi schema.
-3. If the check fails, startup fails with `Config validation error:` and a list of all the errors at once, not just the first one. `BootstrapLogger` writes the error, and the process exits with code 1.
+3. If the check fails, startup fails with `Config validation error:` and a list of all the errors at once, not just the first one. Nest writes this error itself, in its own console format rather than through pino, and the process exits with code 1.
 4. The values that pass are already converted to their types: `PORT` is a number, `DATABASE_LOGGING` is `true` or `false`. The global `ConfigService` hands them out.
 
 The `ConfigSetupModule` of `staff-app`:

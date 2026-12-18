@@ -7,7 +7,7 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 WORKDIR /app
 
-RUN npm install --global corepack@0.36.0 && corepack enable
+RUN npm install --global corepack@0.37.0 && corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml ./
 
@@ -29,7 +29,7 @@ ENV NODE_ENV=production
 
 WORKDIR /app
 
-RUN npm install --global corepack@0.36.0 && corepack enable
+RUN npm install --global corepack@0.37.0 && corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml ./
 
