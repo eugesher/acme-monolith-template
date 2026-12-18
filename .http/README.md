@@ -6,8 +6,6 @@ Posting collections for checking the apps by hand, one per app: `staff-app`, `cu
 
 You need Posting 2, not Posting 3. The requests get their tokens from Python scripts, and Posting 3 doesn't run scripts. Posting 3 is installed with Homebrew, a release download or `go install`, and it's also called `posting`. If you have both, the one that comes first in `PATH` starts. Then run Posting 2 as `~/.local/bin/posting`.
 
-Moving the collections to Posting 3 is in the plans.
-
 Posting 2 is installed with uv. If you don't have uv yet, install it and open a new terminal:
 
 ```bash
