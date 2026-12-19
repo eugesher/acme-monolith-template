@@ -4,7 +4,9 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+    cooldown:
+      default-days: 1
     commit-message:
       prefix: build
       include: scope
@@ -20,7 +22,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+    cooldown:
+      default-days: 1
     commit-message:
       prefix: build
       include: scope
@@ -28,7 +32,9 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+    cooldown:
+      default-days: 1
     commit-message:
       prefix: build
       include: scope
@@ -38,7 +44,9 @@ updates:
       - /
       - /test/infra/docker
     schedule:
-      interval: weekly
+      interval: daily
+    cooldown:
+      default-days: 1
     commit-message:
       prefix: build
       include: scope

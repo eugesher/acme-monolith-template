@@ -21,7 +21,7 @@ services:
       - backend
 
   redis:
-    image: redis:8.10.3-alpine
+    image: redis:8.12.2-alpine
     command: ['sh', '-c', 'exec redis-server --requirepass "$$REDISCLI_AUTH" --appendonly yes']
     environment:
       REDISCLI_AUTH: ${REDIS_SERVER_PASSWORD:?set REDIS_SERVER_PASSWORD}
@@ -128,14 +128,14 @@ services:
       - backend
 
   jaeger:
-    image: jaegertracing/jaeger:2.22.0
+    image: jaegertracing/jaeger:2.23.0
     ports:
       - '127.0.0.1:16686:16686'
     networks:
       - backend
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.164.0
+    image: otel/opentelemetry-collector-contrib:0.167.0
     command: ['--config=/etc/otelcol-contrib/config.yaml']
     volumes:
       - ./otel-collector.config.yaml:/etc/otelcol-contrib/config.yaml:ro
