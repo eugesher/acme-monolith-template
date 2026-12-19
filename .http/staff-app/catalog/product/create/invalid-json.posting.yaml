@@ -1,0 +1,21 @@
+name: Invalid JSON
+description: |-
+  Creates a product with a body that ends in the middle of the JSON.
+
+  Expect: 400 Bad Request, code VALIDATION_FAILED without fields
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/catalog/products
+body:
+  content: |-
+    {
+      "sku": "SKU-0900",
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

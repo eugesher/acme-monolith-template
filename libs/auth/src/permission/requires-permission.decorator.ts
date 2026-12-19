@@ -1,6 +1,16 @@
-import { SetMetadata, type CustomDecorator } from '@nestjs/common';
+import { applyDecorators, SetMetadata } from '@nestjs/common';
+import { ApiExtension } from '@nestjs/swagger';
 
-import { AuthMetadataKeyEnum, type PermissionCodeEnum } from '@acme-libs/kernel';
+import {
+  AuthMetadataKeyEnum,
+  AuthOpenApiExtensionEnum,
+  type PermissionCodeEnum,
+} from '@acme-libs/kernel';
 
-export const RequiresPermission = (permission: PermissionCodeEnum): CustomDecorator =>
-  SetMetadata(AuthMetadataKeyEnum.PERMISSION, permission);
+export const RequiresPermission = (
+  permission: PermissionCodeEnum,
+): MethodDecorator & ClassDecorator =>
+  applyDecorators(
+    SetMetadata(AuthMetadataKeyEnum.PERMISSION, permission),
+    ApiExtension(AuthOpenApiExtensionEnum.PERMISSION, permission),
+  );

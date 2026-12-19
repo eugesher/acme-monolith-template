@@ -8,11 +8,11 @@ import type { IEntityIdOptions } from './entity-id.options';
 export const IsEntityId = (options: IEntityIdOptions): PropertyDecorator => {
   const {
     example,
-    description = 'A positive integer of up to 20 digits',
+    description = 'A positive integer of up to 19 digits',
     each = false,
     optional = false,
   } = options;
-  const pattern = /^[1-9]\d{0,19}$/;
+  const pattern = /^[1-9]\d{0,18}$/;
   const message = each
     ? 'each value in $property must be a positive integer'
     : '$property must be a positive integer';

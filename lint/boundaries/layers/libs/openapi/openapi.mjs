@@ -4,6 +4,7 @@ export const libsOpenapi = {
   allow: [
     '@nestjs/common',
     '@nestjs/config',
+    '@nestjs/core',
     '@nestjs/swagger',
     '@scalar/nestjs-api-reference',
     'crypto',

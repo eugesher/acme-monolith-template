@@ -5,7 +5,7 @@ import { OrderReplaceTagsRequestDto } from '../order-replace-tags.request.dto';
 
 describe('OrderReplaceTagsRequestDto', () => {
   it.each([
-    ['a list of tag ids', ['302', '18446744073709551615']],
+    ['a list of tag ids', ['302', '9223372036854775807']],
     ['an empty list', []],
   ])('accepts %s', (_case, tagIds) => {
     const dto = plainToInstance(OrderReplaceTagsRequestDto, { tagIds });

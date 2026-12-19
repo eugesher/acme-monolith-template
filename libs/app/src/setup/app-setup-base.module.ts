@@ -1,4 +1,4 @@
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import type { DynamicModule } from '@nestjs/common';
 
 import { CacheModule } from '@acme-libs/cache';
@@ -6,6 +6,7 @@ import { OrmModule } from '@acme-libs/database';
 import {
   HttpExceptionFilter,
   HttpSecuritySetupModule,
+  StrictInputInterceptor,
   StrictValidationPipe,
   ThrottleSetupModule,
 } from '@acme-libs/http';
@@ -35,6 +36,7 @@ export class AppSetupBaseModule {
       ],
       providers: [
         { provide: APP_FILTER, useClass: HttpExceptionFilter },
+        { provide: APP_INTERCEPTOR, useClass: StrictInputInterceptor },
         { provide: APP_PIPE, useClass: StrictValidationPipe },
       ],
     };

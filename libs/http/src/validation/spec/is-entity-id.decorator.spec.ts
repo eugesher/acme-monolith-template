@@ -12,7 +12,7 @@ describe('IsEntityId', () => {
 
     it.each([
       ['a one-digit id', '7'],
-      ['an id of 20 digits', '18446744073709551615'],
+      ['an id of 19 digits', '9223372036854775807'],
     ])('accepts %s', (_case, itemId) => {
       const errors = validateSync(plainToInstance(ItemIdParamDto, { itemId }));
 
@@ -23,7 +23,7 @@ describe('IsEntityId', () => {
       ['zero', '0'],
       ['a leading zero', '012'],
       ['a number with a suffix', '1abc'],
-      ['an id of 21 digits', '1'.repeat(21)],
+      ['an id of 20 digits', '18446744073709551615'],
       ['a missing id', undefined],
     ])('refuses %s', (_case, itemId) => {
       const errors = validateSync(plainToInstance(ItemIdParamDto, { itemId }));
@@ -41,10 +41,10 @@ describe('IsEntityId', () => {
 
       expect(property).toEqual({
         example: '12',
-        description: 'A positive integer of up to 20 digits',
+        description: 'A positive integer of up to 19 digits',
         type: String,
         isArray: false,
-        pattern: '^[1-9]\\d{0,19}$',
+        pattern: '^[1-9]\\d{0,18}$',
       });
     });
   });

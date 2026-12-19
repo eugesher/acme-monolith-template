@@ -141,6 +141,39 @@ export class ProductE2EExpected {
       },
     },
   };
+  public static readonly GET_ONE_UNKNOWN_QUERY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ field: 'expand', messages: ['property expand should not exist'] }] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly CREATE_INVALID_JSON = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly ARCHIVE_UNKNOWN_BODY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ field: 'reason', messages: ['property reason should not exist'] }] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
   public static readonly CREATE_SUCCESS = {
     response: {
       status: HttpStatus.CREATED,

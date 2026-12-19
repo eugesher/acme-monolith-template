@@ -37,10 +37,25 @@ export class LedgerE2EExpected {
           fields: [
             {
               field: 'page',
-              messages: ['page must be a positive number', 'page must be an integer number'],
+              messages: [
+                'page must not be greater than 1000',
+                'page must be a positive number',
+                'page must be an integer number',
+              ],
             },
           ],
         },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly GET_MANY_LIMIT_ABOVE_CAP = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ field: 'limit', messages: ['limit must not be greater than 100'] }] },
         message: 'The request is not valid',
         statusCode: HttpStatus.BAD_REQUEST,
       },

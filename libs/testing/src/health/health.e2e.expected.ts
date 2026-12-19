@@ -63,7 +63,8 @@ export class HealthE2EExpected {
       headers: {
         'access-control-allow-origin': 'https://app.example.test',
         'access-control-allow-methods': 'GET,HEAD,PUT,PATCH,POST,DELETE',
-        'access-control-expose-headers': 'x-correlation-id,Retry-After,Retry-After-auth',
+        'access-control-expose-headers':
+          'x-correlation-id,Retry-After,Retry-After-auth,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset,X-RateLimit-Limit-auth,X-RateLimit-Remaining-auth,X-RateLimit-Reset-auth',
       },
     },
   };
