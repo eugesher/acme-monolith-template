@@ -1154,7 +1154,7 @@ The order below goes from the code that uses the domain to the shared code under
 5. `core`. Delete `product` and `product-stock` in `core/modules/src` and `core/contracts/src`, and `product-stock-post-subtract.queue.ts` in `core/queues/src/definitions` with its line in `index.ts`. Delete their four projects from `nest-cli.json`.
 6. Tables:
    - delete `order` and `product` in `core/entities/src`, and `note` and `tag` in `apps/staff-app/src/common/entities`. Remove them from the `index.ts` of both and from `app/setup/entities/index.ts` of each app;
-   - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema`, `CreateTagSchema` and `ChangeProductStatusToVarchar`. In `TightenCollationsSizesForeignKeys`, delete the `note` and `note_revision` queries in `up` and `down`;
+   - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema` and `CreateTagSchema`;
    - delete the seed files of the eight tables in `test/infra/seed/data`: `product`, `product_stock`, `order`, `order_product`, `note`, `note_revision`, `tag` and `tag_subject`.
 7. Shared values:
    - delete the `PRODUCT_*`, `ORDER_*` and `TAG_*` values in `PermissionCodeEnum`, the `PRODUCT` and `ORDER` values in `LedgerActionEnum` and `LedgerSubjectTypeEnum`, `PRODUCT_STOCK_POST_SUBTRACT` in `QueueNameEnum`, the `catalog` folder in `libs/kernel/src`, and the catalog keys in `CACHE_KEYS`;

@@ -1,12 +1,12 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateOrderSchema1793170003000 implements MigrationInterface {
+export class CreateOrderSchema1793170005000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       CREATE TABLE \`order\` (
         id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         customer_id BIGINT UNSIGNED NOT NULL,
-        created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        created_at  TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
         INDEX idx_order_customer (customer_id, id),
         CONSTRAINT fk_order_customer FOREIGN KEY (customer_id) REFERENCES customer (id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
