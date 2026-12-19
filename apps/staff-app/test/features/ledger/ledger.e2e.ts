@@ -43,6 +43,17 @@ export class LedgerE2E {
         );
       });
 
+      it('should refuse a limit above 100 with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/ledger')
+          .query({ limit: 101 })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          LedgerE2EExpected.GET_MANY_LIMIT_ABOVE_CAP,
+        );
+      });
+
       it('should list the entries of one correlation id', async () => {
         await this.ctx.dataSource.query(
           "INSERT INTO ledger_entry (id, operation_key, subject_type, subject_id, action, payload, correlation_id, occurred_at, recorded_at) VALUES (490, 'e2e-ledger:1', 'product', '101', 'ProductCreated', '{}', 'e2e00000-0000-4000-8000-000000000026', '2026-01-07 08:00:00.000', '2026-01-07 08:00:00.000')",

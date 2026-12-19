@@ -1,4 +1,4 @@
-import { HttpStatus } from '@nestjs/common';
+import { BadRequestException, HttpStatus } from '@nestjs/common';
 
 export class ProductE2EExpected {
   public static readonly GET_MANY_SUCCESS = {
@@ -138,6 +138,60 @@ export class ProductE2EExpected {
         details: null,
         message: 'Product 999 was not found',
         statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly GET_ONE_UNKNOWN_QUERY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ field: 'expand', messages: ['property expand should not exist'] }] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly CREATE_INVALID_JSON = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: {
+      rootLoggerWarnCalls: [
+        [
+          {
+            context: 'HttpExceptionFilter',
+            err: expect.any(BadRequestException),
+            method: 'POST',
+            request: undefined,
+            response: {
+              code: 'VALIDATION_FAILED',
+              details: { fields: [] },
+              message: 'The request is not valid',
+              statusCode: HttpStatus.BAD_REQUEST,
+            },
+            status: HttpStatus.BAD_REQUEST,
+            url: '/api/catalog/products',
+          },
+          'Response with error',
+        ],
+      ],
+    },
+  };
+  public static readonly ARCHIVE_UNKNOWN_BODY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ field: 'reason', messages: ['property reason should not exist'] }] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
       },
     },
   };

@@ -316,7 +316,11 @@ export class OrderE2E {
           );
 
           expect({
-            response: { status: response.status, body: response.body },
+            response: {
+              status: response.status,
+              retryAfter: response.headers['retry-after'],
+              body: response.body,
+            },
             state: { database: { order: orderData, idempotency_key: idempotencyKeyData } },
           }).toEqual(OrderE2EExpected.PLACE_KEY_IN_FLIGHT);
         } finally {

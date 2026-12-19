@@ -118,7 +118,8 @@ describe('HttpSecuritySetupModule', () => {
       },
       response: {
         origin: 'https://app.example.test',
-        exposed: 'x-correlation-id,Retry-After,Retry-After-auth',
+        exposed:
+          'x-correlation-id,Retry-After,Retry-After-auth,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset,X-RateLimit-Limit-auth,X-RateLimit-Remaining-auth,X-RateLimit-Reset-auth',
         vary: 'Origin',
       },
     });

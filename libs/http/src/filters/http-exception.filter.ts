@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Catch,
   ConflictException,
   HttpException,
@@ -12,6 +13,8 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import { MysqlErrorHelper } from '@acme-libs/toolkit';
 
+import { IdempotencyKeyHelper } from '../idempotency/idempotency-key.helper';
+import { StrictValidationPipe } from '../validation/strict-validation.pipe';
 import { RequestBodyHelper } from './request-body.helper';
 import type { ErrorResponseDto } from '../errors/error.response.dto';
 
@@ -20,6 +23,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
   private static readonly SERVER_ERROR_STATUS = 500;
   private static readonly DUPLICATE_KEY_MESSAGE = 'Resource already exists';
   private static readonly UNKNOWN_STATUS_CODE = 'HTTP_ERROR';
+  private static readonly OVERLOAD_STATUS: number = HttpStatus.SERVICE_UNAVAILABLE;
+  private static readonly RETRY_AFTER_HEADER = 'Retry-After';
+  private static readonly RETRY_AFTER_SECONDS = '1';
 
   constructor(
     private readonly adapterHost: HttpAdapterHost,
@@ -50,10 +56,24 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.logger.warn(details, 'Response with error');
     }
 
-    httpAdapter.reply(http.getResponse(), body, status);
+    const response: unknown = http.getResponse();
+
+    if (HttpExceptionFilter.asksToRetry(body)) {
+      httpAdapter.setHeader(
+        response,
+        HttpExceptionFilter.RETRY_AFTER_HEADER,
+        HttpExceptionFilter.RETRY_AFTER_SECONDS,
+      );
+    }
+
+    httpAdapter.reply(response, body, status);
   }
 
   private static toHttpException(exception: unknown): HttpException {
+    if (exception instanceof BadRequestException && exception.cause instanceof SyntaxError) {
+      return StrictValidationPipe.toException([]);
+    }
+
     if (exception instanceof HttpException) {
       return exception;
     }
@@ -75,6 +95,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const details = HttpExceptionFilter.isRecord(fields.details) ? fields.details : null;
 
     return { statusCode, code, message: answered.message, details };
+  }
+
+  private static asksToRetry(body: ErrorResponseDto): boolean {
+    const { statusCode, code } = body;
+
+    return (
+      statusCode === HttpExceptionFilter.OVERLOAD_STATUS ||
+      code === IdempotencyKeyHelper.IN_FLIGHT_CODE
+    );
   }
 
   private static codeOf(statusCode: number): string {

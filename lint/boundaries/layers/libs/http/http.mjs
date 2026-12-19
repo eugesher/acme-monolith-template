@@ -14,6 +14,7 @@ export const libsHttp = {
     'http',
     'ioredis',
     'nestjs-pino',
+    'rxjs',
     'typeorm',
 
     '@acme-libs/config',

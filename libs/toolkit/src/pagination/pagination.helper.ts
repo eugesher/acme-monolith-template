@@ -6,13 +6,15 @@ import type { IPage } from './page.interface';
 export class PaginationHelper {
   public static readonly MAX_PAGE = 1000;
   public static readonly MAX_LIMIT = 100;
+  public static readonly DEFAULT_PAGE = 1;
+  public static readonly DEFAULT_LIMIT = 20;
 
   public static clampPageWindow(options: IPageWindowClampOptions): IPageWindow {
     const { query, limits = {} } = options;
     const { page: queryPage, limit: queryLimit } = query;
     const {
-      defaultPage = 1,
-      defaultLimit = 20,
+      defaultPage = PaginationHelper.DEFAULT_PAGE,
+      defaultLimit = PaginationHelper.DEFAULT_LIMIT,
       maxLimit = PaginationHelper.MAX_LIMIT,
       maxPage = PaginationHelper.MAX_PAGE,
     } = limits;

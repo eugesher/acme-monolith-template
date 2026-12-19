@@ -41,19 +41,12 @@ describe('LedgerGetManyQueryDto', () => {
     expect(errors).toEqual([]);
   });
 
-  it('leaves a limit above 100 to the ledger, which caps it', () => {
-    const dto = plainToInstance(LedgerGetManyQueryDto, { limit: '500' });
-
-    const errors = validateSync(dto);
-
-    expect(errors).toEqual([]);
-  });
-
   it.each([
     ['a page of zero', { page: '0' }, 'page', 'isPositive'],
     ['a page that is not a number', { page: 'first' }, 'page', 'isInt'],
     ['a fractional limit', { limit: '2.5' }, 'limit', 'isInt'],
     ['a limit of zero', { limit: '0' }, 'limit', 'isPositive'],
+    ['a limit above 100', { limit: '101' }, 'limit', 'max'],
     ['a subject type longer than 64', { subjectType: 'x'.repeat(65) }, 'subjectType', 'maxLength'],
     [
       'a subject id longer than 64',
