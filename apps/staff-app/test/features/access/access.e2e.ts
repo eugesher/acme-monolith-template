@@ -21,11 +21,16 @@ export class AccessE2E {
 
     describe('Role', () => {
       this.roleE2E.getMany();
+      this.roleE2E.getOne();
+      this.roleE2E.getPermissions();
       this.roleE2E.create();
       this.roleE2E.reassignPermissions();
     });
 
     describe('User', () => {
+      this.userE2E.getMany();
+      this.userE2E.getOne();
+      this.userE2E.getRoles();
       this.userE2E.register();
       this.userE2E.reassignRoles();
       this.userE2E.disable();

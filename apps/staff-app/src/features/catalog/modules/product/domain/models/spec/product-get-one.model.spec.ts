@@ -60,7 +60,8 @@ describe('ProductGetOneModel', () => {
       ).toThrow(
         expect.objectContaining({
           code: 'PRODUCT_SKU_INVALID',
-          message: 'Product.sku must match /^[A-Z0-9][A-Z0-9-]{2,63}$/, got bad',
+          message:
+            'Product.sku must be 3 to 64 uppercase letters, digits and dashes, starting with a letter or a digit',
         }) as Error,
       );
     });
@@ -140,7 +141,7 @@ describe('ProductGetOneModel', () => {
       expect(() => product.assertExpectedVersion(2)).toThrow(
         expect.objectContaining({
           code: 'VERSION_MISMATCH',
-          message: 'Product 12: If-Match version 2 does not match the current version 3',
+          message: 'Product 12: the If-Match version does not match the current version 3',
           details: { currentVersion: 3 },
         }) as Error,
       );

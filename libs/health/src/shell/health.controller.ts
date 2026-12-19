@@ -22,14 +22,14 @@ export class HealthController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Liveness: is the process running?' })
+  @ApiOperation({ summary: 'Read the liveness: is the process running?' })
   @ApiOkResponse({ type: HealthLivenessResponseDto })
   public liveness(): HealthLivenessResponseDto {
     return this.checkLivenessCase.execute();
   }
 
   @Get('ready')
-  @ApiOperation({ summary: 'Readiness: can the process serve traffic right now?' })
+  @ApiOperation({ summary: 'Read the readiness: can the process serve traffic right now?' })
   @ApiOkResponse({ type: HealthReadinessResponseDto })
   @ApiServiceUnavailableResponse({ type: HealthReadinessResponseDto })
   public async readiness(

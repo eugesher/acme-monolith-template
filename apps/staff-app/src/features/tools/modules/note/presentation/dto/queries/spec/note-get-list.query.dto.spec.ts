@@ -15,7 +15,7 @@ describe('NoteGetListQueryDto', () => {
   it('turns the query strings into numbers and a boolean and keeps the subject', () => {
     const dto = plainToInstance(NoteGetListQueryDto, {
       page: '2',
-      limit: '500',
+      limit: '50',
       subjectType: 'product',
       subjectId: '42',
       resolved: 'false',
@@ -26,7 +26,7 @@ describe('NoteGetListQueryDto', () => {
     expect(errors).toEqual([]);
     expect(dto).toEqual({
       page: 2,
-      limit: 500,
+      limit: 50,
       subjectType: 'product',
       subjectId: '42',
       resolved: false,

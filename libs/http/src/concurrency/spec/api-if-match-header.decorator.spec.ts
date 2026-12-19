@@ -21,7 +21,7 @@ describe('ApiIfMatchHeader', () => {
         required: false,
         description:
           'The version as read, for optimistic concurrency; a value other than decimal digits, bare or quoted, answers IF_MATCH_INVALID (400)',
-        schema: { type: 'string' },
+        schema: { type: 'string', pattern: '^"?\\d+"?$', example: '"3"' },
       },
     ]);
   });

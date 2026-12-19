@@ -16,12 +16,16 @@ describe('AuthMeCase', () => {
       identity.findSubject.mockResolvedValue({
         id: 'user-1',
         email: 'ann@example.com',
-        roles: ['admin'],
+        roles: [{ id: '1', name: 'admin' }],
       });
 
       const me = await meCase.execute({ userId: 'user-1' });
 
-      expect(me).toEqual({ id: 'user-1', email: 'ann@example.com', roles: ['admin'] });
+      expect(me).toEqual({
+        id: 'user-1',
+        email: 'ann@example.com',
+        roles: [{ id: '1', name: 'admin' }],
+      });
       expect(identity.findSubject).toHaveBeenCalledWith({ userId: 'user-1' });
     });
 

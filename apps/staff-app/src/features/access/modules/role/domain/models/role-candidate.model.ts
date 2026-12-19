@@ -12,19 +12,20 @@ export class RoleCandidateModel {
 
   private constructor(
     private readonly name: string,
+    private readonly description: string | null,
     private readonly permissionCodes: readonly PermissionCodeEnum[],
   ) {}
 
   public static create(proposal: IRoleCandidateCreate): RoleCandidateModel {
-    const { name, permissionCodes } = proposal;
+    const { name, description = null, permissionCodes } = proposal;
     const validName = RoleCandidateModel.validName(name);
     const distinctPermissionCodes = [...new Set(permissionCodes)];
 
-    return new RoleCandidateModel(validName, distinctPermissionCodes);
+    return new RoleCandidateModel(validName, description, distinctPermissionCodes);
   }
 
   public toInsertPayload(): IRoleCandidateInsertPayload {
-    return { name: this.name };
+    return { name: this.name, description: this.description };
   }
 
   public createRolePermissions(roleId: string): IRoleCandidateRolePermission[] {

@@ -43,17 +43,13 @@ describe('ProductHttpExceptionFilter', () => {
   });
 
   it.each([
-    [
-      'PRODUCT_SKU_INVALID',
-      400,
-      new ProductSkuInvalidException(/^[A-Z]+$/, 'SKU-0001', 'domain message'),
-    ],
+    ['PRODUCT_SKU_INVALID', 400, new ProductSkuInvalidException('domain message')],
     ['PRODUCT_NAME_INVALID', 400, new ProductNameInvalidException(255, 'domain message')],
     ['PRODUCT_NOT_FOUND', 404, new ProductNotFoundException('100', 'domain message')],
     ['PRODUCT_OUT_OF_STOCK', 409, new ProductOutOfStockException('100', 'domain message')],
     ['PRODUCT_SKU_TAKEN', 409, new ProductSkuTakenException('SKU-0001', 'domain message')],
     ['VERSION_CONFLICT', 409, new ProductVersionConflictException('100', 5, 4, 'domain message')],
-    ['VERSION_MISMATCH', 412, new ProductVersionMismatchException('100', 3, 4, 'domain message')],
+    ['VERSION_MISMATCH', 412, new ProductVersionMismatchException('100', 4, 'domain message')],
     ['PRODUCT_TAG_NOT_FOUND', 422, new ProductTagNotFoundException(['999'], 'domain message')],
     ['PRODUCT_VERSION_INVALID', 500, new ProductVersionInvalidException(0, 'domain message')],
   ])(
@@ -74,7 +70,7 @@ describe('ProductHttpExceptionFilter', () => {
 
   it('adds the details of the exception to the body', () => {
     filter.catch(
-      new ProductVersionMismatchException('100', 3, 4, 'domain message'),
+      new ProductVersionMismatchException('100', 4, 'domain message'),
       {} as ArgumentsHost,
     );
 

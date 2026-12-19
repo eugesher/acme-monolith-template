@@ -26,9 +26,9 @@ import { QueueExceptionCodeEnum } from '../domain';
 import {
   QueueFailedJobPageResponseDto,
   QueueGetFailedJobsQueryDto,
-  QueueGetManyResponseDto,
   QueueHttpExceptionFilter,
   QueueJobParamDto,
+  QueueListResponseDto,
   QueueNameParamDto,
 } from '../presentation';
 
@@ -45,20 +45,16 @@ export class QueueController {
 
   @Get()
   @RequiresPermission(PermissionCodeEnum.QUEUE_READ)
-  @ApiOperation({ summary: 'List the queues with the counts of their jobs' })
-  @ApiOkResponse({ type: QueueGetManyResponseDto })
-  public async getMany(): Promise<QueueGetManyResponseDto> {
+  @ApiOperation({ summary: 'List the queues with the counts of their jobs, by name' })
+  @ApiOkResponse({ type: QueueListResponseDto })
+  public async getMany(): Promise<QueueListResponseDto> {
     return await this.getManyCase.execute();
   }
 
   @Get(':queueName/jobs/failed')
   @RequiresPermission(PermissionCodeEnum.QUEUE_READ)
-  @ApiOperation({ summary: 'Browse the failed jobs of a queue, newest first' })
+  @ApiOperation({ summary: 'List the failed jobs of a queue, the latest failure first' })
   @ApiOkResponse({ type: QueueFailedJobPageResponseDto })
-  @ApiErrorResponses({
-    filterStatus: QueueHttpExceptionFilter.STATUS,
-    codes: [QueueExceptionCodeEnum.QUEUE_NOT_FOUND],
-  })
   public async getFailedJobs(
     @Param() params: QueueNameParamDto,
     @Query() query: QueueGetFailedJobsQueryDto,
@@ -72,12 +68,11 @@ export class QueueController {
   @Post(':queueName/jobs/failed/:jobId/retry')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequiresPermission(PermissionCodeEnum.QUEUE_RETRY)
-  @ApiOperation({ summary: 'Return a failed job to the queue' })
+  @ApiOperation({ summary: 'Retry a failed job: return it to its queue' })
   @ApiNoContentResponse()
   @ApiErrorResponses({
     filterStatus: QueueHttpExceptionFilter.STATUS,
     codes: [
-      QueueExceptionCodeEnum.QUEUE_NOT_FOUND,
       QueueExceptionCodeEnum.QUEUE_JOB_NOT_FOUND,
       QueueExceptionCodeEnum.QUEUE_JOB_NOT_FAILED,
     ],
@@ -100,7 +95,6 @@ export class QueueController {
   @ApiErrorResponses({
     filterStatus: QueueHttpExceptionFilter.STATUS,
     codes: [
-      QueueExceptionCodeEnum.QUEUE_NOT_FOUND,
       QueueExceptionCodeEnum.QUEUE_JOB_NOT_FOUND,
       QueueExceptionCodeEnum.QUEUE_JOB_NOT_FAILED,
     ],

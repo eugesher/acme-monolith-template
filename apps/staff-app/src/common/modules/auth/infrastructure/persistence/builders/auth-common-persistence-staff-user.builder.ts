@@ -25,7 +25,8 @@ export class AuthCommonPersistenceStaffUserBuilder extends SelectQueryBuilder<St
         `${this.staffRolePermissionAlias}.code`,
       ])
       .where(`${this.alias}.id = :id`, { id })
-      .andWhere(`${this.alias}.status = :status`, { status: UserStatusEnum.ACTIVE });
+      .andWhere(`${this.alias}.status = :status`, { status: UserStatusEnum.ACTIVE })
+      .orderBy(`${this.staffRoleAlias}.id`, 'ASC');
 
     return this;
   }

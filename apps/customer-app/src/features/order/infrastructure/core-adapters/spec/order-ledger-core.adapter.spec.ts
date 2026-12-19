@@ -32,7 +32,7 @@ describe('OrderLedgerCoreAdapter', () => {
         operationKey: 'order-placed:610',
         subjectType: 'order',
         subjectId: '610',
-        action: 'OrderPlaced',
+        action: 'order-placed',
         actorType: 'customer',
         actorId: 'customer-1',
         payload: {

@@ -4,9 +4,10 @@ import { IdempotencyCoreModule } from '@acme-core/modules/idempotency';
 import { LedgerCoreModule } from '@acme-core/modules/ledger';
 import { ProductStockCoreModule } from '@acme-core/modules/product-stock';
 
-import { ProductStockAddCase } from '../application';
+import { ProductStockAddCase, ProductStockGetOneCase } from '../application';
 import {
   ProductStockAddRepository,
+  ProductStockGetOneRepository,
   ProductStockIdempotencyCoreAdapter,
   ProductStockInventoryCoreAdapter,
   ProductStockLedgerCoreAdapter,
@@ -19,7 +20,9 @@ import { ProductStockController } from './product-stock.controller';
   controllers: [ProductStockController],
   providers: [
     ProductStockAddCase,
+    ProductStockGetOneCase,
     ProductStockAddRepository.PROVIDER,
+    ProductStockGetOneRepository.PROVIDER,
     ProductStockIdempotencyCoreAdapter.PROVIDER,
     ProductStockInventoryCoreAdapter.PROVIDER,
     ProductStockLedgerCoreAdapter.PROVIDER,

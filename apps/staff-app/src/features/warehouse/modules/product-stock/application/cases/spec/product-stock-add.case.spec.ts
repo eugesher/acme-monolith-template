@@ -58,7 +58,7 @@ describe('ProductStockAddCase', () => {
       return Promise.resolve({
         productStockId: '700',
         createdAt: '2026-01-05T08:00:00.000Z',
-        quantity: 15,
+        onHand: 15,
       });
     });
     ledger = { appendAdded: jest.fn() };
@@ -105,7 +105,7 @@ describe('ProductStockAddCase', () => {
       expect(inventory.lock).toHaveBeenCalledWith({ productId: '12' });
       expect(repository.findOne).toHaveBeenCalledWith('12');
       expect(inventory.add).toHaveBeenCalledWith({ productId: '12', quantity: 5 });
-      expect(view).toEqual({ productId: '12', quantity: 15 });
+      expect(view).toEqual({ productId: '12', onHand: 15 });
       expect(idempotency.complete).toHaveBeenCalledWith({
         actorId: 'staff-1',
         key: 'key-1',
@@ -149,7 +149,7 @@ describe('ProductStockAddCase', () => {
     it('answers a replay with the stored response and does nothing else', async () => {
       idempotency.claim.mockResolvedValue({
         outcome: ProductStockIdempotencyOutcomeEnum.REPLAY,
-        storedResponse: { productId: '12', quantity: 10 },
+        storedResponse: { productId: '12', onHand: 10 },
       });
 
       const view = await addCase.execute({
@@ -159,7 +159,7 @@ describe('ProductStockAddCase', () => {
         idempotencyKey: 'key-1',
       });
 
-      expect(view).toEqual({ productId: '12', quantity: 10 });
+      expect(view).toEqual({ productId: '12', onHand: 10 });
       expect(inventory.lock).not.toHaveBeenCalled();
       expect(ledger.appendAdded).not.toHaveBeenCalled();
       expect(logger.info).toHaveBeenCalledWith(
@@ -177,13 +177,13 @@ describe('ProductStockAddCase', () => {
     >([
       [
         ProductStockIdempotencyOutcomeEnum.IN_FLIGHT,
-        'IDEMPOTENT_REQUEST_IN_FLIGHT',
-        'Idempotency-Key key-1 is still being processed, retry shortly',
+        'IDEMPOTENCY_KEY_IN_FLIGHT',
+        'The request under this Idempotency-Key is still being processed, retry shortly',
       ],
       [
         ProductStockIdempotencyOutcomeEnum.MISMATCH,
         'IDEMPOTENCY_KEY_REUSED',
-        'Idempotency-Key key-1 was already used with a different request body',
+        'The Idempotency-Key was already used with a different request body',
       ],
     ])('refuses an %s key with %s and keeps the key', async (outcome, code, message) => {
       idempotency.claim.mockResolvedValue({ outcome });

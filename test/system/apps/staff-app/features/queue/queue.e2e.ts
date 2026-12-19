@@ -19,7 +19,7 @@ export class QueueE2E {
             operationKey: 'e2e-system-queue:1',
             subjectType: 'p'.repeat(65),
             subjectId: '201',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actorType: 'staff-user',
             actorId: '2',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },

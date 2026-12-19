@@ -23,6 +23,7 @@ module.exports = (app, root = path.join('apps', app)) => {
     rootDir: path.join(repoRoot, root),
     testEnvironment: 'node',
     setupFiles: ['reflect-metadata'],
+    setupFilesAfterEnv: [path.join(repoRoot, 'libs/testing/src/e2e/e2e-array-body.e2e.ts')],
     testRegex: '\\.e2e-spec\\.ts$',
     transform: {
       '^.+\\.ts$': 'ts-jest',

@@ -227,7 +227,7 @@ describe('ProductWriteService', () => {
         ),
       ).rejects.toMatchObject({
         code: 'VERSION_MISMATCH',
-        message: 'Product 12: If-Match version 3 does not match the current version 4',
+        message: 'Product 12: the If-Match version does not match the current version 4',
         details: { currentVersion: 4 },
       });
       expect(repository.update).toHaveBeenCalledTimes(1);

@@ -20,10 +20,10 @@ export class LedgerE2E {
   }
 
   public getMany(): void {
-    describe('GET /api/ledger', () => {
+    describe('GET /api/ledger/entries', () => {
       it('should list the entries of one subject', async () => {
         const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/ledger')
+          .get('/api/ledger/entries')
           .query({ subjectType: 'product', subjectId: '100' })
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
@@ -34,7 +34,7 @@ export class LedgerE2E {
 
       it('should refuse a malformed page with 400 from validation', async () => {
         const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/ledger')
+          .get('/api/ledger/entries')
           .query({ page: 'first' })
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
@@ -43,14 +43,45 @@ export class LedgerE2E {
         );
       });
 
+      it('should refuse a limit above 100 with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/ledger/entries')
+          .query({ limit: 101 })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          LedgerE2EExpected.GET_MANY_LIMIT_ABOVE_CAP,
+        );
+      });
+
+      it.each([
+        [
+          'a subject type the ledger does not know',
+          { subjectType: 'note' },
+          LedgerE2EExpected.GET_MANY_UNKNOWN_SUBJECT_TYPE,
+        ],
+        [
+          'a correlation id that is not a UUID',
+          { correlationId: 'request-1' },
+          LedgerE2EExpected.GET_MANY_MALFORMED_CORRELATION_ID,
+        ],
+      ])('should refuse %s with 400 from validation', async (_case, query, expected) => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/ledger/entries')
+          .query(query)
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(expected);
+      });
+
       it('should list the entries of one correlation id', async () => {
         await this.ctx.dataSource.query(
-          "INSERT INTO ledger_entry (id, operation_key, subject_type, subject_id, action, payload, correlation_id, occurred_at, recorded_at) VALUES (490, 'e2e-ledger:1', 'product', '101', 'ProductCreated', '{}', 'e2e00000-0000-4000-8000-000000000026', '2026-01-07 08:00:00.000', '2026-01-07 08:00:00.000')",
+          "INSERT INTO ledger_entry (id, operation_key, subject_type, subject_id, action, payload, correlation_id, occurred_at, recorded_at) VALUES (490, 'e2e-ledger:1', 'product', '101', 'product-created', '{}', 'e2e00000-0000-4000-8000-000000000026', '2026-01-07 08:00:00.000', '2026-01-07 08:00:00.000')",
         );
 
         try {
           const response = await request(this.ctx.app.getHttpServer())
-            .get('/api/ledger')
+            .get('/api/ledger/entries')
             .query({ correlationId: 'e2e00000-0000-4000-8000-000000000026' })
             .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 

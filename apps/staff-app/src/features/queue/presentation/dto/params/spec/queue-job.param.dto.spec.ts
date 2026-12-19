@@ -7,8 +7,8 @@ describe('QueueJobParamDto', () => {
   it.each([
     ['the name of a queue and the id of a job', { queueName: 'ledger-append', jobId: '42' }],
     [
-      'a name of 64 characters and an id of 128',
-      { queueName: 'q'.repeat(64), jobId: '4'.repeat(128) },
+      'the stock queue and an id of 128 characters',
+      { queueName: 'product-stock-post-subtract', jobId: '4'.repeat(128) },
     ],
   ])('accepts %s', (_case, params) => {
     const dto = plainToInstance(QueueJobParamDto, params);
@@ -19,12 +19,7 @@ describe('QueueJobParamDto', () => {
   });
 
   it.each([
-    [
-      'a name of 65 characters',
-      { queueName: 'q'.repeat(65), jobId: '42' },
-      'queueName',
-      ['maxLength'],
-    ],
+    ['an unknown queue', { queueName: 'unknown', jobId: '42' }, 'queueName', ['isEnum']],
     [
       'an id of 129 characters',
       { queueName: 'ledger-append', jobId: '4'.repeat(129) },

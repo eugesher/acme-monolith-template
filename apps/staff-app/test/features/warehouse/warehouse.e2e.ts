@@ -10,6 +10,7 @@ export class WarehouseE2E {
 
   public execute(): void {
     describe('ProductStock', () => {
+      this.productStockE2E.getOne();
       this.productStockE2E.add();
     });
   }

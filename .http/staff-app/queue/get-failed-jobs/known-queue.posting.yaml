@@ -2,7 +2,7 @@ name: Known queue
 description: |-
   Lists the failed jobs of ledger-append.
 
-  Expect: 200 OK, an empty page: no job has failed
+  Expect: 200 OK, an empty page: no job has failed. A failed job carries its payload, the latest failure comes first
   User: viewer@example.com, token signed by scripts.py
 url: $STAFF_APP_BASE_URL/queues/ledger-append/jobs/failed
 auth:

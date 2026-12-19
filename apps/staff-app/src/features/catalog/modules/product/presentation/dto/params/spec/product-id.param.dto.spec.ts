@@ -6,7 +6,7 @@ import { ProductIdParamDto } from '../product-id.param.dto';
 describe('ProductIdParamDto', () => {
   it.each([
     ['a one-digit id', '7'],
-    ['an id of 20 digits', '18446744073709551615'],
+    ['an id of 19 digits', '9223372036854775807'],
   ])('accepts %s', (_case, productId) => {
     const dto = plainToInstance(ProductIdParamDto, { productId });
 
@@ -20,7 +20,7 @@ describe('ProductIdParamDto', () => {
     ['a leading zero', '012'],
     ['a negative id', '-1'],
     ['a word', 'abc'],
-    ['an id of 21 digits', '1'.repeat(21)],
+    ['an id of 20 digits', '18446744073709551615'],
   ])('rejects %s', (_case, productId) => {
     const dto = plainToInstance(ProductIdParamDto, { productId });
 

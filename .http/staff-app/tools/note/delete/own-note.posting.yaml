@@ -1,6 +1,6 @@
 name: Own note
 description: |-
-  Deletes note 200 of admin.
+  Deletes note 200 of admin without If-Match, which the route takes but does not require.
 
   Expect: 204 No Content
   The note is soft-deleted: reading it or its revisions answers 404 NOTE_NOT_FOUND.

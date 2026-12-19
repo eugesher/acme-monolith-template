@@ -1,0 +1,23 @@
+name: Blank name
+description: |-
+  Creates a role whose name is only spaces.
+
+  Expect: 400 Bad Request, code VALIDATION_FAILED for name: the name is trimmed first
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/access/roles
+body:
+  content: |-
+    {
+      "name": "   ",
+      "permissionCodes": []
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

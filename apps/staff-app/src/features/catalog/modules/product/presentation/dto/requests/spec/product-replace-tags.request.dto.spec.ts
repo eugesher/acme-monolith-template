@@ -5,7 +5,7 @@ import { ProductReplaceTagsRequestDto } from '../product-replace-tags.request.dt
 
 describe('ProductReplaceTagsRequestDto', () => {
   it.each([
-    ['a list of tag ids', ['300', '18446744073709551615']],
+    ['a list of tag ids', ['300', '9223372036854775807']],
     ['an empty list', []],
   ])('accepts %s', (_case, tagIds) => {
     const dto = plainToInstance(ProductReplaceTagsRequestDto, { tagIds });

@@ -1,6 +1,6 @@
 import { UserStatusEnum } from '@acme-libs/kernel';
 
-import { AuthUserInactiveException } from '../errors';
+import { AuthUserDisabledException } from '../errors';
 import type { IAuthLoginLoggerPayload, IAuthLoginReconstitute } from '../types';
 
 export class AuthLoginModel {
@@ -18,7 +18,7 @@ export class AuthLoginModel {
 
   public assertActive(): void {
     if (this.status !== UserStatusEnum.ACTIVE) {
-      throw new AuthUserInactiveException(this.id);
+      throw new AuthUserDisabledException(this.id);
     }
   }
 

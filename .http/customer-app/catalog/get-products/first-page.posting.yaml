@@ -1,13 +1,13 @@
 name: First page
 description: |-
-  Lists the active products by id, 20 per page.
+  Lists the active products newest first, 20 per page.
   Send it twice: the first answer reads MySQL and puts the page into Redis for a minute, the second one comes from Redis. Jaeger shows cache.hit false and then true.
 
-  Expect: 200 OK, products 100, 103 and 106 without their stock, total 3
-  Product 106 has no stock: within five minutes processor-app archives it, and the list shows 100 and 103, total 2.
+  Expect: 200 OK, products 106, 103 and 100 without their stock, total 3
+  Product 106 has no stock: within five minutes processor-app archives it, and the list shows 103 and 100, total 2.
   A publish, an archive or a rename in staff-app invalidates the cached pages, and the next answer reads MySQL again.
   User: bob@example.com, token signed by scripts.py
-url: $CUSTOMER_APP_BASE_URL/products
+url: $CUSTOMER_APP_BASE_URL/catalog/products
 auth:
   type: bearer_token
   bearer_token:

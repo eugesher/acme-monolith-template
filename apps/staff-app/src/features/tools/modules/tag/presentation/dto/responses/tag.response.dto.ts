@@ -1,15 +1,15 @@
-import { ApiResponseProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class TagResponseDto {
-  @ApiResponseProperty({ example: '300' })
+  @ApiProperty({ readOnly: true, example: '300' })
   public id: string;
 
-  @ApiResponseProperty({ example: 'fragile' })
+  @ApiProperty({ readOnly: true, example: 'fragile', maxLength: 64 })
   public name: string;
 
-  @ApiResponseProperty({ example: '2026-01-01T00:00:00.000Z' })
+  @ApiProperty({ readOnly: true, format: 'date-time', example: '2026-01-01T00:00:00.000Z' })
   public createdAt: string;
 
-  @ApiResponseProperty({ example: '2026-01-01T00:00:00.000Z' })
+  @ApiProperty({ readOnly: true, format: 'date-time', example: '2026-01-01T00:00:00.000Z' })
   public updatedAt: string;
 }

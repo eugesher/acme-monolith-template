@@ -47,6 +47,10 @@ describe('App', () => {
     await ctx.close();
   });
 
+  it('should describe no answer whose body is an array at the top level', () => {
+    expect(ctx.arrayResponses()).toEqual([]);
+  });
+
   it('should run in America/New_York, the time zone of the e2e config', () => {
     expect(ctx.timeZone()).toEqual({ name: 'America/New_York', offsetsInMinutes: [300, 240] });
   });
@@ -127,10 +131,15 @@ describe('App', () => {
       ['GET /api/access/permissions', 'access:manage'],
       ['GET /api/access/roles', 'access:manage'],
       ['POST /api/access/roles', 'access:manage'],
+      ['GET /api/access/roles/:roleId', 'access:manage'],
+      ['GET /api/access/roles/:roleId/permissions', 'access:manage'],
       ['PUT /api/access/roles/:roleId/permissions', 'access:manage'],
+      ['GET /api/access/users', 'access:manage'],
       ['POST /api/access/users', 'access:manage'],
+      ['GET /api/access/users/:userId', 'access:manage'],
       ['POST /api/access/users/:userId/disable', 'access:manage'],
       ['POST /api/access/users/:userId/enable', 'access:manage'],
+      ['GET /api/access/users/:userId/roles', 'access:manage'],
       ['PUT /api/access/users/:userId/roles', 'access:manage'],
       ['POST /api/auth/login', 'public'],
       ['GET /api/auth/me', 'authenticated'],
@@ -144,7 +153,7 @@ describe('App', () => {
       ['PUT /api/catalog/products/:productId/tags', 'product:write'],
       ['GET /api/health', 'public'],
       ['GET /api/health/ready', 'public'],
-      ['GET /api/ledger', 'ledger:read'],
+      ['GET /api/ledger/entries', 'ledger:read'],
       ['GET /api/queues', 'queue:read'],
       ['GET /api/queues/:queueName/jobs/failed', 'queue:read'],
       ['DELETE /api/queues/:queueName/jobs/failed/:jobId', 'queue:delete'],
@@ -163,8 +172,10 @@ describe('App', () => {
       ['GET /api/tools/tags', 'tag:read'],
       ['POST /api/tools/tags', 'tag:write'],
       ['DELETE /api/tools/tags/:tagId', 'tag:write'],
+      ['GET /api/tools/tags/:tagId', 'tag:read'],
       ['PATCH /api/tools/tags/:tagId', 'tag:write'],
-      ['POST /api/warehouse/product-stock/:productId/add', 'product:restock'],
+      ['GET /api/warehouse/product-stocks/:productId', 'product:restock'],
+      ['POST /api/warehouse/product-stocks/:productId/add', 'product:restock'],
     ]);
   });
 
@@ -173,14 +184,19 @@ describe('App', () => {
       ['GET /api/access/permissions'],
       ['GET /api/access/roles'],
       ['POST /api/access/roles', 'RoleCreateRequestDto'],
+      ['GET /api/access/roles/:roleId', 'RoleIdParamDto'],
+      ['GET /api/access/roles/:roleId/permissions', 'RoleIdParamDto'],
       [
         'PUT /api/access/roles/:roleId/permissions',
         'RoleIdParamDto',
         'RoleReassignPermissionsRequestDto',
       ],
+      ['GET /api/access/users', 'UserGetManyQueryDto'],
       ['POST /api/access/users', 'UserRegisterRequestDto'],
+      ['GET /api/access/users/:userId', 'UserIdParamDto'],
       ['POST /api/access/users/:userId/disable', 'UserIdParamDto'],
       ['POST /api/access/users/:userId/enable', 'UserIdParamDto'],
+      ['GET /api/access/users/:userId/roles', 'UserIdParamDto'],
       ['PUT /api/access/users/:userId/roles', 'UserIdParamDto', 'UserReassignRolesRequestDto'],
       ['POST /api/auth/login', 'AuthLoginRequestDto'],
       ['GET /api/auth/me'],
@@ -198,7 +214,7 @@ describe('App', () => {
       ],
       ['GET /api/health'],
       ['GET /api/health/ready'],
-      ['GET /api/ledger', 'LedgerGetManyQueryDto'],
+      ['GET /api/ledger/entries', 'LedgerGetManyQueryDto'],
       ['GET /api/queues'],
       ['GET /api/queues/:queueName/jobs/failed', 'QueueNameParamDto', 'QueueGetFailedJobsQueryDto'],
       ['DELETE /api/queues/:queueName/jobs/failed/:jobId', 'QueueJobParamDto'],
@@ -217,9 +233,11 @@ describe('App', () => {
       ['GET /api/tools/tags', 'TagGetManyQueryDto'],
       ['POST /api/tools/tags', 'TagCreateRequestDto'],
       ['DELETE /api/tools/tags/:tagId', 'TagIdParamDto'],
+      ['GET /api/tools/tags/:tagId', 'TagIdParamDto'],
       ['PATCH /api/tools/tags/:tagId', 'TagIdParamDto', 'TagUpdateRequestDto'],
+      ['GET /api/warehouse/product-stocks/:productId', 'ProductStockProductIdParamDto'],
       [
-        'POST /api/warehouse/product-stock/:productId/add',
+        'POST /api/warehouse/product-stocks/:productId/add',
         'ProductStockProductIdParamDto',
         'ProductStockAddRequestDto',
       ],

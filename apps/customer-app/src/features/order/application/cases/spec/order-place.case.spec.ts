@@ -232,13 +232,13 @@ describe('OrderPlaceCase', () => {
     >([
       [
         OrderIdempotencyOutcomeEnum.IN_FLIGHT,
-        'IDEMPOTENT_REQUEST_IN_FLIGHT',
-        'Idempotency-Key key-1 is still being processed, retry shortly',
+        'IDEMPOTENCY_KEY_IN_FLIGHT',
+        'The request under this Idempotency-Key is still being processed, retry shortly',
       ],
       [
         OrderIdempotencyOutcomeEnum.MISMATCH,
         'IDEMPOTENCY_KEY_REUSED',
-        'Idempotency-Key key-1 was already used with a different request body',
+        'The Idempotency-Key was already used with a different request body',
       ],
     ])('refuses an %s key with %s and keeps the key', async (outcome, code, message) => {
       idempotency.claim.mockResolvedValue({ outcome });

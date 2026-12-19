@@ -17,13 +17,25 @@ export class NoteDeleteCase {
   ) {}
 
   public async execute(command: INoteDeleteCommand): Promise<void> {
-    const { noteId, authorId } = command;
-
+    const { noteId, authorId, expectedVersion } = command;
     const note = await this.accessService.loadOwned(
       { noteId, authorId },
       NoteDeleteModel.reconstitute,
     );
-    await this.repository.delete(noteId);
+
+    note.assertExpectedVersion(expectedVersion);
+
+    const noteDeletePayload = note.toDeletePayload(expectedVersion);
+    const isDeleted = await this.repository.delete(noteDeletePayload);
+
+    if (!isDeleted) {
+      const currentNote = await this.accessService.loadOwned(
+        { noteId, authorId },
+        NoteDeleteModel.reconstitute,
+      );
+
+      currentNote.assertExpectedVersion(expectedVersion);
+    }
 
     const noteLoggerPayload = note.toLoggerPayload();
 

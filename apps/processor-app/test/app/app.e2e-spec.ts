@@ -31,6 +31,10 @@ describe('App', () => {
     await ctx.close();
   });
 
+  it('should describe no answer whose body is an array at the top level', () => {
+    expect(ctx.arrayResponses()).toEqual([]);
+  });
+
   it('should run in America/New_York, the time zone of the e2e config', () => {
     expect(ctx.timeZone()).toEqual({ name: 'America/New_York', offsetsInMinutes: [300, 240] });
   });

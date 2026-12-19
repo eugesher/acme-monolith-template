@@ -1,5 +1,5 @@
 import { UserRoleNotFoundException } from '../errors';
-import type { IUserRole } from '../types';
+import type { IUserRole, IUserRoleReconstitute, IUserRoleSnapshot } from '../types';
 
 export class UserRolesHelper {
   public static assertRoles(roleIds: readonly string[], roles: readonly IUserRole[]): void {
@@ -10,5 +10,9 @@ export class UserRolesHelper {
     if (missingRoleIds.length > 0) {
       throw new UserRoleNotFoundException(missingRoleIds);
     }
+  }
+
+  public static toSnapshots(roles: readonly IUserRoleReconstitute[]): IUserRoleSnapshot[] {
+    return roles.map((role) => ({ id: role.id, name: role.name }));
   }
 }

@@ -8,13 +8,13 @@ import { LedgerGetManyCase } from '../application';
 import { LedgerEntryPageResponseDto, LedgerGetManyQueryDto } from '../presentation';
 
 @ApiTags('Ledger')
-@Controller('ledger')
+@Controller('ledger/entries')
 export class LedgerController {
   constructor(private readonly getManyCase: LedgerGetManyCase) {}
 
   @Get()
   @RequiresPermission(PermissionCodeEnum.LEDGER_READ)
-  @ApiOperation({ summary: 'Browse the append-only ledger, newest first' })
+  @ApiOperation({ summary: 'List the entries of the append-only ledger, newest first' })
   @ApiOkResponse({ type: LedgerEntryPageResponseDto })
   public async getMany(@Query() query: LedgerGetManyQueryDto): Promise<LedgerEntryPageResponseDto> {
     const { page, limit, subjectType, subjectId, correlationId } = query;

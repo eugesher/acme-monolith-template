@@ -40,8 +40,8 @@ export class ProductStockAddModel extends Entity {
     this.addedQuantity = ProductStockAddModel.validQuantity(quantity);
   }
 
-  public toOnHandSnapshot(quantity: number): IProductStockOnHandSnapshot {
-    return { productId: this.id, quantity };
+  public toOnHandSnapshot(onHand: number): IProductStockOnHandSnapshot {
+    return { productId: this.id, onHand };
   }
 
   public toLedgerPayload(

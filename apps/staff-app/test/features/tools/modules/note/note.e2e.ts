@@ -204,6 +204,24 @@ export class NoteE2E {
           state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.CREATE_TITLE_TOO_LONG);
       });
+
+      it('should refuse a blank body with 400 from validation and write nothing', async () => {
+        const [{ lastId }] = await this.ctx.dataSource.query('SELECT MAX(id) AS lastId FROM note');
+
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/tools/notes')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+          .send({ subjectType: 'support-ticket', subjectId: 'T-903', body: '   ' });
+
+        const noteData = await this.ctx.dataSource.query('SELECT id FROM note WHERE id > ?', [
+          lastId,
+        ]);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { note: noteData } },
+        }).toEqual(NoteE2EExpected.CREATE_BLANK_BODY);
+      });
     });
   }
 
@@ -480,6 +498,46 @@ export class NoteE2E {
           response: { status: response.status, body: response.body },
           state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.DELETE_OF_ANOTHER_USER);
+      });
+
+      it('should refuse a stale If-Match with 412 and delete nothing', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .delete('/api/tools/notes/204')
+          .set('If-Match', '7')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        const noteData = await this.ctx.dataSource.query(
+          'SELECT id, version, deleted_at FROM note WHERE id = 204',
+        );
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { note: noteData } },
+        }).toEqual(NoteE2EExpected.DELETE_STALE_IF_MATCH);
+      });
+
+      it('should soft-delete a note under a matching If-Match', async () => {
+        try {
+          await this.ctx.dataSource.query(
+            "INSERT INTO note (id, subject_type, subject_id, title, body, author_id, resolved, version, created_at, updated_at) VALUES (290, 'product', '100', 'Draft', 'Draft', 1, 0, 2, '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+          );
+
+          const response = await request(this.ctx.app.getHttpServer())
+            .delete('/api/tools/notes/290')
+            .set('If-Match', '2')
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+          const noteData = await this.ctx.dataSource.query(
+            'SELECT id, version, deleted_at FROM note WHERE id = 290',
+          );
+
+          expect({
+            response: { status: response.status, body: response.body },
+            state: { database: { note: noteData } },
+          }).toEqual(NoteE2EExpected.DELETE_MATCHING_IF_MATCH);
+        } finally {
+          await this.ctx.dataSource.query('DELETE FROM note WHERE id = 290');
+        }
       });
     });
   }

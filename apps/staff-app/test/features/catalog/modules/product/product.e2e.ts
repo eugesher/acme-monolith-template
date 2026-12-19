@@ -70,6 +70,17 @@ export class ProductE2E {
           ProductE2EExpected.GET_ONE_UNKNOWN_PRODUCT,
         );
       });
+
+      it('should refuse a query parameter the route does not take with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/catalog/products/102')
+          .query({ expand: 'tags' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductE2EExpected.GET_ONE_UNKNOWN_QUERY,
+        );
+      });
     });
   }
 
@@ -125,13 +136,45 @@ export class ProductE2E {
           state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.CREATE_SKU_TAKEN);
       });
+
+      it('should refuse a name of spaces with 400 from validation and write nothing', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/catalog/products')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({ sku: 'E2E-0002', name: '   ' });
+
+        const productData = await this.ctx.dataSource.query(
+          'SELECT id FROM product WHERE sku = ?',
+          ['E2E-0002'],
+        );
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { product: productData } },
+        }).toEqual(ProductE2EExpected.CREATE_BLANK_NAME);
+      });
+
+      it('should refuse a body that is not valid JSON with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/catalog/products')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .set('Content-Type', 'application/json')
+          .send('{"sku": "SKU-0900",');
+
+        const rootLoggerWarnCalls = this.ctx.extractRootLoggerWarnCalls();
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { rootLoggerWarnCalls },
+        }).toEqual(ProductE2EExpected.CREATE_INVALID_JSON);
+      });
     });
   }
 
   public update(): void {
     describe('PATCH /api/catalog/products/:productId', () => {
       it('should update the name with a quoted If-Match, bump the version and drop the cached customer catalog', async () => {
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/catalog/products/102')
@@ -229,7 +272,7 @@ export class ProductE2E {
     describe('POST /api/catalog/products/:productId/archive', () => {
       it('should archive, queue one ledger record under the correlation id and drop the cached customer catalog', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/103/archive')
@@ -273,6 +316,17 @@ export class ProductE2E {
           },
         }).toEqual(ProductE2EExpected.ARCHIVE_ARCHIVED_PRODUCT);
       });
+
+      it('should refuse a body the action does not take with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/catalog/products/105/archive')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({ reason: 'sold out' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductE2EExpected.ARCHIVE_UNKNOWN_BODY,
+        );
+      });
     });
   }
 
@@ -280,7 +334,7 @@ export class ProductE2E {
     describe('POST /api/catalog/products/:productId/publish', () => {
       it('should publish a draft, queue one ledger record under the correlation id and drop the cached customer catalog', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/101/publish')
@@ -366,7 +420,7 @@ export class ProductE2E {
 
           try {
             await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-            await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+            await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
             const response = await publish();
 
@@ -400,7 +454,7 @@ export class ProductE2E {
           } finally {
             await this.ctx.dataSource.query('DELETE FROM product_stock WHERE product_id = 190');
             await this.ctx.dataSource.query('DELETE FROM product WHERE id = 190');
-            await this.ctx.redis.del('acme:catalog:v1:page:1:limit:20');
+            await this.ctx.redis.del('acme:catalog:v2:page:1:limit:20');
           }
         },
       );

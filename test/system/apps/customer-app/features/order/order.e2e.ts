@@ -13,7 +13,7 @@ export class OrderE2E {
   public place(): void {
     describe('POST /api/orders', () => {
       it('should place the order, append its ledger entry and archive the sold-out product with its own entry under the correlation id', async () => {
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/orders')

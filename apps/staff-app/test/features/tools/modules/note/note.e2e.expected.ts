@@ -114,7 +114,9 @@ export class NoteE2EExpected {
       status: HttpStatus.BAD_REQUEST,
       body: {
         code: 'VALIDATION_FAILED',
-        details: { fields: [{ field: 'subjectId', messages: ['subjectId needs subjectType'] }] },
+        details: {
+          fields: [{ field: 'subjectId', messages: ['subjectId must come with subjectType'] }],
+        },
         message: 'The request is not valid',
         statusCode: HttpStatus.BAD_REQUEST,
       },
@@ -284,6 +286,22 @@ export class NoteE2EExpected {
       },
     },
     state: { database: { note: [{ title: 'Refunded.', body: 'Refunded.' }] } },
+  };
+  public static readonly CREATE_BLANK_BODY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'body', messages: ['body must be longer than or equal to 1 characters'] },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { database: { note: [] } },
   };
   public static readonly CREATE_TITLE_TOO_LONG = {
     response: {
@@ -455,7 +473,7 @@ export class NoteE2EExpected {
       body: {
         code: 'VERSION_MISMATCH',
         details: { currentVersion: 1 },
-        message: 'Note 204: If-Match version 7 does not match the current version 1',
+        message: 'Note 204: the If-Match version does not match the current version 1',
         statusCode: HttpStatus.PRECONDITION_FAILED,
       },
     },
@@ -666,7 +684,7 @@ export class NoteE2EExpected {
       body: {
         code: 'VERSION_MISMATCH',
         details: { currentVersion: 1 },
-        message: 'Note 204: If-Match version 7 does not match the current version 1',
+        message: 'Note 204: the If-Match version does not match the current version 1',
         statusCode: HttpStatus.PRECONDITION_FAILED,
       },
     },
@@ -827,5 +845,21 @@ export class NoteE2EExpected {
         ],
       },
     },
+  };
+  public static readonly DELETE_STALE_IF_MATCH = {
+    response: {
+      status: HttpStatus.PRECONDITION_FAILED,
+      body: {
+        code: 'VERSION_MISMATCH',
+        details: { currentVersion: 1 },
+        message: 'Note 204: the If-Match version does not match the current version 1',
+        statusCode: HttpStatus.PRECONDITION_FAILED,
+      },
+    },
+    state: { database: { note: [{ id: '204', version: 1, deleted_at: null }] } },
+  };
+  public static readonly DELETE_MATCHING_IF_MATCH = {
+    response: { status: HttpStatus.NO_CONTENT, body: {} },
+    state: { database: { note: [{ id: '290', version: 3, deleted_at: expect.any(Date) }] } },
   };
 }

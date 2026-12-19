@@ -11,7 +11,11 @@ import {
   type IUserTransactionPort,
 } from '../../outbound';
 import { UserAccessService } from '../services/user-access.service';
-import type { IUserReassignRolesCommand, IUserView, IUserWriteView } from '../types';
+import type {
+  IUserReassignRolesCommand,
+  IUserReassignRolesWriteView,
+  IUserRolesView,
+} from '../types';
 
 @Injectable()
 export class UserReassignRolesCase {
@@ -27,35 +31,36 @@ export class UserReassignRolesCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  public async execute(command: IUserReassignRolesCommand): Promise<IUserView> {
+  public async execute(command: IUserReassignRolesCommand): Promise<IUserRolesView> {
     const writeResult = await this.transaction.run(() => this.reassignRoles(command));
-    const { user, isChanged } = writeResult;
+    const { user, roles, isChanged } = writeResult;
     const userLoggerPayload = user.toLoggerPayload();
 
     if (!isChanged) {
       this.logger.info(userLoggerPayload, 'User roles reassign was a no-op');
 
-      return user.toSnapshot();
+      return { data: roles };
     }
 
     this.logger.info(userLoggerPayload, 'User roles reassigned');
 
-    return user.toSnapshot();
+    return { data: roles };
   }
 
   private async reassignRoles(
     command: IUserReassignRolesCommand,
-  ): Promise<IUserWriteView<UserReassignRolesModel>> {
+  ): Promise<IUserReassignRolesWriteView> {
     const { userId, roleIds, actorId } = command;
     const user = await this.accessService.lock({ userId }, UserReassignRolesModel.reconstitute);
-    const roles = await this.repository.findRoles(roleIds);
+    const roleRecords = await this.repository.findRoles(roleIds);
 
-    UserReassignRolesModel.assertRoles(roleIds, roles);
+    UserReassignRolesModel.assertRoles(roleIds, roleRecords);
 
-    const userRoleChanges = user.reassignRoles(roles);
+    const userRoleChanges = user.reassignRoles(roleRecords);
+    const roles = UserReassignRolesModel.toRoleSnapshots(roleRecords);
 
     if (!userRoleChanges.isChanged) {
-      return { user, isChanged: false };
+      return { user, roles, isChanged: false };
     }
 
     await this.repository.deleteUserRoles(userRoleChanges.unlink);
@@ -67,6 +72,6 @@ export class UserReassignRolesCase {
       throw new UserOwnAccessLostException();
     }
 
-    return { user, isChanged: true };
+    return { user, roles, isChanged: true };
   }
 }

@@ -6,7 +6,7 @@ export class ProductStockPostSubtractE2EExpected {
         ledger_entry: [
           {
             operation_key: 'product-archived:106:2',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actor_type: 'customer',
             actor_id: '101',
             payload: { sku: 'SKU-0007', previousStatus: 'active' },

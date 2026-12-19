@@ -1,14 +1,10 @@
-import { ArrayMaxSize, IsArray } from 'class-validator';
-
-import { IsEntityId } from '@acme-libs/http';
+import { IsEntityIdList } from '@acme-libs/http';
 
 export class OrderReplaceTagsRequestDto {
-  @IsEntityId({
+  @IsEntityIdList({
     example: ['302'],
-    description: 'The ids of the tags the order keeps, at most 20; an empty list clears them',
-    each: true,
+    description: 'The ids of the tags the order keeps; an empty list clears them',
+    maxItems: 20,
   })
-  @IsArray()
-  @ArrayMaxSize(20)
   public tagIds: string[];
 }

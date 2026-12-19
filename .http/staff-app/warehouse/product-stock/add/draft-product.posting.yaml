@@ -2,10 +2,10 @@ name: Draft product
 description: |-
   Adds 3 units to draft 101, which has 5.
 
-  Expect: 200 OK, product 101 with 8 units: a draft can be restocked
+  Expect: 200 OK, product 101 with onHand 8: a draft can be restocked
   User: editor@example.com, token signed by scripts.py
 method: POST
-url: $STAFF_APP_BASE_URL/warehouse/product-stock/101/add
+url: $STAFF_APP_BASE_URL/warehouse/product-stocks/101/add
 body:
   content: |-
     {

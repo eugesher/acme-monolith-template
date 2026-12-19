@@ -6,13 +6,20 @@ import { ApiErrorResponses } from '@acme-libs/http';
 import { PermissionCodeEnum } from '@acme-libs/kernel';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
-import { RoleCreateCase, RoleGetManyCase, RoleReassignPermissionsCase } from '../application';
+import {
+  RoleCreateCase,
+  RoleGetManyCase,
+  RoleGetOneCase,
+  RoleGetPermissionsCase,
+  RoleReassignPermissionsCase,
+} from '../application';
 import { RoleExceptionCodeEnum } from '../domain';
 import {
+  PermissionListResponseDto,
   RoleCreateRequestDto,
-  RoleGetManyResponseDto,
   RoleHttpExceptionFilter,
   RoleIdParamDto,
+  RoleListResponseDto,
   RoleReassignPermissionsRequestDto,
   RoleResponseDto,
 } from '../presentation';
@@ -24,6 +31,8 @@ export class RoleController {
   constructor(
     private readonly createCase: RoleCreateCase,
     private readonly getManyCase: RoleGetManyCase,
+    private readonly getOneCase: RoleGetOneCase,
+    private readonly getPermissionsCase: RoleGetPermissionsCase,
     private readonly reassignPermissionsCase: RoleReassignPermissionsCase,
   ) {}
 
@@ -33,26 +42,54 @@ export class RoleController {
   @ApiCreatedResponse({ type: RoleResponseDto })
   @ApiErrorResponses({
     filterStatus: RoleHttpExceptionFilter.STATUS,
-    codes: [RoleExceptionCodeEnum.ROLE_NAME_INVALID, RoleExceptionCodeEnum.ROLE_NAME_TAKEN],
+    codes: [RoleExceptionCodeEnum.ROLE_NAME_TAKEN],
   })
   public async create(@Body() request: RoleCreateRequestDto): Promise<RoleResponseDto> {
-    const { name, permissionCodes } = request;
+    const { name, description, permissionCodes } = request;
 
-    return await this.createCase.execute({ name, permissionCodes });
+    return await this.createCase.execute({ name, description, permissionCodes });
   }
 
   @Get()
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'List roles and the permissions they grant' })
-  @ApiOkResponse({ type: RoleGetManyResponseDto })
-  public async getMany(): Promise<RoleGetManyResponseDto> {
+  @ApiOperation({ summary: 'List roles and the permissions they grant, by id' })
+  @ApiOkResponse({ type: RoleListResponseDto })
+  public async getMany(): Promise<RoleListResponseDto> {
     return await this.getManyCase.execute();
+  }
+
+  @Get(':roleId')
+  @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
+  @ApiOperation({ summary: 'Read a role' })
+  @ApiOkResponse({ type: RoleResponseDto })
+  @ApiErrorResponses({
+    filterStatus: RoleHttpExceptionFilter.STATUS,
+    codes: [RoleExceptionCodeEnum.ROLE_NOT_FOUND],
+  })
+  public async getOne(@Param() params: RoleIdParamDto): Promise<RoleResponseDto> {
+    const { roleId } = params;
+
+    return await this.getOneCase.execute({ roleId });
+  }
+
+  @Get(':roleId/permissions')
+  @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
+  @ApiOperation({ summary: 'List the permissions of a role, by code' })
+  @ApiOkResponse({ type: PermissionListResponseDto })
+  @ApiErrorResponses({
+    filterStatus: RoleHttpExceptionFilter.STATUS,
+    codes: [RoleExceptionCodeEnum.ROLE_NOT_FOUND],
+  })
+  public async getPermissions(@Param() params: RoleIdParamDto): Promise<PermissionListResponseDto> {
+    const { roleId } = params;
+
+    return await this.getPermissionsCase.execute({ roleId });
   }
 
   @Put(':roleId/permissions')
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'Reassign the permissions of a role' })
-  @ApiOkResponse({ type: RoleResponseDto })
+  @ApiOperation({ summary: 'Replace the permissions of a role; answers them by code' })
+  @ApiOkResponse({ type: PermissionListResponseDto })
   @ApiErrorResponses({
     filterStatus: RoleHttpExceptionFilter.STATUS,
     codes: [RoleExceptionCodeEnum.ROLE_NOT_FOUND, RoleExceptionCodeEnum.ROLE_OWN_ACCESS_LOST],
@@ -61,7 +98,7 @@ export class RoleController {
     @Param() params: RoleIdParamDto,
     @Body() request: RoleReassignPermissionsRequestDto,
     @CurrentUser() user: IAuthCurrentUserView,
-  ): Promise<RoleResponseDto> {
+  ): Promise<PermissionListResponseDto> {
     const { roleId } = params;
     const { permissionCodes } = request;
     const { id: actorId } = user;

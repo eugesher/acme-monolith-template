@@ -14,12 +14,14 @@ import { HttpExceptionFilter } from '../http-exception.filter';
 
 describe('HttpExceptionFilter', () => {
   let reply: jest.Mock;
+  let setHeader: jest.Mock;
   let logger: PinoLoggerMock;
   let host: ArgumentsHost;
   let filter: HttpExceptionFilter;
 
   beforeEach(() => {
     reply = jest.fn();
+    setHeader = jest.fn();
     logger = makePinoLoggerMock();
     host = {
       switchToHttp: () => ({
@@ -33,6 +35,7 @@ describe('HttpExceptionFilter', () => {
           getRequestMethod: () => 'POST',
           getRequestUrl: () => '/api/items',
           reply,
+          setHeader,
         },
       } as unknown as HttpAdapterHost,
       logger,
@@ -250,5 +253,45 @@ describe('HttpExceptionFilter', () => {
       expect.objectContaining({ status: 500, err: exception }),
       'Response with error',
     );
+  });
+
+  it('answers a body that is not valid JSON as a refused request without fields', () => {
+    const exception = new BadRequestException('Unexpected token', {
+      cause: new SyntaxError('Unexpected token'),
+    });
+
+    filter.catch(exception, host);
+
+    expect(reply).toHaveBeenCalledWith(
+      'response',
+      {
+        statusCode: 400,
+        code: 'VALIDATION_FAILED',
+        message: 'The request is not valid',
+        details: { fields: [] },
+      },
+      400,
+    );
+  });
+
+  it.each([
+    ['an overload', new ServiceUnavailableException('Too many password checks at once')],
+    [
+      'a request still in flight',
+      new HttpException(
+        { statusCode: 409, code: 'IDEMPOTENCY_KEY_IN_FLIGHT', message: 'In flight' },
+        409,
+      ),
+    ],
+  ])('asks to retry %s after one second', (_case, exception) => {
+    filter.catch(exception, host);
+
+    expect(setHeader).toHaveBeenCalledWith('response', 'Retry-After', '1');
+  });
+
+  it('does not ask to retry a refusal that will not change', () => {
+    filter.catch(new NotFoundException(), host);
+
+    expect(setHeader).not.toHaveBeenCalled();
   });
 });

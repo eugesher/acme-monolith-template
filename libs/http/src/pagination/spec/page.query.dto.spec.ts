@@ -21,20 +21,22 @@ describe('PageQueryDto', () => {
     expect(dto).toEqual({ page: 2, limit: 50 });
   });
 
-  it('leaves a page above 1000 and a limit above 100 to the case, which caps them', () => {
-    const dto = plainToInstance(PageQueryDto, { page: '5000', limit: '500' });
+  it('accepts a page of 1000 and a limit of 100', () => {
+    const dto = plainToInstance(PageQueryDto, { page: '1000', limit: '100' });
 
     const errors = validateSync(dto);
 
     expect(errors).toEqual([]);
-    expect(dto).toEqual({ page: 5000, limit: 500 });
+    expect(dto).toEqual({ page: 1000, limit: 100 });
   });
 
   it.each([
     ['a page of zero', { page: '0' }, 'page', ['isPositive']],
-    ['a word as the page', { page: 'first' }, 'page', ['isPositive', 'isInt']],
+    ['a word as the page', { page: 'first' }, 'page', ['max', 'isPositive', 'isInt']],
     ['a fractional limit', { limit: '2.5' }, 'limit', ['isInt']],
     ['a limit of zero', { limit: '0' }, 'limit', ['isPositive']],
+    ['a page above 1000', { page: '1001' }, 'page', ['max']],
+    ['a limit above 100', { limit: '101' }, 'limit', ['max']],
   ])('rejects %s', (_case, query, property, constraints) => {
     const dto = plainToInstance(PageQueryDto, query);
 
@@ -43,5 +45,15 @@ describe('PageQueryDto', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].property).toBe(property);
     expect(Object.keys(errors[0].constraints ?? {})).toEqual(constraints);
+  });
+
+  it('documents the bounds and the defaults of the page window', () => {
+    const property = (name: string): unknown =>
+      Reflect.getMetadata('swagger/apiModelProperties', PageQueryDto.prototype, name);
+
+    expect([property('page'), property('limit')]).toEqual([
+      expect.objectContaining({ type: 'integer', minimum: 1, maximum: 1000, default: 1 }),
+      expect.objectContaining({ type: 'integer', minimum: 1, maximum: 100, default: 20 }),
+    ]);
   });
 });

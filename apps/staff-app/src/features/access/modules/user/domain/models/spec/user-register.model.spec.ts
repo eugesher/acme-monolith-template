@@ -10,6 +10,8 @@ describe('UserRegisterModel', () => {
       id: '5',
       email: 'editor@example.com',
       status: UserStatusEnum.ACTIVE,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       userRoles: [{ roleId: '2' }, { roleId: '3' }],
     });
   });
@@ -21,6 +23,8 @@ describe('UserRegisterModel', () => {
         email: 'editor@example.com',
         status: 'active',
         roleIds: ['2', '3'],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
       });
     });
   });

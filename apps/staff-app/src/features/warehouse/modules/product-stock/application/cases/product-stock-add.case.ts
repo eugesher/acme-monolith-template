@@ -3,8 +3,8 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import {
   ProductStockAddModel,
+  ProductStockIdempotencyKeyInFlightException,
   ProductStockIdempotencyKeyReusedException,
-  ProductStockIdempotentRequestInFlightException,
   ProductStockProductNotFoundException,
 } from '../../domain';
 import {
@@ -22,8 +22,8 @@ import {
 } from '../../outbound';
 import type {
   IProductStockAddCommand,
-  IProductStockAddView,
   IProductStockAddWriteView,
+  IProductStockView,
 } from '../types';
 
 @Injectable()
@@ -43,9 +43,9 @@ export class ProductStockAddCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  public async execute(command: IProductStockAddCommand): Promise<IProductStockAddView> {
+  public async execute(command: IProductStockAddCommand): Promise<IProductStockView> {
     const { productId, quantity, actorId, idempotencyKey } = command;
-    const idempotencyClaim = await this.idempotency.claim<IProductStockAddView>({
+    const idempotencyClaim = await this.idempotency.claim<IProductStockView>({
       actorId,
       key: idempotencyKey,
       body: { productId, quantity },
@@ -58,11 +58,11 @@ export class ProductStockAddCase {
     }
 
     if (idempotencyClaim.outcome === ProductStockIdempotencyOutcomeEnum.IN_FLIGHT) {
-      throw new ProductStockIdempotentRequestInFlightException(idempotencyKey);
+      throw new ProductStockIdempotencyKeyInFlightException();
     }
 
     if (idempotencyClaim.outcome === ProductStockIdempotencyOutcomeEnum.MISMATCH) {
-      throw new ProductStockIdempotencyKeyReusedException(idempotencyKey);
+      throw new ProductStockIdempotencyKeyReusedException();
     }
 
     const { claimId } = idempotencyClaim;
@@ -117,7 +117,7 @@ export class ProductStockAddCase {
 
     const added = await this.inventory.add({ productId, quantity });
     const { productStockId, createdAt } = added;
-    const stockOnHand = productStock.toOnHandSnapshot(added.quantity);
+    const stockOnHand = productStock.toOnHandSnapshot(added.onHand);
     const productStockLedgerPayload = productStock.toLedgerPayload({
       productStockId,
       createdAt,

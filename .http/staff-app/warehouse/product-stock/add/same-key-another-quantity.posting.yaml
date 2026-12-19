@@ -6,7 +6,7 @@ description: |-
   Expect: 422 Unprocessable Entity, code IDEMPOTENCY_KEY_REUSED; product 106 keeps 5 units
   User: editor@example.com, token signed by scripts.py
 method: POST
-url: $STAFF_APP_BASE_URL/warehouse/product-stock/106/add
+url: $STAFF_APP_BASE_URL/warehouse/product-stocks/106/add
 body:
   content: |-
     {

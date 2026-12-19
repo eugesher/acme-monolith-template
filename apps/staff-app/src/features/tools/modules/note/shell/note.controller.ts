@@ -61,16 +61,8 @@ export class NoteController {
   ) {}
 
   @Post()
-  @ApiOperation({ summary: 'Attach a back-office note to any subject' })
+  @ApiOperation({ summary: 'Create a back-office note about any subject' })
   @ApiCreatedResponse({ type: NoteResponseDto })
-  @ApiErrorResponses({
-    filterStatus: NoteHttpExceptionFilter.STATUS,
-    codes: [
-      NoteExceptionCodeEnum.NOTE_SUBJECT_INVALID,
-      NoteExceptionCodeEnum.NOTE_TITLE_INVALID,
-      NoteExceptionCodeEnum.NOTE_BODY_INVALID,
-    ],
-  })
   public async create(
     @Body() request: NoteCreateRequestDto,
     @CurrentUser() user: IAuthCurrentUserView,
@@ -82,7 +74,7 @@ export class NoteController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Browse your notes, newest first, optionally of one subject' })
+  @ApiOperation({ summary: 'List your notes, newest first, optionally of one subject' })
   @ApiOkResponse({ type: NoteSummaryPageResponseDto })
   public async getList(
     @Query() query: NoteGetListQueryDto,
@@ -106,6 +98,7 @@ export class NoteController {
   @ApiOkResponse({ type: NoteResponseDto })
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
+    filterDetails: NoteHttpExceptionFilter.DETAILS,
     codes: [NoteExceptionCodeEnum.NOTE_NOT_FOUND],
   })
   public async getDetails(
@@ -127,9 +120,8 @@ export class NoteController {
   @ApiOkResponse({ type: NoteResponseDto })
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
+    filterDetails: NoteHttpExceptionFilter.DETAILS,
     codes: [
-      NoteExceptionCodeEnum.NOTE_TITLE_INVALID,
-      NoteExceptionCodeEnum.NOTE_BODY_INVALID,
       NoteExceptionCodeEnum.NOTE_NOT_FOUND,
       NoteExceptionCodeEnum.NOTE_RESOLVED,
       NoteExceptionCodeEnum.NOTE_VERSION_CONFLICT,
@@ -159,6 +151,7 @@ export class NoteController {
   @ApiOkResponse({ type: NoteResponseDto })
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
+    filterDetails: NoteHttpExceptionFilter.DETAILS,
     codes: [
       NoteExceptionCodeEnum.NOTE_NOT_FOUND,
       NoteExceptionCodeEnum.NOTE_VERSION_CONFLICT,
@@ -177,10 +170,11 @@ export class NoteController {
   }
 
   @Get(':noteId/revisions')
-  @ApiOperation({ summary: 'Read the update history of one of your notes, newest first' })
+  @ApiOperation({ summary: 'List the revisions of one of your notes, newest first' })
   @ApiOkResponse({ type: NoteRevisionPageResponseDto })
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
+    filterDetails: NoteHttpExceptionFilter.DETAILS,
     codes: [NoteExceptionCodeEnum.NOTE_NOT_FOUND],
   })
   public async getRevisions(
@@ -197,19 +191,22 @@ export class NoteController {
 
   @Delete(':noteId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete one of your notes' })
+  @ApiIfMatchHeader()
+  @ApiOperation({ summary: 'Delete one of your notes (optimistic concurrency)' })
   @ApiNoContentResponse()
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
-    codes: [NoteExceptionCodeEnum.NOTE_NOT_FOUND],
+    filterDetails: NoteHttpExceptionFilter.DETAILS,
+    codes: [NoteExceptionCodeEnum.NOTE_NOT_FOUND, NoteExceptionCodeEnum.NOTE_VERSION_MISMATCH],
   })
   public async delete(
     @Param() params: NoteIdParamDto,
     @CurrentUser() user: IAuthCurrentUserView,
+    @IfMatch() expectedVersion: Maybe<number>,
   ): Promise<void> {
     const { noteId } = params;
     const { id: authorId } = user;
 
-    await this.deleteCase.execute({ noteId, authorId });
+    await this.deleteCase.execute({ noteId, authorId, expectedVersion });
   }
 }

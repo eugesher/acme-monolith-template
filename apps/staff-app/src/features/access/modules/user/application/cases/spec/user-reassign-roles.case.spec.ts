@@ -21,7 +21,7 @@ describe('UserReassignRolesCase', () => {
 
   beforeEach(() => {
     calls = [];
-    accessRepository = { lockOne: jest.fn() };
+    accessRepository = { findOne: jest.fn(), lockOne: jest.fn() };
     accessRepository.lockOne.mockImplementation(() => {
       calls.push('lockOne');
 
@@ -29,6 +29,8 @@ describe('UserReassignRolesCase', () => {
         id: '3',
         email: 'editor@example.com',
         status: UserStatusEnum.ACTIVE,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
         userRoles: [{ roleId: '1' }, { roleId: '2' }],
       });
     });
@@ -40,7 +42,10 @@ describe('UserReassignRolesCase', () => {
     repository.findRoles.mockImplementation(() => {
       calls.push('findRoles');
 
-      return Promise.resolve([{ id: '2' }, { id: '4' }]);
+      return Promise.resolve([
+        { id: '2', name: 'editor' },
+        { id: '4', name: 'auditor' },
+      ]);
     });
     repository.insertUserRoles.mockImplementation(() => {
       calls.push('insertUserRoles');
@@ -87,10 +92,10 @@ describe('UserReassignRolesCase', () => {
       });
 
       expect(view).toEqual({
-        id: '3',
-        email: 'editor@example.com',
-        status: 'active',
-        roleIds: ['2', '4'],
+        data: [
+          { id: '2', name: 'editor' },
+          { id: '4', name: 'auditor' },
+        ],
       });
       expect(repository.deleteUserRoles).toHaveBeenCalledWith({ userId: '3', roleIds: ['1'] });
       expect(repository.insertUserRoles).toHaveBeenCalledWith({ userId: '3', roleIds: ['4'] });
@@ -111,7 +116,10 @@ describe('UserReassignRolesCase', () => {
     });
 
     it('writes nothing for the roles the user already holds', async () => {
-      repository.findRoles.mockResolvedValue([{ id: '1' }, { id: '2' }]);
+      repository.findRoles.mockResolvedValue([
+        { id: '1', name: 'admin' },
+        { id: '2', name: 'editor' },
+      ]);
 
       const view = await reassignRolesCase.execute({
         userId: '3',
@@ -119,7 +127,12 @@ describe('UserReassignRolesCase', () => {
         actorId: '1',
       });
 
-      expect(view.roleIds).toEqual(['1', '2']);
+      expect(view).toEqual({
+        data: [
+          { id: '1', name: 'admin' },
+          { id: '2', name: 'editor' },
+        ],
+      });
       expect(calls).toEqual(['begin', 'lockOne', 'commit']);
       expect(logger.info).toHaveBeenCalledWith(
         { id: '3', userRoles: [{ roleId: '1' }, { roleId: '2' }] },
@@ -169,7 +182,7 @@ describe('UserReassignRolesCase', () => {
 
       const view = await reassignRolesCase.execute({ userId: '3', roleIds: [], actorId: '1' });
 
-      expect(view.roleIds).toEqual([]);
+      expect(view).toEqual({ data: [] });
       expect(repository.deleteUserRoles).toHaveBeenCalledWith({
         userId: '3',
         roleIds: ['1', '2'],

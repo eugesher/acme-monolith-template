@@ -1,8 +1,9 @@
-import { Catch, HttpStatus } from '@nestjs/common';
+import { Catch, HttpStatus, type Type } from '@nestjs/common';
 
 import { DomainHttpExceptionFilter } from '@acme-libs/http';
 
 import { UserBaseException, UserExceptionCodeEnum } from '../../domain';
+import { UserRoleNotFoundDetailsResponseDto } from '../dto';
 
 @Catch(UserBaseException)
 export class UserHttpExceptionFilter extends DomainHttpExceptionFilter<UserBaseException> {
@@ -14,6 +15,9 @@ export class UserHttpExceptionFilter extends DomainHttpExceptionFilter<UserBaseE
     [UserExceptionCodeEnum.USER_OWN_ACCESS_LOST]: HttpStatus.CONFLICT,
     [UserExceptionCodeEnum.USER_SELF_DISABLE]: HttpStatus.CONFLICT,
     [UserExceptionCodeEnum.USER_ROLE_NOT_FOUND]: HttpStatus.UNPROCESSABLE_ENTITY,
+  };
+  public static readonly DETAILS: Partial<Record<UserBaseException['code'], Type<unknown>>> = {
+    [UserExceptionCodeEnum.USER_ROLE_NOT_FOUND]: UserRoleNotFoundDetailsResponseDto,
   };
 
   protected readonly status = UserHttpExceptionFilter.STATUS;

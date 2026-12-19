@@ -14,6 +14,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { Job, Queue } from 'bullmq';
+import type { IncomingMessage } from 'http';
 
 import { AppBootstrap } from '@acme-libs/app';
 import {
@@ -23,7 +24,11 @@ import {
   type AuthAudienceEnum,
   type QueueNameEnum,
 } from '@acme-libs/kernel';
+import { ApiDocument } from '@acme-libs/openapi';
 import type { Maybe } from '@acme-libs/toolkit';
+
+import { OpenApiArrayHelper } from '../openapi/open-api-array.helper';
+import { E2EArrayBodyRecorder } from './e2e-array-body.recorder';
 
 interface IE2EContextState {
   app: INestApplication;
@@ -148,6 +153,12 @@ export class E2EContext {
     });
   }
 
+  public arrayResponses(): string[] {
+    const document = ApiDocument.create(this.app, this.appName);
+
+    return OpenApiArrayHelper.arrayResponses(document);
+  }
+
   public timeZone(): IE2EContextTimeZone {
     return {
       name: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -237,6 +248,11 @@ export class E2EContext {
     appName: AppNameEnum,
   ): Promise<INestApplication> {
     const app = moduleFixture.createNestApplication({ bufferLogs: true });
+
+    app.use((request: IncomingMessage, response: never, next: () => void) => {
+      E2EArrayBodyRecorder.record(request, response, next);
+    });
+
     const bootstrap = AppBootstrap.create(app, appName);
 
     await bootstrap.execute();

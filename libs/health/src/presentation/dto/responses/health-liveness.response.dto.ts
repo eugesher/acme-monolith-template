@@ -1,17 +1,23 @@
-import { ApiResponseProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 import { AppNameEnum, HealthLivenessStatusEnum } from '@acme-libs/kernel';
 
 export class HealthLivenessResponseDto {
-  @ApiResponseProperty({
+  @ApiProperty({
+    readOnly: true,
     enum: HealthLivenessStatusEnum,
     example: HealthLivenessStatusEnum.OK,
   })
   public status: HealthLivenessStatusEnum;
 
-  @ApiResponseProperty({ example: AppNameEnum.STAFF_APP })
+  @ApiProperty({ readOnly: true, enum: AppNameEnum, example: AppNameEnum.STAFF_APP })
   public app: string;
 
-  @ApiResponseProperty({ example: 128 })
-  public uptimeSeconds: number;
+  @ApiProperty({
+    readOnly: true,
+    type: 'integer',
+    example: 128_000,
+    description: 'Whole milliseconds since the process started',
+  })
+  public uptimeMs: number;
 }

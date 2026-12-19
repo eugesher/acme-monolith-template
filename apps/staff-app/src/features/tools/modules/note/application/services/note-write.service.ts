@@ -56,11 +56,7 @@ export class NoteWriteService {
         exhaustedContext: () => ({ id: noteId }),
         onExhausted: (conflict, attempts) => {
           if (expectedVersion !== undefined) {
-            throw new NoteVersionMismatchException(
-              noteId,
-              expectedVersion,
-              conflict.currentVersion,
-            );
+            throw new NoteVersionMismatchException(noteId, conflict.currentVersion);
           }
 
           throw new NoteVersionConflictException(noteId, attempts, conflict.currentVersion);

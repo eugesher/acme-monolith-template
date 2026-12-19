@@ -11,7 +11,7 @@ export class AdminCreateE2EExpected {
           body: {
             id: expect.stringMatching(/^\d+$/),
             email: 'first.admin@example.com',
-            roles: ['admin'],
+            roles: [{ id: '1', name: 'admin' }],
           },
         },
         roles: { status: HttpStatus.OK },
@@ -24,6 +24,7 @@ export class AdminCreateE2EExpected {
             password_hash: expect.stringMatching(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/),
             status: 'active',
             created_at: expect.any(Date),
+            updated_at: expect.any(Date),
           },
         ],
         staff_user_roles: [{ role_id: '1' }],

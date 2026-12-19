@@ -32,7 +32,7 @@ export class RoleE2E {
 
       const storedOf = async (id: string): Promise<unknown> => {
         const staffRoleData = await this.ctx.dataSource.query(
-          'SELECT name FROM staff_role WHERE id = ?',
+          'SELECT name, description FROM staff_role WHERE id = ?',
           [id],
         );
         const staffRolePermissionsData = await this.ctx.dataSource.query(
@@ -43,12 +43,16 @@ export class RoleE2E {
         return { staff_role: staffRoleData, staff_role_permissions: staffRolePermissionsData };
       };
 
-      it('should create a role with its permissions and answer 201', async () => {
+      it('should create a role with its trimmed name, description and permissions and answer 201', async () => {
         try {
           const response = await request(this.ctx.app.getHttpServer())
             .post('/api/access/roles')
             .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send({ name: 'auditor', permissionCodes: ['ledger:read', 'order:read'] });
+            .send({
+              name: ' auditor ',
+              description: ' Reads the ledger ',
+              permissionCodes: ['ledger:read', 'order:read'],
+            });
 
           const storedRoleData = await storedOf(response.body.id);
 
@@ -79,6 +83,22 @@ export class RoleE2E {
         }
       });
 
+      it.each([
+        ['name', { name: '   ', permissionCodes: [] }, RoleE2EExpected.CREATE_BLANK_NAME],
+        [
+          'description',
+          { name: 'auditor', description: '  ', permissionCodes: [] },
+          RoleE2EExpected.CREATE_BLANK_DESCRIPTION,
+        ],
+      ])('should refuse a blank %s with 400', async (_field, body, expected) => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/access/roles')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+          .send(body);
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(expected);
+      });
+
       it('should refuse a taken name with 409', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/access/roles')
@@ -92,12 +112,60 @@ export class RoleE2E {
     });
   }
 
+  public getOne(): void {
+    describe('GET /api/access/roles/:roleId', () => {
+      it('should answer the role with its description, permissions and creation time', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/access/roles/3')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          RoleE2EExpected.GET_ONE_SUCCESS,
+        );
+      });
+
+      it('should answer 404 for an unknown role', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/access/roles/99')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          RoleE2EExpected.GET_ONE_UNKNOWN_ROLE,
+        );
+      });
+    });
+  }
+
+  public getPermissions(): void {
+    describe('GET /api/access/roles/:roleId/permissions', () => {
+      it('should answer the permission codes of the role in data', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/access/roles/3/permissions')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          RoleE2EExpected.GET_PERMISSIONS_SUCCESS,
+        );
+      });
+
+      it('should answer 404 for an unknown role', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/access/roles/99/permissions')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          RoleE2EExpected.GET_PERMISSIONS_UNKNOWN_ROLE,
+        );
+      });
+    });
+  }
+
   public reassignPermissions(): void {
     describe('PUT /api/access/roles/:roleId/permissions', () => {
       it('should reassign the permissions and refuse the same token at once', async () => {
         const getLedger = () =>
           request(this.ctx.app.getHttpServer())
-            .get('/api/ledger')
+            .get('/api/ledger/entries')
             .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
         const arrangedLedgerResponse = await getLedger();
 

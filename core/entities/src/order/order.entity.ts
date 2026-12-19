@@ -26,7 +26,7 @@ export class Order {
   @JoinColumn({ name: 'customer_id', foreignKeyConstraintName: 'fk_order_customer' })
   public readonly customer: Relation<Customer>;
 
-  @CreateDateColumn({ type: 'timestamp', precision: 0, default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn({ type: 'timestamp', precision: 3, default: () => 'CURRENT_TIMESTAMP(3)' })
   public readonly createdAt: Date;
 
   @OneToMany(() => OrderProduct, (orderProduct) => orderProduct.order)

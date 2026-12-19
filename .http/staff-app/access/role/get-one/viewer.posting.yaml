@@ -1,0 +1,13 @@
+name: Viewer
+description: |-
+  Reads the viewer role.
+
+  Expect: 200 OK, role 3 with its description null, its five permission codes of the seed in code order and createdAt
+  User: admin@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/access/roles/3
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin
