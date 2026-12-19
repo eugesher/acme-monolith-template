@@ -6,8 +6,8 @@ export class CreateTagSchema1793170007000 implements MigrationInterface {
       CREATE TABLE tag (
         id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         name       VARCHAR(64) NOT NULL,
-        created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
         UNIQUE KEY uq_tag_name (name)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
     `);

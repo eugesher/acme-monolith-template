@@ -1,6 +1,6 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateLedgerSchema1793170005000 implements MigrationInterface {
+export class CreateLedgerSchema1793170001000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       CREATE TABLE ledger_entry (
@@ -9,6 +9,8 @@ export class CreateLedgerSchema1793170005000 implements MigrationInterface {
         subject_type   VARCHAR(64)  NOT NULL,
         subject_id     VARCHAR(64)  NOT NULL,
         action         VARCHAR(64)  NOT NULL,
+        actor_type     VARCHAR(64)  NULL,
+        actor_id       VARCHAR(64)  NULL,
         payload        JSON         NOT NULL,
         correlation_id VARCHAR(64)  NOT NULL DEFAULT '',
         occurred_at    TIMESTAMP(3) NOT NULL,

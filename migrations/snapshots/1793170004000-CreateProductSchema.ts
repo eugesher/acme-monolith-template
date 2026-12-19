@@ -1,16 +1,16 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateProductSchema1793170002000 implements MigrationInterface {
+export class CreateProductSchema1793170004000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       CREATE TABLE product (
         id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         sku        VARCHAR(64)  NOT NULL,
         name       VARCHAR(255) NOT NULL,
-        status     ENUM('draft','active','archived') NOT NULL DEFAULT 'draft',
+        status     VARCHAR(16)  NOT NULL DEFAULT 'draft',
         version    INT          NOT NULL DEFAULT 1,
-        created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
         UNIQUE KEY uq_product_sku (sku)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
     `);
