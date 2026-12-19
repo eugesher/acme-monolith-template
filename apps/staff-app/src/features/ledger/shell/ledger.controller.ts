@@ -8,7 +8,7 @@ import { LedgerGetManyCase } from '../application';
 import { LedgerEntryPageResponseDto, LedgerGetManyQueryDto } from '../presentation';
 
 @ApiTags('Ledger')
-@Controller('ledger')
+@Controller('ledger/entries')
 export class LedgerController {
   constructor(private readonly getManyCase: LedgerGetManyCase) {}
 

@@ -4,7 +4,7 @@ description: |-
 
   Expect: 200 OK, product 106 with onHand 5
   Send it again: the same key and body give back the first answer, and no second movement is written.
-  processor-app writes the ProductRestocked record to the ledger.
+  processor-app writes the product-restocked record to the ledger.
   User: editor@example.com, token signed by scripts.py
 method: POST
 url: $STAFF_APP_BASE_URL/warehouse/product-stocks/106/add

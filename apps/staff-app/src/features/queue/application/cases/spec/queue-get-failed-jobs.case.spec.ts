@@ -30,8 +30,7 @@ describe('QueueGetFailedJobsCase', () => {
         [
           {
             id: '7',
-            name: '__default__',
-            data: { subjectId: '12' },
+            payload: { subjectId: '12' },
             attempts: 3,
             attemptsMade: 3,
             failedReason: 'deadlock',
@@ -59,8 +58,7 @@ describe('QueueGetFailedJobsCase', () => {
         data: [
           {
             id: '7',
-            name: '__default__',
-            data: { subjectId: '12' },
+            payload: { subjectId: '12' },
             attempts: 3,
             attemptsMade: 3,
             failedReason: 'deadlock',

@@ -2,8 +2,7 @@ import type { IPage, Nullable } from '@acme-libs/toolkit';
 
 export type IQueueGetFailedJobsView = IPage<{
   id: string;
-  name: string;
-  data: unknown;
+  payload: unknown;
   attempts: number;
   attemptsMade: number;
   failedReason: Nullable<string>;

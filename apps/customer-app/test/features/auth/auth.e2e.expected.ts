@@ -28,7 +28,7 @@ export class AuthE2EExpected {
       queues: {
         ledgerAppend: [
           {
-            action: 'CustomerRegistered',
+            action: 'customer-registered',
             actorType: 'customer',
             actorId: expect.stringMatching(/^\d+$/),
             subjectType: 'customer',

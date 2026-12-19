@@ -38,6 +38,25 @@ describe('QueueRegistryAdapter', () => {
   });
 
   describe('listJobCounts', () => {
+    it('answers the queues by name, whatever order they were injected in', async () => {
+      const counts = { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };
+      ledgerQueue.getJobCounts.mockResolvedValue(counts);
+      ledgerQueue.isPaused.mockResolvedValue(false);
+      stockQueue.getJobCounts.mockResolvedValue(counts);
+      stockQueue.isPaused.mockResolvedValue(false);
+      const reversedAdapter = new QueueRegistryAdapter(
+        stockQueue as unknown as Queue,
+        ledgerQueue as unknown as Queue,
+      );
+
+      const queues = await reversedAdapter.listJobCounts();
+
+      expect(queues.map(({ name }) => name)).toEqual([
+        'ledger-append',
+        'product-stock-post-subtract',
+      ]);
+    });
+
     it('answers every queue with its pause and the five counts it asks for', async () => {
       ledgerQueue.getJobCounts.mockResolvedValue({
         active: 0,
@@ -121,8 +140,7 @@ describe('QueueRegistryAdapter', () => {
         [
           {
             id: '7',
-            name: 'ledger-append',
-            data: { operationKey: 'product-created:12' },
+            payload: { operationKey: 'product-created:12' },
             attempts: 3,
             attemptsMade: 3,
             failedReason: 'Data too long for column',
@@ -133,8 +151,7 @@ describe('QueueRegistryAdapter', () => {
           },
           {
             id: '8',
-            name: 'ledger-append',
-            data: {},
+            payload: {},
             attempts: 0,
             attemptsMade: 0,
             failedReason: '',

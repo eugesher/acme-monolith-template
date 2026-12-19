@@ -1,11 +1,11 @@
 import { HealthUptimeAdapter } from '../health-uptime.adapter';
 
 describe('HealthUptimeAdapter', () => {
-  it('reports the uptime of the process', () => {
+  it('reports the uptime of the process in milliseconds', () => {
     jest.spyOn(process, 'uptime').mockReturnValue(12.5);
 
-    const seconds = new HealthUptimeAdapter().seconds();
+    const milliseconds = new HealthUptimeAdapter().milliseconds();
 
-    expect(seconds).toBe(12.5);
+    expect(milliseconds).toBe(12_500);
   });
 });

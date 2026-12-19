@@ -5,8 +5,8 @@ import { QueueNameParamDto } from '../queue-name.param.dto';
 
 describe('QueueNameParamDto', () => {
   it.each([
-    ['the name of a queue', 'ledger-append'],
-    ['a name of 64 characters', 'q'.repeat(64)],
+    ['the ledger queue', 'ledger-append'],
+    ['the stock queue', 'product-stock-post-subtract'],
   ])('accepts %s', (_case, queueName) => {
     const dto = plainToInstance(QueueNameParamDto, { queueName });
 
@@ -16,8 +16,9 @@ describe('QueueNameParamDto', () => {
   });
 
   it.each([
-    ['a name of 65 characters', { queueName: 'q'.repeat(65) }, ['maxLength']],
-    ['a missing name', {}, ['maxLength', 'isString']],
+    ['an unknown queue', { queueName: 'unknown' }, ['isEnum']],
+    ['a scheduled queue', { queueName: 'product-sold-out-archive' }, ['isEnum']],
+    ['a missing name', {}, ['isEnum']],
   ])('rejects %s', (_case, params, constraints) => {
     const dto = plainToInstance(QueueNameParamDto, params);
 

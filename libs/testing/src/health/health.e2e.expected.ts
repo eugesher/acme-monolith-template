@@ -12,7 +12,7 @@ export class HealthE2EExpected {
       body: {
         status: 'ok',
         app: expect.stringMatching(/^[a-z]+-app$/),
-        uptimeSeconds: expect.any(Number),
+        uptimeMs: expect.any(Number),
       },
     },
   };

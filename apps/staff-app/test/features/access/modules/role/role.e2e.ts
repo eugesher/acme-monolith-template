@@ -165,7 +165,7 @@ export class RoleE2E {
       it('should reassign the permissions and refuse the same token at once', async () => {
         const getLedger = () =>
           request(this.ctx.app.getHttpServer())
-            .get('/api/ledger')
+            .get('/api/ledger/entries')
             .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
         const arrangedLedgerResponse = await getLedger();
 

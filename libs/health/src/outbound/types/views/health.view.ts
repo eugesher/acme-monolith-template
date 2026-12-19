@@ -8,7 +8,7 @@ import type { Nullable } from '@acme-libs/toolkit';
 export interface IHealthLivenessView {
   status: HealthLivenessStatusEnum;
   app: string;
-  uptimeSeconds: number;
+  uptimeMs: number;
 }
 
 export interface IHealthDependencyView {

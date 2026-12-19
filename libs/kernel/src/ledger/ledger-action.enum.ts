@@ -1,8 +1,8 @@
 export enum LedgerActionEnum {
-  CUSTOMER_REGISTERED = 'CustomerRegistered',
-  ORDER_PLACED = 'OrderPlaced',
-  PRODUCT_ARCHIVED = 'ProductArchived',
-  PRODUCT_CREATED = 'ProductCreated',
-  PRODUCT_PUBLISHED = 'ProductPublished',
-  PRODUCT_RESTOCKED = 'ProductRestocked',
+  CUSTOMER_REGISTERED = 'customer-registered',
+  ORDER_PLACED = 'order-placed',
+  PRODUCT_ARCHIVED = 'product-archived',
+  PRODUCT_CREATED = 'product-created',
+  PRODUCT_PUBLISHED = 'product-published',
+  PRODUCT_RESTOCKED = 'product-restocked',
 }

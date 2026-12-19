@@ -40,7 +40,9 @@ export class QueueRegistryAdapter implements IQueueRegistryPort {
   }
 
   public async listJobCounts(): Promise<IQueueRegistryJobCountsView[]> {
-    const queues = [...this.queues.values()];
+    const queues = [...this.queues.values()].sort((left, right) =>
+      left.name.localeCompare(right.name),
+    );
 
     return await Promise.all(
       queues.map(async (queue) => {
@@ -100,18 +102,17 @@ export class QueueRegistryAdapter implements IQueueRegistryPort {
   private static toFailedJob(
     job: Awaited<ReturnType<Queue['getFailed']>>[number],
   ): IQueueRegistryFailedJobView {
-    const { id, name, opts, attemptsMade, failedReason, timestamp, processedOn, finishedOn } = job;
+    const { id, opts, attemptsMade, failedReason, timestamp, processedOn, finishedOn } = job;
     const { attempts } = opts as Required<Pick<JobsOptions, 'attempts'>>;
     const { stacktrace } = job as { stacktrace: string[] };
-    const data: unknown = job.data;
+    const payload: unknown = job.data;
     const createdAt = new Date(timestamp).toISOString();
     const processedAt = QueueRegistryAdapter.toInstant(processedOn);
     const failedAt = QueueRegistryAdapter.toInstant(finishedOn);
 
     return {
       id: String(id),
-      name,
-      data,
+      payload,
       attempts,
       attemptsMade,
       failedReason,

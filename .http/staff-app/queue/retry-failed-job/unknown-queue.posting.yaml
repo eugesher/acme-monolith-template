@@ -2,7 +2,7 @@ name: Unknown queue
 description: |-
   Retries a job of a queue that does not exist.
 
-  Expect: 404 Not Found, code QUEUE_NOT_FOUND
+  Expect: 400 Bad Request, code VALIDATION_FAILED for queueName: only ledger-append and product-stock-post-subtract are taken
   User: admin@example.com, token signed by scripts.py
 method: POST
 url: $STAFF_APP_BASE_URL/queues/unknown/jobs/failed/1/retry

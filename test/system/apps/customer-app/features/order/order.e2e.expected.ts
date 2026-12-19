@@ -31,7 +31,7 @@ export class OrderE2EExpected {
             operation_key: expect.stringMatching(/^order-placed:\d+$/),
             subject_type: 'order',
             subject_id: expect.stringMatching(/^\d+$/),
-            action: 'OrderPlaced',
+            action: 'order-placed',
             actor_type: 'customer',
             actor_id: '101',
             payload: {
@@ -51,7 +51,7 @@ export class OrderE2EExpected {
             operation_key: 'product-archived:103:2',
             subject_type: 'product',
             subject_id: '103',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actor_type: 'customer',
             actor_id: '101',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },

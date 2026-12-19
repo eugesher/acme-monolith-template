@@ -14,8 +14,7 @@ export interface IQueueRegistryJobCountsView {
 
 export interface IQueueRegistryFailedJobView {
   id: string;
-  name: string;
-  data: unknown;
+  payload: unknown;
   attempts: number;
   attemptsMade: number;
   failedReason: Nullable<string>;

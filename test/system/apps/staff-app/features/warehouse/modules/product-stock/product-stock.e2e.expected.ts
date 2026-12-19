@@ -12,7 +12,7 @@ export class ProductStockE2EExpected {
             operation_key: expect.stringMatching(/^product-restocked:\d+$/),
             subject_type: 'product',
             subject_id: '106',
-            action: 'ProductRestocked',
+            action: 'product-restocked',
             actor_type: 'staff-user',
             actor_id: '2',
             payload: { sku: 'SKU-0007', quantity: 5 },

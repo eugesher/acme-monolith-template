@@ -491,7 +491,7 @@ export class ProductE2EExpected {
             operationKey: 'product-archived:103:2',
             subjectType: 'product',
             subjectId: '103',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actorType: 'staff-user',
             actorId: '2',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },
@@ -1068,7 +1068,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | What you see | Why | What to do | More |
 | --- | --- | --- | --- |
 | ledger entries don't show up, jobs pile up in `waiting` | `processor-app` isn't running, or the apps have different `QUEUE_PREFIX` values | start `processor-app`, make `QUEUE_PREFIX` the same | [Queue settings](#queue-settings) |
-| `/api/queues/:queueName/...` answers 404 `QUEUE_NOT_FOUND` | the queue name came with the prefix | write `ledger-append`, not `acme:queue:ledger-append` | [When a job fails](#when-a-job-fails) |
+| `/api/queues/:queueName/...` answers 400 `VALIDATION_FAILED` for `queueName` | the queue name came with the prefix | write `ledger-append`, not `acme:queue:ledger-append` | [When a job fails](#when-a-job-fails) |
 | the customer catalog shows old data | the page was read right before a write, or Redis was down when the cache was being invalidated | wait for the catalog TTL: that's the most it can lag | [Invalidation after a write](#invalidation-after-a-write) |
 
 **API responses**
@@ -1691,7 +1691,7 @@ A staff user creates a product: `POST /api/catalog/products` with a `sku` and a 
 - **Updating** `PATCH /api/catalog/products/:productId` changes the name in any status.
 - **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale. An archived product stays as it is, and the answer is 200. The same product [core module](#terms) archives it from `processor-app` when the stock is zero or less: right after the [order](#customer-order) that took the last unit, and [on a schedule](#scheduled-jobs) every 5 minutes.
 
-Every status or name change bumps the row version. Updating, publishing and archiving accept [`If-Match`](#row-version) with the version, and if someone has already changed the product, you get 412. After a change the customer catalog [cache is invalidated](#invalidation-after-a-write), while creating doesn't touch the cache: a draft isn't in the catalog. Creating, publishing and archiving write `ProductCreated`, `ProductPublished` and `ProductArchived` to the [ledger](#ledger-entries), updating doesn't.
+Every status or name change bumps the row version. Updating, publishing and archiving accept [`If-Match`](#row-version) with the version, and if someone has already changed the product, you get 412. After a change the customer catalog [cache is invalidated](#invalidation-after-a-write), while creating doesn't touch the cache: a draft isn't in the catalog. Creating, publishing and archiving write `product-created`, `product-published` and `product-archived` to the [ledger](#ledger-entries), updating doesn't.
 
 ---
 
@@ -1721,7 +1721,7 @@ sequenceDiagram
     A->>DB: UPDATE idempotency_key, completed and response
     A->>DB: COMMIT
     A->>Q: product-stock-post-subtract, order products
-    A->>Q: ledger-append, OrderPlaced
+    A->>Q: ledger-append, order-placed
     A-->>C: 201, order
 ```
 
@@ -1729,7 +1729,7 @@ sequenceDiagram
 2. **Locks.** Inside a transaction, the stock core module takes [`FOR UPDATE`](#row-locks) on the rows of the order's products in ascending id order and sums their stock. A second order with any of these products waits here.
 3. **Checks.** Every product must be active, otherwise 422 `ORDER_PRODUCT_NOT_FOUND` with every missing id in `details.missingProductIds`: to a customer, drafts and archived products don't exist. There must be enough units of each product, otherwise 409 `ORDER_STOCK_INSUFFICIENT` with how many were asked for and how many there are. An empty list gives 400.
 4. **Write.** The order, an `order_product` row per unit, a `-1` movement per row and the response for the key are written in one transaction and committed together.
-5. **After the commit.** A hook of the stock core module puts the order's products [into the `acme:queue:product-stock-post-subtract` queue](#how-a-job-gets-into-a-queue), and the case, on the next line, puts an `OrderPlaced` entry into `acme:queue:ledger-append`. The client app gets 201 with the order.
+5. **After the commit.** A hook of the stock core module puts the order's products [into the `acme:queue:product-stock-post-subtract` queue](#how-a-job-gets-into-a-queue), and the case, on the next line, puts an `order-placed` entry into `acme:queue:ledger-append`. The client app gets 201 with the order.
 
 If anything goes wrong in steps 2–4, the whole transaction rolls back and the key is released: the same request with the same key can be sent again.
 
@@ -1741,20 +1741,20 @@ sequenceDiagram
     participant P as processor-app
     participant DB as MySQL
     participant K as Redis, cache
-    Q->>P: ledger-append, OrderPlaced
+    Q->>P: ledger-append, order-placed
     P->>DB: INSERT ledger_entry, unless the operation key exists
     Q->>P: product-stock-post-subtract, order products
     P->>DB: BEGIN, FOR UPDATE on product rows, stock on hand
     P->>DB: UPDATE product, archived, if active and stock ≤ 0
     P->>DB: COMMIT
     P->>K: invalidate the catalog cache
-    P->>Q: ledger-append, ProductArchived
+    P->>Q: ledger-append, product-archived
 ```
 
 - The ledger entry goes into `ledger_entry` unless an entry with that [operation key](#ledger-entries) is already there.
-- The stock check, in one transaction, locks the rows of the order's products, sums their stock and, through the product core module, archives those that are still active but have zero or less on hand. After the commit, the catalog cache is invalidated and `ProductArchived` goes to the ledger. That way the last product sold drops out of the catalog by itself, with no staff involved.
+- The stock check, in one transaction, locks the rows of the order's products, sums their stock and, through the product core module, archives those that are still active but have zero or less on hand. After the commit, the catalog cache is invalidated and `product-archived` goes to the ledger. That way the last product sold drops out of the catalog by itself, with no staff involved.
 
-The jobs are added after the commit, so if `customer-app` dies between the commit and the queue, the order stays but its jobs don't: there's no `OrderPlaced` in the ledger and no stock check, and a retry with the same key returns the stored order and adds nothing. The sold-out products of such an order are archived by the [scheduled job](#scheduled-jobs), and the ledger entry stays lost.
+The jobs are added after the commit, so if `customer-app` dies between the commit and the queue, the order stays but its jobs don't: there's no `order-placed` in the ledger and no stock check, and a retry with the same key returns the stored order and adds nothing. The sold-out products of such an order are archived by the [scheduled job](#scheduled-jobs), and the ledger entry stays lost.
 
 ---
 
@@ -1768,7 +1768,7 @@ The jobs are added after the commit, so if `customer-app` dies between the commi
 
 1. The key is claimed in the staff user's scope, `staff:<id>`; retries get the same answers as for an order.
 2. Inside a transaction, it takes `FOR UPDATE` on the product row and writes the `+quantity` movement and the response for the key.
-3. After the commit, `ProductRestocked` goes to the ledger, and the client app gets 200 with `{ productId, onHand }`, where `onHand` is the new stock on hand.
+3. After the commit, `product-restocked` goes to the ledger, and the client app gets 200 with `{ productId, onHand }`, where `onHand` is the new stock on hand.
 
 `quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product gives 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived: only publishing puts it back on sale, and it needs [stock](#product-lifecycle). The catalog cache isn't invalidated: the customer catalog has no stock, just the id, `sku` and name. `GET /api/warehouse/product-stocks/:productId` with the same `product:restock` answers the same `{ productId, onHand }` without a lock: `onHand` is the sum of the product's movements, `0` for a product without any, and an unknown product gives 404.
 
@@ -1780,16 +1780,16 @@ The jobs are added after the commit, so if `customer-app` dies between the commi
 
 **[:arrow_up: Reference domain](#reference-domain)**
 
-The ledger answers "what happened to an object, when, and who did it". An entry holds the action, the subject (type and id), the user who did it (`actorType` and `actorId`), the action data in `payload`, the time and the [`correlationId`](#correlation-id) of the request that caused it. Staff read the ledger through `GET /api/ledger` in `staff-app`, filtered by subject and `correlationId`. A subject id is accepted only together with the subject type, otherwise 400.
+The ledger answers "what happened to an object, when, and who did it". An entry holds the action, the subject (type and id), the user who did it (`actorType` and `actorId`), the action data in `payload`, the time and the [`correlationId`](#correlation-id) of the request that caused it. Staff read the ledger through `GET /api/ledger/entries` in `staff-app`, filtered by subject and `correlationId`. The subject type is `customer`, `order` or `product`, the subject id is 1 to 64 characters and is accepted only together with the type, and `correlationId` is a UUID; anything else is 400 `VALIDATION_FAILED`.
 
 | Action | From | Operation key |
 | --- | --- | --- |
-| `CustomerRegistered` | customer registration, `customer-app` | `customer-registered:<id>` |
-| `OrderPlaced` | order, `customer-app` | `order-placed:<id>` |
-| `ProductCreated` | product creation, `staff-app` | `product-created:<id>` |
-| `ProductPublished` | product publishing, `staff-app` | `product-published:<id>:<version>` |
-| `ProductArchived` | archiving: by staff in `staff-app`, by stock after an order or on a schedule in `processor-app` | `product-archived:<id>:<version>` |
-| `ProductRestocked` | restock, `staff-app` | `product-restocked:<movement id>` |
+| `customer-registered` | customer registration, `customer-app` | `customer-registered:<id>` |
+| `order-placed` | order, `customer-app` | `order-placed:<id>` |
+| `product-created` | product creation, `staff-app` | `product-created:<id>` |
+| `product-published` | product publishing, `staff-app` | `product-published:<id>:<version>` |
+| `product-archived` | archiving: by staff in `staff-app`, by stock after an order or on a schedule in `processor-app` | `product-archived:<id>:<version>` |
+| `product-restocked` | restock, `staff-app` | `product-restocked:<movement id>` |
 
 The operation key is unique, so an event won't get into the ledger twice even if its job [runs again](#how-a-job-gets-into-a-queue). Publishing and archiving have the product version in the key: a product can be archived and published again, and each such transition is a separate entry.
 
@@ -1857,10 +1857,10 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
      -d '{"productIds":["100","100"]}'
    ```
 
-3. In the `staff-app` collection, open `ledger/get-many/one-correlation-id`, put the id from step 1 into `correlationId` and send it: the ledger shows `OrderPlaced`, plus `ProductArchived` if the order took the last units.
+3. In the `staff-app` collection, open `ledger/get-many/one-correlation-id`, put the id from step 1 into `correlationId` and send it: the ledger shows `order-placed`, plus `product-archived` if the order took the last units.
 
    ```bash
-   curl -s "$ACME_STAFF/ledger?correlationId=<x-correlation-id from step 1>" \
+   curl -s "$ACME_STAFF/ledger/entries?correlationId=<x-correlation-id from step 1>" \
      -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
@@ -2489,7 +2489,7 @@ How the request goes:
 2. The controller reads `If-Match` and calls `ProductPublishCase` with `productId`, `expectedVersion` and the id of the current user for the ledger.
 3. The case hands `ProductWriteService` three functions: how to build the model (`ProductPublishModel.reconstitute`), what to do with it (`product.publish()`) and what to check after the write (`assertInStock`). The service reads the product, checks the version, applies the change, then in one transaction writes it through the repository port with a [version check](#row-version), runs the case's check and rereads the product. The check sums the stock under a [lock](#row-locks): with zero or less, the case throws `ProductOutOfStockException` and the write rolls back.
 4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no stock check. The case logs `Product publish was a no-op` and returns the product: the cache and the ledger stay untouched.
-5. If the status changed, the case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and sends `ProductPublished` through `PRODUCT_LEDGER_PORT`.
+5. If the status changed, the case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and sends `product-published` through `PRODUCT_LEDGER_PORT`.
 6. The controller returns the model's `toSnapshot()` as `ProductResponseDto`. If a module exception is thrown along the way, [`ProductHttpExceptionFilter`](#domain-model) turns it into a status: 404, 409 or 412.
 
 The controller method and the case:
@@ -3177,7 +3177,7 @@ With the [Posting collections](#the-http-collections) in `.http/` or curl (varia
 - `.http/staff-app/ledger/get-many/malformed-page.posting.yaml` is a 400 on a bad `page`.
 
   ```bash
-  curl -s "$ACME_STAFF/ledger?page=first" \
+  curl -s "$ACME_STAFF/ledger/entries?page=first" \
     -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
   ```
 
@@ -3507,7 +3507,7 @@ Login and registration are throttled harder than the other routes, and passwords
 1. The password is at least 12 characters, otherwise 400 `AUTH_PASSWORD_TOO_WEAK`.
 2. The password is hashed and the email checked (a broken one: 400 `AUTH_EMAIL_INVALID`).
 3. The customer is inserted into `customer` and reread in the same transaction. The email has a unique index, so a taken email gives 409 `AUTH_EMAIL_TAKEN`, even if two registrations came in at the same time. The column ignores case but not accents (`utf8mb4_0900_as_ci`), the same in `staff_user`: `josé@example.com` and `jose@example.com` are two addresses.
-4. The response is 201 `{ id, email }` without a token: the customer then [logs in](#login) the regular way. A `CustomerRegistered` entry goes to the ledger.
+4. The response is 201 `{ id, email }` without a token: the customer then [logs in](#login) the regular way. A `customer-registered` entry goes to the ledger.
 
 Staff users don't register this way: only an administrator creates them through `POST /api/access/users`.
 
@@ -4031,7 +4031,7 @@ export class ProductStockCoreMoveCase {
 }
 ```
 
-The case does its own work without a hook: `OrderPlaceCase.execute` puts the `OrderPlaced` entry into the ledger after `await this.write(command)`, and `write` is the [`transaction.run(...)` call](#transactions), so by then the transaction has already committed.
+The case does its own work without a hook: `OrderPlaceCase.execute` puts the `order-placed` entry into the ledger after `await this.write(command)`, and `write` is the [`transaction.run(...)` call](#transactions), so by then the transaction has already committed.
 
 ---
 
@@ -4209,7 +4209,7 @@ An update of a product, `PATCH /api/catalog/products/:productId` in `staff-app`,
 
 Both variants are one piece of code: the service gets one attempt when `If-Match` came and `OCC_RETRY_ATTEMPTS` when it didn't, and the repository writes with the version condition.
 
-The `UPDATE` and the reread go in one transaction through `PRODUCT_TRANSACTION_PORT`. The `UPDATE` holds the row lock until the commit, so the reread sees exactly this change. Publishing also [checks the stock](#product-feature-walkthrough) between the two, and a refusal rolls the `UPDATE` back. Without the transaction another request could change the product between the two queries, and the response and the [ledger entry](#ledger-entries) would get its version: `ProductPublished` has the operation key `product-published:<id>:<version>`, so two publications could end up with one key, and the ledger would drop one of them.
+The `UPDATE` and the reread go in one transaction through `PRODUCT_TRANSACTION_PORT`. The `UPDATE` holds the row lock until the commit, so the reread sees exactly this change. Publishing also [checks the stock](#product-feature-walkthrough) between the two, and a refusal rolls the `UPDATE` back. Without the transaction another request could change the product between the two queries, and the response and the [ledger entry](#ledger-entries) would get its version: `product-published` has the operation key `product-published:<id>:<version>`, so two publications could end up with one key, and the ledger would drop one of them.
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/application/services/product-write.service.ts
@@ -4450,7 +4450,7 @@ Take an order:
 2. **The insert went through**: the key is ours. The case opens a transaction, writes the order, and in the same transaction moves its row (by `claimId`, and only while it's `in_flight`) to `completed` and stores the response in `response_body`. The order and the stored response commit together: there's never an order without a response or a response without an order. If no row is updated, the key isn't this request's anymore (more in [Stuck and old keys](#stuck-and-old-keys)): `complete` throws, and the order rolls back.
 3. **The insert hit the unique index**: the key already exists. The case reads that key's row and decides what to answer (below).
 
-After the commit, as usual, an `OrderPlaced` entry goes to the [ledger](#ledger-entries). Here's how `OrderPlaceCase` does it:
+After the commit, as usual, an `order-placed` entry goes to the [ledger](#ledger-entries). Here's how `OrderPlaceCase` does it:
 
 ```ts
 // apps/customer-app/src/features/order/application/cases/order-place.case.ts
@@ -5063,7 +5063,7 @@ Queues are BullMQ on top of the same Redis as the cache. The apps use them to ha
 | `acme:queue:idempotency-purge` | BullMQ, every 5 min on a [schedule](#scheduled-jobs) that `processor-app` registers on startup | deletes old and stuck idempotency keys |
 | `acme:queue:product-sold-out-archive` | BullMQ, every 5 min on a [schedule](#scheduled-jobs) that `processor-app` registers on startup | archives active products with zero or less in stock |
 
-The ledger gets customer registrations, orders, product creation, publishing and archiving, and restocks. Archiving a product that ran out of stock after an order (`processor-app` does it through the product core module) lands in the ledger as a regular `ProductArchived` with the order's [`correlationId`](#correlation-id). The scheduled archiving writes the same entry with the `correlationId` of its own run.
+The ledger gets customer registrations, orders, product creation, publishing and archiving, and restocks. Archiving a product that ran out of stock after an order (`processor-app` does it through the product core module) lands in the ledger as a regular `product-archived` with the order's [`correlationId`](#correlation-id). The scheduled archiving writes the same entry with the `correlationId` of its own run.
 
 The shared queues (`acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract`) are defined in `core/queues`, and the shape of their jobs in `@acme-core/contracts`, where every app can see them. A queue that only one processor knows about lives in that processor's `queues/` folder, like `acme:queue:idempotency-purge` and `acme:queue:product-sold-out-archive`.
 
@@ -5088,7 +5088,7 @@ At startup `processor-app` also registers two schedules: the idempotency key pur
 Take an order, `POST /api/orders` in `customer-app`:
 
 1. The order, its `order_product` rows and the stock movements are written in one transaction.
-2. After the commit, an `OrderPlaced` entry goes to `acme:queue:ledger-append`, and the order's products go to `acme:queue:product-stock-post-subtract` to have their stock checked.
+2. After the commit, an `order-placed` entry goes to `acme:queue:ledger-append`, and the order's products go to `acme:queue:product-stock-post-subtract` to have their stock checked.
 3. Both jobs carry the customer's id, and it ends up in the [ledger entries](#ledger-entries). They also carry the request's [`correlationId`](#correlation-id), so everything `processor-app` does with them later shows up in the logs under the same id.
 
 A job is added only after the commit: if the transaction rolls back, no job ends up in the queue for a write that never happened. Where the feature opens the transaction itself, the job is added on the next line after it; where a core module writes inside a transaction it didn't open, the job goes through [`afterCommit`](#after-commit-hooks).
@@ -5184,7 +5184,7 @@ export class LedgerCoreAppendQueueAdapter implements ILedgerCoreAppendPort {
 `processor-app` takes a job, opens a context with its [`correlationId`](#correlation-id) and calls its case:
 
 - a job from `acme:queue:ledger-append`: the processor writes an entry to the `ledger_entry` table in MySQL. If an entry with that operation key already exists, it writes nothing and logs that the entry was already there;
-- a job from `acme:queue:product-stock-post-subtract`: the processor takes the products of the job that are still active and handles them one by one, each in its own transaction: it locks the product's stock and archives the product if it has zero or less in stock. Archiving goes through the product core module, so it also invalidates the catalog cache and sends `ProductArchived` to the ledger.
+- a job from `acme:queue:product-stock-post-subtract`: the processor takes the products of the job that are still active and handles them one by one, each in its own transaction: it locks the product's stock and archives the product if it has zero or less in stock. Archiving goes through the product core module, so it also invalidates the catalog cache and sends `product-archived` to the ledger.
 
 Jobs aren't validated: the template's own apps add them, typed by the contract. If you change the shape of a job, the jobs already in Redis keep the old shape until they've all run, so for a while the processor gets both.
 
@@ -5303,12 +5303,12 @@ Failed jobs are looked at and handled through `/api/queues` in `staff-app`:
 
 | Route | Permission | What it does |
 | --- | --- | --- |
-| `GET /api/queues` | `queue:read` | the queues, their pause and job counts by state |
-| `GET /api/queues/:queueName/jobs/failed` | `queue:read` | the failed jobs, newest first |
+| `GET /api/queues` | `queue:read` | the queues by name, their pause and job counts by state |
+| `GET /api/queues/:queueName/jobs/failed` | `queue:read` | the failed jobs, the latest failure first, each with its `payload`, attempts, reason and stack |
 | `POST /api/queues/:queueName/jobs/failed/:jobId/retry` | `queue:retry` | returns the job to the queue |
 | `DELETE /api/queues/:queueName/jobs/failed/:jobId` | `queue:delete` | deletes the job |
 
-In `:queueName` the queue goes without the prefix: `ledger-append`, not `acme:queue:ledger-append`. With the prefix the route answers 404 `QUEUE_NOT_FOUND`.
+In `:queueName` the queue goes without the prefix and only a queue with retries is taken: `ledger-append` or `product-stock-post-subtract`, not `acme:queue:ledger-append`. Any other name, a scheduled queue included, answers 400 `VALIDATION_FAILED`.
 
 Returning a job gives it one more attempt, not three new ones: if it fails again, it's back among the failed ones. Deleting logs the job's data: for a ledger entry, that's the last place it can be restored from. `acme:queue:idempotency-purge` and `acme:queue:product-sold-out-archive` aren't on the list: their failures don't fail the job, more on that in [Scheduled jobs](#scheduled-jobs).
 
@@ -5380,7 +5380,7 @@ export class ProductSoldOutArchiveProcessCase {
 }
 ```
 
-The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. The product core module archives it, invalidates the catalog cache and sends `ProductArchived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a product whose check job was lost or failed. If a run fails, it logs a warning and completes anyway; products archived before the failure stay archived, and the rest wait for the next run.
+The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. The product core module archives it, invalidates the catalog cache and sends `product-archived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a product whose check job was lost or failed. If a run fails, it logs a warning and completes anyway; products archived before the failure stay archived, and the rest wait for the next run.
 
 ---
 
@@ -5433,10 +5433,10 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the [Post
      -d '{"productIds":["100"]}'
    ```
 
-2. Look at the ledger: `.http/staff-app/ledger/get-many/one-correlation-id.posting.yaml` with the order's `correlationId` shows the `OrderPlaced` entry. If it isn't there and `processor-app` is running, check `QUEUE_PREFIX` in all three apps.
+2. Look at the ledger: `.http/staff-app/ledger/get-many/one-correlation-id.posting.yaml` with the order's `correlationId` shows the `order-placed` entry. If it isn't there and `processor-app` is running, check `QUEUE_PREFIX` in all three apps.
 
    ```bash
-   curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" \
+   curl -s "$ACME_STAFF/ledger/entries?correlationId=<the order's x-correlation-id>" \
      -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
@@ -5781,7 +5781,7 @@ Each app has two routes that need no authorization. One `HealthController` from 
 
 | Route | What it checks | Response |
 | --- | --- | --- |
-| `GET /api/health` | that the process is alive, no deps | 200, `status: ok`, the app name and `uptimeSeconds` |
+| `GET /api/health` | that the process is alive, no deps | 200, `status: ok`, the app name and `uptimeMs`, whole milliseconds since the start: a monitor that wants seconds divides it by 1000 |
 | `GET /api/health/ready` | that MySQL and Redis answer right now | 200 `ready` or 503 `not-ready`, the status of each one |
 
 Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Redis, in parallel. Each check gets 1 second, a constant in `HealthDependencyProbeAdapter`. In the response, each dependency has a `status` (`ok` or `error`) and `latencyMs`, and on a failure a warning with the list of failed ones goes to the log.
@@ -5930,7 +5930,7 @@ You need the apps and the test infrastructure running. With the [Posting collect
      -H 'Content-Type: application/json' \
      -d '{"productIds":["100"]}'
 
-   curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" \
+   curl -s "$ACME_STAFF/ledger/entries?correlationId=<the order's x-correlation-id>" \
      -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
@@ -6273,7 +6273,7 @@ Each app has its own API under the `/api` prefix. The description of every route
 | `catalog/products`         | products: create, update, publish, archive, tags        |
 | `sales/orders`             | the orders of all customers and their tags              |
 | `warehouse/product-stocks` | the stock on hand of a product and restocking it        |
-| `ledger`                   | the ledger                                              |
+| `ledger/entries`           | the ledger entries                                      |
 | `queues`                   | queues, failed jobs, retrying and deleting them         |
 | `tools/notes`              | staff notes on any subject and their revisions          |
 | `tools/tags`               | tags                                                    |

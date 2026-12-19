@@ -18,7 +18,7 @@ export class ProductSoldOutArchiveE2EExpected {
         ledger_entry: [
           {
             operation_key: 'product-archived:190:2',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actor_type: 'system',
             actor_id: null,
             payload: { sku: 'E2E-SOLD-OUT', previousStatus: 'active' },
@@ -26,7 +26,7 @@ export class ProductSoldOutArchiveE2EExpected {
           },
           {
             operation_key: 'product-archived:191:2',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actor_type: 'system',
             actor_id: null,
             payload: { sku: 'E2E-NEVER-STOCKED', previousStatus: 'active' },
