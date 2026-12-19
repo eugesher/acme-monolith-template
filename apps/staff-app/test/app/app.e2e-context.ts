@@ -10,6 +10,13 @@ import type { Maybe } from '@acme-libs/toolkit';
 import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 export class AppE2EContext extends E2EContext {
+  private _redis: Maybe<Redis>;
+  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendQueuePayload>>;
+  private _accessTokenAsAdmin: Maybe<string>;
+  private _accessTokenAsEditor: Maybe<string>;
+  private _accessTokenAsViewer: Maybe<string>;
+  private _failingWorker: Maybe<Worker<ILedgerAppendQueuePayload>>;
+
   public get redis(): Redis {
     this.assertInitialized(this._redis);
 
@@ -39,13 +46,6 @@ export class AppE2EContext extends E2EContext {
 
     return this._accessTokenAsViewer;
   }
-
-  private _redis: Maybe<Redis>;
-  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendQueuePayload>>;
-  private _accessTokenAsAdmin: Maybe<string>;
-  private _accessTokenAsEditor: Maybe<string>;
-  private _accessTokenAsViewer: Maybe<string>;
-  private _failingWorker: Maybe<Worker<ILedgerAppendQueuePayload>>;
 
   private get failingWorker(): Worker<ILedgerAppendQueuePayload> {
     this.assertInitialized(this._failingWorker);

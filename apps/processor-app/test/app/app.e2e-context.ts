@@ -10,6 +10,15 @@ import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 import type { IProductStockPostSubtractQueuePayload } from '@acme-core/contracts/product-stock';
 
 export class AppE2EContext extends E2EContext {
+  private static readonly POLL_INTERVAL_MS = 100;
+  private static readonly POLL_ATTEMPTS = 100;
+
+  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendQueuePayload>>;
+  private _productStockPostSubtractQueue: Maybe<Queue<IProductStockPostSubtractQueuePayload>>;
+  private _productSoldOutArchiveQueue: Maybe<Queue>;
+  private _productSoldOutArchiveQueueJobSchedulers: Maybe<JobSchedulerJson[]>;
+  private _idempotencyPurgeQueue: Maybe<Queue>;
+
   public get ledgerAppendQueue(): Queue<ILedgerAppendQueuePayload> {
     this.assertInitialized(this._ledgerAppendQueue);
 
@@ -39,15 +48,6 @@ export class AppE2EContext extends E2EContext {
 
     return this._idempotencyPurgeQueue;
   }
-
-  private static readonly POLL_INTERVAL_MS = 100;
-  private static readonly POLL_ATTEMPTS = 100;
-
-  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendQueuePayload>>;
-  private _productStockPostSubtractQueue: Maybe<Queue<IProductStockPostSubtractQueuePayload>>;
-  private _productSoldOutArchiveQueue: Maybe<Queue>;
-  private _productSoldOutArchiveQueueJobSchedulers: Maybe<JobSchedulerJson[]>;
-  private _idempotencyPurgeQueue: Maybe<Queue>;
 
   constructor() {
     super(AppModule, AppNameEnum.PROCESSOR_APP);

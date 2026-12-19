@@ -10,6 +10,10 @@ import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 import { SystemE2EContext } from '../../../support/system.e2e-context';
 
 export class AppE2EContext extends SystemE2EContext {
+  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendQueuePayload>>;
+  private _accessTokenAsAdmin: Maybe<string>;
+  private _accessTokenAsEditor: Maybe<string>;
+
   public get ledgerAppendQueue(): Queue<ILedgerAppendQueuePayload> {
     this.assertInitialized(this._ledgerAppendQueue);
 
@@ -27,10 +31,6 @@ export class AppE2EContext extends SystemE2EContext {
 
     return this._accessTokenAsEditor;
   }
-
-  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendQueuePayload>>;
-  private _accessTokenAsAdmin: Maybe<string>;
-  private _accessTokenAsEditor: Maybe<string>;
 
   constructor() {
     super(AppModule, AppNameEnum.STAFF_APP, AuthAudienceEnum.STAFF);

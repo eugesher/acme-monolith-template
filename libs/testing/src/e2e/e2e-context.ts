@@ -52,6 +52,8 @@ interface IE2EContextTimeZone {
 }
 
 export class E2EContext {
+  private _e2eContextState: Maybe<IE2EContextState>;
+
   public get app(): INestApplication {
     return this.e2eContextState.app;
   }
@@ -73,8 +75,6 @@ export class E2EContext {
 
     return jwtService;
   }
-
-  private _e2eContextState: Maybe<IE2EContextState>;
 
   private get e2eContextState(): IE2EContextState {
     this.assertInitialized(this._e2eContextState);

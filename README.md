@@ -833,13 +833,13 @@ import { AppModule } from '@acme-staff/app';
 import type { Maybe } from '@acme-libs/toolkit';
 
 export class AppE2EContext extends E2EContext {
+  private _redis: Maybe<Redis>;
+  /*...*/
   public get redis(): Redis {
     this.assertInitialized(this._redis);
 
     return this._redis;
   }
-  /*...*/
-  private _redis: Maybe<Redis>;
   /*...*/
   constructor() {
     super(AppModule, AppNameEnum.STAFF_APP, AuthAudienceEnum.STAFF);
