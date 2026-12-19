@@ -6,6 +6,7 @@ export const appsCommonModulesUnitOutboundTypesQueries = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-<app>/common/entities',
 
     '@acme-<app>/common/modules/<unit>/outbound/**',

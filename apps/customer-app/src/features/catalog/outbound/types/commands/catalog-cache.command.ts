@@ -1,8 +1,8 @@
-import type { ICatalogCacheProductListView } from '../views/catalog-cache.view';
+import type { ICatalogCacheReadView } from '../views/catalog-cache.view';
 
-export interface ICatalogCacheProductListReadCommand {
+export interface ICatalogCacheReadCommand {
   page: number;
   limit: number;
   ttlMs: number;
-  compute: () => Promise<ICatalogCacheProductListView>;
+  compute: () => Promise<ICatalogCacheReadView>;
 }

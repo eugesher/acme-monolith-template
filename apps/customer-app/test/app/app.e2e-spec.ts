@@ -25,17 +25,25 @@ describe('App', () => {
     await ctx.close();
   });
 
+  it('should describe no answer whose body is an array at the top level', () => {
+    expect(ctx.arrayResponses()).toEqual([]);
+  });
+
+  it('should run in America/New_York, the time zone of the e2e config', () => {
+    expect(ctx.timeZone()).toEqual({ name: 'America/New_York', offsetsInMinutes: [300, 240] });
+  });
+
   it('should mount these routes, each behind its access', () => {
     expect(ctx.routeAccess()).toEqual([
       ['POST /api/auth/login', 'public'],
       ['GET /api/auth/me', 'authenticated'],
       ['POST /api/auth/register', 'public'],
+      ['GET /api/catalog/products', 'authenticated'],
       ['GET /api/health', 'public'],
       ['GET /api/health/ready', 'public'],
       ['GET /api/orders', 'authenticated'],
       ['POST /api/orders', 'authenticated'],
       ['GET /api/orders/:orderId', 'authenticated'],
-      ['GET /api/products', 'authenticated'],
     ]);
   });
 
@@ -44,12 +52,12 @@ describe('App', () => {
       ['POST /api/auth/login', 'AuthLoginRequestDto'],
       ['GET /api/auth/me'],
       ['POST /api/auth/register', 'AuthRegisterRequestDto'],
+      ['GET /api/catalog/products', 'CatalogGetProductsQueryDto'],
       ['GET /api/health'],
       ['GET /api/health/ready'],
       ['GET /api/orders', 'OrderGetListQueryDto'],
       ['POST /api/orders', 'OrderPlaceRequestDto'],
       ['GET /api/orders/:orderId', 'OrderIdParamDto'],
-      ['GET /api/products', 'CatalogGetProductListQueryDto'],
     ]);
   });
 
@@ -66,7 +74,7 @@ describe('App', () => {
 
   describe('Catalog', () => {
     catalogE2E.hooks();
-    catalogE2E.getProductList();
+    catalogE2E.getProducts();
   });
 
   describe('Order', () => {

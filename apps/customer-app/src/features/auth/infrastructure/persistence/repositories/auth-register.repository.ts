@@ -4,9 +4,10 @@ import { MysqlErrorHelper } from '@acme-libs/toolkit';
 
 import {
   AUTH_REGISTER_REPOSITORY_PORT,
-  AuthRegisterCustomerInsertOutcomeEnum,
-  type IAuthRegisterCustomerInsertQuery,
-  type IAuthRegisterCustomerInsertRecord,
+  AuthRegisterInsertOutcomeEnum,
+  type IAuthRegisterInsertQuery,
+  type IAuthRegisterInsertRecord,
+  type IAuthRegisterRecord,
   type IAuthRegisterRepositoryPort,
 } from '../../../outbound';
 import { AuthPersistenceHost } from '../host/auth-persistence.host';
@@ -21,20 +22,19 @@ export class AuthRegisterRepository
     useClass: AuthRegisterRepository,
   };
 
-  public async insert(
-    query: IAuthRegisterCustomerInsertQuery,
-  ): Promise<IAuthRegisterCustomerInsertRecord> {
-    const insertedRows = await MysqlErrorHelper.catchDuplicateKey(() =>
-      this.customerRepository.insertReturning([query]),
+  public async insert(query: IAuthRegisterInsertQuery): Promise<IAuthRegisterInsertRecord> {
+    const customerId = await MysqlErrorHelper.catchDuplicateKey(() =>
+      this.customerRepository.insertOne(query),
     );
 
-    if (insertedRows === null) {
-      return { outcome: AuthRegisterCustomerInsertOutcomeEnum.DUPLICATE };
+    if (customerId === null) {
+      return { outcome: AuthRegisterInsertOutcomeEnum.DUPLICATE };
     }
 
-    const [customerRow] = insertedRows;
-    const { id, createdAt } = customerRow;
+    return { outcome: AuthRegisterInsertOutcomeEnum.INSERTED, id: customerId };
+  }
 
-    return { outcome: AuthRegisterCustomerInsertOutcomeEnum.INSERTED, id, createdAt };
+  public async findInserted(customerId: string): Promise<IAuthRegisterRecord> {
+    return await this.createCustomerBuilder().forInserted(customerId).getOneOrFail();
   }
 }

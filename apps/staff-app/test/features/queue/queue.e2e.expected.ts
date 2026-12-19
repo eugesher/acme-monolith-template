@@ -4,18 +4,20 @@ export class QueueE2EExpected {
   public static readonly GET_MANY_SUCCESS = {
     response: {
       status: HttpStatus.OK,
-      body: [
-        {
-          name: 'ledger-append',
-          paused: false,
-          jobCounts: { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
-        },
-        {
-          name: 'product-stock-post-subtract',
-          paused: false,
-          jobCounts: { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
-        },
-      ],
+      body: {
+        data: [
+          {
+            name: 'ledger-append',
+            paused: false,
+            jobCounts: { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
+          },
+          {
+            name: 'product-stock-post-subtract',
+            paused: false,
+            jobCounts: { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
+          },
+        ],
+      },
     },
   };
   public static readonly GET_FAILED_JOBS_SUCCESS = {
@@ -30,12 +32,11 @@ export class QueueE2EExpected {
         data: [
           {
             id: expect.stringMatching(/^\d+$/),
-            name: 'ledger-append',
-            data: {
+            payload: {
               operationKey: 'e2e-queue:1',
               subjectType: 'product',
               subjectId: '200',
-              action: 'ProductCreated',
+              action: 'product-created',
               actorType: 'staff-user',
               actorId: '2',
               payload: {},
@@ -54,14 +55,26 @@ export class QueueE2EExpected {
       },
     },
   };
+  public static readonly GET_FAILED_JOBS_LATEST_FIRST = {
+    response: { status: HttpStatus.OK, body: { total: 2 } },
+  };
   public static readonly GET_FAILED_JOBS_UNKNOWN_QUEUE = {
     response: {
-      status: HttpStatus.NOT_FOUND,
+      status: HttpStatus.BAD_REQUEST,
       body: {
-        code: 'QUEUE_NOT_FOUND',
-        details: null,
-        message: 'Queue unknown was not found',
-        statusCode: HttpStatus.NOT_FOUND,
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'queueName',
+              messages: [
+                'queueName must be one of the following values: ledger-append, product-stock-post-subtract',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
       },
     },
   };
@@ -76,7 +89,7 @@ export class QueueE2EExpected {
             operationKey: 'e2e-queue:2',
             subjectType: 'product',
             subjectId: '201',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actorType: 'staff-user',
             actorId: '2',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },
@@ -111,12 +124,21 @@ export class QueueE2EExpected {
   };
   public static readonly RETRY_FAILED_JOB_UNKNOWN_QUEUE = {
     response: {
-      status: HttpStatus.NOT_FOUND,
+      status: HttpStatus.BAD_REQUEST,
       body: {
-        code: 'QUEUE_NOT_FOUND',
-        details: null,
-        message: 'Queue unknown was not found',
-        statusCode: HttpStatus.NOT_FOUND,
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'queueName',
+              messages: [
+                'queueName must be one of the following values: ledger-append, product-stock-post-subtract',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
       },
     },
   };

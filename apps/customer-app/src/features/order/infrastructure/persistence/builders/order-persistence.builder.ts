@@ -32,7 +32,7 @@ export class OrderPersistenceBuilder extends SelectQueryBuilder<Order> {
     return this;
   }
 
-  public forPlaced(orderId: string): this {
+  public forInserted(orderId: string): this {
     this.selectOrder()
       .addSelect(`${this.alias}.customerId`)
       .joinOrderProducts()

@@ -1,5 +1,5 @@
 export interface IOrderGetManySnapshot {
-  id: string;
-  customerId: string;
-  createdAt: string;
+  readonly id: string;
+  readonly customerId: string;
+  readonly createdAt: string;
 }

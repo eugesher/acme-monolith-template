@@ -15,13 +15,10 @@ export class TagCreateModel extends TagAggregate {
   }
 
   public static reconstitute(this: void, record: ITagReconstitute): TagCreateModel {
-    const { id, name, createdAt, updatedAt } = record;
-    const validName = TagCreateModel.validName(name);
-
-    return new TagCreateModel(id, validName, createdAt, updatedAt);
+    return new TagCreateModel(record);
   }
 
   public toLoggerPayload(): ITagCreateLoggerPayload {
-    return { id: this.id, name: this._name };
+    return { id: this.id, name: this.name };
   }
 }

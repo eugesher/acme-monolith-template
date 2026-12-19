@@ -9,9 +9,9 @@ import {
   OrderGetDetailsRepository,
   OrderGetListRepository,
   OrderIdempotencyCoreAdapter,
+  OrderInventoryCoreAdapter,
   OrderLedgerCoreAdapter,
   OrderPlaceRepository,
-  OrderProductStockCoreAdapter,
   OrderTransactionAdapter,
 } from '../infrastructure';
 import { OrderController } from './order.controller';
@@ -20,15 +20,15 @@ import { OrderController } from './order.controller';
   imports: [LedgerCoreModule, IdempotencyCoreModule, ProductStockCoreModule],
   controllers: [OrderController],
   providers: [
-    OrderGetListCase,
     OrderGetDetailsCase,
+    OrderGetListCase,
     OrderPlaceCase,
-    OrderGetListRepository.PROVIDER,
     OrderGetDetailsRepository.PROVIDER,
+    OrderGetListRepository.PROVIDER,
     OrderPlaceRepository.PROVIDER,
     OrderIdempotencyCoreAdapter.PROVIDER,
+    OrderInventoryCoreAdapter.PROVIDER,
     OrderLedgerCoreAdapter.PROVIDER,
-    OrderProductStockCoreAdapter.PROVIDER,
     OrderTransactionAdapter.PROVIDER,
   ],
 })

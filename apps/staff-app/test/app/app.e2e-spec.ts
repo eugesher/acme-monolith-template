@@ -16,6 +16,7 @@ import {
   ToolsE2E,
   WarehouseE2E,
 } from '../features';
+import { AdminCreateE2E } from '../scripts';
 import { AppE2EContext } from './app.e2e-context';
 
 describe('App', () => {
@@ -32,6 +33,7 @@ describe('App', () => {
   const salesE2E = SalesE2E.of(ctx);
   const warehouseE2E = WarehouseE2E.of(ctx);
   const catalogE2E = CatalogE2E.of(ctx);
+  const adminCreateE2E = AdminCreateE2E.of(ctx);
 
   beforeAll(async () => {
     await ctx.init();
@@ -43,6 +45,14 @@ describe('App', () => {
 
   afterAll(async () => {
     await ctx.close();
+  });
+
+  it('should describe no answer whose body is an array at the top level', () => {
+    expect(ctx.arrayResponses()).toEqual([]);
+  });
+
+  it('should run in America/New_York, the time zone of the e2e config', () => {
+    expect(ctx.timeZone()).toEqual({ name: 'America/New_York', offsetsInMinutes: [300, 240] });
   });
 
   it('should migrate the database to the schema of every entity', async () => {
@@ -69,15 +79,67 @@ describe('App', () => {
     }
   });
 
+  it('should tell accents apart in an email and compare an idempotency key byte by byte', async () => {
+    const collationData = await ctx.dataSource.query(
+      `SELECT table_name AS tableName, column_name AS columnName, collation_name AS collationName
+       FROM information_schema.columns
+       WHERE table_schema = DATABASE()
+         AND (table_name, column_name) IN (
+           ('customer', 'email'), ('staff_user', 'email'), ('idempotency_key', 'idempotency_key')
+         )
+       ORDER BY table_name`,
+    );
+
+    expect(collationData).toEqual([
+      { tableName: 'customer', columnName: 'email', collationName: 'utf8mb4_0900_as_ci' },
+      {
+        tableName: 'idempotency_key',
+        columnName: 'idempotency_key',
+        collationName: 'utf8mb4_bin',
+      },
+      { tableName: 'staff_user', columnName: 'email', collationName: 'utf8mb4_0900_as_ci' },
+    ]);
+  });
+
+  it('should refuse to delete a staff user who wrote a note or a revision', async () => {
+    const runner = ctx.dataSource.createQueryRunner();
+
+    await runner.startTransaction();
+
+    try {
+      await runner.query(
+        'INSERT INTO staff_user (id, email, password_hash) VALUES (901, ?, ?), (902, ?, ?)',
+        ['note-author@example.com', 'no-hash', 'revision-editor@example.com', 'no-hash'],
+      );
+      await runner.query('UPDATE note SET author_id = 901 WHERE id = 200');
+      await runner.query('UPDATE note_revision SET editor_id = 902 WHERE id = 200');
+
+      await expect(runner.query('DELETE FROM staff_user WHERE id = 901')).rejects.toMatchObject({
+        code: 'ER_ROW_IS_REFERENCED_2',
+      });
+      await expect(runner.query('DELETE FROM staff_user WHERE id = 902')).rejects.toMatchObject({
+        code: 'ER_ROW_IS_REFERENCED_2',
+      });
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
+
   it('should mount these routes, each behind its access', () => {
     expect(ctx.routeAccess()).toEqual([
       ['GET /api/access/permissions', 'access:manage'],
       ['GET /api/access/roles', 'access:manage'],
       ['POST /api/access/roles', 'access:manage'],
+      ['GET /api/access/roles/:roleId', 'access:manage'],
+      ['GET /api/access/roles/:roleId/permissions', 'access:manage'],
       ['PUT /api/access/roles/:roleId/permissions', 'access:manage'],
+      ['GET /api/access/users', 'access:manage'],
       ['POST /api/access/users', 'access:manage'],
+      ['GET /api/access/users/:userId', 'access:manage'],
       ['POST /api/access/users/:userId/disable', 'access:manage'],
       ['POST /api/access/users/:userId/enable', 'access:manage'],
+      ['GET /api/access/users/:userId/roles', 'access:manage'],
       ['PUT /api/access/users/:userId/roles', 'access:manage'],
       ['POST /api/auth/login', 'public'],
       ['GET /api/auth/me', 'authenticated'],
@@ -91,7 +153,7 @@ describe('App', () => {
       ['PUT /api/catalog/products/:productId/tags', 'product:write'],
       ['GET /api/health', 'public'],
       ['GET /api/health/ready', 'public'],
-      ['GET /api/ledger', 'ledger:read'],
+      ['GET /api/ledger/entries', 'ledger:read'],
       ['GET /api/queues', 'queue:read'],
       ['GET /api/queues/:queueName/jobs/failed', 'queue:read'],
       ['DELETE /api/queues/:queueName/jobs/failed/:jobId', 'queue:delete'],
@@ -110,8 +172,10 @@ describe('App', () => {
       ['GET /api/tools/tags', 'tag:read'],
       ['POST /api/tools/tags', 'tag:write'],
       ['DELETE /api/tools/tags/:tagId', 'tag:write'],
+      ['GET /api/tools/tags/:tagId', 'tag:read'],
       ['PATCH /api/tools/tags/:tagId', 'tag:write'],
-      ['POST /api/warehouse/product-stock/:productId/add', 'product:restock'],
+      ['GET /api/warehouse/product-stocks/:productId', 'product:restock'],
+      ['POST /api/warehouse/product-stocks/:productId/add', 'product:restock'],
     ]);
   });
 
@@ -120,15 +184,20 @@ describe('App', () => {
       ['GET /api/access/permissions'],
       ['GET /api/access/roles'],
       ['POST /api/access/roles', 'RoleCreateRequestDto'],
+      ['GET /api/access/roles/:roleId', 'RoleIdParamDto'],
+      ['GET /api/access/roles/:roleId/permissions', 'RoleIdParamDto'],
       [
         'PUT /api/access/roles/:roleId/permissions',
         'RoleIdParamDto',
-        'RolePermissionsReassignRequestDto',
+        'RoleReassignPermissionsRequestDto',
       ],
+      ['GET /api/access/users', 'UserGetManyQueryDto'],
       ['POST /api/access/users', 'UserRegisterRequestDto'],
+      ['GET /api/access/users/:userId', 'UserIdParamDto'],
       ['POST /api/access/users/:userId/disable', 'UserIdParamDto'],
       ['POST /api/access/users/:userId/enable', 'UserIdParamDto'],
-      ['PUT /api/access/users/:userId/roles', 'UserIdParamDto', 'UserRolesReassignRequestDto'],
+      ['GET /api/access/users/:userId/roles', 'UserIdParamDto'],
+      ['PUT /api/access/users/:userId/roles', 'UserIdParamDto', 'UserReassignRolesRequestDto'],
       ['POST /api/auth/login', 'AuthLoginRequestDto'],
       ['GET /api/auth/me'],
       ['GET /api/catalog/products', 'ProductGetManyQueryDto'],
@@ -141,11 +210,11 @@ describe('App', () => {
       [
         'PUT /api/catalog/products/:productId/tags',
         'ProductIdParamDto',
-        'ProductTagsReplaceRequestDto',
+        'ProductReplaceTagsRequestDto',
       ],
       ['GET /api/health'],
       ['GET /api/health/ready'],
-      ['GET /api/ledger', 'LedgerGetManyQueryDto'],
+      ['GET /api/ledger/entries', 'LedgerGetManyQueryDto'],
       ['GET /api/queues'],
       ['GET /api/queues/:queueName/jobs/failed', 'QueueNameParamDto', 'QueueGetFailedJobsQueryDto'],
       ['DELETE /api/queues/:queueName/jobs/failed/:jobId', 'QueueJobParamDto'],
@@ -153,7 +222,7 @@ describe('App', () => {
       ['GET /api/sales/orders', 'OrderGetManyQueryDto'],
       ['GET /api/sales/orders/:orderId', 'OrderIdParamDto'],
       ['GET /api/sales/orders/:orderId/tags', 'OrderIdParamDto'],
-      ['PUT /api/sales/orders/:orderId/tags', 'OrderIdParamDto', 'OrderTagsReplaceRequestDto'],
+      ['PUT /api/sales/orders/:orderId/tags', 'OrderIdParamDto', 'OrderReplaceTagsRequestDto'],
       ['GET /api/tools/notes', 'NoteGetListQueryDto'],
       ['POST /api/tools/notes', 'NoteCreateRequestDto'],
       ['DELETE /api/tools/notes/:noteId', 'NoteIdParamDto'],
@@ -164,9 +233,11 @@ describe('App', () => {
       ['GET /api/tools/tags', 'TagGetManyQueryDto'],
       ['POST /api/tools/tags', 'TagCreateRequestDto'],
       ['DELETE /api/tools/tags/:tagId', 'TagIdParamDto'],
+      ['GET /api/tools/tags/:tagId', 'TagIdParamDto'],
       ['PATCH /api/tools/tags/:tagId', 'TagIdParamDto', 'TagUpdateRequestDto'],
+      ['GET /api/warehouse/product-stocks/:productId', 'ProductStockProductIdParamDto'],
       [
-        'POST /api/warehouse/product-stock/:productId/add',
+        'POST /api/warehouse/product-stocks/:productId/add',
         'ProductStockProductIdParamDto',
         'ProductStockAddRequestDto',
       ],
@@ -189,7 +260,7 @@ describe('App', () => {
 
   describe('Ledger', () => {
     ledgerE2E.getMany();
-    ledgerE2E.appendEnqueue();
+    ledgerE2E.enqueue();
   });
 
   describe('Queue', () => {
@@ -213,5 +284,9 @@ describe('App', () => {
 
   describe('Catalog', () => {
     catalogE2E.execute();
+  });
+
+  describe('AdminCreate', () => {
+    adminCreateE2E.run();
   });
 });

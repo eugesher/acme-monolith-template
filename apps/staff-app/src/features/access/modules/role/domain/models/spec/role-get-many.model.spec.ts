@@ -9,6 +9,8 @@ describe('RoleGetManyModel', () => {
         {
           id: '1',
           name: 'admin',
+          description: null,
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
           rolePermissions: [
             { code: PermissionCodeEnum.LEDGER_READ },
             { code: PermissionCodeEnum.ACCESS_MANAGE },
@@ -17,7 +19,13 @@ describe('RoleGetManyModel', () => {
       ]);
 
       expect(data).toEqual([
-        { id: '1', name: 'admin', permissionCodes: ['access:manage', 'ledger:read'] },
+        {
+          id: '1',
+          name: 'admin',
+          description: null,
+          permissionCodes: ['access:manage', 'ledger:read'],
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
       ]);
     });
 

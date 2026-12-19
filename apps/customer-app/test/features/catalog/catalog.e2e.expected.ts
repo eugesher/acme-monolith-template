@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 
 export class CatalogE2EExpected {
-  public static readonly GET_PRODUCT_LIST_SUCCESS = {
+  public static readonly GET_PRODUCTS_SUCCESS = {
     response: {
       status: HttpStatus.OK,
       body: {
@@ -11,14 +11,14 @@ export class CatalogE2EExpected {
         pageCount: 1,
         total: 3,
         data: [
-          { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
-          { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
           { id: '106', sku: 'SKU-0007', name: 'Sold out product' },
+          { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
+          { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
         ],
       },
     },
   };
-  public static readonly GET_PRODUCT_LIST_PAGE = {
+  public static readonly GET_PRODUCTS_PAGE = {
     response: {
       status: HttpStatus.OK,
       body: {
@@ -31,7 +31,7 @@ export class CatalogE2EExpected {
       },
     },
   };
-  public static readonly GET_PRODUCT_LIST_CACHED = {
+  public static readonly GET_PRODUCTS_CACHED = {
     response: {
       status: HttpStatus.OK,
       body: {
@@ -41,14 +41,14 @@ export class CatalogE2EExpected {
         pageCount: 2,
         total: 3,
         data: [
-          { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
+          { id: '106', sku: 'SKU-0007', name: 'Sold out product' },
           { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
         ],
       },
     },
     state: {
       cache: {
-        keys: ['acme:catalog:v1:page:1:limit:2'],
+        keys: ['acme:catalog:v2:page:1:limit:2'],
         value: {
           page: 1,
           limit: 2,
@@ -56,7 +56,7 @@ export class CatalogE2EExpected {
           pageCount: 2,
           total: 3,
           data: [
-            { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
+            { id: '106', sku: 'SKU-0007', name: 'Sold out product' },
             { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
           ],
         },
@@ -64,7 +64,7 @@ export class CatalogE2EExpected {
       },
     },
   };
-  public static readonly GET_PRODUCT_LIST_FROM_CACHE = {
+  public static readonly GET_PRODUCTS_FROM_CACHE = {
     response: {
       status: HttpStatus.OK,
       body: {
@@ -77,7 +77,7 @@ export class CatalogE2EExpected {
       },
     },
   };
-  public static readonly GET_PRODUCT_LIST_ZERO_LIMIT = {
+  public static readonly GET_PRODUCTS_ZERO_LIMIT = {
     response: {
       status: HttpStatus.BAD_REQUEST,
       body: {

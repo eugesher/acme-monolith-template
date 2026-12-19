@@ -1,0 +1,25 @@
+export const libsTesting = {
+  category: 'libs',
+  lib: 'testing',
+  allow: [
+    '@nestjs/bullmq',
+    '@nestjs/common',
+    '@nestjs/config',
+    '@nestjs/core',
+    '@nestjs/jwt',
+    '@nestjs/swagger',
+    '@nestjs/testing',
+    'bullmq',
+    'http',
+    'nestjs-pino',
+    'supertest',
+    'typeorm',
+
+    '@acme-libs/app',
+    '@acme-libs/cache/outbound',
+    '@acme-libs/domain',
+    '@acme-libs/kernel',
+    '@acme-libs/openapi',
+    '@acme-libs/toolkit',
+  ],
+};

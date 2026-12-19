@@ -1,9 +1,6 @@
-import type { Nullable } from '@acme-libs/toolkit';
-
-import type { IProductWriteRecord, IProductWriteUpdateQuery } from '../types';
+import type { IProductWriteUpdateQuery } from '../types';
 
 export interface IProductWriteRepositoryPort {
-  findOne(productId: string): Promise<Nullable<IProductWriteRecord>>;
   update(query: IProductWriteUpdateQuery): Promise<boolean>;
 }
 

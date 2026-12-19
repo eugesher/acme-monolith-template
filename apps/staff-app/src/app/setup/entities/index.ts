@@ -10,12 +10,15 @@ import {
   ProductStock,
 } from '@acme-core/entities';
 import {
+  Note,
+  NoteRevision,
   StaffRole,
   StaffRolePermission,
   StaffUser,
   StaffUserRole,
+  Tag,
+  TagSubject,
 } from '@acme-staff/common/entities';
-import { Note, NoteRevision, Tag, TagSubject } from '@acme-staff/common/entities';
 
 export const entities: TypeOrmModuleOptions['entities'] = [
   Customer,

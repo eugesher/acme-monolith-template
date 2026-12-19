@@ -1,25 +1,30 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
-import { IsEntityId } from '@acme-libs/http';
+import { IsEntityIdList, Trim } from '@acme-libs/http';
 
 export class UserRegisterRequestDto {
-  @ApiProperty({ example: 'editor@example.com' })
+  @ApiProperty({
+    example: 'editor@example.com',
+    format: 'email',
+    maxLength: 255,
+    description: 'Trimmed',
+  })
+  @Trim()
   @IsEmail()
   @MaxLength(255)
   public email: string;
 
-  @ApiProperty({ example: 'change-me-please-32' })
+  @ApiProperty({ example: 'change-me-please-32', minLength: 12, maxLength: 256 })
   @IsString()
   @MinLength(12)
   @MaxLength(256)
   public password: string;
 
-  @IsEntityId({
+  @IsEntityIdList({
     example: ['2'],
-    description: 'The ids of the roles the user holds',
-    each: true,
+    description: 'The ids of the roles the staff user holds',
+    maxItems: 20,
   })
-  @IsArray()
   public roleIds: string[];
 }

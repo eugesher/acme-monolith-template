@@ -1,27 +1,34 @@
 import { TagAggregate } from '../aggregates/tag.aggregate';
-import type { ITagReconstitute, ITagUpdateLoggerPayload, ITagUpdatePayload } from '../types';
+import type {
+  ITagReconstitute,
+  ITagUpdate,
+  ITagUpdateLoggerPayload,
+  ITagUpdatePayload,
+} from '../types';
 
 export class TagUpdateModel extends TagAggregate {
-  public get name(): string {
-    return this._name;
-  }
-
   public static reconstitute(this: void, record: ITagReconstitute): TagUpdateModel {
-    const { id, name, createdAt, updatedAt } = record;
-    const validName = TagUpdateModel.validName(name);
-
-    return new TagUpdateModel(id, validName, createdAt, updatedAt);
+    return new TagUpdateModel(record);
   }
 
-  public update(name: string): void {
-    this._name = TagUpdateModel.validName(name);
+  public update(changes: ITagUpdate): boolean {
+    const { name } = changes;
+    const validName = name === undefined ? this.name : TagUpdateModel.validName(name);
+
+    if (validName === this.name) {
+      return false;
+    }
+
+    this.name = validName;
+
+    return true;
   }
 
   public toUpdatePayload(): ITagUpdatePayload {
-    return { id: this.id, name: this._name };
+    return { id: this.id, name: this.name };
   }
 
   public toLoggerPayload(): ITagUpdateLoggerPayload {
-    return { id: this.id, name: this._name };
+    return { id: this.id, name: this.name };
   }
 }

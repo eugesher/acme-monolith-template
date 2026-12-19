@@ -1,16 +1,17 @@
 name: With permissions
 description: |-
-  Creates the auditor role with two permission codes, one of them twice.
+  Creates the auditor role with a padded name, a description and two permission codes, one of them twice.
 
-  Expect: 201 Created, the auditor role with ledger:read and order:read, each once
-  Send it again: 409 Conflict, code AUTH_ROLE_NAME_TAKEN.
+  Expect: 201 Created, the auditor role, its name and description trimmed, with ledger:read and order:read, each once, and createdAt
+  Send it again: 409 Conflict, code ROLE_NAME_TAKEN.
   User: admin@example.com, token signed by scripts.py
 method: POST
 url: $STAFF_APP_BASE_URL/access/roles
 body:
   content: |-
     {
-      "name": "auditor",
+      "name": " auditor ",
+      "description": " Reads the ledger and the orders ",
       "permissionCodes": [
         "ledger:read",
         "order:read",

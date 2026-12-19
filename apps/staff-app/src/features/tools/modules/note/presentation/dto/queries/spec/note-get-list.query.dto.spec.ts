@@ -15,7 +15,7 @@ describe('NoteGetListQueryDto', () => {
   it('turns the query strings into numbers and a boolean and keeps the subject', () => {
     const dto = plainToInstance(NoteGetListQueryDto, {
       page: '2',
-      limit: '500',
+      limit: '50',
       subjectType: 'product',
       subjectId: '42',
       resolved: 'false',
@@ -26,7 +26,7 @@ describe('NoteGetListQueryDto', () => {
     expect(errors).toEqual([]);
     expect(dto).toEqual({
       page: 2,
-      limit: 500,
+      limit: 50,
       subjectType: 'product',
       subjectId: '42',
       resolved: false,
@@ -42,7 +42,7 @@ describe('NoteGetListQueryDto', () => {
     expect(dto).toEqual({ resolved: true });
   });
 
-  it('leaves half of the subject to the case', () => {
+  it('accepts a subject type alone', () => {
     const dto = plainToInstance(NoteGetListQueryDto, { subjectType: 'product' });
 
     const errors = validateSync(dto);
@@ -54,8 +54,14 @@ describe('NoteGetListQueryDto', () => {
     ['page zero', { page: '0' }, 'page', ['isPositive']],
     ['a fractional limit', { limit: '1.5' }, 'limit', ['isInt']],
     ['an uppercase subject type', { subjectType: 'Product' }, 'subjectType', ['matches']],
-    ['an empty subject id', { subjectId: '' }, 'subjectId', ['minLength']],
-    ['a subject id of 65 characters', { subjectId: 's'.repeat(65) }, 'subjectId', ['maxLength']],
+    ['a subject id alone', { subjectId: '42' }, 'subjectId', ['requiresField']],
+    ['an empty subject id', { subjectType: 'product', subjectId: '' }, 'subjectId', ['minLength']],
+    [
+      'a subject id of 65 characters',
+      { subjectType: 'product', subjectId: 's'.repeat(65) },
+      'subjectId',
+      ['maxLength'],
+    ],
     ['resolved=yes', { resolved: 'yes' }, 'resolved', ['isBoolean']],
     ['resolved=1', { resolved: '1' }, 'resolved', ['isBoolean']],
   ])('rejects %s', (_case, query, property, constraints) => {

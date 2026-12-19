@@ -1,4 +1,13 @@
-import { Body, Controller, HttpCode, HttpStatus, Param, Post, UseFilters } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  UseFilters,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
@@ -6,7 +15,7 @@ import { ApiErrorResponses, ApiIdempotencyKeyHeader, IdempotencyKey } from '@acm
 import { PermissionCodeEnum } from '@acme-libs/kernel';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
-import { ProductStockAddCase } from '../application';
+import { ProductStockAddCase, ProductStockGetOneCase } from '../application';
 import { ProductStockExceptionCodeEnum } from '../domain';
 import {
   ProductStockAddRequestDto,
@@ -17,9 +26,28 @@ import {
 
 @ApiTags('Warehouse/ProductStock')
 @UseFilters(ProductStockHttpExceptionFilter)
-@Controller('warehouse/product-stock')
+@Controller('warehouse/product-stocks')
 export class ProductStockController {
-  constructor(private readonly addCase: ProductStockAddCase) {}
+  constructor(
+    private readonly getOneCase: ProductStockGetOneCase,
+    private readonly addCase: ProductStockAddCase,
+  ) {}
+
+  @Get(':productId')
+  @RequiresPermission(PermissionCodeEnum.PRODUCT_RESTOCK)
+  @ApiOperation({ summary: 'Read the stock on hand of a product' })
+  @ApiOkResponse({ type: ProductStockResponseDto })
+  @ApiErrorResponses({
+    filterStatus: ProductStockHttpExceptionFilter.STATUS,
+    codes: [ProductStockExceptionCodeEnum.PRODUCT_STOCK_PRODUCT_NOT_FOUND],
+  })
+  public async getOne(
+    @Param() params: ProductStockProductIdParamDto,
+  ): Promise<ProductStockResponseDto> {
+    const { productId } = params;
+
+    return await this.getOneCase.execute({ productId });
+  }
 
   @Post(':productId/add')
   @HttpCode(HttpStatus.OK)
@@ -30,22 +58,21 @@ export class ProductStockController {
   @ApiErrorResponses({
     filterStatus: ProductStockHttpExceptionFilter.STATUS,
     codes: [
-      ProductStockExceptionCodeEnum.PRODUCT_STOCK_QUANTITY_INVALID,
       ProductStockExceptionCodeEnum.PRODUCT_STOCK_PRODUCT_NOT_FOUND,
-      ProductStockExceptionCodeEnum.PRODUCT_STOCK_IDEMPOTENT_REQUEST_IN_FLIGHT,
+      ProductStockExceptionCodeEnum.PRODUCT_STOCK_IDEMPOTENCY_KEY_IN_FLIGHT,
       ProductStockExceptionCodeEnum.PRODUCT_STOCK_IDEMPOTENCY_KEY_REUSED,
     ],
   })
   public async add(
-    @CurrentUser() user: IAuthCurrentUserView,
     @Param() params: ProductStockProductIdParamDto,
-    @Body() body: ProductStockAddRequestDto,
+    @Body() request: ProductStockAddRequestDto,
+    @CurrentUser() user: IAuthCurrentUserView,
     @IdempotencyKey() idempotencyKey: string,
   ): Promise<ProductStockResponseDto> {
-    const { id: staffUserId } = user;
     const { productId } = params;
-    const { quantity } = body;
+    const { quantity } = request;
+    const { id: actorId } = user;
 
-    return await this.addCase.execute({ productId, quantity, staffUserId, idempotencyKey });
+    return await this.addCase.execute({ productId, quantity, actorId, idempotencyKey });
   }
 }

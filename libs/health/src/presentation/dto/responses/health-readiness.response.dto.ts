@@ -1,4 +1,4 @@
-import { ApiProperty, ApiResponseProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 import {
   AppNameEnum,
@@ -6,35 +6,37 @@ import {
   HealthReadinessStatusEnum,
 } from '@acme-libs/kernel';
 
-class HealthReadinessResponseDependencyDto {
-  @ApiResponseProperty({
+class HealthReadinessDependencyResponseDto {
+  @ApiProperty({
+    readOnly: true,
     enum: HealthDependencyStatusEnum,
     example: HealthDependencyStatusEnum.OK,
   })
   public status: HealthDependencyStatusEnum;
 
-  @ApiProperty({ readOnly: true, nullable: true, example: 3 })
+  @ApiProperty({ readOnly: true, type: 'integer', nullable: true, example: 3 })
   public latencyMs: number | null;
 }
 
-class HealthReadinessResponseDependenciesDto {
-  @ApiResponseProperty({ type: HealthReadinessResponseDependencyDto })
-  public database: HealthReadinessResponseDependencyDto;
+class HealthReadinessDependencyMapResponseDto {
+  @ApiProperty({ readOnly: true, type: HealthReadinessDependencyResponseDto })
+  public database: HealthReadinessDependencyResponseDto;
 
-  @ApiResponseProperty({ type: HealthReadinessResponseDependencyDto })
-  public cache: HealthReadinessResponseDependencyDto;
+  @ApiProperty({ readOnly: true, type: HealthReadinessDependencyResponseDto })
+  public cache: HealthReadinessDependencyResponseDto;
 }
 
 export class HealthReadinessResponseDto {
-  @ApiResponseProperty({
+  @ApiProperty({
+    readOnly: true,
     enum: HealthReadinessStatusEnum,
     example: HealthReadinessStatusEnum.READY,
   })
   public status: HealthReadinessStatusEnum;
 
-  @ApiResponseProperty({ example: AppNameEnum.STAFF_APP })
+  @ApiProperty({ readOnly: true, enum: AppNameEnum, example: AppNameEnum.STAFF_APP })
   public app: string;
 
-  @ApiResponseProperty({ type: HealthReadinessResponseDependenciesDto })
-  public dependencies: HealthReadinessResponseDependenciesDto;
+  @ApiProperty({ readOnly: true, type: HealthReadinessDependencyMapResponseDto })
+  public dependencies: HealthReadinessDependencyMapResponseDto;
 }

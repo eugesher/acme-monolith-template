@@ -1,14 +1,12 @@
 import type {
-  ILedgerAppendProcessEntryInsertQuery,
-  ILedgerAppendProcessEntryInsertRecord,
-  ILedgerAppendProcessEntryRecord,
+  ILedgerAppendProcessInsertQuery,
+  ILedgerAppendProcessInsertRecord,
+  ILedgerAppendProcessRecord,
 } from '../types';
 
 export interface ILedgerAppendProcessRepositoryPort {
-  insert(
-    record: ILedgerAppendProcessEntryInsertQuery,
-  ): Promise<ILedgerAppendProcessEntryInsertRecord>;
-  findByOperationKey(operationKey: string): Promise<ILedgerAppendProcessEntryRecord>;
+  insert(record: ILedgerAppendProcessInsertQuery): Promise<ILedgerAppendProcessInsertRecord>;
+  findByOperationKey(operationKey: string): Promise<ILedgerAppendProcessRecord>;
 }
 
 export const LEDGER_APPEND_PROCESS_REPOSITORY_PORT = Symbol(

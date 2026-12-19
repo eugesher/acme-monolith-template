@@ -1,15 +1,8 @@
-import type { PermissionCodeEnum } from '@acme-libs/kernel';
+import { RoleAggregate } from '../aggregates/role.aggregate';
+import type { IRoleReconstitute, IRoleSnapshot } from '../types';
 
-import type { IRoleGetManyReconstitute, IRoleGetManySnapshot } from '../types';
-
-export class RoleGetManyModel {
-  private constructor(
-    private readonly id: string,
-    private readonly name: string,
-    private readonly permissionCodes: readonly PermissionCodeEnum[],
-  ) {}
-
-  public static toViewData(records: IRoleGetManyReconstitute[]): IRoleGetManySnapshot[] {
+export class RoleGetManyModel extends RoleAggregate {
+  public static toViewData(records: IRoleReconstitute[]): IRoleSnapshot[] {
     return records.map((record) => {
       const role = RoleGetManyModel.reconstitute(record);
 
@@ -17,14 +10,7 @@ export class RoleGetManyModel {
     });
   }
 
-  private static reconstitute(record: IRoleGetManyReconstitute): RoleGetManyModel {
-    const { id, name, rolePermissions } = record;
-    const permissionCodes = rolePermissions.map((rolePermission) => rolePermission.code).sort();
-
-    return new RoleGetManyModel(id, name, permissionCodes);
-  }
-
-  private toSnapshot(): IRoleGetManySnapshot {
-    return { id: this.id, name: this.name, permissionCodes: this.permissionCodes };
+  private static reconstitute(this: void, record: IRoleReconstitute): RoleGetManyModel {
+    return new RoleGetManyModel(record);
   }
 }

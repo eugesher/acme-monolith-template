@@ -1,7 +1,9 @@
 import type { PermissionCodeEnum } from '@acme-libs/kernel';
 
 export interface IRoleView {
-  readonly id: string;
-  readonly name: string;
-  readonly permissionCodes: readonly PermissionCodeEnum[];
+  id: string;
+  name: string;
+  description: string | null;
+  permissionCodes: readonly PermissionCodeEnum[];
+  createdAt: string;
 }

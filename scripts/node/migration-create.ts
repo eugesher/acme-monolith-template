@@ -1,19 +1,22 @@
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 
-const [name] = process.argv.slice(2);
+const ROOT: string = join(import.meta.dirname, '../..');
+const NAME = /^[A-Z][A-Za-z0-9]*$/;
 
-if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) {
-  process.stderr.write('Usage: yarn migration:create <PascalCaseName>\n');
+const fail = (message: string): never => {
+  process.stderr.write(`${message}\n`);
   process.exit(1);
+};
+
+const name: string = process.argv[2] ?? '';
+
+if (!NAME.test(name)) {
+  fail('Usage: yarn migration:create <PascalCaseName>');
 }
 
 const timestamp: number = Date.now();
-const file: string = join(
-  import.meta.dirname,
-  '../../migrations/snapshots',
-  `${timestamp}-${name}.ts`,
-);
+const file: string = join(ROOT, 'migrations/snapshots', `${timestamp}-${name}.ts`);
 const template = `import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class ${name}${timestamp} implements MigrationInterface {

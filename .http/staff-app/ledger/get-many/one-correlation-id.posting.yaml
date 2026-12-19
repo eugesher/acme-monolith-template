@@ -5,7 +5,7 @@ description: |-
 
   Expect: 200 OK, records 400 and 401
   User: viewer@example.com, token signed by scripts.py
-url: $STAFF_APP_BASE_URL/ledger
+url: $STAFF_APP_BASE_URL/ledger/entries
 params:
   - name: correlationId
     value: 5eed0000-0000-4000-8000-000000000001

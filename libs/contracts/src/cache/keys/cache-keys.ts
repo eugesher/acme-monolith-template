@@ -1,5 +1,5 @@
 const ROOT = 'acme';
-const CATALOG_KEY_VERSION = 'v1';
+const CATALOG_KEY_VERSION = 'v2';
 
 export const CACHE_KEYS = {
   healthProbe: (): string => `${ROOT}:health:probe`,

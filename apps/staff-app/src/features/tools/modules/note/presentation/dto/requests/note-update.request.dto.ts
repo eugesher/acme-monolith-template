@@ -1,19 +1,30 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsString, MinLength } from 'class-validator';
+
+import { IsOptionalField, MaxChars, Trim } from '@acme-libs/http';
 
 export class NoteUpdateRequestDto {
   @ApiPropertyOptional({
     example: 'Refund call',
-    description: 'At most 100 characters; when left out or blank, the title stays',
+    description: 'Trimmed; when left out or blank, the title stays',
+    maxLength: 100,
   })
-  @IsOptional()
+  @Trim()
+  @IsOptionalField()
   @IsString()
-  @MaxLength(100)
+  @MaxChars(100)
   public title?: string;
 
-  @ApiProperty({ example: 'Customer called twice; refunded manually on the second call.' })
+  @ApiPropertyOptional({
+    example: 'Customer called twice; refunded manually on the second call.',
+    description: 'Trimmed; when left out, the body stays',
+    minLength: 1,
+    maxLength: 4000,
+  })
+  @Trim()
+  @IsOptionalField()
   @IsString()
   @MinLength(1)
-  @MaxLength(4000)
-  public body: string;
+  @MaxChars(4000)
+  public body?: string;
 }

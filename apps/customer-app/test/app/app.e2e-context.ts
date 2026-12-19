@@ -1,12 +1,16 @@
 import type { Redis } from 'ioredis';
 
 import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
-import { CACHE_REDIS_CLIENT_TOKEN } from '@acme-libs/testing';
-import { E2EContext } from '@acme-libs/testing';
+import { CACHE_REDIS_CLIENT_TOKEN, E2EContext } from '@acme-libs/testing';
 import { AppModule } from '@acme-customer/app';
 import type { Maybe } from '@acme-libs/toolkit';
 
 export class AppE2EContext extends E2EContext {
+  private _redis: Maybe<Redis>;
+  private _accessTokenAnn: Maybe<string>;
+  private _accessTokenBob: Maybe<string>;
+  private _accessTokenCarol: Maybe<string>;
+
   public get redis(): Redis {
     this.assertInitialized(this._redis);
 
@@ -30,11 +34,6 @@ export class AppE2EContext extends E2EContext {
 
     return this._accessTokenCarol;
   }
-
-  private _redis: Maybe<Redis>;
-  private _accessTokenAnn: Maybe<string>;
-  private _accessTokenBob: Maybe<string>;
-  private _accessTokenCarol: Maybe<string>;
 
   constructor() {
     super(AppModule, AppNameEnum.CUSTOMER_APP, AuthAudienceEnum.CUSTOMER);

@@ -11,10 +11,12 @@ describe('CredentialsHashPasswordCase', () => {
     hashPasswordCase = new CredentialsHashPasswordCase(passwordHasher);
   });
 
-  it('hashes the password', async () => {
-    const passwordHash = await hashPasswordCase.execute('correct-horse-battery');
+  describe('execute', () => {
+    it('hashes the password', async () => {
+      const passwordHash = await hashPasswordCase.execute('correct-horse-battery');
 
-    expect(passwordHash).toBe('argon-hash');
-    expect(passwordHasher.hash).toHaveBeenCalledWith('correct-horse-battery');
+      expect(passwordHash).toBe('argon-hash');
+      expect(passwordHasher.hash).toHaveBeenCalledWith('correct-horse-battery');
+    });
   });
 });

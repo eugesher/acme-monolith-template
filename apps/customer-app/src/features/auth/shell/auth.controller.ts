@@ -2,18 +2,17 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseFilters } from '@
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser, Public } from '@acme-libs/auth';
-import { ApiErrorResponses, AuthThrottle } from '@acme-libs/http';
-import { IdentityExceptionCodeEnum } from '@acme-libs/kernel';
+import { ApiErrorResponses, ApiOverloadResponse, AuthThrottle } from '@acme-libs/http';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import { AuthLoginCase, AuthRegisterCase } from '../application';
+import { AuthExceptionCodeEnum } from '../domain';
 import {
   AuthAccessTokenResponseDto,
   AuthHttpExceptionFilter,
   AuthLoginRequestDto,
-  AuthMeResponseDto,
   AuthRegisterRequestDto,
-  AuthRegisterResponseDto,
+  CustomerResponseDto,
 } from '../presentation';
 
 @ApiTags('Auth')
@@ -28,18 +27,19 @@ export class AuthController {
   @Post('register')
   @Public()
   @AuthThrottle()
-  @ApiOperation({ summary: 'Sign up as a customer; log in afterwards for a token' })
-  @ApiCreatedResponse({ type: AuthRegisterResponseDto })
+  @ApiOperation({ summary: 'Register as a customer; log in afterwards for a token' })
+  @ApiCreatedResponse({ type: CustomerResponseDto })
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,
     codes: [
-      IdentityExceptionCodeEnum.AUTH_EMAIL_INVALID,
-      IdentityExceptionCodeEnum.AUTH_PASSWORD_TOO_WEAK,
-      IdentityExceptionCodeEnum.AUTH_EMAIL_TAKEN,
+      AuthExceptionCodeEnum.AUTH_EMAIL_INVALID,
+      AuthExceptionCodeEnum.AUTH_PASSWORD_TOO_WEAK,
+      AuthExceptionCodeEnum.AUTH_EMAIL_TAKEN,
     ],
   })
-  public async register(@Body() body: AuthRegisterRequestDto): Promise<AuthRegisterResponseDto> {
-    const { email, password } = body;
+  @ApiOverloadResponse()
+  public async register(@Body() request: AuthRegisterRequestDto): Promise<CustomerResponseDto> {
+    const { email, password } = request;
 
     return await this.registerCase.execute({ email, password });
   }
@@ -48,25 +48,26 @@ export class AuthController {
   @Public()
   @AuthThrottle()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Exchange credentials for an access token' })
+  @ApiOperation({ summary: 'Log in with customer credentials for an access token' })
   @ApiOkResponse({ type: AuthAccessTokenResponseDto })
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,
     codes: [
-      IdentityExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
-      IdentityExceptionCodeEnum.AUTH_USER_INACTIVE,
+      AuthExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
+      AuthExceptionCodeEnum.AUTH_USER_DISABLED,
     ],
   })
-  public async login(@Body() body: AuthLoginRequestDto): Promise<AuthAccessTokenResponseDto> {
-    const { email, password } = body;
+  @ApiOverloadResponse()
+  public async login(@Body() request: AuthLoginRequestDto): Promise<AuthAccessTokenResponseDto> {
+    const { email, password } = request;
 
     return await this.loginCase.execute({ email, password });
   }
 
   @Get('me')
-  @ApiOperation({ summary: 'The authenticated customer, as the guards resolved them' })
-  @ApiOkResponse({ type: AuthMeResponseDto })
-  public me(@CurrentUser() user: IAuthCurrentUserView): AuthMeResponseDto {
+  @ApiOperation({ summary: 'Read the authenticated customer, as the guards resolved them' })
+  @ApiOkResponse({ type: CustomerResponseDto })
+  public me(@CurrentUser() user: IAuthCurrentUserView): CustomerResponseDto {
     const { id, email } = user;
 
     return { id, email };

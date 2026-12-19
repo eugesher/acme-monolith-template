@@ -2,7 +2,7 @@ name: Blank name
 description: |-
   Creates a tag named with a space.
 
-  Expect: 400 Bad Request, code TAG_NAME_INVALID
+  Expect: 400 Bad Request, code VALIDATION_FAILED for name: the name is trimmed first
   User: editor@example.com, token signed by scripts.py
 method: POST
 url: $STAFF_APP_BASE_URL/tools/tags

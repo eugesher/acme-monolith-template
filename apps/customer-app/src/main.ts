@@ -1,4 +1,4 @@
-import '@acme-libs/observability/tracer';
+import '@acme-libs/observability/tracer/tracer-start';
 
 import { NestFactory } from '@nestjs/core';
 import type { NestApplicationOptions } from '@nestjs/common';
@@ -18,7 +18,7 @@ void (async () => {
     const bootstrap = AppBootstrap.create(app, appName);
 
     await bootstrap.execute();
-  } catch (error: unknown) {
+  } catch (error) {
     logger.error(error, `${appName} bootstrap error`);
 
     process.exit(1);

@@ -13,8 +13,10 @@ export const repoTestSystem = {
     '@acme-libs/kernel',
     '@acme-libs/testing',
     '@acme-libs/toolkit',
+
     '@acme-core/queues',
     '@acme-core/contracts',
+
     '@acme-*/app',
 
     'test/system/**',

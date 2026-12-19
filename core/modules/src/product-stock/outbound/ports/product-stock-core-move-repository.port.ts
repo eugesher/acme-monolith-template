@@ -10,7 +10,7 @@ export interface IProductStockCoreMoveRepositoryPort {
   insertMany(
     queries: IProductStockCoreMoveInsertQuery[],
   ): Promise<IProductStockCoreMoveInsertRecord[]>;
-  sumStock(productIds: readonly string[]): Promise<IProductStockCoreMoveSumRecord[]>;
+  sumProductStocks(productIds: readonly string[]): Promise<IProductStockCoreMoveSumRecord[]>;
 }
 
 export const PRODUCT_STOCK_CORE_MOVE_REPOSITORY_PORT = Symbol(

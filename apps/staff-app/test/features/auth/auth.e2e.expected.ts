@@ -7,7 +7,7 @@ export class AuthE2EExpected {
       responses: {
         me: {
           status: HttpStatus.OK,
-          body: { id: '2', email: 'editor@example.com', roles: ['editor'] },
+          body: { id: '2', email: 'editor@example.com', roles: [{ id: '2', name: 'editor' }] },
         },
       },
       jwtPayload: { sub: '2', iat: expect.any(Number), exp: expect.any(Number), aud: 'staff' },
@@ -28,7 +28,7 @@ export class AuthE2EExpected {
     response: {
       status: HttpStatus.FORBIDDEN,
       body: {
-        code: 'AUTH_USER_INACTIVE',
+        code: 'AUTH_USER_DISABLED',
         details: null,
         message: 'User 4 is disabled',
         statusCode: HttpStatus.FORBIDDEN,
@@ -92,7 +92,7 @@ export class AuthE2EExpected {
   public static readonly ME_ROLES_FROM_DATABASE = {
     response: {
       status: HttpStatus.OK,
-      body: { id: '3', email: 'viewer@example.com', roles: ['viewer'] },
+      body: { id: '3', email: 'viewer@example.com', roles: [{ id: '3', name: 'viewer' }] },
     },
     state: {
       responses: {
@@ -118,5 +118,8 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.UNAUTHORIZED,
       },
     },
+  };
+  public static readonly LOGIN_PADDED_EMAIL = {
+    response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
   };
 }

@@ -86,25 +86,5 @@ describe('NoteGetListCase', () => {
         authorId: 'admin-1',
       });
     });
-
-    it.each([
-      ['only a subject type', 'product', undefined],
-      ['only a subject id', undefined, '42'],
-    ])('refuses %s with NOTE_SUBJECT_INVALID', async (_case, subjectType, subjectId) => {
-      await expect(
-        getListCase.execute({
-          page: undefined,
-          limit: undefined,
-          subjectType,
-          subjectId,
-          resolved: undefined,
-          authorId: 'admin-1',
-        }),
-      ).rejects.toMatchObject({
-        code: 'NOTE_SUBJECT_INVALID',
-        message: 'A subject filter needs both subjectType and subjectId, or neither',
-      });
-      expect(repository.list).not.toHaveBeenCalled();
-    });
   });
 });

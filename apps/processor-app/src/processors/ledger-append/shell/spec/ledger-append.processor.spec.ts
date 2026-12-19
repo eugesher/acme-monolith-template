@@ -1,7 +1,7 @@
 import type { Job } from 'bullmq';
 
 import { CorrelationContextHelper } from '@acme-libs/observability';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { LedgerAppendProcessor } from '../ledger-append.processor';
 import type {
@@ -40,20 +40,20 @@ describe('LedgerAppendProcessor', () => {
           operationKey: 'product-created:12',
           subjectType: 'product',
           subjectId: '12',
-          action: 'ProductCreated',
+          action: 'product-created',
           actorType: 'staff-user',
           actorId: '2',
           payload: { sku: 'SKU-0001' },
           occurredAt: '2026-01-05T08:00:00.000Z',
           correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         },
-      } as unknown as Job<ILedgerAppendProcessorPayload>);
+      } as unknown as Job<ILedgerAppendQueuePayload>);
 
       expect(processCase.execute).toHaveBeenCalledWith({
         operationKey: 'product-created:12',
         subjectType: 'product',
         subjectId: '12',
-        action: 'ProductCreated',
+        action: 'product-created',
         actorType: 'staff-user',
         actorId: '2',
         payload: { sku: 'SKU-0001' },
@@ -70,14 +70,14 @@ describe('LedgerAppendProcessor', () => {
           operationKey: 'product-created:12',
           subjectType: 'product',
           subjectId: '12',
-          action: 'ProductCreated',
+          action: 'product-created',
           actorType: 'staff-user',
           actorId: '2',
           payload: {},
           occurredAt: '2026-01-05T08:00:00.000Z',
           correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         },
-      } as unknown as Job<ILedgerAppendProcessorPayload>);
+      } as unknown as Job<ILedgerAppendQueuePayload>);
 
       await expect(handling).rejects.toThrow('deadlock');
     });
@@ -91,7 +91,7 @@ describe('LedgerAppendProcessor', () => {
             operationKey: 'product-created:12',
             subjectType: 'product',
             subjectId: '12',
-            action: 'ProductCreated',
+            action: 'product-created',
             actorType: 'staff-user',
             actorId: '2',
             payload: {},
@@ -100,7 +100,7 @@ describe('LedgerAppendProcessor', () => {
           },
           attemptsMade: 2,
           opts: { attempts: 3 },
-        } as unknown as Job<ILedgerAppendProcessorPayload>,
+        } as unknown as Job<ILedgerAppendQueuePayload>,
         new Error('deadlock'),
       );
 

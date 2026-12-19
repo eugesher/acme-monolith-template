@@ -20,7 +20,7 @@ describe('CatalogCacheAdapter', () => {
 
       expect(page).toEqual({ page: 2, count: 0, pageCount: 0, total: 0, data: [] });
       expect(cache.wrap).toHaveBeenCalledWith({
-        key: 'acme:catalog:v1:page:2:limit:10',
+        key: 'acme:catalog:v2:page:2:limit:10',
         ttlMs: 60_000,
         compute,
       });

@@ -1,7 +1,7 @@
 export const appsTest = {
   category: 'apps:test',
   pattern: 'apps/*/test/**',
-  capture: ['app'],
+  capture: ['app', 'file'],
   allow: [
     '@nestjs/bullmq',
     '@nestjs/common',
@@ -17,9 +17,11 @@ export const appsTest = {
     '@acme-libs/observability',
     '@acme-libs/testing',
     '@acme-libs/toolkit',
+
     '@acme-core/entities',
     '@acme-core/queues',
     '@acme-core/contracts',
+
     '@acme-<app>/app',
     '@acme-<app>/common/entities',
 

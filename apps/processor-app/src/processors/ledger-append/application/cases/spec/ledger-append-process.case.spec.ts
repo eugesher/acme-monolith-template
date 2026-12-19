@@ -2,11 +2,11 @@ import { CorrelationContextHelper } from '@acme-libs/observability';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import {
-  LedgerAppendProcessEntryInsertOutcomeEnum,
+  LedgerAppendProcessInsertOutcomeEnum,
   type ILedgerAppendProcessRepositoryPort,
 } from '../../../outbound';
 import { LedgerAppendProcessCase } from '../ledger-append-process.case';
-import type { ILedgerAppendEntryCandidate } from '../../../domain';
+import type { ILedgerAppendCandidate } from '../../../domain';
 
 describe('LedgerAppendProcessCase', () => {
   let repository: jest.Mocked<ILedgerAppendProcessRepositoryPort>;
@@ -16,7 +16,7 @@ describe('LedgerAppendProcessCase', () => {
   beforeEach(() => {
     repository = { insert: jest.fn(), findByOperationKey: jest.fn() };
     repository.insert.mockResolvedValue({
-      outcome: LedgerAppendProcessEntryInsertOutcomeEnum.INSERTED,
+      outcome: LedgerAppendProcessInsertOutcomeEnum.INSERTED,
       id: '4210',
     });
     repository.findByOperationKey.mockResolvedValue({ id: '4210' });
@@ -32,7 +32,7 @@ describe('LedgerAppendProcessCase', () => {
             operationKey: ' product-archived:12:2 ',
             subjectType: 'product',
             subjectId: '12',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actorType: 'staff-user',
             actorId: '2',
             payload: { previousStatus: 'active' },
@@ -41,13 +41,13 @@ describe('LedgerAppendProcessCase', () => {
         'c0ffee00-0000-4000-8000-000000000001',
       );
 
-      const [candidate] = repository.insert.mock.calls[0] as [ILedgerAppendEntryCandidate];
+      const [candidate] = repository.insert.mock.calls[0] as [ILedgerAppendCandidate];
 
       expect(candidate).toEqual({
         operationKey: 'product-archived:12:2',
         subjectType: 'product',
         subjectId: '12',
-        action: 'ProductArchived',
+        action: 'product-archived',
         actorType: 'staff-user',
         actorId: '2',
         payload: { previousStatus: 'active' },
@@ -56,7 +56,7 @@ describe('LedgerAppendProcessCase', () => {
       });
       expect(logger.info.mock.calls).toEqual([
         [
-          { operationKey: ' product-archived:12:2 ', action: 'ProductArchived' },
+          { operationKey: ' product-archived:12:2 ', action: 'product-archived' },
           'Ledger record received',
         ],
         [{ id: '4210', operationKey: 'product-archived:12:2' }, 'Ledger record appended'],
@@ -65,7 +65,7 @@ describe('LedgerAppendProcessCase', () => {
 
     it('logs a record the ledger already holds as already appended, without an error', async () => {
       repository.insert.mockResolvedValue({
-        outcome: LedgerAppendProcessEntryInsertOutcomeEnum.DUPLICATE,
+        outcome: LedgerAppendProcessInsertOutcomeEnum.DUPLICATE,
       });
 
       await CorrelationContextHelper.run(
@@ -74,7 +74,7 @@ describe('LedgerAppendProcessCase', () => {
             operationKey: 'product-archived:12:2',
             subjectType: 'product',
             subjectId: '12',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actorType: 'staff-user',
             actorId: '2',
             payload: {},
@@ -96,7 +96,7 @@ describe('LedgerAppendProcessCase', () => {
             operationKey: 'product-archived:12:2',
             subjectType: 'product',
             subjectId: '12',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actorType: 'staff-user',
             actorId: '2',
             payload: {},
@@ -120,7 +120,7 @@ describe('LedgerAppendProcessCase', () => {
             operationKey: 'product-created:12',
             subjectType: 'product',
             subjectId: '12',
-            action: 'ProductCreated',
+            action: 'product-created',
             actorType: 'staff-user',
             actorId: '2',
             payload: {},

@@ -1,6 +1,6 @@
 export interface IProductStockAddCommand {
   productId: string;
   quantity: number;
-  staffUserId: string;
+  actorId: string;
   idempotencyKey: string;
 }

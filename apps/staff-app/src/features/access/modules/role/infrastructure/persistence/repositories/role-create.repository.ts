@@ -4,11 +4,12 @@ import { MysqlErrorHelper } from '@acme-libs/toolkit';
 
 import {
   ROLE_CREATE_REPOSITORY_PORT,
-  RoleCreateStaffRoleInsertOutcomeEnum,
+  RoleCreateInsertOutcomeEnum,
+  type IRoleCreateInsertQuery,
+  type IRoleCreateInsertRecord,
+  type IRoleCreateRecord,
   type IRoleCreateRepositoryPort,
   type IRoleCreateRolePermissionInsertQuery,
-  type IRoleCreateStaffRoleInsertQuery,
-  type IRoleCreateStaffRoleInsertRecord,
 } from '../../../outbound';
 import { RolePersistenceHost } from '../host/role-persistence.host';
 
@@ -19,18 +20,16 @@ export class RoleCreateRepository extends RolePersistenceHost implements IRoleCr
     useClass: RoleCreateRepository,
   };
 
-  public async insertRole(
-    query: IRoleCreateStaffRoleInsertQuery,
-  ): Promise<IRoleCreateStaffRoleInsertRecord> {
+  public async insert(query: IRoleCreateInsertQuery): Promise<IRoleCreateInsertRecord> {
     const roleId = await MysqlErrorHelper.catchDuplicateKey(() =>
       this.staffRoleRepository.insertOne(query),
     );
 
     if (roleId === null) {
-      return { outcome: RoleCreateStaffRoleInsertOutcomeEnum.DUPLICATE };
+      return { outcome: RoleCreateInsertOutcomeEnum.DUPLICATE };
     }
 
-    return { outcome: RoleCreateStaffRoleInsertOutcomeEnum.INSERTED, id: roleId };
+    return { outcome: RoleCreateInsertOutcomeEnum.INSERTED, id: roleId };
   }
 
   public async insertRolePermissions(
@@ -41,5 +40,9 @@ export class RoleCreateRepository extends RolePersistenceHost implements IRoleCr
     }
 
     await this.staffRolePermissionRepository.insert(queries);
+  }
+
+  public async findInserted(roleId: string): Promise<IRoleCreateRecord> {
+    return await this.createStaffRoleBuilder().forOne(roleId).getOneOrFail();
   }
 }

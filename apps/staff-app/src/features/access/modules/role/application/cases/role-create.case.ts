@@ -5,7 +5,7 @@ import { RoleCandidateModel, RoleCreateModel, RoleNameTakenException } from '../
 import {
   ROLE_CREATE_REPOSITORY_PORT,
   ROLE_TRANSACTION_PORT,
-  RoleCreateStaffRoleInsertOutcomeEnum,
+  RoleCreateInsertOutcomeEnum,
   type IRoleCreateRepositoryPort,
   type IRoleTransactionPort,
 } from '../../outbound';
@@ -23,31 +23,30 @@ export class RoleCreateCase {
   ) {}
 
   public async execute(command: IRoleCreateCommand): Promise<IRoleView> {
-    const { name, permissionCodes } = command;
-    const roleCandidate = RoleCandidateModel.create({ name, permissionCodes });
-    const role = await this.transaction.run(() => this.create(roleCandidate));
-    const roleLoggerPayload = role.toLoggerPayload();
+    const { name, description, permissionCodes } = command;
+    const roleCandidate = RoleCandidateModel.create({ name, description, permissionCodes });
+    const createdRole = await this.transaction.run(() => this.create(roleCandidate));
+    const roleLoggerPayload = createdRole.toLoggerPayload();
 
     this.logger.info(roleLoggerPayload, 'Role created');
 
-    return role.toSnapshot();
+    return createdRole.toSnapshot();
   }
 
   private async create(candidate: RoleCandidateModel): Promise<RoleCreateModel> {
     const roleInsertPayload = candidate.toInsertPayload();
-    const insertResult = await this.repository.insertRole(roleInsertPayload);
+    const insertResult = await this.repository.insert(roleInsertPayload);
 
-    if (insertResult.outcome === RoleCreateStaffRoleInsertOutcomeEnum.DUPLICATE) {
+    if (insertResult.outcome === RoleCreateInsertOutcomeEnum.DUPLICATE) {
       throw new RoleNameTakenException(roleInsertPayload.name);
     }
 
-    const roleId = insertResult.id;
+    const rolePermissions = candidate.createRolePermissions(insertResult.id);
 
-    const rolePermissions = candidate.createRolePermissions(roleId);
     await this.repository.insertRolePermissions(rolePermissions);
 
-    const createdRole = candidate.toCreated(roleId);
+    const roleRecord = await this.repository.findInserted(insertResult.id);
 
-    return RoleCreateModel.reconstitute(createdRole);
+    return RoleCreateModel.reconstitute(roleRecord);
   }
 }

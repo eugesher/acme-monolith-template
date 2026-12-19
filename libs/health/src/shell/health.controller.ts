@@ -9,7 +9,7 @@ import {
 import { Public } from '@acme-libs/auth';
 import { HealthReadinessStatusEnum } from '@acme-libs/kernel';
 
-import { HealthLibCheckLivenessCase, HealthLibCheckReadinessCase } from '../application';
+import { HealthCheckLivenessCase, HealthCheckReadinessCase } from '../application';
 import { HealthLivenessResponseDto, HealthReadinessResponseDto } from '../presentation';
 
 @ApiTags('Health')
@@ -17,19 +17,19 @@ import { HealthLivenessResponseDto, HealthReadinessResponseDto } from '../presen
 @Controller('health')
 export class HealthController {
   constructor(
-    private readonly checkLivenessCase: HealthLibCheckLivenessCase,
-    private readonly checkReadinessCase: HealthLibCheckReadinessCase,
+    private readonly checkLivenessCase: HealthCheckLivenessCase,
+    private readonly checkReadinessCase: HealthCheckReadinessCase,
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Liveness: is the process running?' })
+  @ApiOperation({ summary: 'Read the liveness: is the process running?' })
   @ApiOkResponse({ type: HealthLivenessResponseDto })
   public liveness(): HealthLivenessResponseDto {
     return this.checkLivenessCase.execute();
   }
 
   @Get('ready')
-  @ApiOperation({ summary: 'Readiness: can the process serve traffic right now?' })
+  @ApiOperation({ summary: 'Read the readiness: can the process serve traffic right now?' })
   @ApiOkResponse({ type: HealthReadinessResponseDto })
   @ApiServiceUnavailableResponse({ type: HealthReadinessResponseDto })
   public async readiness(

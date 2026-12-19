@@ -1,11 +1,11 @@
 import type { ProductStatusEnum } from '@acme-libs/kernel';
 
 export interface IProductGetManySnapshot {
-  id: string;
-  sku: string;
-  name: string;
-  status: ProductStatusEnum;
-  version: number;
-  createdAt: string;
-  updatedAt: string;
+  readonly id: string;
+  readonly sku: string;
+  readonly name: string;
+  readonly status: ProductStatusEnum;
+  readonly version: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
 }

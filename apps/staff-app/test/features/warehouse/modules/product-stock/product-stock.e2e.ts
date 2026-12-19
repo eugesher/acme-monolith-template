@@ -2,7 +2,7 @@ import request from 'supertest';
 
 import { BodyFingerprintHelper } from '@acme-libs/toolkit';
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { ProductStockE2EExpected } from './product-stock.e2e.expected';
 import type { AppE2EContext } from '../../../../app/app.e2e-context';
@@ -14,14 +14,48 @@ export class ProductStockE2E {
     return new ProductStockE2E(ctx);
   }
 
+  public getOne(): void {
+    describe('GET /api/warehouse/product-stocks/:productId', () => {
+      it('should answer the sum of the movements of the product', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/warehouse/product-stocks/100')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductStockE2EExpected.GET_ONE_SUCCESS,
+        );
+      });
+
+      it('should answer zero for a product without movements', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/warehouse/product-stocks/104')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductStockE2EExpected.GET_ONE_WITHOUT_MOVEMENTS,
+        );
+      });
+
+      it('should answer an unknown product with 404', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/warehouse/product-stocks/999')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductStockE2EExpected.GET_ONE_UNKNOWN_PRODUCT,
+        );
+      });
+    });
+  }
+
   public add(): void {
-    describe('POST /api/warehouse/product-stock/:productId/add', () => {
+    describe('POST /api/warehouse/product-stocks/:productId/add', () => {
       it('should add the units to a sold-out product, record the key, queue the ledger record under the correlation id and keep the cached customer catalog', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/warehouse/product-stock/106/add')
+          .post('/api/warehouse/product-stocks/106/add')
           .set('Idempotency-Key', 'e2e-restock-key')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000013')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
@@ -34,8 +68,9 @@ export class ProductStockE2E {
           'SELECT * FROM idempotency_key WHERE idempotency_key = ? ORDER BY id',
           ['e2e-restock-key'],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
         expect({
@@ -54,7 +89,7 @@ export class ProductStockE2E {
 
       it('should restock a draft', async () => {
         const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/warehouse/product-stock/101/add')
+          .post('/api/warehouse/product-stocks/101/add')
           .set('Idempotency-Key', 'e2e-restock-draft-key')
           .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
           .send({ quantity: 3 });
@@ -67,7 +102,7 @@ export class ProductStockE2E {
       it('should replay the same response for the same key and body without a second movement', async () => {
         const addProductStock = () =>
           request(this.ctx.app.getHttpServer())
-            .post('/api/warehouse/product-stock/100/add')
+            .post('/api/warehouse/product-stocks/100/add')
             .set('Idempotency-Key', 'e2e-restock-replay-key')
             .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
             .send({ quantity: 2 });
@@ -95,7 +130,7 @@ export class ProductStockE2E {
       it('should refuse the same key with another quantity with 422', async () => {
         const addProductStock = (quantity: number) =>
           request(this.ctx.app.getHttpServer())
-            .post('/api/warehouse/product-stock/102/add')
+            .post('/api/warehouse/product-stocks/102/add')
             .set('Idempotency-Key', 'e2e-restock-reuse-key')
             .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
             .send({ quantity });
@@ -117,7 +152,7 @@ export class ProductStockE2E {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
 
         const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/warehouse/product-stock/105/add')
+          .post('/api/warehouse/product-stocks/105/add')
           .set('Idempotency-Key', 'e2e-restock-archived-key')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 5 });
@@ -128,8 +163,9 @@ export class ProductStockE2E {
         const productStockData = await this.ctx.dataSource.query(
           'SELECT quantity FROM product_stock WHERE product_id = 105 ORDER BY id',
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -142,7 +178,7 @@ export class ProductStockE2E {
 
       it('should answer an unknown product with 404', async () => {
         const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/warehouse/product-stock/999/add')
+          .post('/api/warehouse/product-stocks/999/add')
           .set('Idempotency-Key', 'e2e-restock-missing-999')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 5 });
@@ -154,7 +190,7 @@ export class ProductStockE2E {
 
       it('should refuse a restock without a key with 400', async () => {
         const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/warehouse/product-stock/100/add')
+          .post('/api/warehouse/product-stocks/100/add')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ quantity: 5 });
 
@@ -175,7 +211,7 @@ export class ProductStockE2E {
 
         try {
           const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/warehouse/product-stock/100/add')
+            .post('/api/warehouse/product-stocks/100/add')
             .set('Idempotency-Key', 'e2e-restock-in-flight-key')
             .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
             .send({ quantity: 5 });

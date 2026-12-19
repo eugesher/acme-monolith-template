@@ -1,11 +1,11 @@
 import { Entity } from './entity';
 
 export abstract class VersionedEntity<TId = string> extends Entity<TId> {
+  private _version: number;
+
   public get version(): number {
     return this._version;
   }
-
-  private _version: number;
 
   protected constructor(id: TId, version: number) {
     super(id);

@@ -15,6 +15,18 @@ describe('AuthRegisterRequestDto', () => {
     expect(errors).toEqual([]);
   });
 
+  it('trims the email before it checks it and keeps the password as sent', () => {
+    const dto = plainToInstance(AuthRegisterRequestDto, {
+      email: ' ann@example.com ',
+      password: ' long-enough-password ',
+    });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toEqual([]);
+    expect(dto).toMatchObject({ email: 'ann@example.com', password: ' long-enough-password ' });
+  });
+
   it.each([
     ['a malformed email', { email: 'eve', password: 'long-enough-password' }, 'email', 'isEmail'],
     [

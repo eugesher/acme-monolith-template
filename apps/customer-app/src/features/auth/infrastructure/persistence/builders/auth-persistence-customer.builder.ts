@@ -11,4 +11,13 @@ export class AuthPersistenceCustomerBuilder extends SelectQueryBuilder<Customer>
 
     return this;
   }
+
+  public forInserted(customerId: string): this {
+    this.select([`${this.alias}.id`, `${this.alias}.email`, `${this.alias}.createdAt`]).where(
+      `${this.alias}.id = :customerId`,
+      { customerId },
+    );
+
+    return this;
+  }
 }

@@ -2,7 +2,7 @@ import type { Job } from 'bullmq';
 
 import { LedgerActorTypeEnum } from '@acme-libs/kernel';
 import { CorrelationContextHelper } from '@acme-libs/observability';
-import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
+import type { IProductStockPostSubtractQueuePayload } from '@acme-core/contracts/product-stock';
 
 import { ProductStockPostSubtractProcessor } from '../product-stock-post-subtract.processor';
 import type {
@@ -47,7 +47,7 @@ describe('ProductStockPostSubtractProcessor', () => {
           actorId: '101',
           correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         },
-      } as Job<IProductStockPostSubtractPayload>);
+      } as Job<IProductStockPostSubtractQueuePayload>);
 
       expect(processCase.execute).toHaveBeenCalledWith({
         productIds: ['100', '106'],
@@ -67,7 +67,7 @@ describe('ProductStockPostSubtractProcessor', () => {
           actorId: '101',
           correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         },
-      } as Job<IProductStockPostSubtractPayload>);
+      } as Job<IProductStockPostSubtractQueuePayload>);
 
       await expect(handling).rejects.toThrow('deadlock');
     });
@@ -83,7 +83,7 @@ describe('ProductStockPostSubtractProcessor', () => {
           },
           attemptsMade: 2,
           opts: { attempts: 3 },
-        } as unknown as Job<IProductStockPostSubtractPayload>,
+        } as unknown as Job<IProductStockPostSubtractQueuePayload>,
         new Error('deadlock'),
       );
 

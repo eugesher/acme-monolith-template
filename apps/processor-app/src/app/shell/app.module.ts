@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 
-import { HealthLibModule } from '@acme-libs/health';
+import { HealthModule } from '@acme-libs/health';
 import { AppNameEnum } from '@acme-libs/kernel';
 import {
   IdempotencyPurgeModule,
@@ -14,7 +14,7 @@ import { AppSetupModule } from '../setup/app-setup.module';
 @Module({
   imports: [
     AppSetupModule.forRoot(),
-    HealthLibModule.forRoot(AppNameEnum.PROCESSOR_APP),
+    HealthModule.forRoot(AppNameEnum.PROCESSOR_APP),
     IdempotencyPurgeModule,
     LedgerAppendModule,
     ProductSoldOutArchiveModule,

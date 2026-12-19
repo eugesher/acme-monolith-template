@@ -1,13 +1,14 @@
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import type { DynamicModule } from '@nestjs/common';
 
 import { CacheModule } from '@acme-libs/cache';
 import { OrmModule } from '@acme-libs/database';
 import {
   HttpExceptionFilter,
-  HttpSecurityModule,
+  HttpSecuritySetupModule,
+  StrictInputInterceptor,
   StrictValidationPipe,
-  ThrottlerSetupModule,
+  ThrottleSetupModule,
 } from '@acme-libs/http';
 import { LocalStorageSetupModule } from '@acme-libs/local-storage';
 import { LoggerSetupModule, TracerSetupModule } from '@acme-libs/observability';
@@ -25,16 +26,17 @@ export class AppSetupBaseModule {
         config,
         BullSetupModule.forRoot(),
         CacheModule.forRoot(),
-        HttpSecurityModule.forRoot(),
+        HttpSecuritySetupModule.forRoot(),
         LocalStorageSetupModule.forRoot(),
         LoggerSetupModule.forRoot(appName),
         OrmModule.forRoot(entities),
-        ThrottlerSetupModule.forRoot(),
+        ThrottleSetupModule.forRoot(appName),
         TracerSetupModule.forRoot(),
         ...imports,
       ],
       providers: [
         { provide: APP_FILTER, useClass: HttpExceptionFilter },
+        { provide: APP_INTERCEPTOR, useClass: StrictInputInterceptor },
         { provide: APP_PIPE, useClass: StrictValidationPipe },
       ],
     };

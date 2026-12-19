@@ -1,13 +1,6 @@
-import type { Note, NoteRevision } from '@acme-staff/common/entities';
+import type { NoteRevision } from '@acme-staff/common/entities';
 
-export interface INoteUpdateQuery extends Pick<
-  Note,
-  'id' | 'title' | 'body' | 'resolved' | 'version'
-> {
-  versionAsRead: number;
-}
-
-export type INoteUpdateAppendRevisionQuery = Pick<
+export type INoteUpdateInsertRevisionQuery = Pick<
   NoteRevision,
   | 'noteId'
   | 'noteVersion'

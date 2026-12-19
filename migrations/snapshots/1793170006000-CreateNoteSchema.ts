@@ -12,11 +12,13 @@ export class CreateNoteSchema1793170006000 implements MigrationInterface {
         author_id    BIGINT UNSIGNED NOT NULL,
         resolved     TINYINT(1)   NOT NULL DEFAULT 0,
         version      INT          NOT NULL DEFAULT 1,
-        created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        created_at   TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        updated_at   TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
         deleted_at   TIMESTAMP    NULL,
         INDEX idx_note_subject (subject_type, subject_id),
-        INDEX idx_note_author (author_id)
+        INDEX idx_note_author (author_id),
+        CONSTRAINT fk_note_author FOREIGN KEY (author_id)
+          REFERENCES staff_user (id) ON DELETE RESTRICT
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
     `);
 
@@ -34,8 +36,11 @@ export class CreateNoteSchema1793170006000 implements MigrationInterface {
         recorded_at    TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
         UNIQUE KEY uq_note_revision_version (note_id, note_version),
         INDEX idx_note_revision_correlation (correlation_id),
+        INDEX idx_note_revision_editor (editor_id),
         CONSTRAINT fk_note_revision_note FOREIGN KEY (note_id)
-          REFERENCES note (id) ON DELETE CASCADE
+          REFERENCES note (id) ON DELETE CASCADE,
+        CONSTRAINT fk_note_revision_editor FOREIGN KEY (editor_id)
+          REFERENCES staff_user (id) ON DELETE RESTRICT
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
     `);
   }

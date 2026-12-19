@@ -157,7 +157,7 @@ describe('ProductCoreArchiveCase', () => {
       expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
 
-    it('answers already-archived for an archived product and announces nothing', async () => {
+    it('answers already-archived for an archived product, announces nothing and logs a no-op', async () => {
       repository.lockOne.mockResolvedValue({
         id: '12',
         sku: 'SKU-0001',
@@ -176,7 +176,11 @@ describe('ProductCoreArchiveCase', () => {
       expect(view).toEqual({ outcome: 'already-archived', currentVersion: 5 });
       expect(repository.update).not.toHaveBeenCalled();
       expect(transaction.afterCommit).not.toHaveBeenCalled();
-      expect(logger.info).not.toHaveBeenCalled();
+      expect(logger.info).toHaveBeenCalledTimes(1);
+      expect(logger.info).toHaveBeenCalledWith(
+        { id: '12', version: 5 },
+        'Product archive was a no-op',
+      );
     });
   });
 });

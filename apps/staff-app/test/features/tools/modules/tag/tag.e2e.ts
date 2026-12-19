@@ -35,6 +35,30 @@ export class TagE2E {
     });
   }
 
+  public getOne(): void {
+    describe('GET /api/tools/tags/:tagId', () => {
+      it('should read the tag', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/tools/tags/301')
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          TagE2EExpected.GET_ONE_SUCCESS,
+        );
+      });
+
+      it('should answer an unknown tag with 404', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/tools/tags/999')
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          TagE2EExpected.GET_ONE_UNKNOWN_TAG,
+        );
+      });
+    });
+  }
+
   public create(): void {
     describe('POST /api/tools/tags', () => {
       it('should create a tag with the trimmed name', async () => {
@@ -69,7 +93,7 @@ export class TagE2E {
         );
       });
 
-      it('should refuse a name of spaces with 400 from the domain', async () => {
+      it('should refuse a name of spaces with 400 from validation', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/tools/tags')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
@@ -117,6 +141,20 @@ export class TagE2E {
         expect({ response: { status: response.status, body: response.body } }).toEqual(
           TagE2EExpected.UPDATE_SAME_NAME,
         );
+      });
+
+      it('should keep the tag as is for a body without fields', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .patch('/api/tools/tags/390')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({});
+
+        const tagData = await this.ctx.dataSource.query('SELECT * FROM tag WHERE id = 390');
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { tag: tagData } },
+        }).toEqual(TagE2EExpected.UPDATE_EMPTY_BODY);
       });
 
       it('should refuse the name of another tag with 409', async () => {

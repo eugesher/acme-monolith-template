@@ -44,6 +44,22 @@ describe('OrderTagCommonAdapter', () => {
       });
     });
 
+    it('turns the common outcome unchanged into its own', async () => {
+      tag.replace.mockResolvedValue({
+        outcome: TagCommonReplaceOutcomeEnum.UNCHANGED,
+        tags: [{ id: '302', name: 'vip' }],
+        missingTagIds: [],
+      });
+
+      const view = await adapter.replace({ orderId: '600', tagIds: ['302'] });
+
+      expect(view).toEqual({
+        outcome: 'unchanged',
+        tags: [{ id: '302', name: 'vip' }],
+        missingTagIds: [],
+      });
+    });
+
     it('turns the common outcome tag-not-found into its own', async () => {
       tag.replace.mockResolvedValue({
         outcome: TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND,

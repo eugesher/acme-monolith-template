@@ -1,3 +1,3 @@
 export interface ITagCreateCandidate {
-  name: string;
+  readonly name: string;
 }

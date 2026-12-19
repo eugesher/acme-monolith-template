@@ -17,8 +17,8 @@ import { AuthController } from './auth.controller';
     AuthLoginCase,
     AuthMeCase,
     AuthLoginRepository.PROVIDER,
-    AuthCredentialsLibAdapter.PROVIDER,
     AuthIdentityCommonAdapter.PROVIDER,
+    AuthCredentialsLibAdapter.PROVIDER,
   ],
 })
 export class AuthModule {}

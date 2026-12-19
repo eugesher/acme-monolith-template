@@ -3,27 +3,27 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import {
   ProductStockAddModel,
+  ProductStockIdempotencyKeyInFlightException,
   ProductStockIdempotencyKeyReusedException,
-  ProductStockIdempotentRequestInFlightException,
   ProductStockProductNotFoundException,
 } from '../../domain';
 import {
   PRODUCT_STOCK_ADD_REPOSITORY_PORT,
   PRODUCT_STOCK_IDEMPOTENCY_PORT,
+  PRODUCT_STOCK_INVENTORY_PORT,
   PRODUCT_STOCK_LEDGER_PORT,
-  PRODUCT_STOCK_MOVEMENT_PORT,
   PRODUCT_STOCK_TRANSACTION_PORT,
   ProductStockIdempotencyOutcomeEnum,
   type IProductStockAddRepositoryPort,
   type IProductStockIdempotencyPort,
+  type IProductStockInventoryPort,
   type IProductStockLedgerPort,
-  type IProductStockMovementPort,
   type IProductStockTransactionPort,
 } from '../../outbound';
 import type {
   IProductStockAddCommand,
-  IProductStockAddView,
   IProductStockAddWriteView,
+  IProductStockView,
 } from '../types';
 
 @Injectable()
@@ -31,10 +31,10 @@ export class ProductStockAddCase {
   constructor(
     @Inject(PRODUCT_STOCK_ADD_REPOSITORY_PORT)
     private readonly repository: IProductStockAddRepositoryPort,
-    @Inject(PRODUCT_STOCK_MOVEMENT_PORT)
-    private readonly movement: IProductStockMovementPort,
     @Inject(PRODUCT_STOCK_IDEMPOTENCY_PORT)
     private readonly idempotency: IProductStockIdempotencyPort,
+    @Inject(PRODUCT_STOCK_INVENTORY_PORT)
+    private readonly inventory: IProductStockInventoryPort,
     @Inject(PRODUCT_STOCK_LEDGER_PORT)
     private readonly ledger: IProductStockLedgerPort,
     @Inject(PRODUCT_STOCK_TRANSACTION_PORT)
@@ -43,10 +43,10 @@ export class ProductStockAddCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  public async execute(command: IProductStockAddCommand): Promise<IProductStockAddView> {
-    const { productId, quantity, staffUserId, idempotencyKey } = command;
-    const idempotencyClaim = await this.idempotency.claim<IProductStockAddView>({
-      staffUserId,
+  public async execute(command: IProductStockAddCommand): Promise<IProductStockView> {
+    const { productId, quantity, actorId, idempotencyKey } = command;
+    const idempotencyClaim = await this.idempotency.claim<IProductStockView>({
+      actorId,
       key: idempotencyKey,
       body: { productId, quantity },
     });
@@ -58,11 +58,11 @@ export class ProductStockAddCase {
     }
 
     if (idempotencyClaim.outcome === ProductStockIdempotencyOutcomeEnum.IN_FLIGHT) {
-      throw new ProductStockIdempotentRequestInFlightException(idempotencyKey);
+      throw new ProductStockIdempotencyKeyInFlightException();
     }
 
     if (idempotencyClaim.outcome === ProductStockIdempotencyOutcomeEnum.MISMATCH) {
-      throw new ProductStockIdempotencyKeyReusedException(idempotencyKey);
+      throw new ProductStockIdempotencyKeyReusedException();
     }
 
     const { claimId } = idempotencyClaim;
@@ -86,24 +86,24 @@ export class ProductStockAddCase {
     command: IProductStockAddCommand,
     claimId: string,
   ): Promise<IProductStockAddWriteView> {
-    const { staffUserId, idempotencyKey } = command;
+    const { actorId, idempotencyKey } = command;
 
     try {
-      return await this.transaction.run(() => this.persist(command, claimId));
+      return await this.transaction.run(() => this.add(command, claimId));
     } catch (error) {
-      await this.idempotency.release({ staffUserId, key: idempotencyKey, claimId });
+      await this.idempotency.release({ actorId, key: idempotencyKey, claimId });
 
       throw error;
     }
   }
 
-  private async persist(
+  private async add(
     command: IProductStockAddCommand,
     claimId: string,
   ): Promise<IProductStockAddWriteView> {
-    const { productId, quantity, staffUserId, idempotencyKey } = command;
+    const { productId, quantity, actorId, idempotencyKey } = command;
 
-    await this.movement.lock({ productId });
+    await this.inventory.lock({ productId });
 
     const productRecord = await this.repository.findOne(productId);
 
@@ -115,17 +115,17 @@ export class ProductStockAddCase {
 
     productStock.add(quantity);
 
-    const added = await this.movement.add({ productId, quantity });
+    const added = await this.inventory.add({ productId, quantity });
     const { productStockId, createdAt } = added;
-    const stockOnHand = productStock.toOnHandSnapshot(added.quantity);
+    const stockOnHand = productStock.toOnHandSnapshot(added.onHand);
     const productStockLedgerPayload = productStock.toLedgerPayload({
       productStockId,
       createdAt,
-      actorId: staffUserId,
+      actorId,
     });
 
     await this.idempotency.complete({
-      staffUserId,
+      actorId,
       key: idempotencyKey,
       claimId,
       response: stockOnHand,

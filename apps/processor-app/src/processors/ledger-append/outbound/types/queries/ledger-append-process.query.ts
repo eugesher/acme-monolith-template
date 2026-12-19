@@ -1,6 +1,6 @@
 import type { LedgerEntry } from '@acme-core/entities';
 
-export type ILedgerAppendProcessEntryInsertQuery = Pick<
+export type ILedgerAppendProcessInsertQuery = Pick<
   LedgerEntry,
   | 'operationKey'
   | 'subjectType'

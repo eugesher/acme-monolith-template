@@ -23,7 +23,13 @@ import { RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses } from '@acme-libs/http';
 import { PermissionCodeEnum } from '@acme-libs/kernel';
 
-import { TagCreateCase, TagDeleteCase, TagGetManyCase, TagUpdateCase } from '../application';
+import {
+  TagCreateCase,
+  TagDeleteCase,
+  TagGetManyCase,
+  TagGetOneCase,
+  TagUpdateCase,
+} from '../application';
 import { TagExceptionCodeEnum } from '../domain';
 import {
   TagCreateRequestDto,
@@ -42,6 +48,7 @@ export class TagController {
   constructor(
     private readonly createCase: TagCreateCase,
     private readonly getManyCase: TagGetManyCase,
+    private readonly getOneCase: TagGetOneCase,
     private readonly updateCase: TagUpdateCase,
     private readonly deleteCase: TagDeleteCase,
   ) {}
@@ -52,10 +59,10 @@ export class TagController {
   @ApiCreatedResponse({ type: TagResponseDto })
   @ApiErrorResponses({
     filterStatus: TagHttpExceptionFilter.STATUS,
-    codes: [TagExceptionCodeEnum.TAG_NAME_INVALID, TagExceptionCodeEnum.TAG_NAME_TAKEN],
+    codes: [TagExceptionCodeEnum.TAG_NAME_TAKEN],
   })
-  public async create(@Body() body: TagCreateRequestDto): Promise<TagResponseDto> {
-    const { name } = body;
+  public async create(@Body() request: TagCreateRequestDto): Promise<TagResponseDto> {
+    const { name } = request;
 
     return await this.createCase.execute({ name });
   }
@@ -70,24 +77,34 @@ export class TagController {
     return await this.getManyCase.execute({ page, limit });
   }
 
+  @Get(':tagId')
+  @RequiresPermission(PermissionCodeEnum.TAG_READ)
+  @ApiOperation({ summary: 'Read one tag' })
+  @ApiOkResponse({ type: TagResponseDto })
+  @ApiErrorResponses({
+    filterStatus: TagHttpExceptionFilter.STATUS,
+    codes: [TagExceptionCodeEnum.TAG_NOT_FOUND],
+  })
+  public async getOne(@Param() params: TagIdParamDto): Promise<TagResponseDto> {
+    const { tagId } = params;
+
+    return await this.getOneCase.execute({ tagId });
+  }
+
   @Patch(':tagId')
   @RequiresPermission(PermissionCodeEnum.TAG_WRITE)
   @ApiOperation({ summary: 'Update a tag' })
   @ApiOkResponse({ type: TagResponseDto })
   @ApiErrorResponses({
     filterStatus: TagHttpExceptionFilter.STATUS,
-    codes: [
-      TagExceptionCodeEnum.TAG_NAME_INVALID,
-      TagExceptionCodeEnum.TAG_NOT_FOUND,
-      TagExceptionCodeEnum.TAG_NAME_TAKEN,
-    ],
+    codes: [TagExceptionCodeEnum.TAG_NOT_FOUND, TagExceptionCodeEnum.TAG_NAME_TAKEN],
   })
   public async update(
     @Param() params: TagIdParamDto,
-    @Body() body: TagUpdateRequestDto,
+    @Body() request: TagUpdateRequestDto,
   ): Promise<TagResponseDto> {
     const { tagId } = params;
-    const { name } = body;
+    const { name } = request;
 
     return await this.updateCase.execute({ tagId, name });
   }

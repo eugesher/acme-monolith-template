@@ -2,7 +2,7 @@ import { NoteResolveModel } from '../note-resolve.model';
 
 describe('NoteResolveModel', () => {
   describe('resolve', () => {
-    it('resolves the note and bumps the version', () => {
+    it('resolves the note, bumps the version and answers true', () => {
       const note = NoteResolveModel.reconstitute({
         id: '7',
         subjectType: 'product',
@@ -16,13 +16,14 @@ describe('NoteResolveModel', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       });
 
-      note.resolve();
+      const isResolved = note.resolve();
 
+      expect(isResolved).toBe(true);
       expect(note.toSnapshot().resolved).toBe(true);
       expect(note.version).toBe(3);
     });
 
-    it('refuses a resolved note with NOTE_RESOLVED', () => {
+    it('changes nothing and answers false for a resolved note', () => {
       const note = NoteResolveModel.reconstitute({
         id: '7',
         subjectType: 'product',
@@ -36,9 +37,9 @@ describe('NoteResolveModel', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       });
 
-      expect(() => note.resolve()).toThrow(
-        expect.objectContaining({ code: 'NOTE_RESOLVED' }) as Error,
-      );
+      const isResolved = note.resolve();
+
+      expect(isResolved).toBe(false);
       expect(note.version).toBe(3);
     });
   });

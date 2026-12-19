@@ -89,10 +89,10 @@ export class OrderE2EExpected {
     },
   };
   public static readonly GET_TAGS_SUCCESS = {
-    response: { status: HttpStatus.OK, body: { tags: [{ id: '302', name: 'vip' }] } },
+    response: { status: HttpStatus.OK, body: { data: [{ id: '302', name: 'vip' }] } },
   };
   public static readonly GET_TAGS_EMPTY = {
-    response: { status: HttpStatus.OK, body: { tags: [] } },
+    response: { status: HttpStatus.OK, body: { data: [] } },
   };
   public static readonly GET_TAGS_UNKNOWN_ORDER = {
     response: {
@@ -109,7 +109,7 @@ export class OrderE2EExpected {
     response: {
       status: HttpStatus.OK,
       body: {
-        tags: [
+        data: [
           { id: '300', name: 'fragile' },
           { id: '302', name: 'vip' },
         ],
@@ -125,9 +125,9 @@ export class OrderE2EExpected {
     },
   };
   public static readonly REPLACE_TAGS_REPLACE_AND_CLEAR = {
-    response: { status: HttpStatus.OK, body: { tags: [{ id: '300', name: 'fragile' }] } },
+    response: { status: HttpStatus.OK, body: { data: [{ id: '300', name: 'fragile' }] } },
     state: {
-      responses: { cleared: { status: HttpStatus.OK, body: { tags: [] } } },
+      responses: { cleared: { status: HttpStatus.OK, body: { data: [] } } },
       database: { tag_subject: [] },
     },
   };
@@ -142,7 +142,7 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      responses: { tags: { status: HttpStatus.OK, body: { tags: [{ id: '302', name: 'vip' }] } } },
+      responses: { tags: { status: HttpStatus.OK, body: { data: [{ id: '302', name: 'vip' }] } } },
     },
   };
   public static readonly REPLACE_TAGS_UNKNOWN_ORDER = {

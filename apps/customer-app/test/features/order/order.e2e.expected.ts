@@ -67,7 +67,7 @@ export class OrderE2EExpected {
       queues: {
         ledgerAppend: [
           {
-            action: 'OrderPlaced',
+            action: 'order-placed',
             actorType: 'customer',
             actorId: '101',
             subjectType: 'order',
@@ -129,7 +129,7 @@ export class OrderE2EExpected {
       queues: {
         ledgerAppend: [
           {
-            action: 'OrderPlaced',
+            action: 'order-placed',
             actorType: 'customer',
             actorId: '103',
             subjectType: 'order',
@@ -152,8 +152,7 @@ export class OrderE2EExpected {
       body: {
         code: 'IDEMPOTENCY_KEY_REUSED',
         details: null,
-        message:
-          'Idempotency-Key e2e-order-reuse-key was already used with a different request body',
+        message: 'The Idempotency-Key was already used with a different request body',
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
@@ -188,7 +187,7 @@ export class OrderE2EExpected {
       queues: {
         ledgerAppend: [
           {
-            action: 'OrderPlaced',
+            action: 'order-placed',
             actorType: 'customer',
             actorId: '103',
             subjectType: 'order',
@@ -237,8 +236,8 @@ export class OrderE2EExpected {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       body: {
         code: 'ORDER_PRODUCT_NOT_FOUND',
-        details: { productId: '101' },
-        message: 'Product 101 was not found',
+        details: { missingProductIds: ['101'] },
+        message: 'Some of the products do not exist',
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
@@ -249,8 +248,8 @@ export class OrderE2EExpected {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       body: {
         code: 'ORDER_PRODUCT_NOT_FOUND',
-        details: { productId: '105' },
-        message: 'Product 105 was not found',
+        details: { missingProductIds: ['105'] },
+        message: 'Some of the products do not exist',
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
@@ -261,8 +260,8 @@ export class OrderE2EExpected {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       body: {
         code: 'ORDER_PRODUCT_NOT_FOUND',
-        details: { productId: '999' },
-        message: 'Product 999 was not found',
+        details: { missingProductIds: ['999'] },
+        message: 'Some of the products do not exist',
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
@@ -302,10 +301,11 @@ export class OrderE2EExpected {
   public static readonly PLACE_KEY_IN_FLIGHT = {
     response: {
       status: HttpStatus.CONFLICT,
+      retryAfter: '1',
       body: {
-        code: 'IDEMPOTENT_REQUEST_IN_FLIGHT',
+        code: 'IDEMPOTENCY_KEY_IN_FLIGHT',
         details: null,
-        message: 'Idempotency-Key e2e-order-in-flight-key is still being processed, retry shortly',
+        message: 'The request under this Idempotency-Key is still being processed, retry shortly',
         statusCode: HttpStatus.CONFLICT,
       },
     },
@@ -334,10 +334,9 @@ export class OrderE2EExpected {
       refused: expect.arrayOf({
         status: HttpStatus.CONFLICT,
         body: {
-          code: 'IDEMPOTENT_REQUEST_IN_FLIGHT',
+          code: 'IDEMPOTENCY_KEY_IN_FLIGHT',
           details: null,
-          message:
-            'Idempotency-Key e2e-order-same-key-race is still being processed, retry shortly',
+          message: 'The request under this Idempotency-Key is still being processed, retry shortly',
           statusCode: HttpStatus.CONFLICT,
         },
       }),

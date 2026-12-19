@@ -11,6 +11,7 @@ export const appsProcessorsUnitInfrastructurePersistence = {
     '@acme-libs/toolkit',
     '@acme-libs/contracts/database',
     '@acme-libs/contracts/local-storage',
+
     '@acme-core/entities',
 
     '@acme-<app>/processors/<unit>/outbound/**',

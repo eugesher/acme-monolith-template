@@ -4,7 +4,6 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { OccRetryHelper } from '@acme-libs/toolkit';
 
 import {
-  ProductNotFoundException,
   ProductVersionConflictException,
   ProductVersionMismatchException,
   type IProductReconstitute,
@@ -28,10 +27,10 @@ export class ProductWriteService {
     private readonly accessService: ProductAccessService,
     @Inject(PRODUCT_WRITE_REPOSITORY_PORT)
     private readonly repository: IProductWriteRepositoryPort,
-    @Inject(PRODUCT_OCC_RETRY_ATTEMPTS_TOKEN)
-    private readonly occRetryAttempts: number,
     @Inject(PRODUCT_TRANSACTION_PORT)
     private readonly transaction: IProductTransactionPort,
+    @Inject(PRODUCT_OCC_RETRY_ATTEMPTS_TOKEN)
+    private readonly occRetryAttempts: number,
     @InjectPinoLogger(ProductWriteService.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -40,38 +39,37 @@ export class ProductWriteService {
     command: IProductWriteCommand,
     reconstitute: (record: IProductReconstitute) => TProduct,
     mutate: (product: TProduct) => TAnswer,
-    verify?: () => Promise<void>,
+    afterUpdate?: (product: TProduct) => Promise<void>,
   ): Promise<IProductWriteView<TProduct, TAnswer>> {
     const { productId, expectedVersion } = command;
     const maxAttempts = expectedVersion === undefined ? this.occRetryAttempts : 1;
 
-    return await OccRetryHelper.run(() => this.attempt(command, reconstitute, mutate, verify), {
-      subject: 'Product',
-      logger: this.logger,
-      maxAttempts,
-      isConflict: (error): error is ProductWriteConflictError =>
-        error instanceof ProductWriteConflictError,
-      retryContext: (conflict) => ({ id: productId, version: conflict.currentVersion }),
-      exhaustedContext: () => ({ id: productId }),
-      onExhausted: (conflict, attempts) => {
-        if (expectedVersion !== undefined) {
-          throw new ProductVersionMismatchException(
-            productId,
-            expectedVersion,
-            conflict.currentVersion,
-          );
-        }
+    return await OccRetryHelper.run(
+      () => this.attempt(command, reconstitute, mutate, afterUpdate),
+      {
+        subject: 'Product',
+        logger: this.logger,
+        maxAttempts,
+        isConflict: (error): error is ProductWriteConflictError =>
+          error instanceof ProductWriteConflictError,
+        retryContext: (conflict) => ({ id: productId, version: conflict.currentVersion }),
+        exhaustedContext: () => ({ id: productId }),
+        onExhausted: (conflict, attempts) => {
+          if (expectedVersion !== undefined) {
+            throw new ProductVersionMismatchException(productId, conflict.currentVersion);
+          }
 
-        throw new ProductVersionConflictException(productId, attempts, conflict.currentVersion);
+          throw new ProductVersionConflictException(productId, attempts, conflict.currentVersion);
+        },
       },
-    });
+    );
   }
 
   private async attempt<TProduct extends ProductAggregate, TAnswer>(
     command: IProductWriteCommand,
     reconstitute: (record: IProductReconstitute) => TProduct,
     mutate: (product: TProduct) => TAnswer,
-    verify?: () => Promise<void>,
+    afterUpdate?: (product: TProduct) => Promise<void>,
   ): Promise<IProductWriteView<TProduct, TAnswer>> {
     const { productId, expectedVersion } = command;
     const product = await this.accessService.load({ productId }, reconstitute);
@@ -79,7 +77,6 @@ export class ProductWriteService {
     product.assertExpectedVersion(expectedVersion);
 
     const versionAsRead = product.version;
-
     const answer = mutate(product);
 
     if (product.version === versionAsRead) {
@@ -88,41 +85,34 @@ export class ProductWriteService {
 
     const productUpdatePayload = product.toUpdatePayload(versionAsRead);
     const savedProduct = await this.transaction.run(() =>
-      this.save(productUpdatePayload, reconstitute, verify),
+      this.save(
+        command,
+        productUpdatePayload,
+        reconstitute,
+        async () => await afterUpdate?.(product),
+      ),
     );
 
     return { product: savedProduct, answer };
   }
 
   private async save<TProduct extends ProductAggregate>(
+    command: IProductWriteCommand,
     productUpdatePayload: IProductUpdatePayload,
     reconstitute: (record: IProductReconstitute) => TProduct,
-    verify?: () => Promise<void>,
+    afterUpdate: () => Promise<void>,
   ): Promise<TProduct> {
-    const { id: productId } = productUpdatePayload;
+    const { productId } = command;
     const isUpdated = await this.repository.update(productUpdatePayload);
 
     if (!isUpdated) {
-      const currentProduct = await this.load(productId, reconstitute);
+      const currentProduct = await this.accessService.load({ productId }, reconstitute);
 
       throw new ProductWriteConflictError(productId, currentProduct.version);
     }
 
-    await verify?.();
+    await afterUpdate();
 
-    return await this.load(productId, reconstitute);
-  }
-
-  private async load<TProduct>(
-    productId: string,
-    reconstitute: (record: IProductReconstitute) => TProduct,
-  ): Promise<TProduct> {
-    const productRecord = await this.repository.findOne(productId);
-
-    if (!productRecord) {
-      throw new ProductNotFoundException(productId);
-    }
-
-    return reconstitute(productRecord);
+    return await this.accessService.load({ productId }, reconstitute);
   }
 }

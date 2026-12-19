@@ -10,9 +10,9 @@ import {
 } from '@acme-core/contracts/product-stock';
 
 import {
-  ProductStockCoreMovementsModel,
+  ProductStockCoreMoveModel,
   ProductStockCoreOnHandModel,
-  type IProductStockCoreMovementsPostSubtractLoggerPayload,
+  type IProductStockCoreMovePostSubtractLoggerPayload,
 } from '../../domain';
 import {
   PRODUCT_STOCK_CORE_ENQUEUE_RETRY_ATTEMPTS_TOKEN,
@@ -41,9 +41,9 @@ export class ProductStockCoreMoveCase {
     @Inject(PRODUCT_STOCK_CORE_TRANSACTION_PORT)
     private readonly transaction: IProductStockCoreTransactionPort,
     @Inject(PRODUCT_STOCK_CORE_ENQUEUE_RETRY_ATTEMPTS_TOKEN)
-    private readonly postSubtractRetryAttempts: number,
+    private readonly enqueueRetryAttempts: number,
     @Inject(PRODUCT_STOCK_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN)
-    private readonly postSubtractTimeoutMs: number,
+    private readonly enqueueTimeoutMs: number,
     @InjectPinoLogger(ProductStockCoreMoveCase.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -55,15 +55,15 @@ export class ProductStockCoreMoveCase {
   private async move(command: IProductStockCoreMoveCommand): Promise<IProductStockCoreMoveView> {
     const { kind, movements } = command;
     const sign = ProductStockCoreMoveCase.SIGNS[kind];
-    const stockMovements = ProductStockCoreMovementsModel.create({ sign, movements });
+    const stockMovements = ProductStockCoreMoveModel.create({ sign, movements });
     const productIds = stockMovements.distinctProductIds;
     const movementRows = stockMovements.toInsertPayloads();
 
     await this.repository.lockMany(productIds);
 
     const insertedRows = await this.repository.insertMany(movementRows);
-    const productStocks = ProductStockCoreMovementsModel.toRows(insertedRows);
-    const stockSums = await this.repository.sumStock(productIds);
+    const productStocks = ProductStockCoreMoveModel.toRows(insertedRows);
+    const stockSums = await this.repository.sumProductStocks(productIds);
     const onHand = ProductStockCoreOnHandModel.reconstitute({
       products: stockMovements.distinctProducts,
       stockSums,
@@ -83,7 +83,7 @@ export class ProductStockCoreMoveCase {
             actorType,
             actorId,
             correlationId,
-            timeoutMs: this.postSubtractTimeoutMs,
+            timeoutMs: this.enqueueTimeoutMs,
           },
           postSubtractLoggerPayload,
         ),
@@ -95,12 +95,12 @@ export class ProductStockCoreMoveCase {
 
   private async announceSubtract(
     command: IProductStockCorePostSubtractEnqueueCommand,
-    loggerPayload: IProductStockCoreMovementsPostSubtractLoggerPayload,
+    loggerPayload: IProductStockCoreMovePostSubtractLoggerPayload,
   ): Promise<void> {
     const { actorType, actorId, correlationId } = command;
 
     await ReplayRetryHelper.run(() => this.postSubtract.enqueue(command), {
-      maxAttempts: this.postSubtractRetryAttempts,
+      maxAttempts: this.enqueueRetryAttempts,
       logger: this.logger,
       correlationId,
       label: 'Post-subtract enqueue',

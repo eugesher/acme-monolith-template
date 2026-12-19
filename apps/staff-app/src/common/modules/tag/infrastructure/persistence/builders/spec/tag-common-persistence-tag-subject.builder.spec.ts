@@ -38,9 +38,9 @@ describe('TagCommonPersistenceTagSubjectBuilder', () => {
     });
   });
 
-  describe('forLinked', () => {
+  describe('forSubject', () => {
     it('selects the tag links of the subject', () => {
-      const builder = new TagCommonPersistenceTagSubjectBuilder(baseBuilder).forLinked({
+      const builder = new TagCommonPersistenceTagSubjectBuilder(baseBuilder).forSubject({
         subjectType: 'product',
         subjectId: '100',
       });

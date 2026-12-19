@@ -8,7 +8,7 @@ describe('OrderPlaceRequestDto', () => {
     ['one unit', ['100']],
     ['a repeated id for a second unit', ['100', '100']],
     ['100 units', Array.from({ length: 100 }, () => '100')],
-    ['an id of 20 digits', ['18446744073709551615']],
+    ['an id of 19 digits', ['9223372036854775807']],
   ])('accepts %s', (_case, productIds) => {
     const dto = plainToInstance(OrderPlaceRequestDto, { productIds });
 

@@ -2,8 +2,7 @@ import dotenv from 'dotenv';
 import { readdirSync, readFileSync } from 'fs';
 import Joi from 'joi';
 import { basename, join } from 'path';
-import { DataSource } from 'typeorm';
-import type { QueryRunner } from 'typeorm';
+import { DataSource, type QueryRunner } from 'typeorm';
 
 interface ISeedEnv {
   DATABASE_HOST: string;
@@ -165,6 +164,7 @@ const dataSource = new DataSource({
   password: env.DATABASE_PASSWORD,
   database: env.DATABASE_NAME,
   timezone: 'Z',
+  extra: { allowPublicKeyRetrieval: true },
 });
 
 await dataSource.initialize();
@@ -173,7 +173,7 @@ const runner: QueryRunner = dataSource.createQueryRunner();
 
 try {
   await seed(runner, files);
-} catch (error: unknown) {
+} catch (error) {
   const message = error instanceof Error ? error.message : String(error);
 
   process.stderr.write(`Seed failed: ${message}\n`);

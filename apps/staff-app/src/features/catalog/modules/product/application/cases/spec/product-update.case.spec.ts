@@ -24,7 +24,7 @@ describe('ProductUpdateCase', () => {
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
         updatedAt: new Date('2026-01-03T00:00:00.000Z'),
       }),
-      answer: undefined,
+      answer: true,
     });
     catalogCache = { invalidate: jest.fn() };
     catalogCache.invalidate.mockResolvedValue(undefined);
@@ -70,6 +70,35 @@ describe('ProductUpdateCase', () => {
       );
     });
 
+    it('clears no cache and logs a no-op when the name did not change', async () => {
+      writeService.write.mockResolvedValue({
+        product: ProductUpdateModel.reconstitute({
+          id: '12',
+          sku: 'SKU-0001',
+          name: 'Desk lamp',
+          status: ProductStatusEnum.ACTIVE,
+          version: 4,
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2026-01-03T00:00:00.000Z'),
+        }),
+        answer: false,
+      });
+
+      const view = await updateCase.execute({
+        productId: '12',
+        name: undefined,
+        expectedVersion: 4,
+      });
+
+      expect(view.version).toBe(4);
+      expect(catalogCache.invalidate).not.toHaveBeenCalled();
+      expect(logger.info).toHaveBeenCalledTimes(1);
+      expect(logger.info).toHaveBeenCalledWith(
+        { id: '12', version: 4 },
+        'Product update was a no-op',
+      );
+    });
+
     it('invalidates nothing when the write fails', async () => {
       writeService.write.mockRejectedValue(new Error('PRODUCT_NOT_FOUND'));
 
@@ -108,12 +137,13 @@ describe('ProductUpdateCase', () => {
       const [, , mutate] = writeService.write.mock.calls[0] as [
         unknown,
         unknown,
-        (product: ProductUpdateModel) => void,
+        (product: ProductUpdateModel) => unknown,
         unknown?,
       ];
 
-      mutate(product);
+      const answer = mutate(product);
 
+      expect(answer).toBe(true);
       expect(product.toSnapshot().name).toBe('Desk lamp');
     });
   });

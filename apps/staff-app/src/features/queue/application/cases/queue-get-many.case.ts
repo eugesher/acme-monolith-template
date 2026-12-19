@@ -10,7 +10,9 @@ export class QueueGetManyCase {
     private readonly registry: IQueueRegistryPort,
   ) {}
 
-  public async execute(): Promise<IQueueGetManyView[]> {
-    return await this.registry.listJobCounts();
+  public async execute(): Promise<IQueueGetManyView> {
+    const data = await this.registry.listJobCounts();
+
+    return { data };
   }
 }

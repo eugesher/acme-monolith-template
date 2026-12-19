@@ -2,13 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import { QUEUE_REGISTRY_PORT, type IQueueRegistryPort } from '../../outbound';
-import { QueueFailedJobService } from '../services/queue-failed-job.service';
+import { QueueAccessService } from '../services/queue-access.service';
 import type { IQueueRetryFailedJobCommand } from '../types';
 
 @Injectable()
 export class QueueRetryFailedJobCase {
   constructor(
-    private readonly failedJobService: QueueFailedJobService,
+    private readonly accessService: QueueAccessService,
     @Inject(QUEUE_REGISTRY_PORT)
     private readonly registry: IQueueRegistryPort,
     @InjectPinoLogger(QueueRetryFailedJobCase.name)
@@ -16,11 +16,11 @@ export class QueueRetryFailedJobCase {
   ) {}
 
   public async execute(command: IQueueRetryFailedJobCommand): Promise<void> {
-    const { queueName, jobId, staffUserId } = command;
+    const { queueName, jobId, actorId } = command;
 
-    await this.failedJobService.ensure({ queueName, jobId });
+    await this.accessService.assertJobFailed({ queueName, jobId });
     await this.registry.retryJob({ queueName, jobId });
 
-    this.logger.info({ queueName, jobId, staffUserId }, 'Failed job returned to the queue');
+    this.logger.info({ queueName, jobId, actorId }, 'Failed job returned to the queue');
   }
 }

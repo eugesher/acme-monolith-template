@@ -11,7 +11,9 @@ export const appsFeaturesUnitInfrastructurePersistence = {
     '@acme-libs/toolkit',
     '@acme-libs/contracts/database',
     '@acme-libs/contracts/local-storage',
+
     '@acme-core/entities',
+
     '@acme-<app>/common/entities',
 
     '@acme-<app>/features/<unit>/outbound/**',

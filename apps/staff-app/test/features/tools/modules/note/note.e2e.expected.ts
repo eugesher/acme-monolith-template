@@ -62,13 +62,62 @@ export class NoteE2EExpected {
       },
     },
   };
-  public static readonly GET_LIST_HALF_SUBJECT = {
+  public static readonly GET_LIST_BY_SUBJECT_TYPE = {
+    response: {
+      status: HttpStatus.OK,
+      body: {
+        page: 1,
+        limit: 20,
+        count: 3,
+        pageCount: 1,
+        total: 3,
+        data: [
+          {
+            id: '202',
+            subjectType: 'product',
+            subjectId: '101',
+            title: 'Handled',
+            authorId: '1',
+            resolved: true,
+            version: 2,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: '201',
+            subjectType: 'product',
+            subjectId: '100',
+            title: 'Supplier',
+            authorId: '1',
+            resolved: false,
+            version: 1,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: '200',
+            subjectType: 'product',
+            subjectId: '100',
+            title: 'Customer call',
+            authorId: '1',
+            resolved: false,
+            version: 1,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    },
+  };
+  public static readonly GET_LIST_SUBJECT_ID_ALONE = {
     response: {
       status: HttpStatus.BAD_REQUEST,
       body: {
-        code: 'NOTE_SUBJECT_INVALID',
-        details: null,
-        message: 'A subject filter needs both subjectType and subjectId, or neither',
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [{ field: 'subjectId', messages: ['subjectId must come with subjectType'] }],
+        },
+        message: 'The request is not valid',
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
@@ -237,6 +286,22 @@ export class NoteE2EExpected {
       },
     },
     state: { database: { note: [{ title: 'Refunded.', body: 'Refunded.' }] } },
+  };
+  public static readonly CREATE_BLANK_BODY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'body', messages: ['body must be longer than or equal to 1 characters'] },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { database: { note: [] } },
   };
   public static readonly CREATE_TITLE_TOO_LONG = {
     response: {
@@ -408,7 +473,7 @@ export class NoteE2EExpected {
       body: {
         code: 'VERSION_MISMATCH',
         details: { currentVersion: 1 },
-        message: 'Note 204: If-Match version 7 does not match the current version 1',
+        message: 'Note 204: the If-Match version does not match the current version 1',
         statusCode: HttpStatus.PRECONDITION_FAILED,
       },
     },
@@ -619,7 +684,7 @@ export class NoteE2EExpected {
       body: {
         code: 'VERSION_MISMATCH',
         details: { currentVersion: 1 },
-        message: 'Note 204: If-Match version 7 does not match the current version 1',
+        message: 'Note 204: the If-Match version does not match the current version 1',
         statusCode: HttpStatus.PRECONDITION_FAILED,
       },
     },
@@ -675,12 +740,18 @@ export class NoteE2EExpected {
   };
   public static readonly RESOLVE_RESOLVED_NOTE = {
     response: {
-      status: HttpStatus.CONFLICT,
+      status: HttpStatus.OK,
       body: {
-        code: 'NOTE_RESOLVED',
-        details: null,
-        message: 'Note 202 is resolved and can no longer be modified',
-        statusCode: HttpStatus.CONFLICT,
+        id: '202',
+        subjectType: 'product',
+        subjectId: '101',
+        title: 'Handled',
+        body: 'Already handled.',
+        authorId: '1',
+        resolved: true,
+        version: 2,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
       },
     },
     state: {
@@ -774,5 +845,21 @@ export class NoteE2EExpected {
         ],
       },
     },
+  };
+  public static readonly DELETE_STALE_IF_MATCH = {
+    response: {
+      status: HttpStatus.PRECONDITION_FAILED,
+      body: {
+        code: 'VERSION_MISMATCH',
+        details: { currentVersion: 1 },
+        message: 'Note 204: the If-Match version does not match the current version 1',
+        statusCode: HttpStatus.PRECONDITION_FAILED,
+      },
+    },
+    state: { database: { note: [{ id: '204', version: 1, deleted_at: null }] } },
+  };
+  public static readonly DELETE_MATCHING_IF_MATCH = {
+    response: { status: HttpStatus.NO_CONTENT, body: {} },
+    state: { database: { note: [{ id: '290', version: 3, deleted_at: expect.any(Date) }] } },
   };
 }

@@ -3,10 +3,10 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import { CorrelationContextHelper } from '@acme-libs/observability';
 
-import { LedgerAppendEntryModel, type ILedgerAppendEntryCandidate } from '../../domain';
+import { LedgerAppendCandidateModel, type ILedgerAppendCandidate } from '../../domain';
 import {
   LEDGER_APPEND_PROCESS_REPOSITORY_PORT,
-  LedgerAppendProcessEntryInsertOutcomeEnum,
+  LedgerAppendProcessInsertOutcomeEnum,
   type ILedgerAppendProcessRepositoryPort,
 } from '../../outbound';
 import type { ILedgerAppendOutcomeView, ILedgerAppendProcessCommand } from '../types';
@@ -34,7 +34,7 @@ export class LedgerAppendProcessCase {
     this.logger.info({ operationKey, action }, 'Ledger record received');
 
     const correlationId = CorrelationContextHelper.current(LedgerAppendProcessCase.name);
-    const entryCandidate = LedgerAppendEntryModel.initCandidate({
+    const entryCandidate = LedgerAppendCandidateModel.initCandidate({
       operationKey,
       subjectType,
       subjectId,
@@ -48,15 +48,15 @@ export class LedgerAppendProcessCase {
     const appendOutcome = await this.append(entryCandidate);
     const { id, appended } = appendOutcome;
     const message = appended ? 'Ledger record appended' : 'Ledger record already appended';
-    const entryLoggerPayload = LedgerAppendEntryModel.toLoggerPayload(id, entryCandidate);
+    const entryLoggerPayload = LedgerAppendCandidateModel.toLoggerPayload(id, entryCandidate);
 
     this.logger.info(entryLoggerPayload, message);
   }
 
-  private async append(candidate: ILedgerAppendEntryCandidate): Promise<ILedgerAppendOutcomeView> {
+  private async append(candidate: ILedgerAppendCandidate): Promise<ILedgerAppendOutcomeView> {
     const insertResult = await this.repository.insert(candidate);
 
-    if (insertResult.outcome === LedgerAppendProcessEntryInsertOutcomeEnum.INSERTED) {
+    if (insertResult.outcome === LedgerAppendProcessInsertOutcomeEnum.INSERTED) {
       return { id: insertResult.id, appended: true };
     }
 

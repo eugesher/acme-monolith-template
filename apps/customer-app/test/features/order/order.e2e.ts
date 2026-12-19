@@ -2,8 +2,8 @@ import request from 'supertest';
 
 import { BodyFingerprintHelper } from '@acme-libs/toolkit';
 import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
-import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
+import type { IProductStockPostSubtractQueuePayload } from '@acme-core/contracts/product-stock';
 
 import { OrderE2EExpected } from './order.e2e.expected';
 import type { AppE2EContext } from '../../app/app.e2e-context';
@@ -43,10 +43,11 @@ export class OrderE2E {
           'SELECT * FROM idempotency_key WHERE idempotency_key = ?',
           ['e2e-order-place-key'],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
         const productStockPostSubtractQueueData =
-          await this.ctx.extractQueueData<IProductStockPostSubtractPayload>(
+          await this.ctx.extractQueueData<IProductStockPostSubtractQueuePayload>(
             ProductStockPostSubtractQueue.NAME,
           );
 
@@ -101,8 +102,9 @@ export class OrderE2E {
           'SELECT id, customer_id FROM `order` WHERE customer_id = ? ORDER BY id',
           ['103'],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           arranged: {
@@ -168,8 +170,9 @@ export class OrderE2E {
           'SELECT scope, status FROM idempotency_key WHERE idempotency_key = ? ORDER BY id',
           ['e2e-order-place-key'],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -313,7 +316,11 @@ export class OrderE2E {
           );
 
           expect({
-            response: { status: response.status, body: response.body },
+            response: {
+              status: response.status,
+              retryAfter: response.headers['retry-after'],
+              body: response.body,
+            },
             state: { database: { order: orderData, idempotency_key: idempotencyKeyData } },
           }).toEqual(OrderE2EExpected.PLACE_KEY_IN_FLIGHT);
         } finally {

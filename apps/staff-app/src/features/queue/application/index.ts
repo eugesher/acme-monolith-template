@@ -1,4 +1,4 @@
-export * from './services/queue-failed-job.service';
+export * from './services/queue-access.service';
 
 export * from './cases/queue-delete-failed-job.case';
 export * from './cases/queue-get-failed-jobs.case';

@@ -3,8 +3,7 @@ import dotenv from 'dotenv';
 import { readFileSync } from 'fs';
 import Joi from 'joi';
 import { join } from 'path';
-import { DataSource } from 'typeorm';
-import type { QueryRunner } from 'typeorm';
+import { DataSource, type QueryRunner } from 'typeorm';
 
 interface IAdminEnv {
   DATABASE_HOST: string;
@@ -24,12 +23,13 @@ interface IInsertResult {
   insertId: number;
 }
 
+const ROOT: string = join(import.meta.dirname, '../..');
 const ROLE_NAME = 'admin';
 const PERMISSION_CODE = 'access:manage';
 
 const readEnv = (): IAdminEnv => {
   dotenv.config({
-    path: join(import.meta.dirname, '../../env/migrations/.env'),
+    path: join(ROOT, 'env/migrations/.env'),
     quiet: true,
   });
 
@@ -106,6 +106,7 @@ const run = async (env: IAdminEnv): Promise<void> => {
     database: env.DATABASE_NAME,
     ssl,
     timezone: 'Z',
+    extra: { allowPublicKeyRetrieval: ssl === undefined },
   });
 
   await dataSource.initialize();

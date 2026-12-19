@@ -1,4 +1,4 @@
-export * from './redis/cache-redis-client.provider';
+export * from './client/cache-redis-client.provider';
 
 export * from './store/cache-store.adapter';
 

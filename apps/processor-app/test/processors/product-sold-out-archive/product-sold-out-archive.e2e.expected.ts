@@ -1,0 +1,50 @@
+export class ProductSoldOutArchiveE2EExpected {
+  public static readonly ON_APPLICATION_BOOTSTRAP_ARCHIVE_SCHEDULER = {
+    state: {
+      productSoldOutArchiveQueueJobSchedulers: [
+        { key: 'product-sold-out-archive', pattern: '*/5 * * * *' },
+      ],
+    },
+  };
+  public static readonly PROCESS_SOLD_OUT_PRODUCTS = {
+    state: {
+      database: {
+        product: [
+          { id: '190', status: 'archived', version: 2 },
+          { id: '191', status: 'archived', version: 2 },
+          { id: '192', status: 'active', version: 1 },
+          { id: '193', status: 'draft', version: 1 },
+        ],
+        ledger_entry: [
+          {
+            operation_key: 'product-archived:190:2',
+            action: 'product-archived',
+            actor_type: 'system',
+            actor_id: null,
+            payload: { sku: 'E2E-SOLD-OUT', previousStatus: 'active' },
+            correlation_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+          },
+          {
+            operation_key: 'product-archived:191:2',
+            action: 'product-archived',
+            actor_type: 'system',
+            actor_id: null,
+            payload: { sku: 'E2E-NEVER-STOCKED', previousStatus: 'active' },
+            correlation_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+          },
+        ],
+      },
+    },
+  };
+  public static readonly PROCESS_NEXT_RUN = {
+    state: {
+      database: {
+        product: [
+          { id: '190', status: 'archived', version: 2 },
+          { id: '191', status: 'archived', version: 2 },
+        ],
+      },
+      ledgerEntryCount: 2,
+    },
+  };
+}

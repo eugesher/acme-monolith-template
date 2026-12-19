@@ -19,6 +19,6 @@ export class ProductGetTagsCase {
 
     const tags = await this.tag.find({ productId });
 
-    return { tags };
+    return { data: tags };
   }
 }

@@ -1,22 +1,22 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { CatalogGetProductListCase } from '../application';
-import { CatalogGetProductListQueryDto, CatalogProductPageResponseDto } from '../presentation';
+import { CatalogGetProductsCase } from '../application';
+import { CatalogGetProductsQueryDto, CatalogProductPageResponseDto } from '../presentation';
 
-@ApiTags('Catalog')
-@Controller('products')
+@ApiTags('Catalog/Product')
+@Controller('catalog/products')
 export class CatalogController {
-  constructor(private readonly getProductListCase: CatalogGetProductListCase) {}
+  constructor(private readonly getProductsCase: CatalogGetProductsCase) {}
 
   @Get()
-  @ApiOperation({ summary: 'List the active products, by id' })
+  @ApiOperation({ summary: 'List the active products, newest first' })
   @ApiOkResponse({ type: CatalogProductPageResponseDto })
-  public async getProductList(
-    @Query() query: CatalogGetProductListQueryDto,
+  public async getProducts(
+    @Query() query: CatalogGetProductsQueryDto,
   ): Promise<CatalogProductPageResponseDto> {
     const { page, limit } = query;
 
-    return await this.getProductListCase.execute({ page, limit });
+    return await this.getProductsCase.execute({ page, limit });
   }
 }

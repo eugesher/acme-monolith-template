@@ -1,0 +1,13 @@
+name: Second page
+description: |-
+  Lists the staff users three at a time and reads the second page.
+
+  Expect: 200 OK, user 1 alone; page 2, limit 3, pageCount 2, total 4
+  User: admin@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/access/users?page=2&limit=3
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin

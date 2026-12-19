@@ -4,7 +4,7 @@ import type { TagSubject } from '@acme-staff/common/entities';
 
 import type {
   ITagCommonFindSubjectIdsByTagQuery,
-  ITagCommonReplaceFindLinkedQuery,
+  ITagCommonReplaceFindTagSubjectsQuery,
 } from '../../../outbound';
 
 export class TagCommonPersistenceTagSubjectBuilder extends SelectQueryBuilder<TagSubject> {
@@ -18,7 +18,7 @@ export class TagCommonPersistenceTagSubjectBuilder extends SelectQueryBuilder<Ta
     return this;
   }
 
-  public forLinked(query: ITagCommonReplaceFindLinkedQuery): this {
+  public forSubject(query: ITagCommonReplaceFindTagSubjectsQuery): this {
     const { subjectType, subjectId } = query;
 
     this.select([`${this.alias}.tagId`, `${this.alias}.subjectType`, `${this.alias}.subjectId`])

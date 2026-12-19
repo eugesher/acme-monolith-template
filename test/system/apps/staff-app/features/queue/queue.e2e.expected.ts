@@ -11,7 +11,7 @@ export class QueueE2EExpected {
             operation_key: 'e2e-system-queue:1',
             subject_type: 'product',
             subject_id: '201',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actor_type: 'staff-user',
             actor_id: '2',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },

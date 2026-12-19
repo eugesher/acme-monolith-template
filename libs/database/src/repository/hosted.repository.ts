@@ -1,6 +1,6 @@
 import { Repository, type ObjectLiteral, type QueryDeepPartialEntity } from 'typeorm';
 
-import type { IHostedInsertedRow, IHostedRepository } from '@acme-libs/contracts/database';
+import type { IHostedInsertedRowView, IHostedRepository } from '@acme-libs/contracts/database';
 
 export class HostedRepository<Entity extends ObjectLiteral>
   extends Repository<Entity>
@@ -15,7 +15,7 @@ export class HostedRepository<Entity extends ObjectLiteral>
 
   public async insertReturning(
     entities: QueryDeepPartialEntity<Entity>[],
-  ): Promise<IHostedInsertedRow[]> {
+  ): Promise<IHostedInsertedRowView[]> {
     if (entities.length === 0) {
       return [];
     }

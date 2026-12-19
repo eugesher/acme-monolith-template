@@ -11,16 +11,18 @@ describe('CredentialsVerifyPasswordCase', () => {
     verifyPasswordCase = new CredentialsVerifyPasswordCase(passwordHasher);
   });
 
-  it('checks the password against its hash', async () => {
-    const valid = await verifyPasswordCase.execute({
-      passwordHash: 'argon-hash',
-      password: 'correct-horse',
-    });
+  describe('execute', () => {
+    it('checks the password against its hash', async () => {
+      const valid = await verifyPasswordCase.execute({
+        passwordHash: 'argon-hash',
+        password: 'correct-horse',
+      });
 
-    expect(valid).toBe(true);
-    expect(passwordHasher.verify).toHaveBeenCalledWith({
-      passwordHash: 'argon-hash',
-      password: 'correct-horse',
+      expect(valid).toBe(true);
+      expect(passwordHasher.verify).toHaveBeenCalledWith({
+        passwordHash: 'argon-hash',
+        password: 'correct-horse',
+      });
     });
   });
 });

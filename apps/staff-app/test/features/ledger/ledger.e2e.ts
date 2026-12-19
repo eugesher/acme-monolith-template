@@ -5,7 +5,7 @@ import { CorrelationContextHelper } from '@acme-libs/observability';
 import { LedgerAppendQueue } from '@acme-core/queues';
 import {
   LEDGER_CORE_PORT,
-  type ILedgerAppendProcessorPayload,
+  type ILedgerAppendQueuePayload,
   type ILedgerCorePort,
 } from '@acme-core/contracts/ledger';
 
@@ -20,10 +20,10 @@ export class LedgerE2E {
   }
 
   public getMany(): void {
-    describe('GET /api/ledger', () => {
+    describe('GET /api/ledger/entries', () => {
       it('should list the entries of one subject', async () => {
         const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/ledger')
+          .get('/api/ledger/entries')
           .query({ subjectType: 'product', subjectId: '100' })
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
@@ -34,7 +34,7 @@ export class LedgerE2E {
 
       it('should refuse a malformed page with 400 from validation', async () => {
         const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/ledger')
+          .get('/api/ledger/entries')
           .query({ page: 'first' })
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
@@ -43,14 +43,45 @@ export class LedgerE2E {
         );
       });
 
+      it('should refuse a limit above 100 with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/ledger/entries')
+          .query({ limit: 101 })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          LedgerE2EExpected.GET_MANY_LIMIT_ABOVE_CAP,
+        );
+      });
+
+      it.each([
+        [
+          'a subject type the ledger does not know',
+          { subjectType: 'note' },
+          LedgerE2EExpected.GET_MANY_UNKNOWN_SUBJECT_TYPE,
+        ],
+        [
+          'a correlation id that is not a UUID',
+          { correlationId: 'request-1' },
+          LedgerE2EExpected.GET_MANY_MALFORMED_CORRELATION_ID,
+        ],
+      ])('should refuse %s with 400 from validation', async (_case, query, expected) => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/ledger/entries')
+          .query(query)
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(expected);
+      });
+
       it('should list the entries of one correlation id', async () => {
         await this.ctx.dataSource.query(
-          "INSERT INTO ledger_entry (id, operation_key, subject_type, subject_id, action, payload, correlation_id, occurred_at, recorded_at) VALUES (490, 'e2e-ledger:1', 'product', '101', 'ProductCreated', '{}', 'e2e00000-0000-4000-8000-000000000026', '2026-01-07 08:00:00.000', '2026-01-07 08:00:00.000')",
+          "INSERT INTO ledger_entry (id, operation_key, subject_type, subject_id, action, payload, correlation_id, occurred_at, recorded_at) VALUES (490, 'e2e-ledger:1', 'product', '101', 'product-created', '{}', 'e2e00000-0000-4000-8000-000000000026', '2026-01-07 08:00:00.000', '2026-01-07 08:00:00.000')",
         );
 
         try {
           const response = await request(this.ctx.app.getHttpServer())
-            .get('/api/ledger')
+            .get('/api/ledger/entries')
             .query({ correlationId: 'e2e00000-0000-4000-8000-000000000026' })
             .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
@@ -64,8 +95,8 @@ export class LedgerE2E {
     });
   }
 
-  public appendEnqueue(): void {
-    describe('LEDGER_CORE_PORT appendEnqueue', () => {
+  public enqueue(): void {
+    describe('LEDGER_CORE_PORT enqueue', () => {
       it('should keep one job for a record enqueued twice under the same operation key', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
         const ledger = this.ctx.moduleFixture.get<ILedgerCorePort>(LEDGER_CORE_PORT);
@@ -81,15 +112,16 @@ export class LedgerE2E {
         };
 
         await CorrelationContextHelper.run(async () => {
-          await ledger.appendEnqueue(record);
-          await ledger.appendEnqueue(record);
+          await ledger.enqueue(record);
+          await ledger.enqueue(record);
         }, 'e2e00000-0000-4000-8000-000000000019');
 
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({ state: { queues: { ledgerAppend: ledgerAppendQueueData } } }).toEqual(
-          LedgerE2EExpected.APPEND_ENQUEUE_SAME_OPERATION_KEY,
+          LedgerE2EExpected.ENQUEUE_SAME_OPERATION_KEY,
         );
       });
     });

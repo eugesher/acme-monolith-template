@@ -2,7 +2,7 @@ name: Replace
 description: |-
   Gives the disabled user the editor and viewer roles instead of viewer.
 
-  Expect: 200 OK, user 4 with roles 2 and 3
+  Expect: 200 OK, data with roles 2, editor, and 3, viewer, as id and name
   User: admin@example.com, token signed by scripts.py
 method: PUT
 url: $STAFF_APP_BASE_URL/access/users/4/roles

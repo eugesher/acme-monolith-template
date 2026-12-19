@@ -1,26 +1,26 @@
-import { ApiResponseProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 import { ProductStatusEnum } from '@acme-libs/kernel';
 
 export class ProductResponseDto {
-  @ApiResponseProperty({ example: '12' })
+  @ApiProperty({ readOnly: true, example: '12' })
   public id: string;
 
-  @ApiResponseProperty({ example: 'SKU-0001' })
+  @ApiProperty({ readOnly: true, example: 'SKU-0001', maxLength: 64 })
   public sku: string;
 
-  @ApiResponseProperty({ example: 'Reference product' })
+  @ApiProperty({ readOnly: true, example: 'Reference product', maxLength: 255 })
   public name: string;
 
-  @ApiResponseProperty({ enum: ProductStatusEnum, example: ProductStatusEnum.ACTIVE })
+  @ApiProperty({ readOnly: true, enum: ProductStatusEnum, example: ProductStatusEnum.ACTIVE })
   public status: ProductStatusEnum;
 
-  @ApiResponseProperty({ example: 1 })
+  @ApiProperty({ readOnly: true, type: 'integer', example: 1 })
   public version: number;
 
-  @ApiResponseProperty({ example: '2026-01-01T00:00:00.000Z' })
+  @ApiProperty({ readOnly: true, format: 'date-time', example: '2026-01-01T00:00:00.000Z' })
   public createdAt: string;
 
-  @ApiResponseProperty({ example: '2026-01-01T00:00:00.000Z' })
+  @ApiProperty({ readOnly: true, format: 'date-time', example: '2026-01-01T00:00:00.000Z' })
   public updatedAt: string;
 }

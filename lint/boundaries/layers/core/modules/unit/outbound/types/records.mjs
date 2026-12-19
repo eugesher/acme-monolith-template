@@ -6,6 +6,7 @@ export const coreModulesUnitOutboundTypesRecords = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-core/entities',
 
     '@acme-core/modules/<unit>/outbound/**',

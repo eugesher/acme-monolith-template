@@ -8,6 +8,7 @@ export const appsProcessorsUnitShellModule = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-core/modules/*',
     '@acme-core/queues',
 

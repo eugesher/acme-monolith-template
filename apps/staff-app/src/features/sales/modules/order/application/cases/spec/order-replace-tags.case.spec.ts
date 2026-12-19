@@ -48,7 +48,7 @@ describe('OrderReplaceTagsCase', () => {
     it('locks the order, then replaces its tags in the same transaction', async () => {
       const view = await replaceTagsCase.execute({ orderId: '600', tagIds: ['302'] });
 
-      expect(view).toEqual({ tags: [{ id: '302', name: 'vip' }] });
+      expect(view).toEqual({ data: [{ id: '302', name: 'vip' }] });
       expect(repository.lockOne).toHaveBeenCalledWith('600');
       expect(tag.replace).toHaveBeenCalledWith({ orderId: '600', tagIds: ['302'] });
       expect(calls).toEqual(['begin', 'lockOne', 'replace', 'commit']);

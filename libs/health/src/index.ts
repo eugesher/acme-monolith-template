@@ -1,1 +1,1 @@
-export * from './shell/health-lib.module';
+export * from './shell/health.module';

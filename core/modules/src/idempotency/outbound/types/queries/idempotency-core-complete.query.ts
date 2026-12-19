@@ -1,4 +1,4 @@
-export interface IIdempotencyCoreCompleteQuery {
+export interface IIdempotencyCoreCompleteUpdateQuery {
   claimId: string;
   responseBody: string;
 }

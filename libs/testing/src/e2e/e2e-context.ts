@@ -1,5 +1,5 @@
 import { getQueueToken } from '@nestjs/bullmq';
-import { RequestMethod } from '@nestjs/common';
+import { RequestMethod, type INestApplication, type Type } from '@nestjs/common';
 import {
   METHOD_METADATA,
   PARAMTYPES_METADATA,
@@ -10,12 +10,11 @@ import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import { ConfigService } from '@nestjs/config';
 import { MetadataScanner, ModulesContainer, Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
-import type { INestApplication, Type } from '@nestjs/common';
-import type { TestingModule } from '@nestjs/testing';
 import type { Job, Queue } from 'bullmq';
+import type { IncomingMessage } from 'http';
 
 import { AppBootstrap } from '@acme-libs/app';
 import {
@@ -25,7 +24,11 @@ import {
   type AuthAudienceEnum,
   type QueueNameEnum,
 } from '@acme-libs/kernel';
+import { ApiDocument } from '@acme-libs/openapi';
 import type { Maybe } from '@acme-libs/toolkit';
+
+import { OpenApiArrayHelper } from '../openapi/open-api-array.helper';
+import { E2EArrayBodyRecorder } from './e2e-array-body.recorder';
 
 interface IE2EContextState {
   app: INestApplication;
@@ -43,7 +46,14 @@ interface IE2EContextRoute {
   dtos: string[];
 }
 
+interface IE2EContextTimeZone {
+  name: string;
+  offsetsInMinutes: number[];
+}
+
 export class E2EContext {
+  private _e2eContextState: Maybe<IE2EContextState>;
+
   public get app(): INestApplication {
     return this.e2eContextState.app;
   }
@@ -65,8 +75,6 @@ export class E2EContext {
 
     return jwtService;
   }
-
-  private _e2eContextState: Maybe<IE2EContextState>;
 
   private get e2eContextState(): IE2EContextState {
     this.assertInitialized(this._e2eContextState);
@@ -143,6 +151,21 @@ export class E2EContext {
 
       return [route, isPublic ? 'public' : (permission ?? 'authenticated')];
     });
+  }
+
+  public arrayResponses(): string[] {
+    const document = ApiDocument.create(this.app, this.appName);
+
+    return OpenApiArrayHelper.arrayResponses(document);
+  }
+
+  public timeZone(): IE2EContextTimeZone {
+    return {
+      name: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      offsetsInMinutes: ['2026-01-15T12:00:00Z', '2026-07-15T12:00:00Z'].map((date) =>
+        new Date(date).getTimezoneOffset(),
+      ),
+    };
   }
 
   protected static async compile(appModule: Type<unknown>): Promise<TestingModule> {
@@ -225,6 +248,11 @@ export class E2EContext {
     appName: AppNameEnum,
   ): Promise<INestApplication> {
     const app = moduleFixture.createNestApplication({ bufferLogs: true });
+
+    app.use((request: IncomingMessage, response: never, next: () => void) => {
+      E2EArrayBodyRecorder.record(request, response, next);
+    });
+
     const bootstrap = AppBootstrap.create(app, appName);
 
     await bootstrap.execute();

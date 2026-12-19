@@ -1,3 +1,5 @@
+export * from './codes/user-exception-code.enum';
+
 export * from './exceptions/base/user-base.exception';
 export * from './exceptions/user-email-invalid.exception';
 export * from './exceptions/user-email-taken.exception';

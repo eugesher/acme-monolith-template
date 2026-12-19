@@ -4,12 +4,13 @@ import { MysqlErrorHelper } from '@acme-libs/toolkit';
 
 import {
   USER_REGISTER_REPOSITORY_PORT,
-  UserRegisterStaffUserInsertOutcomeEnum,
+  UserRegisterInsertOutcomeEnum,
+  type IUserRegisterInsertQuery,
+  type IUserRegisterInsertRecord,
+  type IUserRegisterRecord,
   type IUserRegisterRepositoryPort,
-  type IUserRegisterStaffRoleRecord,
-  type IUserRegisterStaffUserInsertQuery,
-  type IUserRegisterStaffUserInsertRecord,
-  type IUserRegisterStaffUserRoleInsertQuery,
+  type IUserRegisterRoleRecord,
+  type IUserRegisterUserRoleInsertQuery,
 } from '../../../outbound';
 import { UserPersistenceHost } from '../host/user-persistence.host';
 
@@ -23,33 +24,35 @@ export class UserRegisterRepository
     useClass: UserRegisterRepository,
   };
 
-  public async insertUser(
-    query: IUserRegisterStaffUserInsertQuery,
-  ): Promise<IUserRegisterStaffUserInsertRecord> {
+  public async insert(query: IUserRegisterInsertQuery): Promise<IUserRegisterInsertRecord> {
     const userId = await MysqlErrorHelper.catchDuplicateKey(() =>
       this.staffUserRepository.insertOne(query),
     );
 
     if (userId === null) {
-      return { outcome: UserRegisterStaffUserInsertOutcomeEnum.DUPLICATE };
+      return { outcome: UserRegisterInsertOutcomeEnum.DUPLICATE };
     }
 
-    return { outcome: UserRegisterStaffUserInsertOutcomeEnum.INSERTED, id: userId };
+    return { outcome: UserRegisterInsertOutcomeEnum.INSERTED, id: userId };
   }
 
-  public async findMany(ids: readonly string[]): Promise<IUserRegisterStaffRoleRecord[]> {
-    if (ids.length === 0) {
+  public async findRoles(roleIds: readonly string[]): Promise<IUserRegisterRoleRecord[]> {
+    if (roleIds.length === 0) {
       return [];
     }
 
-    return await this.createStaffRoleBuilder().forMany(ids).getMany();
+    return await this.createStaffRoleBuilder().forMany(roleIds).getMany();
   }
 
-  public async insertUserRoles(queries: IUserRegisterStaffUserRoleInsertQuery[]): Promise<void> {
+  public async insertUserRoles(queries: IUserRegisterUserRoleInsertQuery[]): Promise<void> {
     if (queries.length === 0) {
       return;
     }
 
     await this.staffUserRoleRepository.insert(queries);
+  }
+
+  public async findInserted(userId: string): Promise<IUserRegisterRecord> {
+    return await this.createStaffUserBuilder().forOne(userId).getOneOrFail();
   }
 }

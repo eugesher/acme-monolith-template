@@ -38,7 +38,7 @@ export abstract class ProductAggregate extends VersionedEntity {
       return;
     }
 
-    throw new ProductVersionMismatchException(this.id, expectedVersion, this.version);
+    throw new ProductVersionMismatchException(this.id, this.version);
   }
 
   public toUpdatePayload(versionAsRead: number): IProductUpdatePayload {
@@ -65,7 +65,7 @@ export abstract class ProductAggregate extends VersionedEntity {
 
   protected static validSku(sku: string): string {
     if (!ProductAggregate.SKU_PATTERN.test(sku)) {
-      throw new ProductSkuInvalidException(ProductAggregate.SKU_PATTERN, sku);
+      throw new ProductSkuInvalidException();
     }
 
     return sku;

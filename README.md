@@ -108,7 +108,7 @@ sudo apt-get install libatomic1
 Enable Yarn with Corepack:
 
 ```bash
-npm install --global corepack # CI and the Dockerfile pin 0.36.0
+npm install --global corepack # CI and the Dockerfile pin 0.37.0
 corepack enable
 ```
 
@@ -228,7 +228,7 @@ The migrations live in `migrations/snapshots/`, and their SQL is written by hand
 
 | Command | What it does |
 | --- | --- |
-| `yarn migration:create <Name>` | creates `migrations/snapshots/<timestamp>-<Name>.ts` with empty `up` and `down`; the name is PascalCase |
+| `yarn migration:create <Name>` | creates `migrations/snapshots/<timestamp>-<Name>.ts`, where `up` and `down` each hold an empty `queryRunner.query` to fill in; the name is PascalCase |
 | `yarn migration:run` | applies the migrations that haven't run yet |
 | `yarn migration:revert` | reverts the last applied one, through its `down` |
 | `yarn migration:show` | lists the migrations, the applied ones marked `[X]` |
@@ -321,12 +321,12 @@ A case is built with `new`, without Nest: each [port](#terms) is an object of `j
 // apps/staff-app/src/features/catalog/modules/product/application/cases/spec/product-create.case.spec.ts
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
-import {
-  ProductCreateInsertOutcomeEnum,
-  type IProductCreateRepositoryPort,
-} from '../../../outbound';
 import { ProductCreateCase } from '../product-create.case';
-import type { IProductLedgerPort, IProductTransactionPort } from '../../../outbound';
+import type {
+  IProductCreateRepositoryPort,
+  IProductLedgerPort,
+  IProductTransactionPort,
+} from '../../../outbound';
 
 describe('ProductCreateCase', () => {
   let repository: jest.Mocked<IProductCreateRepositoryPort>;
@@ -355,7 +355,7 @@ A spec checks what the case passed to its ports and what it returned, the call o
 
 The coverage threshold applies to each file on its own, not on average: a file that falls short of it fails `yarn test:unit:coverage` and CI. The threshold lives in `coverageThreshold` in `jest/jest-unit.config.js`. It's four numbers for lines, branches, functions and statements, all 100 out of the box. To loosen or tighten the requirement, change them there. Coverage leaves out what has no logic or what e2e checks:
 
-- ports, tokens, enums, entities, DTOs, types, interfaces, constants, commands, queries, records and `index.ts`;
+- ports, tokens, enums, entities, DTOs, views (`*.view.ts`), types, interfaces, constants, commands, queries, records and `index.ts`;
 - Nest modules and queue definitions;
 - [repositories](#terms) and [persistence hosts](#terms): they work against a real MySQL, and e2e checks them;
 - controllers and [facades](#terms): e2e checks them too;
@@ -390,9 +390,10 @@ flowchart TD
 
 1. The app's `jest-e2e.config.js` takes the shared config `jest/jest-common.e2e.config.js`: variables from `env/apps/<app>/.env.test` and the `America/New_York` time zone. Unit tests run in UTC. Code that uses the process's zone instead of UTC gets the right answer in UTC but is off by 4 or 5 hours in New York, so e2e catches it on any machine. For example, without `timezone: 'Z'` in [`OrmModule`](#database-at-startup), mysql2 reads a `TIMESTAMP` as local time. Order 601 from the seed was created at `2026-01-01 00:00:00` UTC, and `GET /api/orders` in the `customer-app` suite would return its `createdAt` as `2026-01-01T05:00:00.000Z` instead of the expected `2026-01-01T00:00:00.000Z`, so the test case fails.
 2. `app.e2e-spec.ts` creates the app context, and in `beforeAll` it brings up the real app: it builds the whole `AppModule` and starts it with the same `AppBootstrap` as `main.ts`. The app connects to MySQL and Redis from the test infrastructure, which are already running by then.
-3. First the suite checks the app as a whole: the [route tables](#route-table-in-e2e) with access and DTOs match the running controllers. The `staff-app` suite, which knows every entity (`core/entities` and its own), also checks that the migrations give the same schema the entities describe.
+3. First the suite checks the app as a whole: the process runs in `America/New_York`, the [route tables](#route-table-in-e2e) with access and DTOs match the running controllers, and no response in the app's OpenAPI document is an array. The `staff-app` suite, which knows every entity (`core/entities` and its own), also checks that the migrations give the same schema the entities describe.
 4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's test cases.
 5. After each test case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a [`correlationId`](#correlation-id) outside a context or a request brings a non-UUID one. A warning means the test case hit something that shouldn't happen.
+6. After each test case of any e2e run, the shared setup checks that no JSON response had an array as its body: [Test helpers](#test-helpers) has the details.
 
 The context `apps/<app>/test/app/app.e2e-context.ts` gives the test cases everything they need:
 
@@ -407,7 +408,7 @@ A test case has up to four groups of lines separated by blank lines: preparation
 import request from 'supertest';
 
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { ProductE2EExpected } from './product.e2e.expected';
 
@@ -417,7 +418,7 @@ export class ProductE2E {
     describe('POST /api/catalog/products/:productId/archive', () => {
       it('should archive, queue one ledger record under the correlation id and drop the cached customer catalog', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/103/archive')
@@ -426,8 +427,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
         expect({
@@ -489,7 +491,7 @@ export class ProductE2EExpected {
             operationKey: 'product-archived:103:2',
             subjectType: 'product',
             subjectId: '103',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actorType: 'staff-user',
             actorId: '2',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },
@@ -514,7 +516,7 @@ A matcher checks only the format, so after `toEqual` a generated value gets exac
 import request from 'supertest';
 
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { ProductE2EExpected } from './product.e2e.expected';
 
@@ -538,8 +540,9 @@ export class ProductE2E {
           'SELECT * FROM product WHERE id > ? ORDER BY id',
           [lastId],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -573,7 +576,7 @@ Before a suite, the database is recreated and filled with the [seed](#test-data)
 
 **[:arrow_up: Tests](#tests)**
 
-System suites live in `test/system/apps/<app>/`, for `staff-app` and `customer-app`. They're built the same way, but the context also brings up `processor-app` in the same process, so queue jobs really run. That way a test case checks the whole path: request → commit → queue → processor → ledger rows and product archiving.
+System suites live in `test/system/apps/<app>/`, for `staff-app` and `customer-app`. They're built the same way, but their contexts extend `SystemE2EContext` from `test/system/support`, which also brings up `processor-app` in the same process, so queue jobs really run. That way a test case checks the whole path: request → commit → queue → processor → ledger rows and product archiving.
 
 The processor's result doesn't show up right away, and a test case waits for it with `pollUntil`: it rereads the database every 500 ms, up to 30 times. There are few test cases, one per path through a queue: creating, publishing and archiving a product, restocking, an order that archives a sold-out product, customer registration and retrying a failed job.
 
@@ -587,7 +590,7 @@ What tests of all apps share lives in `libs/testing`. [An app's context](#how-an
 
 | What | What for |
 | --- | --- |
-| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data and drains queues, watches root logger warnings, reads the running app's routes and their access, signs tokens for `staff-app` and `customer-app` |
+| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data and drains queues, watches root logger warnings and responses with an array as the body, reads the running app's routes and their access, lists the responses of its OpenAPI document that are arrays, signs tokens for `staff-app` and `customer-app`, and with `timeZone()` reports the time zone the tests run in |
 | `HealthE2E` | `/api/health` and `/api/health/ready` test cases shared by the three apps |
 | `makePinoLoggerMock` | a `PinoLogger` mock for unit specs: a `jest.fn()` for each logger method |
 | `CACHE_REDIS_CLIENT_TOKEN` | the token the app keeps the cache Redis client under |
@@ -662,7 +665,38 @@ export class E2EContext {
 }
 ```
 
-**Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `extractQueueData()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue with `drainQueue()`. The payload type is the type argument: `extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME)`. A test case that reads a queue first calls `drainQueue()`, so it sees only the jobs of its own request: test cases that don't check the jobs leave them in the queue.
+**Array bodies.** No response body is an array: a list goes into the `data` field of an object. `init()` puts `E2EArrayBodyRecorder` in front of the app's handlers: it wraps `res.send` and records `METHOD url status` of each JSON response whose body starts with `[`. The shared config `jest/jest-common.e2e.config.js` loads `libs/testing/src/e2e/e2e-array-body.e2e.ts` into every e2e run through `setupFilesAfterEnv`, and it expects an empty list after each test case, so a route that answers with an array fails the test case that called it. `arrayResponses()` checks the same without requests: it builds the app's OpenAPI document with `ApiDocument.create` and lists each response whose schema is `type: array` at the top level. The first test cases of every `app.e2e-spec.ts` expect an empty list.
+
+```ts
+// libs/testing/src/e2e/e2e-array-body.recorder.ts
+import type { IncomingMessage, ServerResponse } from 'http';
+
+export class E2EArrayBodyRecorder {
+  /*...*/
+  public static record(
+    request: IncomingMessage,
+    response: IE2EArrayBodyResponse,
+    next: () => void,
+  ): void {
+    const send = response.send.bind(response);
+
+    response.send = (body?: unknown): unknown => {
+      if (E2EArrayBodyRecorder.isJsonArray(response, body)) {
+        E2EArrayBodyRecorder.ANSWERS.push(
+          `${request.method} ${request.url} ${response.statusCode}`,
+        );
+      }
+
+      return send(body);
+    };
+
+    next();
+  }
+  /*...*/
+}
+```
+
+**Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `extractQueueData()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue with `drainQueue()`. The payload type is the type argument: `extractQueueData<ILedgerAppendQueuePayload>(LedgerAppendQueue.NAME)`. A test case that reads a queue first calls `drainQueue()`, so it sees only the jobs of its own request: test cases that don't check the jobs leave them in the queue.
 
 ```ts
 // libs/testing/src/e2e/e2e-context.ts
@@ -737,12 +771,12 @@ describe('App', () => {
       ['POST /api/auth/login', 'public'],
       ['GET /api/auth/me', 'authenticated'],
       ['POST /api/auth/register', 'public'],
+      ['GET /api/catalog/products', 'authenticated'],
       ['GET /api/health', 'public'],
       ['GET /api/health/ready', 'public'],
       ['GET /api/orders', 'authenticated'],
       ['POST /api/orders', 'authenticated'],
       ['GET /api/orders/:orderId', 'authenticated'],
-      ['GET /api/products', 'authenticated'],
     ]);
   });
   /*...*/
@@ -794,19 +828,18 @@ export class E2EContext {
 import type { Redis } from 'ioredis';
 
 import { AppNameEnum, AuthAudienceEnum } from '@acme-libs/kernel';
-import { CACHE_REDIS_CLIENT_TOKEN } from '@acme-libs/testing';
-import { E2EContext } from '@acme-libs/testing';
+import { CACHE_REDIS_CLIENT_TOKEN, E2EContext } from '@acme-libs/testing';
 import { AppModule } from '@acme-staff/app';
 import type { Maybe } from '@acme-libs/toolkit';
 
 export class AppE2EContext extends E2EContext {
+  private _redis: Maybe<Redis>;
+  /*...*/
   public get redis(): Redis {
     this.assertInitialized(this._redis);
 
     return this._redis;
   }
-  /*...*/
-  private _redis: Maybe<Redis>;
   /*...*/
   constructor() {
     super(AppModule, AppNameEnum.STAFF_APP, AuthAudienceEnum.STAFF);
@@ -849,8 +882,9 @@ You can't skip steps 2–4: a [structure spec](#structure-specs) checks that eve
 **[:arrow_up: Tests](#tests)**
 
 - Change the `Product created` log text in `ProductCreateCase` and run `yarn test:unit apps/staff-app/src/features/catalog`: the case's spec fails.
-- Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
+- Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/modules/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
 - Remove a field from `toSnapshot()` in `ProductAggregate`, for example `updatedAt`, and run `yarn test:e2e:staff`: the product routes' test cases fail with a diff against the `ProductE2EExpected` constants. The response is what `toSnapshot()` returns; `ProductResponseDto` only describes it for the types and OpenAPI, so removing a field from the DTO fails no test case.
+- Change the type in `@ApiOkResponse` of `ProductController.getOne` to an array, `{ type: [ProductResponseDto] }`, and run `yarn test:e2e:staff`: the `arrayResponses()` test case of `app.e2e-spec.ts` names `GET /api/catalog/products/{productId} 200`.
 
 **[:grey_question: Task index](#task-index)**
 
@@ -1001,7 +1035,7 @@ Some versions are updated by hand:
 | `scripts/bash/start-dev.sh` | `yarn start:dev` and `yarn start:debug`: starts the three apps together and stops all three on `Ctrl+C` or when one of the `yarn start:<mode>:<app>` processes exits; if an app itself crashes, `nest start --watch` restarts it after the next file change, and the other two keep running |
 | `scripts/node/e2e-run.ts` | `yarn test:e2e:run`: runs the suites one by one and prints one results table |
 | `scripts/node/build-check.ts` | `yarn test:build:run`: starts the [build](#build) of each app and waits until it's ready |
-| `scripts/node/migration-create.ts` | `yarn migration:create <Name>`: an empty migration with `up` and `down` in `migrations/snapshots` |
+| `scripts/node/migration-create.ts` | `yarn migration:create <Name>`: a migration in `migrations/snapshots` with an empty query in `up` and `down` |
 | `scripts/node/admin-create.ts` | creates the [first admin](#first-administrator) |
 | `scripts/node/project-rename.ts` | `yarn project:rename <name>`: [renames the project](#rename-the-project) |
 
@@ -1034,7 +1068,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | What you see | Why | What to do | More |
 | --- | --- | --- | --- |
 | ledger entries don't show up, jobs pile up in `waiting` | `processor-app` isn't running, or the apps have different `QUEUE_PREFIX` values | start `processor-app`, make `QUEUE_PREFIX` the same | [Queue settings](#queue-settings) |
-| `/api/queues/:queueName/...` answers 404 `QUEUE_NOT_FOUND` | the queue name came with the prefix | write `ledger-append`, not `acme:queue:ledger-append` | [When a job fails](#when-a-job-fails) |
+| `/api/queues/:queueName/...` answers 400 `VALIDATION_FAILED` for `queueName` | the queue name came with the prefix | write `ledger-append`, not `acme:queue:ledger-append` | [When a job fails](#when-a-job-fails) |
 | the customer catalog shows old data | the page was read right before a write, or Redis was down when the cache was being invalidated | wait for the catalog TTL: that's the most it can lag | [Invalidation after a write](#invalidation-after-a-write) |
 
 **API responses**
@@ -1043,11 +1077,11 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | --- | --- | --- | --- |
 | 401 on requests with a token | the token expired, was issued by another app (`aud`), or the user is disabled | log in again in the right app; a disabled staff user is enabled by an administrator | [Authorization on a request](#authorization-on-a-request) |
 | 403 `Insufficient permissions` | the staff user's roles don't have the route's permission | give them a role with that permission through `/api/access` | [Staff permissions](#staff-permissions) |
-| 409 `AUTH_OWN_ACCESS_LOST` | this change would take `access:manage` from you, or another administrator has just taken it | ask another staff user with `access:manage` to make it | [Staff permissions](#staff-permissions) |
-| 409 `AUTH_SELF_DISABLE` | you're disabling yourself | ask another staff user with `access:manage` to do it | [Staff permissions](#staff-permissions) |
+| 409 `ROLE_OWN_ACCESS_LOST` or `USER_OWN_ACCESS_LOST` | this change would take `access:manage` from you, or another administrator has just taken it | ask another staff user with `access:manage` to make it | [Staff permissions](#staff-permissions) |
+| 409 `USER_SELF_DISABLE` | you're disabling yourself | ask another staff user with `access:manage` to do it | [Staff permissions](#staff-permissions) |
 | 409 `PRODUCT_OUT_OF_STOCK` | you're publishing a draft or an archived product with zero or less in stock | restock it, then publish | [Product lifecycle](#product-lifecycle) |
 | 412 `VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
-| 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
+| 409 `IDEMPOTENCY_KEY_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later, `Retry-After` gives the pause: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
 | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation | a new action needs a new key | [What retries get back](#what-retries-get-back) |
 | 429 `TOO_MANY_REQUESTS` | this IP went over the throttling limit | wait as many seconds as `Retry-After` says (`Retry-After-auth` for login) | [Throttling](#throttling) |
 | the browser reports a CORS error | the page's origin isn't in `HTTP_CORS_ORIGINS` | add the origin to `HTTP_CORS_ORIGINS` | [CORS and security headers](#cors-and-security-headers) |
@@ -1114,13 +1148,13 @@ A new project doesn't need the [shop](#reference-domain). The catalog, orders, s
 The order below goes from the code that uses the domain to the shared code under it, so `yarn typecheck` passes after every step. Commit each step separately: about a thousand files are deleted, and about sixty are edited. The [Git hooks](#git-hooks) fix the import order and formatting.
 
 1. `customer-app`. Delete `catalog` and `order` in `src/features` and `test/features`. Remove them from `features/index.ts` in both places, from `AppModule` and from `test/app/app.e2e-spec.ts`: the routes, the DTOs and the `describe` blocks.
-2. `processor-app`. Delete `product-sold-out-archive` and `product-stock-post-subtract` in `src/processors`, and `product` and `product-stock` in `test/processors`. Remove them from `processors/index.ts` in both places, from `AppModule`, and from `app.e2e-spec.ts` and `app.e2e-context.ts` in `test/app`.
-3. `staff-app`. Delete the groups `catalog`, `sales`, `tools` and `warehouse` in `src/features` and `test/features`, and `tag` in `src/common/modules` and `src/contracts`. Remove them from the same places as in `customer-app` and from `common/modules/index.ts`. In the `queue` feature, remove `ProductStockPostSubtractQueue` from `QueueModule`, `QueueRegistryAdapter`, its spec and the e2e test. In the `ledger` e2e test, delete `appendEnqueue()`, its expected constant and its call in `app.e2e-spec.ts`: nothing in `staff-app` writes to the ledger anymore, so `LEDGER_CORE_PORT` isn't there.
+2. `processor-app`. Delete `product-sold-out-archive` and `product-stock-post-subtract` in `src/processors` and `test/processors`. Remove them from `processors/index.ts` in both places, from `AppModule`, and from `app.e2e-spec.ts` and `app.e2e-context.ts` in `test/app`.
+3. `staff-app`. Delete the groups `catalog`, `sales`, `tools` and `warehouse` in `src/features` and `test/features`, and `tag` in `src/common/modules` and `src/contracts`. Remove them from the same places as in `customer-app` and from `common/modules/index.ts`. In the `queue` feature, remove `ProductStockPostSubtractQueue` from `QueueModule`, `QueueRegistryAdapter`, its spec and the e2e test. In the `ledger` e2e test, delete `enqueue()`, its expected constant and its call in `app.e2e-spec.ts`: nothing in `staff-app` writes to the ledger anymore, so `LEDGER_CORE_PORT` isn't there.
 4. System suites. In `test/system/apps`, delete `order` in `customer-app/features`, and `catalog` and `warehouse` in `staff-app/features`. Remove them from `features/index.ts` and `app-system.e2e-spec.ts`.
 5. `core`. Delete `product` and `product-stock` in `core/modules/src` and `core/contracts/src`, and `product-stock-post-subtract.queue.ts` in `core/queues/src/definitions` with its line in `index.ts`. Delete their four projects from `nest-cli.json`.
 6. Tables:
    - delete `order` and `product` in `core/entities/src`, and `note` and `tag` in `apps/staff-app/src/common/entities`. Remove them from the `index.ts` of both and from `app/setup/entities/index.ts` of each app;
-   - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema` and `CreateTagSchema`. In `TightenCollationsSizesForeignKeys`, delete the `note` and `note_revision` queries in `up` and `down`;
+   - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema` and `CreateTagSchema`;
    - delete the seed files of the eight tables in `test/infra/seed/data`: `product`, `product_stock`, `order`, `order_product`, `note`, `note_revision`, `tag` and `tag_subject`.
 7. Shared values:
    - delete the `PRODUCT_*`, `ORDER_*` and `TAG_*` values in `PermissionCodeEnum`, the `PRODUCT` and `ORDER` values in `LedgerActionEnum` and `LedgerSubjectTypeEnum`, `PRODUCT_STOCK_POST_SUBTRACT` in `QueueNameEnum`, the `catalog` folder in `libs/kernel/src`, and the catalog keys in `CACHE_KEYS`;
@@ -1128,7 +1162,7 @@ The order below goes from the code that uses the domain to the shared code under
    - `yarn typecheck` doesn't see codes written as strings. Replace them in `staff_role_permissions.sql`, in `role-create.request.dto.spec.ts` and in the `permission` and `role` e2e tests of `staff-app`;
    - rewrite the app descriptions in `libs/openapi/src/api-reference/api-reference.ts`.
 8. `.http/`. Delete `catalog` and `order` in `customer-app`, and `catalog`, `sales`, `tools` and `warehouse` in `staff-app`. Update the permissions and queues in the `access/role` and `queue/get-many` requests.
-9. [Structure specs](#structure-specs). `required-specs.spec.ts`, `e2e-endpoints.spec.ts` and `architecture/app-entities.spec.ts` take domain files as examples: put in files that are left, for example those of the `role` module.
+9. [Structure specs](#structure-specs). `required-specs.spec.ts` and `e2e-endpoints.spec.ts` in `spec/modules` and `spec/architecture/apps/common/entities.spec.ts` take domain files as examples: put in files that are left, for example those of the `role` module.
 10. This README. Delete [Reference domain](#reference-domain) and this section. The other sections quote the domain code as examples: keep the ones you need and replace the quotes with your own code as it appears.
 
 The migrations are deleted because the new project hasn't been deployed anywhere yet. Recreate the database of the test infrastructure with `yarn test:e2e:infra:reseed`. If the project already has a database you need to keep, leave the old migrations and drop the tables in a new one, from `yarn migration:create`, in this order: `note_revision`, `note`, `tag_subject`, `tag`, `product_stock`, `order_product`, `order`, `product`.
@@ -1411,6 +1445,8 @@ docker run --rm \
 
 If it worked, the script prints `Created admin <email>`; if not, it prints `Admin creation failed: <reason>` and exits with code 1. Then remove `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the file: the administrator's password shouldn't sit on disk. To check, log in to `staff-app` (`POST /api/auth/login`) with that email and password. The administrator creates the other staff users and [roles](#staff-permissions) through `/api/access`.
 
+The `staff-app` suite runs the script as a separate process on the e2e database, in `apps/staff-app/test/scripts/admin-create/admin-create.e2e.ts`: a new administrator logs in and gets `access:manage`, another email gets the same `admin` role, the script creates the role when there is none, and a taken email or a password under 12 characters changes nothing.
+
 ---
 
 ---
@@ -1486,7 +1522,7 @@ Any of the three apps can run in several copies: the shared state lives in MySQL
 
 | What | Across copies |
 | --- | --- |
-| [throttling](#throttling) | shared: the counters are in Redis |
+| [throttling](#throttling) | shared: the counters are in Redis, separate for each app |
 | [catalog cache](#caching) | shared, in Redis |
 | [idempotency keys](#idempotency) | shared, in MySQL |
 | [row locks](#row-locks) and [row version](#row-version) | work across copies: MySQL holds them |
@@ -1651,11 +1687,11 @@ stateDiagram-v2
 
 A staff user creates a product: `POST /api/catalog/products` with a `sku` and a name. A new product is a `draft`, and customers don't see it. If the `sku` is already taken, you get 409.
 
-- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too, and it becomes active again. An already active product stays as it is: no new version and no ledger entry. A draft or an archived product with zero or less in stock isn't published: you get 409 `PRODUCT_OUT_OF_STOCK` and nothing changes. [Restock](#restocking) it first.
+- **Publishing** `POST /api/catalog/products/:productId/publish` makes the product `active`, and it shows up in the customer catalog. You can publish an archived product too, and it becomes active again. An already active product stays as it is: no new version, no ledger entry and no cache invalidation. A draft or an archived product with zero or less in stock isn't published: you get 409 `PRODUCT_OUT_OF_STOCK` and nothing changes. [Restock](#restocking) it first.
 - **Updating** `PATCH /api/catalog/products/:productId` changes the name in any status.
-- **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale; archiving an archived product gives 409. The same product [core module](#terms) archives it from `processor-app` when the stock is zero or less: right after the [order](#customer-order) that took the last unit, and [on a schedule](#scheduled-jobs) every 5 minutes.
+- **Archiving** `POST /api/catalog/products/:productId/archive` takes the product off sale. An archived product stays as it is, and the answer is 200. The same product [core module](#terms) archives it from `processor-app` when the stock is zero or less: right after the [order](#customer-order) that took the last unit, and [on a schedule](#scheduled-jobs) every 5 minutes.
 
-Every status or name change bumps the row version. Updating, publishing and archiving accept [`If-Match`](#row-version) with the version, and if someone has already changed the product, you get 412. After them the customer catalog [cache is invalidated](#invalidation-after-a-write), while creating doesn't touch the cache: a draft isn't in the catalog. Creating, publishing and archiving write `ProductCreated`, `ProductPublished` and `ProductArchived` to the [ledger](#ledger-entries), updating doesn't.
+Every status or name change bumps the row version. Updating, publishing and archiving accept [`If-Match`](#row-version) with the version, and if someone has already changed the product, you get 412. After a change the customer catalog [cache is invalidated](#invalidation-after-a-write), while creating doesn't touch the cache: a draft isn't in the catalog. Creating, publishing and archiving write `product-created`, `product-published` and `product-archived` to the [ledger](#ledger-entries), updating doesn't.
 
 ---
 
@@ -1685,15 +1721,15 @@ sequenceDiagram
     A->>DB: UPDATE idempotency_key, completed and response
     A->>DB: COMMIT
     A->>Q: product-stock-post-subtract, order products
-    A->>Q: ledger-append, OrderPlaced
+    A->>Q: ledger-append, order-placed
     A-->>C: 201, order
 ```
 
 1. **Key.** The [case](#terms) claims the [idempotency key](#how-a-request-with-a-key-goes) with a separate insert and its own commit. If the key was already there, it answers right away with the stored response, 409 or 422 ([What retries get back](#what-retries-get-back)).
 2. **Locks.** Inside a transaction, the stock core module takes [`FOR UPDATE`](#row-locks) on the rows of the order's products in ascending id order and sums their stock. A second order with any of these products waits here.
-3. **Checks.** Every product must be active, otherwise 422 `ORDER_PRODUCT_NOT_FOUND`: to a customer, drafts and archived products don't exist. There must be enough units of each product, otherwise 409 `ORDER_STOCK_INSUFFICIENT` with how many were asked for and how many there are. An empty list gives 400.
+3. **Checks.** Every product must be active, otherwise 422 `ORDER_PRODUCT_NOT_FOUND` with every missing id in `details.missingProductIds`: to a customer, drafts and archived products don't exist. There must be enough units of each product, otherwise 409 `ORDER_STOCK_INSUFFICIENT` with how many were asked for and how many there are. An empty list gives 400.
 4. **Write.** The order, an `order_product` row per unit, a `-1` movement per row and the response for the key are written in one transaction and committed together.
-5. **After the commit.** A hook of the stock core module puts the order's products [into the `acme:queue:product-stock-post-subtract` queue](#how-a-job-gets-into-a-queue), and the case, on the next line, puts an `OrderPlaced` entry into `acme:queue:ledger-append`. The client app gets 201 with the order.
+5. **After the commit.** A hook of the stock core module puts the order's products [into the `acme:queue:product-stock-post-subtract` queue](#how-a-job-gets-into-a-queue), and the case, on the next line, puts an `order-placed` entry into `acme:queue:ledger-append`. The client app gets 201 with the order.
 
 If anything goes wrong in steps 2–4, the whole transaction rolls back and the key is released: the same request with the same key can be sent again.
 
@@ -1705,20 +1741,20 @@ sequenceDiagram
     participant P as processor-app
     participant DB as MySQL
     participant K as Redis, cache
-    Q->>P: ledger-append, OrderPlaced
+    Q->>P: ledger-append, order-placed
     P->>DB: INSERT ledger_entry, unless the operation key exists
     Q->>P: product-stock-post-subtract, order products
     P->>DB: BEGIN, FOR UPDATE on product rows, stock on hand
     P->>DB: UPDATE product, archived, if active and stock ≤ 0
     P->>DB: COMMIT
     P->>K: invalidate the catalog cache
-    P->>Q: ledger-append, ProductArchived
+    P->>Q: ledger-append, product-archived
 ```
 
 - The ledger entry goes into `ledger_entry` unless an entry with that [operation key](#ledger-entries) is already there.
-- The stock check, in one transaction, locks the rows of the order's products, sums their stock and, through the product core module, archives those that are still active but have zero or less on hand. After the commit, the catalog cache is invalidated and `ProductArchived` goes to the ledger. That way the last product sold drops out of the catalog by itself, with no staff involved.
+- The stock check, in one transaction, locks the rows of the order's products, sums their stock and, through the product core module, archives those that are still active but have zero or less on hand. After the commit, the catalog cache is invalidated and `product-archived` goes to the ledger. That way the last product sold drops out of the catalog by itself, with no staff involved.
 
-The jobs are added after the commit, so if `customer-app` dies between the commit and the queue, the order stays but its jobs don't: there's no `OrderPlaced` in the ledger and no stock check, and a retry with the same key returns the stored order and adds nothing. The sold-out products of such an order are archived by the [scheduled job](#scheduled-jobs), and the ledger entry stays lost.
+The jobs are added after the commit, so if `customer-app` dies between the commit and the queue, the order stays but its jobs don't: there's no `order-placed` in the ledger and no stock check, and a retry with the same key returns the stored order and adds nothing. The sold-out products of such an order are archived by the [scheduled job](#scheduled-jobs), and the ledger entry stays lost.
 
 ---
 
@@ -1728,13 +1764,13 @@ The jobs are added after the commit, so if `customer-app` dies between the commi
 
 **[:arrow_up: Reference domain](#reference-domain)**
 
-`POST /api/warehouse/product-stock/:productId/add` in `staff-app` with `quantity` and `Idempotency-Key` works like an order, just with one product:
+`POST /api/warehouse/product-stocks/:productId/add` in `staff-app` with `quantity` and `Idempotency-Key` works like an order, just with one product:
 
 1. The key is claimed in the staff user's scope, `staff:<id>`; retries get the same answers as for an order.
 2. Inside a transaction, it takes `FOR UPDATE` on the product row and writes the `+quantity` movement and the response for the key.
-3. After the commit, `ProductRestocked` goes to the ledger, and the client app gets 200 with the new stock on hand.
+3. After the commit, `product-restocked` goes to the ledger, and the client app gets 200 with `{ productId, onHand }`, where `onHand` is the new stock on hand.
 
-`quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product gives 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived: only publishing puts it back on sale, and it needs [stock](#product-lifecycle). The catalog cache isn't invalidated: the customer catalog has no stock, just the id, `sku` and name.
+`quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product gives 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived: only publishing puts it back on sale, and it needs [stock](#product-lifecycle). The catalog cache isn't invalidated: the customer catalog has no stock, just the id, `sku` and name. `GET /api/warehouse/product-stocks/:productId` with the same `product:restock` answers the same `{ productId, onHand }` without a lock: `onHand` is the sum of the product's movements, `0` for a product without any, and an unknown product gives 404.
 
 ---
 
@@ -1744,16 +1780,16 @@ The jobs are added after the commit, so if `customer-app` dies between the commi
 
 **[:arrow_up: Reference domain](#reference-domain)**
 
-The ledger answers "what happened to an object, when, and who did it". An entry holds the action, the subject (type and id), the user who did it (`actorType` and `actorId`), the action data in `payload`, the time and the [`correlationId`](#correlation-id) of the request that caused it. Staff read the ledger through `GET /api/ledger` in `staff-app`, filtered by subject and `correlationId`.
+The ledger answers "what happened to an object, when, and who did it". An entry holds the action, the subject (type and id), the user who did it (`actorType` and `actorId`), the action data in `payload`, the time and the [`correlationId`](#correlation-id) of the request that caused it. Staff read the ledger through `GET /api/ledger/entries` in `staff-app`, filtered by subject and `correlationId`. The subject type is `customer`, `order` or `product`, the subject id is 1 to 64 characters and is accepted only together with the type, and `correlationId` is a UUID; anything else is 400 `VALIDATION_FAILED`.
 
 | Action | From | Operation key |
 | --- | --- | --- |
-| `CustomerRegistered` | customer registration, `customer-app` | `customer-registered:<id>` |
-| `OrderPlaced` | order, `customer-app` | `order-placed:<id>` |
-| `ProductCreated` | product creation, `staff-app` | `product-created:<id>` |
-| `ProductPublished` | product publishing, `staff-app` | `product-published:<id>:<version>` |
-| `ProductArchived` | archiving: by staff in `staff-app`, by stock after an order or on a schedule in `processor-app` | `product-archived:<id>:<version>` |
-| `ProductRestocked` | restock, `staff-app` | `product-restocked:<movement id>` |
+| `customer-registered` | customer registration, `customer-app` | `customer-registered:<id>` |
+| `order-placed` | order, `customer-app` | `order-placed:<id>` |
+| `product-created` | product creation, `staff-app` | `product-created:<id>` |
+| `product-published` | product publishing, `staff-app` | `product-published:<id>:<version>` |
+| `product-archived` | archiving: by staff in `staff-app`, by stock after an order or on a schedule in `processor-app` | `product-archived:<id>:<version>` |
+| `product-restocked` | restock, `staff-app` | `product-restocked:<movement id>` |
 
 The operation key is unique, so an event won't get into the ledger twice even if its job [runs again](#how-a-job-gets-into-a-queue). Publishing and archiving have the product version in the key: a product can be archived and published again, and each such transition is a separate entry.
 
@@ -1771,8 +1807,8 @@ Name updates, notes, tags and anything done to staff and roles don't go to the l
 
 Staff tools in `staff-app`, shared across different objects:
 
-- **Notes**, `tools/notes`. A staff user writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be updated with `If-Match`, marked resolved and deleted. Every update saves a revision with the title and text before and after, who made it and the [`correlationId`](#correlation-id). `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
-- **Tags**, `tools/tags`. A tag list you attach to a product (`PUT /api/catalog/products/:productId/tags`) and to an order (`PUT /api/sales/orders/:orderId/tags`); an object's tag list is replaced as a whole. The product list can be filtered by tag.
+- **Notes**, `tools/notes`. A staff user writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be updated, marked resolved and deleted, and each of these takes `If-Match`. The title and the text are trimmed, and their limits of 100 and 4,000 count characters, so an emoji counts as one. Resolving a resolved note gives 200 and changes nothing, but updating it gives 409 `NOTE_RESOLVED`. The list can be filtered by object type alone or by type and id together. Every update that changes something saves a revision with the title and text before and after, who made it and the [`correlationId`](#correlation-id). `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
+- **Tags**, `tools/tags`. A tag list you attach to a product (`PUT /api/catalog/products/:productId/tags`) and to an order (`PUT /api/sales/orders/:orderId/tags`); an object's tag list is replaced as a whole. `GET /api/tools/tags/:tagId` reads one tag. The product list can be filtered by tag.
 
 ---
 
@@ -1821,15 +1857,15 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
      -d '{"productIds":["100","100"]}'
    ```
 
-3. In the `staff-app` collection, open `ledger/get-many/one-correlation-id`, put the id from step 1 into `correlationId` and send it: the ledger shows `OrderPlaced`, plus `ProductArchived` if the order took the last units.
+3. In the `staff-app` collection, open `ledger/get-many/one-correlation-id`, put the id from step 1 into `correlationId` and send it: the ledger shows `order-placed`, plus `product-archived` if the order took the last units.
 
    ```bash
-   curl -s "$ACME_STAFF/ledger?correlationId=<x-correlation-id from step 1>" \
+   curl -s "$ACME_STAFF/ledger/entries?correlationId=<x-correlation-id from step 1>" \
      -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
-4. Take the `traceId` from the order's log line in `customer-app` and open the trace in Jaeger: inside you'll see `FOR UPDATE`, the inserts, `COMMIT` and the Redis commands that put the jobs into the queue. The work of `processor-app` is a [separate trace](#traces), found by the same `correlationId` in the logs.
-5. Walk the product lifecycle with the `catalog/product/create`, `publish` and `archive` requests of the `staff-app` collection, and the customer catalog with `catalog/get-product-list` of the `customer-app` collection.
+4. Take the `traceId` from the order's log line in `customer-app` and open the trace in Jaeger: inside you'll see `FOR UPDATE`, the inserts, `COMMIT` and the Redis commands that put the jobs into the queue. The work of `processor-app` isn't in this trace: a [trace](#traces) doesn't continue through a queue, so you find that work by the same `correlationId` in the `processor-app` logs.
+5. Walk the product lifecycle with the `catalog/product/create`, `publish` and `archive` requests of the `staff-app` collection, and the customer catalog with `catalog/get-products` of the `customer-app` collection.
 
    ```bash
    ACME_PRODUCT_ID=$(curl -s -X POST "$ACME_STAFF/catalog/products" \
@@ -1838,7 +1874,7 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
      -d '{"sku":"README-0001","name":"Readme product"}' \
      | jq -r .id)
 
-   curl -s -X POST "$ACME_STAFF/warehouse/product-stock/$ACME_PRODUCT_ID/add" \
+   curl -s -X POST "$ACME_STAFF/warehouse/product-stocks/$ACME_PRODUCT_ID/add" \
      -H "Authorization: Bearer $ACME_EDITOR_TOKEN" \
      -H 'Idempotency-Key: domain-restock-1' \
      -H 'Content-Type: application/json' \
@@ -1847,7 +1883,7 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
    curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/publish" \
      -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
 
-   curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
+   curl -s "$ACME_CUSTOMER/catalog/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
 
    curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/archive" \
      -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
@@ -1907,6 +1943,7 @@ The code is split into three areas, a module is split into layers, and the lint 
 | model | a domain class with a scenario's rules; an aggregate is the shared base of one object's models | [Domain model](#domain-model) |
 | port | an interface for what a module needs from outside, and its token, in `outbound` | [How modules call each other](#how-modules-call-each-other) |
 | adapter | a port implementation in `infrastructure` | [How modules call each other](#how-modules-call-each-other) |
+| helper | a class with static methods only, with no state and no dependencies of its own | [Shared libs](#shared-libs) |
 | contract | the ports and types of core modules and libs in `contracts`: their callers depend on them | [Areas](#areas) |
 | facade | a common or core module's entry point under a port token from a contract | [Module layers](#module-layers) |
 | repository | table access for one case, `infrastructure/persistence/repositories`; methods a module shares live in its base repository | [Structure specs](#structure-specs) |
@@ -2040,6 +2077,7 @@ Features, processors, global, common and core modules are all built the same way
 | `application` | cases: one scenario, one class with `execute`. It calls the domain and the ports |
 | `infrastructure` | port implementations: `persistence` (TypeORM repositories), `core-adapters`, `common-adapters`, `lib-adapters`, `queue`, `cache`, `config` |
 | `presentation` | request and response DTOs, the module's error filter. Features only |
+| `queues` | the processor's own queue, when no other app uses it: its definition and the job type. Processors only |
 | `shell` | the Nest module that wires it all together, and the entry point: a feature's controller, a processor, a common or core module's facade |
 
 Who imports whom inside a feature is set by the [architecture lint](#architecture-lint):
@@ -2085,14 +2123,14 @@ export class AuthIdentityCommonAdapter implements IAuthIdentityPort {
   /*...*/
   constructor(
     @Inject(AUTH_COMMON_PORT)
-    private readonly authCommon: IAuthCommonPort,
+    private readonly auth: IAuthCommonPort,
   ) {}
 
   public async findSubject(
     command: IAuthIdentityFindSubjectCommand,
   ): Promise<Nullable<IAuthIdentitySubjectView>> {
     const { userId } = command;
-    const subject = await this.authCommon.findSubject({ userId });
+    const subject = await this.auth.findSubject({ userId });
 
     return subject ? { id: subject.id, email: subject.email, roles: subject.roles } : null;
   }
@@ -2203,9 +2241,9 @@ export class ProductPublishModel extends ProductAggregate {
 
 **Value object.** A value several apps need lives in `core/domain`. Right now that's `EmailValue`: it lowercases the address, trims spaces at the edges and checks its format in `isValid()`.
 
-**Errors.** A module has one base exception (`ProductBaseException extends DomainException`), an enum of codes (`ProductExceptionCodeEnum`) and a class per error: `ProductAlreadyArchivedException`, `ProductSkuTakenException` and others. An error gets to HTTP like this:
+**Errors.** A module has one base exception (`ProductBaseException extends DomainException`), an enum of codes (`ProductExceptionCodeEnum`) and a class per error: `ProductOutOfStockException`, `ProductSkuTakenException` and others. An error gets to HTTP like this:
 
-1. The domain or a case throws an exception with a code, for example `PRODUCT_ALREADY_ARCHIVED`.
+1. The domain or a case throws an exception with a code, for example `PRODUCT_OUT_OF_STOCK`.
 2. The module filter `ProductHttpExceptionFilter`, a subclass of `DomainHttpExceptionFilter`, finds the code in its `STATUS` table and turns the exception into an HTTP response: 409 with `code`, `message` and `details`.
 3. The global filter writes the response in the [common format](#error-format). If the code isn't in the table, the exception reaches the global filter as is and becomes a 500.
 
@@ -2223,14 +2261,17 @@ export abstract class ProductBaseException extends DomainException {
 ```
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/domain/errors/exceptions/product-already-archived.exception.ts
+// apps/staff-app/src/features/catalog/modules/product/domain/errors/exceptions/product-out-of-stock.exception.ts
 import { ProductExceptionCodeEnum } from '../codes/product-exception-code.enum';
 import { ProductBaseException } from './base/product-base.exception';
 
-export class ProductAlreadyArchivedException extends ProductBaseException {
-  public readonly code = ProductExceptionCodeEnum.PRODUCT_ALREADY_ARCHIVED;
+export class ProductOutOfStockException extends ProductBaseException {
+  public readonly code = ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK;
 
-  constructor(productId: string, message = `Product ${productId} is already archived`) {
+  constructor(
+    productId: string,
+    message = `Product ${productId} has no stock, restock it before publishing`,
+  ) {
     super(message);
   }
 }
@@ -2238,11 +2279,12 @@ export class ProductAlreadyArchivedException extends ProductBaseException {
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/presentation/filters/product-http-exception.filter.ts
-import { Catch, HttpStatus } from '@nestjs/common';
+import { Catch, HttpStatus, type Type } from '@nestjs/common';
 
-import { DomainHttpExceptionFilter } from '@acme-libs/http';
+import { DomainHttpExceptionFilter, VersionDetailsResponseDto } from '@acme-libs/http';
 
 import { ProductBaseException, ProductExceptionCodeEnum } from '../../domain';
+import { ProductTagNotFoundDetailsResponseDto } from '../dto';
 
 @Catch(ProductBaseException)
 export class ProductHttpExceptionFilter extends DomainHttpExceptionFilter<ProductBaseException> {
@@ -2250,13 +2292,17 @@ export class ProductHttpExceptionFilter extends DomainHttpExceptionFilter<Produc
     [ProductExceptionCodeEnum.PRODUCT_SKU_INVALID]: HttpStatus.BAD_REQUEST,
     [ProductExceptionCodeEnum.PRODUCT_NAME_INVALID]: HttpStatus.BAD_REQUEST,
     [ProductExceptionCodeEnum.PRODUCT_NOT_FOUND]: HttpStatus.NOT_FOUND,
-    [ProductExceptionCodeEnum.PRODUCT_ALREADY_ARCHIVED]: HttpStatus.CONFLICT,
     [ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK]: HttpStatus.CONFLICT,
     [ProductExceptionCodeEnum.PRODUCT_SKU_TAKEN]: HttpStatus.CONFLICT,
     [ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT]: HttpStatus.CONFLICT,
     [ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH]: HttpStatus.PRECONDITION_FAILED,
     [ProductExceptionCodeEnum.PRODUCT_TAG_NOT_FOUND]: HttpStatus.UNPROCESSABLE_ENTITY,
     [ProductExceptionCodeEnum.PRODUCT_VERSION_INVALID]: HttpStatus.INTERNAL_SERVER_ERROR,
+  };
+  public static readonly DETAILS: Partial<Record<ProductBaseException['code'], Type<unknown>>> = {
+    [ProductExceptionCodeEnum.PRODUCT_TAG_NOT_FOUND]: ProductTagNotFoundDetailsResponseDto,
+    [ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT]: VersionDetailsResponseDto,
+    [ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH]: VersionDetailsResponseDto,
   };
 
   protected readonly status = ProductHttpExceptionFilter.STATUS;
@@ -2309,7 +2355,7 @@ A feature doesn't import another feature. Everything it needs from outside it ge
 
 1. The feature declares a port in `outbound` in its own terms, like `PRODUCT_LEDGER_PORT` with `appendCreated` and `appendPublished`.
 2. The feature's case calls that port.
-3. An adapter in `infrastructure/core-adapters` implements the port and turns the call into a core module command: `ProductLedgerCoreAdapter` calls `LEDGER_CORE_PORT.appendEnqueue` from `@acme-core/contracts`.
+3. An adapter in `infrastructure/core-adapters` implements the port and turns the call into a core module command: `ProductLedgerCoreAdapter` calls `LEDGER_CORE_PORT.enqueue` from `@acme-core/contracts`.
 4. The feature's `shell` module imports `LedgerCoreModule`, which provides the facade under the `LEDGER_CORE_PORT` token.
 
 ```mermaid
@@ -2327,7 +2373,7 @@ flowchart TD
     subgraph L["ledger core module"]
         FA["facade<br/>LEDGER_CORE_PORT"]
     end
-    AD -- "appendEnqueue" --> FA
+    AD -- "enqueue" --> FA
     FA --> Q[("ledger-append<br/>queue")]
 ```
 
@@ -2375,7 +2421,7 @@ export class ProductLedgerCoreAdapter implements IProductLedgerPort {
   public async appendCreated(command: IProductLedgerAppendCreatedCommand): Promise<void> {
     const { subjectId, actorId, occurredAt, payload } = command;
 
-    await this.ledger.appendEnqueue({
+    await this.ledger.enqueue({
       operationKey: `product-created:${subjectId}`,
       subjectType: LedgerSubjectTypeEnum.PRODUCT,
       subjectId,
@@ -2436,20 +2482,20 @@ The product feature in `staff-app` is `apps/staff-app/src/features/catalog/modul
 | `application` | `cases/product-publish.case.ts` | the scenario: write, check the stock, invalidate the catalog cache, send an entry to the ledger |
 | `application` | `services/product-write.service.ts` | the write shared by updating and publishing: read, version check, `UPDATE` with OCC, the case's check and a reread in one transaction, retries |
 | `domain` | `models/product-publish.model.ts` built on `aggregates/product.aggregate.ts` | the rule: an active product stays as it is, others become `active`, the version goes up |
-| `outbound` | `ports/product-write-repository.port.ts`, `product-transaction.port.ts`, `product-on-hand.port.ts`, `product-catalog-cache.port.ts`, `product-ledger.port.ts` | what the case needs from outside, in its own terms |
+| `outbound` | `ports/product-write-repository.port.ts`, `product-transaction.port.ts`, `product-inventory.port.ts`, `product-catalog-cache.port.ts`, `product-ledger.port.ts` | what the case needs from outside, in its own terms |
 | `infrastructure` | `persistence/repositories/product-write.repository.ts` | `UPDATE product ... WHERE id = ? AND version = ?` |
 | `infrastructure` | `persistence/transaction/product-transaction.adapter.ts` | the transaction through `TRANSACTION_PORT` from `libs/local-storage` |
-| `infrastructure` | `core-adapters/product-on-hand-core.adapter.ts` | the product's stock under a lock through `PRODUCT_STOCK_CORE_PORT.lock` |
+| `infrastructure` | `core-adapters/product-inventory-core.adapter.ts` | the product's stock under a lock through `PRODUCT_STOCK_CORE_PORT.lock` |
 | `infrastructure` | `cache/product-catalog-cache.adapter.ts` | invalidating the catalog cache through `CACHE_PORT` from `libs/cache` |
-| `infrastructure` | `core-adapters/product-ledger-core.adapter.ts` | the operation key and the `LEDGER_CORE_PORT.appendEnqueue` command |
+| `infrastructure` | `core-adapters/product-ledger-core.adapter.ts` | the operation key and the `LEDGER_CORE_PORT.enqueue` command |
 
 How the request goes:
 
 1. Guards check the token and the `product:write` permission, the pipe checks `productId` ([HTTP on a request](#http-on-a-request)).
 2. The controller reads `If-Match` and calls `ProductPublishCase` with `productId`, `expectedVersion` and the id of the current user for the ledger.
 3. The case hands `ProductWriteService` three functions: how to build the model (`ProductPublishModel.reconstitute`), what to do with it (`product.publish()`) and what to check after the write (`assertInStock`). The service reads the product, checks the version, applies the change, then in one transaction writes it through the repository port with a [version check](#row-version), runs the case's check and rereads the product. The check sums the stock under a [lock](#row-locks): with zero or less, the case throws `ProductOutOfStockException` and the write rolls back.
-4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no stock check, no ledger entry.
-5. The case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and, if the status changed, sends `ProductPublished` through `PRODUCT_LEDGER_PORT`.
+4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no stock check. The case logs `Product publish was a no-op` and returns the product: the cache and the ledger stay untouched.
+5. If the status changed, the case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and sends `product-published` through `PRODUCT_LEDGER_PORT`.
 6. The controller returns the model's `toSnapshot()` as `ProductResponseDto`. If a module exception is thrown along the way, [`ProductHttpExceptionFilter`](#domain-model) turns it into a status: 404, 409 or 412.
 
 The controller method and the case:
@@ -2483,6 +2529,7 @@ export class ProductController {
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
+    filterDetails: ProductHttpExceptionFilter.DETAILS,
     codes: [
       ProductExceptionCodeEnum.PRODUCT_NOT_FOUND,
       ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK,
@@ -2520,16 +2567,18 @@ export class ProductPublishCase {
       () => this.assertInStock(productId),
     );
     const { product, answer: previousStatus } = writeResult;
+    const productLoggerPayload = product.toLoggerPayload();
 
-    await this.catalogCache.invalidate();
+    if (previousStatus === undefined) {
+      this.logger.info(productLoggerPayload, 'Product publish was a no-op');
 
-    if (previousStatus) {
-      const productLedgerPayload = product.toLedgerPayload(previousStatus, actorId);
-
-      await this.ledger.appendPublished(productLedgerPayload);
+      return product.toSnapshot();
     }
 
-    const productLoggerPayload = product.toLoggerPayload();
+    const productLedgerPayload = product.toLedgerPayload(previousStatus, actorId);
+
+    await this.catalogCache.invalidate();
+    await this.ledger.appendPublished(productLedgerPayload);
 
     this.logger.info(productLoggerPayload, 'Product published');
 
@@ -2537,7 +2586,7 @@ export class ProductPublishCase {
   }
 
   private async assertInStock(productId: string): Promise<void> {
-    const stockOnHand = await this.onHand.lock({ productIds: [productId] });
+    const stockOnHand = await this.inventory.lock({ productIds: [productId] });
     const isInStock = stockOnHand.some((row) => row.quantity > 0);
 
     if (!isInStock) {
@@ -2579,6 +2628,29 @@ Neither the case nor the model knows there's TypeORM, Redis and a queue behind t
 
 Libs know nothing about the apps or core: they may import only other libs.
 
+A lib's folders depend on what the lib is for:
+
+| What the lib is for | Libs | Folders |
+| --- | --- | --- |
+| shared vocabulary and functions | `domain`, `kernel`, `toolkit` | one per topic |
+| contracts of the other libs | `contracts` | one per lib, with `ports`, `types` and `keys` inside |
+| implementing a port from `contracts` | `cache`, `credentials`, `database/orm`, `local-storage/transactional` | [module layers](#module-layers). A folder in `infrastructure` is named after its port: the adapter of `cache-store.port.ts` is in `store` |
+| app setup | `app`, `auth`, `config`, `http`, `observability`, `openapi`, `queue` | one per topic. A module with `forRoot()` is called `<Topic>SetupModule` |
+| routes shared by the apps | `health` | module layers |
+| tests | `testing` | one per topic |
+
+In a topic folder all files lie side by side, and the file name gives the role: `throttle.guard.ts`, `throttle-redis.storage.ts`. The only subfolder is `spec/`.
+
+What a lib gives cases and services is either a port or a helper. It's a port if at least one of these is true:
+
+- it needs the network, the database, Redis, a signing key or a setting while a request runs;
+- it holds a connection or state that lives as long as the app;
+- a case spec has to replace its result.
+
+Otherwise it's a helper, like `OccRetryHelper` or `PaginationHelper`: a class with static methods only, no constructor and no `@Injectable()`. Everything it needs comes as arguments, and in a case spec it runs for real, without a mock.
+
+There are two exceptions. `EnvHelper`, `TlsHelper`, `RedisConfigHelper` and `TracerHelper` work while the app is still being put together, when there's nothing to inject yet. And `PinoLogger` and `CorrelationContextHelper` are used without a port: otherwise every case that writes logs would need one more port.
+
 ---
 
 ---
@@ -2589,7 +2661,7 @@ Libs know nothing about the apps or core: they may import only other libs.
 
 - Common module symbols carry `Common`, core module symbols carry `Core`: `TagCommonModule`, `TAG_COMMON_PORT`, `LedgerCoreModule`, `LEDGER_CORE_PORT`. Features have no infix. So a feature and a core module can share a name (`product`), and the name tells you where it lives.
 - A feature inside a group is named without the group: `RoleModule`, not `AccessRoleModule`.
-- A file is named after its module and role: `product-ledger-core.adapter.ts`, `ledger-core-append-enqueue.case.ts`.
+- A file is named after its module and role: `product-ledger-core.adapter.ts`, `ledger-core-enqueue.case.ts`.
 
 ---
 
@@ -2613,6 +2685,7 @@ export const appsFeaturesUnitDomain = {
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+
     '@acme-core/domain',
 
     '@acme-<app>/features/<unit>/domain',
@@ -2625,8 +2698,9 @@ The `allow` list is closed: a new dependency, like TypeORM in a domain, won't sl
 A few more structural lint rules:
 
 - Every file in `apps`, `core` and `libs` falls into exactly one category. A file in a folder the lint doesn't know is an error: a new folder means deciding what it may do. An import that doesn't belong to any category is an error too.
-- A lib is imported by its root: `@acme-libs/cache`, not `@acme-libs/cache/shell/...`. The only deeper imports allowed are the contracts (`@acme-libs/contracts/<lib>`) and `@acme-libs/observability/tracer`. `@acme-core/domain`, `@acme-core/entities`, `@acme-core/queues` and an app's entities `@acme-<app>/common/entities` are also imported by their root. Specs and e2e may go deeper.
+- A lib is imported by its root: `@acme-libs/cache`, not `@acme-libs/cache/shell/...`. The only deeper imports allowed are the contracts (`@acme-libs/contracts/<lib>`) and `@acme-libs/observability/tracer/tracer-start`. `@acme-core/domain`, `@acme-core/entities`, `@acme-core/queues` and an app's entities `@acme-<app>/common/entities` are also imported by their root. Specs and e2e may go deeper.
 - Inside a module, an import from another layer goes through that layer's `index.ts`: `../outbound`, not `../outbound/ports/product-ledger.port`. The `types/` and `errors/` folders are imported through their `index.ts` too.
+- Only the e2e test of a script, `apps/<app>/test/scripts/<script>/<script>.e2e.ts`, may import `child_process`: it runs the script as a separate process. The other e2e tests may not.
 
 ---
 
@@ -2638,15 +2712,16 @@ A few more structural lint rules:
 
 What the lint can't check, the specs in `spec/` do. They run with the unit tests (`yarn test:unit`):
 
-- an app with a route that has `@RequiresPermission()` mounts `AuthPermissionModule`: without it, nobody checks the permission;
+- an app with a route that has `@RequiresPermission()` mounts `AuthPermissionSetupModule`: without it, nobody checks the permission;
 - every route handler has a test case in its module's e2e class, and the suite runs that test case. A controller from `libs/` needs this in every app that mounts it;
 - every lib Nest module and every request, query and param DTO with validation has its own spec next to it, even though code coverage won't ask for that. Controllers and facades have no specs: the e2e suites run them;
-- a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `findOne` in `ProductBaseRepository`. The base repository extends [`<Module>PersistenceHost`](#database-on-a-request), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
+- a case, service or facade has at most one repository of its own, in the `repository` parameter. A repository is made per case (`ProductCreateRepository`, `ProductGetManyRepository`), and methods several repositories of a module need live in its base repository `repositories/base/<module>-base.repository.ts`: like `updateStatus` in `UserBaseRepository`. The base repository extends [`<Module>PersistenceHost`](#database-on-a-request), and the tables it hands out already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`;
 - jest finds exactly the specs git holds: none drops out of the run because of the config;
 - `nest-cli.json` has a project per import alias, and its folders, entry file and `tsconfig` exist;
 - `.nvmrc` holds a full Node version, and every Node image in the `Dockerfile` has the same one. CI takes its version from `.nvmrc`, so the tests and the image run on one Node. To update Node, change `.nvmrc` and the `Dockerfile` together: [Dependabot](#dependency-updates) changes only the `Dockerfile`;
-- a temporary exception from the rules is recorded in `spec/transition-windows.spec.ts` with an owner and a review date, and a window past its date fails the specs. There are no open windows right now;
-- the lint rules themselves catch violations and let the allowed through, in `spec/architecture/*.spec.ts`.
+- unit tests run in UTC, the zone `jest/jest-unit.config.js` sets: without it they would run in the zone of the machine;
+- a temporary exception from the rules is recorded in `spec/repo/transition-windows.spec.ts` with an owner and a review date, and a window past its date fails the specs. There are no open windows right now;
+- the lint rules themselves catch violations and let the allowed through, in `spec/architecture` and `spec/syntax`. The `spec/architecture` folders repeat `lint/boundaries/layers`: the rules of `layers/libs/cache` and the other libs are checked in `spec/architecture/libs`.
 
 ---
 
@@ -2734,16 +2809,17 @@ What's plugged in and in what order is easiest to see in the code:
 
 ```ts
 // libs/app/src/setup/app-setup-base.module.ts
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import type { DynamicModule } from '@nestjs/common';
 
 import { CacheModule } from '@acme-libs/cache';
 import { OrmModule } from '@acme-libs/database';
 import {
   HttpExceptionFilter,
-  HttpSecurityModule,
+  HttpSecuritySetupModule,
+  StrictInputInterceptor,
   StrictValidationPipe,
-  ThrottlerSetupModule,
+  ThrottleSetupModule,
 } from '@acme-libs/http';
 import { LocalStorageSetupModule } from '@acme-libs/local-storage';
 import { LoggerSetupModule, TracerSetupModule } from '@acme-libs/observability';
@@ -2761,16 +2837,17 @@ export class AppSetupBaseModule {
         config,
         BullSetupModule.forRoot(),
         CacheModule.forRoot(),
-        HttpSecurityModule.forRoot(),
+        HttpSecuritySetupModule.forRoot(),
         LocalStorageSetupModule.forRoot(),
         LoggerSetupModule.forRoot(appName),
         OrmModule.forRoot(entities),
-        ThrottlerSetupModule.forRoot(),
+        ThrottleSetupModule.forRoot(appName),
         TracerSetupModule.forRoot(),
         ...imports,
       ],
       providers: [
         { provide: APP_FILTER, useClass: HttpExceptionFilter },
+        { provide: APP_INTERCEPTOR, useClass: StrictInputInterceptor },
         { provide: APP_PIPE, useClass: StrictValidationPipe },
       ],
     };
@@ -2799,7 +2876,7 @@ export class AppBootstrap {
 ```
 
 ```ts
-// libs/http/src/throttle/proxy/throttle-trust-proxy.setup.ts
+// libs/http/src/throttle/throttle-trust-proxy.setup.ts
 import type { OnModuleInit } from '@nestjs/common';
 
 export class ThrottleTrustProxySetup implements OnModuleInit {
@@ -2855,8 +2932,13 @@ An exception from the guards, the pipe or the handler is seen first by the [modu
 Path params, query and body are described by DTOs with `class-validator` decorators, and the global `StrictValidationPipe` checks them:
 
 - A field that isn't in the DTO is an error, not a value quietly dropped (`whitelist` + `forbidNonWhitelisted`).
+- A route without a query DTO refuses any query parameter, and a `POST`, `PUT` or `PATCH` without a body DTO refuses any body field. The global `StrictInputInterceptor` checks this before the handler and answers with the same 400 `VALIDATION_FAILED`.
+- A field that can be left out is marked with `@IsOptionalField()`. `null` in it isn't the same as leaving it out, it's an error. `@IsOptional()` from `class-validator` lets `null` through, so the lint forbids it.
 - The data becomes a DTO instance, and query strings become numbers where there's `@Type(() => Number)`.
-- Ids in the API are strings of digits, like `"12"`: in the database they're `BIGINT`, which doesn't fit in a JavaScript number. `@IsEntityId()` checks them: a positive integer of up to 20 digits.
+- Ids in the API are strings of digits, like `"12"`: in the database they're `BIGINT`, which doesn't fit in a JavaScript number. `@IsEntityId()` checks them: a positive integer of up to 19 digits.
+- `@Trim()` trims a string field before the checks, so a value of spaces alone fails `@MinLength(1)`. It's on the names of a role, a product and a tag, on the description of a role, on the subject id, title and body of a note and on emails, never on passwords.
+- `@MaxChars()` limits the length of a string in characters, so an emoji counts as one, while `@MaxLength()` counts UTF-16 code units. It's on the title and body of a note.
+- `@IsEntityIdList()` and `@IsEnumList()` describe a list of ids or of enum values together with its size limit in one decorator.
 
 ```ts
 // libs/http/src/validation/strict-validation.pipe.ts
@@ -2880,6 +2962,7 @@ A validation error is 400 `VALIDATION_FAILED`, and `details.fields` lists the fi
 
 ```ts
 // apps/customer-app/src/features/order/presentation/dto/requests/order-place.request.dto.ts
+import { ApiProperty } from '@nestjs/swagger';
 import { ArrayMaxSize, ArrayMinSize, IsArray } from 'class-validator';
 
 import { IsEntityId } from '@acme-libs/http';
@@ -2887,9 +2970,10 @@ import { IsEntityId } from '@acme-libs/http';
 export class OrderPlaceRequestDto {
   @IsEntityId({
     example: ['100', '100', '103'],
-    description: 'One product id per unit: a repeated id orders one more unit, 1-100 units',
+    description: 'One product id per unit: a repeated id orders one more unit',
     each: true,
   })
+  @ApiProperty({ minItems: 1, maxItems: 100 })
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
@@ -2911,6 +2995,8 @@ An order with `"productIds": ["abc"]` gets this response:
   }
 }
 ```
+
+A body that isn't valid JSON is also 400 `VALIDATION_FAILED`, with an empty `details.fields`.
 
 ---
 
@@ -2957,7 +3043,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
 }
 ```
 
-The module puts in `details` whatever helps the client app: the current version on a 412, the missing ids, and so on.
+The module puts in `details` whatever helps the client app: the current version on a 412, the missing ids, and so on. Each such code has its own response DTO, `<Code>DetailsResponseDto`, and the filter's `DETAILS` table ties the code to it for the reference.
+
+A 503 error and a 409 `IDEMPOTENCY_KEY_IN_FLIGHT` come with `Retry-After: 1`: the filter sets it, and the client app can repeat the request in a second.
 
 What from errors doesn't reach the client app and what gets masked in the log is in [What stays inside](#what-stays-inside).
 
@@ -2973,29 +3061,45 @@ Lists take `page` and `limit` in the query (`PageQueryDto`) and answer like this
 { "page": 1, "limit": 20, "count": 20, "pageCount": 3, "total": 42, "data": [] }
 ```
 
-By default `page=1` and `limit=20`. Values that are too big aren't an error: `limit` is capped at 100, `page` at 1000. But zero, a negative or a fractional number is 400 `VALIDATION_FAILED`. The DTO checks the format, and the case caps the values with `PaginationHelper.clampPageWindow`:
+A list without pages (roles, permission codes, queues, the tags of a product or an order) answers with `data` alone. By default `page=1` and `limit=20`. `page` goes up to 1000 and `limit` up to 100: a bigger value, zero, a negative or a fractional number is 400 `VALIDATION_FAILED`. The DTO checks the bounds, and the case fills in the defaults with `PaginationHelper.clampPageWindow`:
 
 ```ts
 // libs/http/src/pagination/page.query.dto.ts
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsPositive } from 'class-validator';
+import { IsInt, IsPositive, Max } from 'class-validator';
 
 import { PaginationHelper } from '@acme-libs/toolkit';
 
+import { IsOptionalField } from '../validation/is-optional-field.decorator';
+
 export class PageQueryDto {
-  @ApiPropertyOptional({ example: 1, description: `Capped at ${PaginationHelper.MAX_PAGE}` })
-  @IsOptional()
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: PaginationHelper.MAX_PAGE,
+    default: PaginationHelper.DEFAULT_PAGE,
+    example: 1,
+  })
+  @IsOptionalField()
   @Type(() => Number)
   @IsInt()
   @IsPositive()
+  @Max(PaginationHelper.MAX_PAGE)
   public page?: number;
 
-  @ApiPropertyOptional({ example: 20, description: `Capped at ${PaginationHelper.MAX_LIMIT}` })
-  @IsOptional()
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: PaginationHelper.MAX_LIMIT,
+    default: PaginationHelper.DEFAULT_LIMIT,
+    example: 20,
+  })
+  @IsOptionalField()
   @Type(() => Number)
   @IsInt()
   @IsPositive()
+  @Max(PaginationHelper.MAX_LIMIT)
   public limit?: number;
 }
 ```
@@ -3008,13 +3112,15 @@ import type { IPageWindow } from './page-window.interface';
 export class PaginationHelper {
   public static readonly MAX_PAGE = 1000;
   public static readonly MAX_LIMIT = 100;
+  public static readonly DEFAULT_PAGE = 1;
+  public static readonly DEFAULT_LIMIT = 20;
 
   public static clampPageWindow(options: IPageWindowClampOptions): IPageWindow {
     const { query, limits = {} } = options;
     const { page: queryPage, limit: queryLimit } = query;
     const {
-      defaultPage = 1,
-      defaultLimit = 20,
+      defaultPage = PaginationHelper.DEFAULT_PAGE,
+      defaultLimit = PaginationHelper.DEFAULT_LIMIT,
       maxLimit = PaginationHelper.MAX_LIMIT,
       maxPage = PaginationHelper.MAX_PAGE,
     } = limits;
@@ -3055,7 +3161,7 @@ The `THROTTLE_AUTH_*` auth limit is in [Auth settings](#auth-settings). In `.env
 
 1. In the module's domain, add an exception: a subclass of `DomainException` with a code from the module's code enum. The client app gets the enum member's value in `code`, not its name: `ORDER_IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED'` answers with the code `IDEMPOTENCY_KEY_REUSED`. The message is for a human, and `details` is for the client app.
 2. In `presentation/filters`, write a filter that extends `DomainHttpExceptionFilter`, with `@Catch(<the module's base exception>)` and a `STATUS` table: which code answers with which HTTP status. `ProductHttpExceptionFilter` in [Domain model](#domain-model) is an example.
-3. Put the filter on the controller with `@UseFilters` and describe the responses in OpenAPI with `@ApiErrorResponses({ filterStatus: <filter>.STATUS, codes: [...] })`. For 400, the decorator adds `VALIDATION_FAILED` on its own.
+3. Put the filter on the controller with `@UseFilters` and describe the responses in OpenAPI with `@ApiErrorResponses({ filterStatus: <filter>.STATUS, filterDetails: <filter>.DETAILS, codes: [...] })`. For 400, the decorator adds `VALIDATION_FAILED` on its own. A code with `details` gets a DTO in `presentation/dto/responses` and a line in the filter's `DETAILS`. A route that hashes or checks a password also gets `@ApiOverloadResponse()`: it describes the 503 of a [full hash queue](#passwords).
 
 If a code isn't in the filter's table, the exception goes to the global filter and becomes a 500.
 
@@ -3080,7 +3186,7 @@ With the [Posting collections](#the-http-collections) in `.http/` or curl (varia
 - `.http/staff-app/ledger/get-many/malformed-page.posting.yaml` is a 400 on a bad `page`.
 
   ```bash
-  curl -s "$ACME_STAFF/ledger?page=first" \
+  curl -s "$ACME_STAFF/ledger/entries?page=first" \
     -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
   ```
 
@@ -3159,17 +3265,20 @@ The app's `global/auth` module imports the guard modules from `libs/auth`, and t
 // apps/staff-app/src/global/auth/shell/auth-global.module.ts
 import { Global, Module, type ClassProvider } from '@nestjs/common';
 
-import { AuthJwtModule, AuthPermissionModule } from '@acme-libs/auth';
+import { AuthJwtSetupModule, AuthPermissionSetupModule } from '@acme-libs/auth';
 import { AUTH_USER_VALIDATOR_PORT, type IAuthUserValidatorPort } from '@acme-libs/contracts/auth';
 import { AuthCommonModule } from '@acme-staff/common/modules';
 
 import { AuthGlobalValidateSubjectCase } from '../application';
-import { AuthGlobalCredentialsLibAdapter, AuthGlobalSubjectCommonAdapter } from '../infrastructure';
+import {
+  AuthGlobalCredentialsLibAdapter,
+  AuthGlobalIdentityCommonAdapter,
+} from '../infrastructure';
 import { AuthGlobalFacade } from './auth-global.facade';
 
 @Global()
 @Module({
-  imports: [AuthJwtModule, AuthPermissionModule, AuthCommonModule],
+  imports: [AuthJwtSetupModule, AuthPermissionSetupModule, AuthCommonModule],
   exports: [AUTH_USER_VALIDATOR_PORT],
   providers: [
     {
@@ -3177,7 +3286,7 @@ import { AuthGlobalFacade } from './auth-global.facade';
       useClass: AuthGlobalFacade,
     } satisfies ClassProvider<IAuthUserValidatorPort>,
     AuthGlobalValidateSubjectCase,
-    AuthGlobalSubjectCommonAdapter.PROVIDER,
+    AuthGlobalIdentityCommonAdapter.PROVIDER,
     AuthGlobalCredentialsLibAdapter.PROVIDER,
   ],
 })
@@ -3219,13 +3328,13 @@ flowchart TD
 Steps 1–5 happen in `AuthJwtGuard`:
 
 ```ts
-// libs/auth/src/guards/auth-jwt.guard.ts
+// libs/auth/src/jwt/auth-jwt.guard.ts
 import { UnauthorizedException, type CanActivate, type ExecutionContext } from '@nestjs/common';
 
 import { AuthMetadataKeyEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
-import type { IAuthRequest } from '../types';
+import type { IAuthRequest } from './auth-request.interface';
 
 export class AuthJwtGuard implements CanActivate {
   /*...*/
@@ -3341,7 +3450,7 @@ Permissions are a fixed list in `PermissionCodeEnum` (`libs/kernel`); there's no
 | `product:read`    | reading products and their tags                                     |
 | `product:write`   | creating, updating and publishing products and replacing their tags |
 | `product:archive` | archiving products                                                  |
-| `product:restock` | restocking                                                          |
+| `product:restock` | reading the stock on hand and restocking                            |
 | `order:read`      | reading orders                                                      |
 | `order:write`     | replacing an order's tags                                           |
 | `tag:read`        | reading tags                                                        |
@@ -3357,20 +3466,27 @@ Permissions are given to roles, and roles to staff users: a staff user has every
 
 | Route                                       | What it does                             |
 | ------------------------------------------- | ---------------------------------------- |
-| `GET /api/access/permissions`               | every permission on the list             |
+| `GET /api/access/permissions`               | every permission, sorted by code         |
 | `GET /api/access/roles`                     | the roles with their permissions         |
 | `POST /api/access/roles`                    | creates a role                           |
+| `GET /api/access/roles/:roleId`             | one role                                 |
+| `GET /api/access/roles/:roleId/permissions` | a role's permissions                     |
 | `PUT /api/access/roles/:roleId/permissions` | replaces a role's permissions as a whole |
+| `GET /api/access/users`                     | a page of staff users, newest first      |
 | `POST /api/access/users`                    | creates a staff user                     |
-| `PUT /api/access/users/:userId/roles`       | replaces a staff user's roles as a whole |
+| `GET /api/access/users/:userId`             | one staff user                           |
 | `POST /api/access/users/:userId/disable`    | disables a staff user                    |
 | `POST /api/access/users/:userId/enable`     | enables a staff user back                |
+| `GET /api/access/users/:userId/roles`       | a staff user's roles                     |
+| `PUT /api/access/users/:userId/roles`       | replaces a staff user's roles as a whole |
+
+A role answers `{ id, name, description, permissionCodes, createdAt }`: `description` is `null` when it wasn't given, and the codes are sorted. The role's own row doesn't change after it's created, since replacing its permissions doesn't touch it, so a role has no `updatedAt`. A staff user answers `{ id, email, status, roleIds, createdAt, updatedAt }` with `roleIds` sorted by id. `updatedAt` moves when the status changes, not when the roles are replaced. Replacing a nested list answers what its `GET` answers: `{ data }` with the sorted permission codes, or with the roles as `{ id, name }` sorted by id.
 
 The first administrator, who has `access:manage`, is created by the [`admin-create` script](#first-administrator), and the rest by that administrator through `/api/access`.
 
-You can't take `access:manage` from yourself. If replacing a staff user's roles or a role's permissions would leave the author of the request without it, the answer is 409 `AUTH_OWN_ACCESS_LOST` and nothing changes. If the author still has the permission through another role, the change goes through. Only a holder of `access:manage` can send such a request, so at least one holder is left after it. Both cases check this after writing, in the same transaction: they read the author's permissions through `AuthCommonModule` and roll back if `access:manage` is gone. The check reads the author's rows with a [lock](#row-locks), so at least one active holder is left even when the last two administrators take the permission from each other at the same moment: only one of the two changes goes through.
+You can't take `access:manage` from yourself. If replacing a staff user's roles or a role's permissions would leave the author of the request without it, the answer is 409 `USER_OWN_ACCESS_LOST` for the roles or `ROLE_OWN_ACCESS_LOST` for the permissions, and nothing changes. If the author still has the permission through another role, the change goes through. Only a holder of `access:manage` can send such a request, so at least one holder is left after it. Both cases check this after writing, in the same transaction: they read the author's permissions through `AuthCommonModule` and roll back if `access:manage` is gone. The check reads the author's rows with a [lock](#row-locks), so at least one active holder is left even when the last two administrators take the permission from each other at the same moment: only one of the two changes goes through.
 
-A disabled staff user gets 401 on every request with a token and 403 `AUTH_USER_INACTIVE` at [login](#login). Their roles stay as they were, so after enabling they have the same permissions, and a token that hasn't expired works again. Disabling a disabled user or enabling an active one gives the same 200 and changes nothing. You can't disable yourself: that's 409 `AUTH_SELF_DISABLE`, so the author of the request always stays active. Disabling checks the author the same way, in the same transaction: if another administrator has just disabled them or taken their `access:manage`, the answer is 409 `AUTH_OWN_ACCESS_LOST`. So the last two administrators can't disable each other at the same moment either.
+A disabled staff user gets 401 on every request with a token and 403 `AUTH_USER_DISABLED` at [login](#login). Their roles stay as they were, so after enabling they have the same permissions, and a token that hasn't expired works again. Disabling a disabled user or enabling an active one gives the same 200 and changes nothing. You can't disable yourself: that's 409 `USER_SELF_DISABLE`, so the author of the request always stays active. Disabling checks the author the same way, in the same transaction: if another administrator has just disabled them or taken their `access:manage`, the answer is 409 `USER_OWN_ACCESS_LOST`. So the last two administrators can't disable each other at the same moment either.
 
 ---
 
@@ -3381,12 +3497,13 @@ A disabled staff user gets 401 on every request with a token and 403 `AUTH_USER_
 `POST /api/auth/login` with `{ email, password }` exists in both apps. It's open (`@Public()`) and answers `{ accessToken }`.
 
 - An unknown email and a wrong password give the same 401 `AUTH_INVALID_CREDENTIALS`, and you can't tell them apart by response time either (how that's done is in [Login doesn't reveal whether a user exists](#login-doesnt-reveal-whether-a-user-exists)).
-- A disabled user with the right password gets 403 `AUTH_USER_INACTIVE`.
+- A disabled user with the right password gets 403 `AUTH_USER_DISABLED`.
+- The email is trimmed before it's checked, the password is taken as sent.
 - Every failure is logged as a warning, a successful login at `info`.
 
 Login and registration are throttled harder than the other routes, and passwords are checked with slow argon2. That's [protection against brute force](#brute-force-protection).
 
-`GET /api/auth/me` returns the current user by the token.
+`GET /api/auth/me` returns the current user by the token: `{ id, email, roles }` in `staff-app`, with `roles` as `{ id, name }` sorted by id, and `{ id, email }` in `customer-app`, the same schema as the answer of registration.
 
 ---
 
@@ -3398,7 +3515,7 @@ Login and registration are throttled harder than the other routes, and passwords
 
 1. The password is at least 12 characters, otherwise 400 `AUTH_PASSWORD_TOO_WEAK`.
 2. The password is hashed and the email checked (a broken one: 400 `AUTH_EMAIL_INVALID`).
-3. The customer is inserted into `customer`. The email has a unique index, so a taken email gives 409 `AUTH_EMAIL_TAKEN`, even if two registrations came in at the same time. The column ignores case but not accents (`utf8mb4_0900_as_ci`), the same in `staff_user`: `josé@example.com` and `jose@example.com` are two addresses.
+3. The customer is inserted into `customer` and reread in the same transaction. The email has a unique index, so a taken email gives 409 `AUTH_EMAIL_TAKEN`, even if two registrations came in at the same time. The column ignores case but not accents (`utf8mb4_0900_as_ci`), the same in `staff_user`: `josé@example.com` and `jose@example.com` are two addresses.
 4. The response is 201 `{ id, email }` without a token: the customer then [logs in](#login) the regular way. A `customer-registered` entry goes to the ledger.
 
 Staff users don't register this way: only an administrator creates them through `POST /api/access/users`.
@@ -3418,8 +3535,8 @@ Staff users don't register this way: only an administrator creates them through 
 | `AUTH_ARGON2_PARALLELISM` | `staff-app`, `customer-app` | threads per hash, `1` in the examples |
 | `AUTH_ARGON2_MAX_CONCURRENCY` | `staff-app`, `customer-app` | how many hashes run at once, `4` in the examples |
 | `AUTH_ARGON2_QUEUE_TIMEOUT_MS` | `staff-app`, `customer-app` | how long to wait in the hash queue before 503, `10000` in the examples |
-| `THROTTLE_AUTH_LIMIT` | `staff-app`, `customer-app` | how many login and registration requests from one IP, `10` |
-| `THROTTLE_AUTH_TTL_MS` | `staff-app`, `customer-app` | within what window, `60000` in the examples |
+| `THROTTLE_AUTH_LIMIT` | all apps | how many login and registration requests from one IP, `10`; `processor-app` has no such routes, but its schema requires the variable too |
+| `THROTTLE_AUTH_TTL_MS` | all apps | within what window, `60000` in the examples |
 
 ---
 
@@ -3509,7 +3626,7 @@ The database is MySQL, one for all three apps. We talk to it through TypeORM, an
 The transaction port, which cases reach through their own ports:
 
 ```ts
-// libs/contracts/src/local-storage/ports/local-storage-transaction.port.ts
+// libs/contracts/src/local-storage/ports/transaction.port.ts
 export interface ITransactionPort {
   run<T>(work: () => Promise<T>): Promise<T>;
   afterCommit(hook: () => Promise<void>): void;
@@ -3524,7 +3641,7 @@ export const TRANSACTION_PORT = Symbol('TRANSACTION_PORT');
 
 **[:arrow_up: Database and transactions](#database-and-transactions)**
 
-`AppSetupBaseModule` wires `OrmModule` from `libs/database` into every app. At startup TypeORM opens a connection pool to MySQL from `DATABASE_*`, with TLS if `DATABASE_SSL_CA` is set. All dates are written and read in UTC (`timezone: 'Z'`), and the charset is `utf8mb4`. If the database is unreachable, TypeORM tries to connect a few more times (up to 10 attempts, 3 seconds apart), and then the app crashes.
+`AppSetupBaseModule` wires `OrmModule` from `libs/database` into every app. At startup TypeORM opens a connection pool to MySQL from `DATABASE_*`, with TLS if `DATABASE_SSL_CA` is set. All dates are written and read in UTC (`timezone: 'Z'`), and the charset is `utf8mb4`. The dates the API answers with are `TIMESTAMP(3)` columns: they keep milliseconds, so two changes within one second keep their order. If the database is unreachable, TypeORM tries to connect a few more times (up to 10 attempts, 3 seconds apart), and then the app crashes.
 
 ```ts
 // libs/database/src/orm/shell/orm.module.ts
@@ -3554,7 +3671,7 @@ export class OrmModule {
           charset: 'utf8mb4',
           namingStrategy,
           poolSize,
-          extra: { queueLimit },
+          extra: { queueLimit, allowPublicKeyRetrieval },
         };
       },
     });
@@ -3751,7 +3868,7 @@ export class OrderPlaceCase {
     const { customerId, idempotencyKey } = command;
 
     try {
-      return await this.transaction.run(() => this.persist(command, claimId));
+      return await this.transaction.run(() => this.place(command, claimId));
     } catch (error) {
       await this.idempotency.release({ customerId, key: idempotencyKey, claimId });
 
@@ -3785,7 +3902,7 @@ export class OrderTransactionAdapter implements IOrderTransactionPort {
 
 A nested `run` doesn't open a new transaction, it joins the one already open. For example, the product core module calls `run` when archiving: from `staff-app` the archive joins the transaction of `ProductArchiveCase`, and from `processor-app` it joins the transaction of the stock check or of the scheduled archiving.
 
-A write that answers with the row it wrote rereads the row in the same transaction: creating a product, a tag or a note, updating a tag, and updating, publishing or archiving a product, updating or resolving a note. After `INSERT` or `UPDATE` the row stays locked until the commit, so the reread sees this write and not a later one, and the response and a [ledger entry](#ledger-entries) built from the reread get this write's version.
+A write that answers with the row it wrote rereads the row in the same transaction: registering a customer or a staff user, creating a role, a product, a tag or a note, updating a tag, and updating, publishing or archiving a product, updating or resolving a note. After `INSERT` or `UPDATE` the row stays locked until the commit, so the reread sees this write and not a later one, and the response and a [ledger entry](#ledger-entries) built from the reread get this write's version.
 
 The stock movement calls `run` too. The order and the restock call it inside their own transactions, and it joins them. Without an outer transaction it opens its own, so locking the products, writing the movements and summing the stock still go in one transaction, and the `FOR UPDATE` locks hold until it commits.
 
@@ -3910,7 +4027,7 @@ export class ProductStockCoreMoveCase {
             actorType,
             actorId,
             correlationId,
-            timeoutMs: this.postSubtractTimeoutMs,
+            timeoutMs: this.enqueueTimeoutMs,
           },
           postSubtractLoggerPayload,
         ),
@@ -3923,7 +4040,7 @@ export class ProductStockCoreMoveCase {
 }
 ```
 
-The case does its own work without a hook: `OrderPlaceCase.execute` puts the `OrderPlaced` entry into the ledger after `await this.write(command)`, and `write` is the [`transaction.run(...)` call](#transactions), so by then the transaction has already committed.
+The case does its own work without a hook: `OrderPlaceCase.execute` puts the `order-placed` entry into the ledger after `await this.write(command)`, and `write` is the [`transaction.run(...)` call](#transactions), so by then the transaction has already committed.
 
 ---
 
@@ -3967,7 +4084,7 @@ import { SelectQueryBuilder } from 'typeorm';
 import type { ProductStock } from '@acme-core/entities';
 
 export class ProductStockCorePersistenceBuilder extends SelectQueryBuilder<ProductStock> {
-  public forSumStock(productIds: readonly string[]): this {
+  public forSumProductStocks(productIds: readonly string[]): this {
     this.select(`${this.alias}.productId`, 'productId')
       .addSelect(`SUM(${this.alias}.quantity)`, 'quantity')
       .where(`${this.alias}.productId IN (:...productIds)`, { productIds })
@@ -4101,7 +4218,7 @@ An update of a product, `PATCH /api/catalog/products/:productId` in `staff-app`,
 
 Both variants are one piece of code: the service gets one attempt when `If-Match` came and `OCC_RETRY_ATTEMPTS` when it didn't, and the repository writes with the version condition.
 
-The `UPDATE` and the reread go in one transaction through `PRODUCT_TRANSACTION_PORT`. The `UPDATE` holds the row lock until the commit, so the reread sees exactly this change. Publishing also [checks the stock](#product-feature-walkthrough) between the two, and a refusal rolls the `UPDATE` back. Without the transaction another request could change the product between the two queries, and the response and the [ledger entry](#ledger-entries) would get its version: `ProductPublished` has the operation key `product-published:<id>:<version>`, so two publications could end up with one key, and the ledger would drop one of them.
+The `UPDATE` and the reread go in one transaction through `PRODUCT_TRANSACTION_PORT`. The `UPDATE` holds the row lock until the commit, so the reread sees exactly this change. Publishing also [checks the stock](#product-feature-walkthrough) between the two, and a refusal rolls the `UPDATE` back. Without the transaction another request could change the product between the two queries, and the response and the [ledger entry](#ledger-entries) would get its version: `product-published` has the operation key `product-published:<id>:<version>`, so two publications could end up with one key, and the ledger would drop one of them.
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/application/services/product-write.service.ts
@@ -4123,38 +4240,37 @@ export class ProductWriteService {
     command: IProductWriteCommand,
     reconstitute: (record: IProductReconstitute) => TProduct,
     mutate: (product: TProduct) => TAnswer,
-    verify?: () => Promise<void>,
+    afterUpdate?: (product: TProduct) => Promise<void>,
   ): Promise<IProductWriteView<TProduct, TAnswer>> {
     const { productId, expectedVersion } = command;
     const maxAttempts = expectedVersion === undefined ? this.occRetryAttempts : 1;
 
-    return await OccRetryHelper.run(() => this.attempt(command, reconstitute, mutate, verify), {
-      subject: 'Product',
-      logger: this.logger,
-      maxAttempts,
-      isConflict: (error): error is ProductWriteConflictError =>
-        error instanceof ProductWriteConflictError,
-      retryContext: (conflict) => ({ id: productId, version: conflict.currentVersion }),
-      exhaustedContext: () => ({ id: productId }),
-      onExhausted: (conflict, attempts) => {
-        if (expectedVersion !== undefined) {
-          throw new ProductVersionMismatchException(
-            productId,
-            expectedVersion,
-            conflict.currentVersion,
-          );
-        }
+    return await OccRetryHelper.run(
+      () => this.attempt(command, reconstitute, mutate, afterUpdate),
+      {
+        subject: 'Product',
+        logger: this.logger,
+        maxAttempts,
+        isConflict: (error): error is ProductWriteConflictError =>
+          error instanceof ProductWriteConflictError,
+        retryContext: (conflict) => ({ id: productId, version: conflict.currentVersion }),
+        exhaustedContext: () => ({ id: productId }),
+        onExhausted: (conflict, attempts) => {
+          if (expectedVersion !== undefined) {
+            throw new ProductVersionMismatchException(productId, conflict.currentVersion);
+          }
 
-        throw new ProductVersionConflictException(productId, attempts, conflict.currentVersion);
+          throw new ProductVersionConflictException(productId, attempts, conflict.currentVersion);
+        },
       },
-    });
+    );
   }
 
   private async attempt<TProduct extends ProductAggregate, TAnswer>(
     command: IProductWriteCommand,
     reconstitute: (record: IProductReconstitute) => TProduct,
     mutate: (product: TProduct) => TAnswer,
-    verify?: () => Promise<void>,
+    afterUpdate?: (product: TProduct) => Promise<void>,
   ): Promise<IProductWriteView<TProduct, TAnswer>> {
     const { productId, expectedVersion } = command;
     const product = await this.accessService.load({ productId }, reconstitute);
@@ -4162,7 +4278,6 @@ export class ProductWriteService {
     product.assertExpectedVersion(expectedVersion);
 
     const versionAsRead = product.version;
-
     const answer = mutate(product);
 
     if (product.version === versionAsRead) {
@@ -4171,41 +4286,46 @@ export class ProductWriteService {
 
     const productUpdatePayload = product.toUpdatePayload(versionAsRead);
     const savedProduct = await this.transaction.run(() =>
-      this.save(productUpdatePayload, reconstitute, verify),
+      this.save(
+        command,
+        productUpdatePayload,
+        reconstitute,
+        async () => await afterUpdate?.(product),
+      ),
     );
 
     return { product: savedProduct, answer };
   }
 
   private async save<TProduct extends ProductAggregate>(
+    command: IProductWriteCommand,
     productUpdatePayload: IProductUpdatePayload,
     reconstitute: (record: IProductReconstitute) => TProduct,
-    verify?: () => Promise<void>,
+    afterUpdate: () => Promise<void>,
   ): Promise<TProduct> {
-    const { id: productId } = productUpdatePayload;
+    const { productId } = command;
     const isUpdated = await this.repository.update(productUpdatePayload);
 
     if (!isUpdated) {
-      const currentProduct = await this.load(productId, reconstitute);
+      const currentProduct = await this.accessService.load({ productId }, reconstitute);
 
       throw new ProductWriteConflictError(productId, currentProduct.version);
     }
 
-    await verify?.();
+    await afterUpdate();
 
-    return await this.load(productId, reconstitute);
+    return await this.accessService.load({ productId }, reconstitute);
   }
-  /*...*/
 }
 ```
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/infrastructure/persistence/repositories/product-write.repository.ts
-import { ProductBaseRepository } from './base/product-base.repository';
+import { ProductPersistenceHost } from '../host/product-persistence.host';
 import type { IProductWriteRepositoryPort, IProductWriteUpdateQuery } from '../../../outbound';
 
 export class ProductWriteRepository
-  extends ProductBaseRepository
+  extends ProductPersistenceHost
   implements IProductWriteRepositoryPort
 {
   /*...*/
@@ -4223,7 +4343,7 @@ export class ProductWriteRepository
 
 `If-Match` takes the number as is or in quotes (`3` or `"3"`). An empty header counts as missing, and anything else, weak ETags like `W/"3"` included, gets 400 `IF_MATCH_INVALID`.
 
-Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, and a note's update also writes its revision row in that transaction.
+Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, and a note's update writes its revision row in that transaction, through the same `afterUpdate` function that checks the stock when publishing.
 
 **OCC and a lock together.** Archiving a product takes `If-Match` too, but it doesn't catch a conflict by zero rows, it rules it out: first it takes `FOR UPDATE` on the row, then it compares the version. While the lock is held the version can't change, so there are no retries there.
 
@@ -4308,7 +4428,7 @@ The key is required on two routes that must not run twice:
 | Route | App | Whose key |
 | --- | --- | --- |
 | `POST /api/orders` | `customer-app` | the customer's, `customer:<id>` |
-| `POST /api/warehouse/product-stock/:productId/add` | `staff-app` | the staff user's, `staff:<id>` |
+| `POST /api/warehouse/product-stocks/:productId/add` | `staff-app` | the staff user's, `staff:<id>` |
 
 The key comes in the `Idempotency-Key` HTTP header: any string up to 128 characters, compared byte for byte (`abc` and `ABC` are two keys), usually a UUID the client app generates for each operation. If the header is missing, you get 400 `IDEMPOTENCY_KEY_REQUIRED`; if it's longer than 128 characters, 400 `IDEMPOTENCY_KEY_INVALID`.
 
@@ -4340,8 +4460,8 @@ After the commit, as usual, an `order-placed` entry goes to the [ledger](#ledger
 ```ts
 // apps/customer-app/src/features/order/application/cases/order-place.case.ts
 import {
+  OrderIdempotencyKeyInFlightException,
   OrderIdempotencyKeyReusedException,
-  OrderIdempotentRequestInFlightException,
   OrderPlaceModel,
 } from '../../domain';
 import { OrderIdempotencyOutcomeEnum } from '../../outbound';
@@ -4364,7 +4484,7 @@ export class OrderPlaceCase {
     }
 
     if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.IN_FLIGHT) {
-      throw new OrderIdempotentRequestInFlightException(idempotencyKey);
+      throw new OrderIdempotencyKeyInFlightException(idempotencyKey);
     }
 
     if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.MISMATCH) {
@@ -4383,10 +4503,10 @@ export class OrderPlaceCase {
     return order.toSnapshot();
   }
   /*...*/
-  private async persist(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
+  private async place(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
     const { customerId, productIds, idempotencyKey } = command;
     /*...*/
-    await this.productStock.withdraw({ movements, customerId });
+    await this.inventory.withdraw({ movements, customerId });
 
     const orderView = order.toSnapshot();
 
@@ -4414,7 +4534,7 @@ sequenceDiagram
     DB-->>R2: duplicate on the unique index
     R2->>DB: SELECT the key row
     DB-->>R2: in_flight
-    Note over R2: 409 IDEMPOTENT_REQUEST_IN_FLIGHT
+    Note over R2: 409 IDEMPOTENCY_KEY_IN_FLIGHT
     R1->>DB: BEGIN, order, key to completed with response, COMMIT
     R2->>DB: INSERT again, duplicate, SELECT
     DB-->>R2: completed, the first response
@@ -4432,13 +4552,13 @@ If the key already existed, the answer depends on its row in `idempotency_key`: 
 | `status` | Fingerprint | Answer | What it means |
 | --- | --- | --- | --- |
 | `completed` | matches | the first request's stored response, the same code | a retry: the operation already ran |
-| `in_flight` | matches | 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` | the first request is still running, retry later |
+| `in_flight` | matches | 409 `IDEMPOTENCY_KEY_IN_FLIGHT` with `Retry-After: 1` | the first request is still running, retry later |
 | any | doesn't match | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation |
 
 The case compares the fingerprints first and only then looks at `status`, so 422 comes back both while the first request is still running and after it's done. In practice that happens when:
 
 - the client app creates a key less often than per action, say one per cart or session, and after editing the cart sends a different order with the old key;
-- the body changed in the retry: a different `quantity` in a restock, a different product in the URL (`/product-stock/101/add` and `/product-stock/102/add` with one key), a different set of `productIds`;
+- the body changed in the retry: a different `quantity` in a restock, a different product in the URL (`/product-stocks/101/add` and `/product-stocks/102/add` with one key), a different set of `productIds`;
 - the order of array elements changed in the retry: `["100", "101"]` and `["101", "100"]` give different fingerprints.
 
 You don't get 422 if another user sent the key (they have their own scope), if the first request [failed](#when-the-request-fails) and released the key, or if the [purge](#stuck-and-old-keys) already deleted the key: then the request runs as a new one.
@@ -4553,7 +4673,7 @@ With the [Posting collections](#the-http-collections) in `.http/` or curl (varia
 For a restock, `.http/staff-app/warehouse/product-stock/add/sold-out-product.posting.yaml` or curl does the same:
 
 ```bash
-curl -s -X POST "$ACME_STAFF/warehouse/product-stock/106/add" \
+curl -s -X POST "$ACME_STAFF/warehouse/product-stocks/106/add" \
   -H "Authorization: Bearer $ACME_EDITOR_TOKEN" \
   -H 'Idempotency-Key: idem-restock-1' \
   -H 'Content-Type: application/json' \
@@ -4570,7 +4690,7 @@ curl -s -X POST "$ACME_STAFF/warehouse/product-stock/106/add" \
 
 **[:arrow_up: Mechanisms](#mechanisms)**
 
-The cache lives in Redis, and all three apps share one Redis. The scheme is simple (cache-aside): look for the value in Redis, and if it isn't there, compute it and store it with a TTL. When a write makes the value stale, it just gets deleted. Right now one thing is cached: the product catalog, `GET /api/products` in `customer-app`. `staff-app` and `processor-app` invalidate it when they change products.
+The cache lives in Redis, and all three apps share one Redis. The scheme is simple (cache-aside): look for the value in Redis, and if it isn't there, compute it and store it with a TTL. When a write makes the value stale, it just gets deleted. Right now one thing is cached: the product catalog, `GET /api/catalog/products` in `customer-app`. `staff-app` and `processor-app` invalidate it when they change products.
 
 1. [What the cache is made of](#what-the-cache-is-made-of)
 2. [Cache at startup](#cache-at-startup)
@@ -4592,12 +4712,12 @@ The cache lives in Redis, and all three apps share one Redis. The scheme is simp
 - `libs/contracts/src/cache` holds `CACHE_PORT` and the `CACHE_KEYS`. The keys live in a shared contract because one app stores them and another one deletes them.
 - Module ports. Features don't touch `CACHE_PORT` directly: each one has its own port (`CATALOG_CACHE_PORT`, `PRODUCT_CATALOG_CACHE_PORT`, `PRODUCT_CORE_CATALOG_CACHE_PORT`), and an adapter in `infrastructure/cache` builds the key and calls `CACHE_PORT`.
 
-Keys look like this: `acme:catalog:v1:page:<page>:limit:<limit>`. The shared prefix lets one `delByPrefix('acme:catalog:v1:')` delete every page of the catalog. The keys are built in one file:
+Keys look like this: `acme:catalog:v2:page:<page>:limit:<limit>`. The shared prefix lets one `delByPrefix('acme:catalog:v2:')` delete every page of the catalog. The keys are built in one file:
 
 ```ts
 // libs/contracts/src/cache/keys/cache-keys.ts
 const ROOT = 'acme';
-const CATALOG_KEY_VERSION = 'v1';
+const CATALOG_KEY_VERSION = 'v2';
 
 export const CACHE_KEYS = {
   healthProbe: (): string => `${ROOT}:health:probe`,
@@ -4607,7 +4727,7 @@ export const CACHE_KEYS = {
 };
 ```
 
-The `v1` is there for when the format of the value changes (say, a product gets a new field). Then you change `CATALOG_KEY_VERSION` in this file to `v2` by hand, and the new code reads and writes only `acme:catalog:v2:...` keys. Nobody deletes the old `v1` entries: they're just never read again and expire on their TTL. It also saves you during a rollout: while old copies are still running, they read their `v1` and new ones read their `v2`, so nobody gets a value in the wrong format.
+The `v2` is there for when the format of the value changes (say, a product gets a new field). Then you change `CATALOG_KEY_VERSION` in this file to `v3` by hand, and the new code reads and writes only `acme:catalog:v3:...` keys. Nobody deletes the old `v2` entries: they're just never read again and expire on their TTL. It also saves you during a rollout: while old copies are still running, they read their `v2` and new ones read their `v3`, so nobody gets a value in the wrong format.
 
 ---
 
@@ -4621,7 +4741,7 @@ The cache is wired in `AppSetupBaseModule`, so all three apps have it. At startu
 // libs/config/src/redis/redis-config.helper.ts
 import type { ConfigService } from '@nestjs/config';
 
-import type { IRedisFailFastConnection } from './types';
+import type { IRedisFailFastConnection } from './redis-fail-fast-connection.interface';
 
 export class RedisConfigHelper {
   /*...*/
@@ -4635,7 +4755,7 @@ export class RedisConfigHelper {
 ```
 
 ```ts
-// libs/cache/src/infrastructure/redis/cache-redis-client.provider.ts
+// libs/cache/src/infrastructure/client/cache-redis-client.provider.ts
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
@@ -4660,7 +4780,7 @@ export class CacheRedisClientProvider {
 
 If any `REDIS_*` is missing (and `CACHE_TTL_MS_DEFAULT` in `customer-app`), the app stops at startup with a validation error.
 
-The tracer has to load before ioredis, otherwise Redis commands don't show up in traces. That's why the first line of [`main.ts`](#observability-at-startup) is `import '@acme-libs/observability/tracer'`.
+The tracer has to load before ioredis, otherwise Redis commands don't show up in traces. That's why the first line of [`main.ts`](#observability-at-startup) is `import '@acme-libs/observability/tracer/tracer-start'`.
 
 On shutdown the app [closes its Redis connection](#stopping-an-app).
 
@@ -4670,26 +4790,24 @@ On shutdown the app [closes its Redis connection](#stopping-an-app).
 
 **[:arrow_up: Caching](#caching)**
 
-What happens on `GET /api/products?page=1&limit=2` in `customer-app`:
+What happens on `GET /api/catalog/products?page=1&limit=2` in `customer-app`:
 
-1. `CatalogGetProductListCase` [fixes up](#pagination) `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function: it calls the case's private method `listPage`, which reads the page from the database through the repository. The case doesn't call `compute` itself. `CacheWrapCase` from `libs/cache` calls it inside `wrap`, and only on a miss: in the same process, inside the [span](#traces) `cache.wrap` of the request that missed the key first. The case knows nothing about keys or hits.
-2. `CatalogCacheAdapter` builds the key `acme:catalog:v1:page:1:limit:2` and calls `CACHE_PORT.wrap`.
+1. `CatalogGetProductsCase` [fixes up](#pagination) `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function: it calls the case's private method `listPage`, which reads the page from the database through the repository. The case doesn't call `compute` itself. `CacheWrapCase` from `libs/cache` calls it inside `wrap`, and only on a miss: in the same process, inside the [span](#traces) `cache.wrap` of the request that missed the key first. The case knows nothing about keys or hits.
+2. `CatalogCacheAdapter` builds the key `acme:catalog:v2:page:1:limit:2` and calls `CACHE_PORT.wrap`.
 3. `wrap` looks the key up in Redis. If it's there, it returns it and the database isn't read. If not, it calls `compute` and stores the result with the TTL. An empty result (`null` or `undefined`) doesn't go into the cache.
 
 The case and the adapter:
 
 ```ts
-// apps/customer-app/src/features/catalog/application/cases/catalog-get-product-list.case.ts
+// apps/customer-app/src/features/catalog/application/cases/catalog-get-products.case.ts
 import { PaginationHelper, type IPageWindow } from '@acme-libs/toolkit';
 
-import { CatalogGetProductListModel } from '../../domain';
-import type { ICatalogGetProductListCommand, ICatalogGetProductListView } from '../types';
+import { CatalogGetProductsModel } from '../../domain';
+import type { ICatalogGetProductsCommand, ICatalogGetProductsView } from '../types';
 
-export class CatalogGetProductListCase {
+export class CatalogGetProductsCase {
   /*...*/
-  public async execute(
-    command: ICatalogGetProductListCommand,
-  ): Promise<ICatalogGetProductListView> {
+  public async execute(command: ICatalogGetProductsCommand): Promise<ICatalogGetProductsView> {
     const pageWindow = PaginationHelper.clampPageWindow({ query: command });
     const { page, limit } = pageWindow;
 
@@ -4701,10 +4819,10 @@ export class CatalogGetProductListCase {
     });
   }
 
-  private async listPage(pageWindow: IPageWindow): Promise<ICatalogGetProductListView> {
+  private async listPage(pageWindow: IPageWindow): Promise<ICatalogGetProductsView> {
     const { page, limit, offset } = pageWindow;
     const [records, total] = await this.repository.list({ limit, offset });
-    const data = CatalogGetProductListModel.toViewData(records);
+    const data = CatalogGetProductsModel.toViewData(records);
 
     return PaginationHelper.toPage({ data, page, limit, total });
   }
@@ -4717,15 +4835,13 @@ import { CACHE_KEYS } from '@acme-libs/contracts/cache';
 
 import type {
   ICatalogCachePort,
-  ICatalogCacheProductListReadCommand,
-  ICatalogCacheProductListView,
+  ICatalogCacheReadCommand,
+  ICatalogCacheReadView,
 } from '../../outbound';
 
 export class CatalogCacheAdapter implements ICatalogCachePort {
   /*...*/
-  public async read(
-    command: ICatalogCacheProductListReadCommand,
-  ): Promise<ICatalogCacheProductListView> {
+  public async read(command: ICatalogCacheReadCommand): Promise<ICatalogCacheReadView> {
     const { page, limit, ttlMs, compute } = command;
     const key = CACHE_KEYS.catalogPage(page, limit);
 
@@ -4785,12 +4901,12 @@ The catalog is read in `customer-app` but changed in other apps, so they're the 
 | archiving a product | the `product` core module (`staff-app`) | after the commit |
 | archiving by stock, after an order or on a schedule | the `product` core module (`processor-app`) | after the commit |
 
-Every page goes at once, not just the changed ones: one write can shift products across all pages and change the `total` of each. If the write fails, the cache is left alone.
+Every page goes at once, not just the changed ones: one write can shift products across all pages and change the `total` of each. If the write fails or changes nothing, the cache is left alone.
 
-Invalidation runs through the same chain from anywhere. The case calls `invalidate()` on its catalog cache port, the adapter takes the prefix `CACHE_KEYS.catalogPrefix()`, which is `acme:catalog:v1:`, and calls `CACHE_PORT.delByPrefix`. From there `libs/cache` takes over:
+Invalidation runs through the same chain from anywhere. The case calls `invalidate()` on its catalog cache port, the adapter takes the prefix `CACHE_KEYS.catalogPrefix()`, which is `acme:catalog:v2:`, and calls `CACHE_PORT.delByPrefix`. From there `libs/cache` takes over:
 
 1. `CacheDelByPrefixCase` opens a [span](#traces) `cache.delByPrefix` with the `cache.prefix` attribute and passes the prefix to `CacheStoreAdapter.unlinkByPrefix`.
-2. The adapter walks the Redis keys with a cursor-based `SCAN`. The first call goes with cursor `0`, each call passes `MATCH acme:catalog:v1:*` and `COUNT 100` and gets back the next cursor and a batch of matching keys.
+2. The adapter walks the Redis keys with a cursor-based `SCAN`. The first call goes with cursor `0`, each call passes `MATCH acme:catalog:v2:*` and `COUNT 100` and gets back the next cursor and a batch of matching keys.
 3. The adapter deletes each non-empty batch with a single `UNLINK`.
 4. The walk repeats until Redis returns cursor `0`. The number of deleted keys adds up and goes into the span attribute `cache.keys_unlinked`.
 5. If any command fails, the case logs the warning `Cache invalidation failed, entries expire on TTL`, sets `cache.error=unlink` on the span and returns 0. The request doesn't fail, same as with the other failures covered in [When Redis is down](#when-redis-is-down).
@@ -4833,7 +4949,7 @@ export class CacheStoreAdapter implements ICacheStorePort, OnApplicationShutdown
 }
 ```
 
-Why not `KEYS acme:catalog:v1:*` and `DEL`? Redis runs commands one at a time, and `KEYS` walks the whole database in one call: while it runs, every other command waits, including the BullMQ queues on the same Redis. `SCAN` does the same walk in short steps, and Redis serves others between them. `COUNT` sets roughly how many keys to look at per step, not how many to return: `MATCH` filters what was already looked at, so a step can return an empty batch, and the whole walk goes over every key in the database, not just the catalog. Unlike `DEL`, `UNLINK` removes the keys right away and frees the values' memory in the background, without holding up other commands.
+Why not `KEYS acme:catalog:v2:*` and `DEL`? Redis runs commands one at a time, and `KEYS` walks the whole database in one call: while it runs, every other command waits, including the BullMQ queues on the same Redis. `SCAN` does the same walk in short steps, and Redis serves others between them. `COUNT` sets roughly how many keys to look at per step, not how many to return: `MATCH` filters what was already looked at, so a step can return an empty batch, and the whole walk goes over every key in the database, not just the catalog. Unlike `DEL`, `UNLINK` removes the keys right away and frees the values' memory in the background, without holding up other commands.
 
 A key that shows up during the walk may not be returned by `SCAN`. Such a page stays in the cache until its TTL runs out.
 
@@ -4875,7 +4991,7 @@ Every cache call has a [span](#traces): `cache.wrap`, `cache.get` or `cache.delB
 | `REDIS_COMMAND_TIMEOUT_MS` | all apps       | timeout of one command, `500` in the examples |
 | `CACHE_TTL_MS_DEFAULT`     | `customer-app` | TTL of catalog pages, `60000` in the examples |
 
-The TypeORM query cache is off. If you want to turn it on with `cache: { type: 'ioredis' }`, check first which ioredis TypeORM expects: the TypeORM version the template ships (1.1.2) wants ioredis version 5 (`^5.0.4` in its `peerDependencies`), and the template has version 6. Yarn won't tell you: `.yarnrc.yml` silences that warning (`YN0060`).
+The TypeORM query cache is off. It can be turned on with `cache: { type: 'ioredis' }`: TypeORM accepts the ioredis version 6 the template ships (`^5.0.4 || ^6.0.0` in its `peerDependencies`).
 
 ---
 
@@ -4901,10 +5017,10 @@ This works when there aren't many keys, since every write invalidates them all. 
 
 The easiest way is the [Posting collections](#the-http-collections) in `.http/`: they sign the right users' tokens themselves, so you don't need to log in.
 
-Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-product-list/first-page.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query inside, and the second one has `cache.hit=true` and no MySQL query inside. Both requests still read the customer from MySQL outside `cache.wrap`: the [token check](#authorization-on-a-request) does that on every request.
+Send `GET /api/catalog/products` from the `customer-app` collection (`.http/customer-app/catalog/get-products/first-page.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query inside, and the second one has `cache.hit=true` and no MySQL query inside. Both requests still read the customer from MySQL outside `cache.wrap`: the [token check](#authorization-on-a-request) does that on every request.
 
 ```bash
-curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
+curl -s "$ACME_CUSTOMER/catalog/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
 ```
 
 If the first request is already a hit, the page was cached recently: wait a minute (the TTL) or rename a product in `staff-app` to invalidate the cache. The `staff-app` collection has `PATCH /api/catalog/products/102` for that (`.http/staff-app/catalog/product/update/rename-under-if-match.posting.yaml`): it sends a new product name as an editor with the `product:write` permission. Its `If-Match` header is the product version you expect to see. The request goes through the first time, and the next time it answers 412 because the version has moved on. Then remove the header (it's optional) or set it to the current version from the last response.
@@ -4991,17 +5107,17 @@ A ledger job is deduplicated by its [operation key](#ledger-entries) (for exampl
 Here's how the ledger core module adds a job: the case retries the add, and the adapter caps each attempt with a timeout and sets the dedup key.
 
 ```ts
-// core/modules/src/ledger/application/cases/ledger-core-append-enqueue.case.ts
+// core/modules/src/ledger/application/cases/ledger-core-enqueue.case.ts
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import { ReplayRetryHelper } from '@acme-libs/toolkit';
-import type { ILedgerCoreAppendEnqueueCommand } from '@acme-core/contracts/ledger';
+import type { ILedgerCoreEnqueueCommand } from '@acme-core/contracts/ledger';
 
-export class LedgerCoreAppendEnqueueCase {
+export class LedgerCoreEnqueueCase {
   /*...*/
-  public async execute(command: ILedgerCoreAppendEnqueueCommand): Promise<void> {
+  public async execute(command: ILedgerCoreEnqueueCommand): Promise<void> {
     const { operationKey, subjectType, subjectId, actorType, actorId } = command;
-    const correlationId = CorrelationContextHelper.current(LedgerCoreAppendEnqueueCase.name);
-    const ledgerRecord = { ...command, correlationId };
+    const correlationId = CorrelationContextHelper.current(LedgerCoreEnqueueCase.name);
+    const ledgerRecord = { ...command, correlationId, timeoutMs: this.enqueueTimeoutMs };
     const context = { subjectType, subjectId, actorType, actorId, operationKey };
 
     await ReplayRetryHelper.run(() => this.enqueueOne(ledgerRecord), {
@@ -5019,16 +5135,15 @@ export class LedgerCoreAppendEnqueueCase {
 ```
 
 ```ts
-// core/modules/src/ledger/infrastructure/queue/ledger-core-queue.adapter.ts
+// core/modules/src/ledger/infrastructure/queue/ledger-core-append-queue.adapter.ts
 import { DeadlineHelper } from '@acme-libs/toolkit';
 import { LedgerAppendQueue } from '@acme-core/queues';
 
-import type { ILedgerCoreQueueAddCommand, ILedgerCoreQueuePort } from '../../outbound';
+import type { ILedgerCoreAppendEnqueueCommand, ILedgerCoreAppendPort } from '../../outbound';
 
-export class LedgerCoreQueueAdapter implements ILedgerCoreQueuePort {
+export class LedgerCoreAppendQueueAdapter implements ILedgerCoreAppendPort {
   /*...*/
-  public async add(command: ILedgerCoreQueueAddCommand): Promise<void> {
-    const { record, timeoutMs } = command;
+  public async enqueue(command: ILedgerCoreAppendEnqueueCommand): Promise<void> {
     const {
       operationKey,
       subjectType,
@@ -5039,7 +5154,8 @@ export class LedgerCoreQueueAdapter implements ILedgerCoreQueuePort {
       payload,
       occurredAt,
       correlationId,
-    } = record;
+      timeoutMs,
+    } = command;
 
     await DeadlineHelper.race(
       () =>
@@ -5073,7 +5189,7 @@ export class LedgerCoreQueueAdapter implements ILedgerCoreQueuePort {
 `processor-app` takes a job, opens a context with its [`correlationId`](#correlation-id) and calls its case:
 
 - a job from `acme:queue:ledger-append`: the processor writes an entry to the `ledger_entry` table in MySQL. If an entry with that operation key already exists, it writes nothing and logs that the entry was already there;
-- a job from `acme:queue:product-stock-post-subtract`: in one transaction, the processor locks the stock of the job's products and archives the ones that are still active but have zero or less in stock. Archiving goes through the product core module, so it also invalidates the catalog cache and sends `product-archived` to the ledger.
+- a job from `acme:queue:product-stock-post-subtract`: the processor takes the products of the job that are still active and handles them one by one, each in its own transaction: it locks the product's stock and archives the product if it has zero or less in stock. Archiving goes through the product core module, so it also invalidates the catalog cache and sends `product-archived` to the ledger.
 
 Jobs aren't validated: the template's own apps add them, typed by the contract. If you change the shape of a job, the jobs already in Redis keep the old shape until they've all run, so for a while the processor gets both.
 
@@ -5086,7 +5202,7 @@ import type { Job, JobsOptions } from 'bullmq';
 
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { LedgerAppendProcessCase, LedgerAppendReportWorkerFailedCase } from '../application';
 
@@ -5099,7 +5215,7 @@ export class LedgerAppendProcessor extends WorkerHost {
     super();
   }
 
-  public async process(job: Job<ILedgerAppendProcessorPayload>): Promise<void> {
+  public async process(job: Job<ILedgerAppendQueuePayload>): Promise<void> {
     const { data } = job;
     const {
       operationKey,
@@ -5130,10 +5246,7 @@ export class LedgerAppendProcessor extends WorkerHost {
   }
 
   @OnWorkerEvent('failed')
-  public async onWorkerFailed(
-    job: Job<ILedgerAppendProcessorPayload>,
-    error: Error,
-  ): Promise<void> {
+  public async onWorkerFailed(job: Job<ILedgerAppendQueuePayload>, error: Error): Promise<void> {
     const { data, attemptsMade, opts } = job;
     const { operationKey, correlationId } = data;
     const { attempts } = opts as Required<Pick<JobsOptions, 'attempts'>>;
@@ -5195,12 +5308,12 @@ Failed jobs are looked at and handled through `/api/queues` in `staff-app`:
 
 | Route | Permission | What it does |
 | --- | --- | --- |
-| `GET /api/queues` | `queue:read` | the queues, their pause and job counts by state |
-| `GET /api/queues/:queueName/jobs/failed` | `queue:read` | the failed jobs, newest first |
+| `GET /api/queues` | `queue:read` | the queues by name, their pause and job counts by state |
+| `GET /api/queues/:queueName/jobs/failed` | `queue:read` | the failed jobs, the latest failure first, each with its `payload`, attempts, reason and stack |
 | `POST /api/queues/:queueName/jobs/failed/:jobId/retry` | `queue:retry` | returns the job to the queue |
 | `DELETE /api/queues/:queueName/jobs/failed/:jobId` | `queue:delete` | deletes the job |
 
-In `:queueName` the queue goes without the prefix: `ledger-append`, not `acme:queue:ledger-append`. With the prefix the route answers 404 `QUEUE_NOT_FOUND`.
+In `:queueName` the queue goes without the prefix and only a queue with retries is taken: `ledger-append` or `product-stock-post-subtract`, not `acme:queue:ledger-append`. Any other name, a scheduled queue included, answers 400 `VALIDATION_FAILED`.
 
 Returning a job gives it one more attempt, not three new ones: if it fails again, it's back among the failed ones. Deleting logs the job's data: for a ledger entry, that's the last place it can be restored from. `acme:queue:idempotency-purge` and `acme:queue:product-sold-out-archive` aren't on the list: their failures don't fail the job, more on that in [Scheduled jobs](#scheduled-jobs).
 
@@ -5258,14 +5371,14 @@ The archiving finds active products with zero or less in stock, products with no
 export class ProductSoldOutArchiveProcessCase {
   /*...*/
   private async archiveOne(productId: string): Promise<boolean> {
-    const stockOnHand = await this.onHand.lock({ productIds: [productId] });
+    const stockOnHand = await this.inventory.lock({ productIds: [productId] });
     const isInStock = stockOnHand.some((row) => row.quantity > 0);
 
     if (isInStock) {
       return false;
     }
 
-    const archiveResult = await this.product.archive({ productId });
+    const archiveResult = await this.lifecycle.archive({ productId });
 
     return archiveResult.archived;
   }
@@ -5328,7 +5441,7 @@ You need `customer-app`, `staff-app` and `processor-app` running. With the [Post
 2. Look at the ledger: `.http/staff-app/ledger/get-many/one-correlation-id.posting.yaml` with the order's `correlationId` shows the `order-placed` entry. If it isn't there and `processor-app` is running, check `QUEUE_PREFIX` in all three apps.
 
    ```bash
-   curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" \
+   curl -s "$ACME_STAFF/ledger/entries?correlationId=<the order's x-correlation-id>" \
      -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
@@ -5389,9 +5502,9 @@ Logs and traces take different paths: logs go to stdout, where the environment c
 
 **[:arrow_up: Observability](#observability)**
 
-- The first line of `main.ts` is `import '@acme-libs/observability/tracer'`. The tracer has to start before Nest, `mysql2` and ioredis load, otherwise auto-instrumentation can't hook into them. The env file is already read by then: Node loads it with the `--env-file` flag before any app code runs.
+- The first line of `main.ts` is `import '@acme-libs/observability/tracer/tracer-start'`. The tracer has to start before Nest, `mysql2` and ioredis load, otherwise auto-instrumentation can't hook into them. The env file is already read by then: Node loads it with the `--env-file` flag before any app code runs.
 - The tracer starts only when `OTEL_SDK_DISABLED=false`. It's off in `.env.test`.
-- While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the app plugs it in. If startup fails before that, `BootstrapLogger` writes the error with the same settings, and the process exits with code 1.
+- While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the app plugs it in. If a module fails to build (a config error, a missing provider), Nest itself catches the error inside `NestFactory.create`: it prints the error with its own console logger (`[Nest] … ERROR [ExceptionHandler]`), not with pino, so in production that line isn't JSON either, and it exits the process with code 1. `BootstrapLogger` writes the errors that come later, from `bootstrap.execute()`, such as a taken port, and the process exits with code 1 too.
 - The observability variables are required by the config schema: without `LOG_LEVEL` or any of the `OTEL_*` ones except `OTEL_DIAG_LOG_LEVEL`, the app won't start.
 - On shutdown, the app waits for the tracer to send the [spans](#traces) it has collected.
 
@@ -5399,7 +5512,7 @@ Here's `main.ts` of `staff-app`; the other two apps differ only in the app name 
 
 ```ts
 // apps/staff-app/src/main.ts
-import '@acme-libs/observability/tracer';
+import '@acme-libs/observability/tracer/tracer-start';
 
 import { NestFactory } from '@nestjs/core';
 import type { NestApplicationOptions } from '@nestjs/common';
@@ -5419,7 +5532,7 @@ void (async () => {
     const bootstrap = AppBootstrap.create(app, appName);
 
     await bootstrap.execute();
-  } catch (error: unknown) {
+  } catch (error) {
     logger.error(error, `${appName} bootstrap error`);
 
     process.exit(1);
@@ -5524,14 +5637,14 @@ export class CorrelationContextHelper {
 
 - pino writes the logs through `nestjs-pino`. Locally it's one colored line per event (`[staff-app] [Context] message`); in production (`NODE_ENV=production`) it's JSON to stdout, and collecting it is the environment's job.
 - Every line gets `app`, `correlationId` and, when the tracer is on, the `traceId` and `spanId` of the current [span](#traces). With the `traceId` from a log line, you can find the trace in Jaeger.
-- Every HTTP request gets one line like `GET /api/products 200 12ms`: responses below 400 are `info`, 4xx are `warn`, 5xx and exceptions are `error`.
+- Every HTTP request gets one line like `GET /api/catalog/products 200 12ms`: responses below 400 are `info`, 4xx are `warn`, 5xx and exceptions are `error`.
 - What gets cut and masked in the logs is in [What stays inside](#what-stays-inside).
 - `LOG_LEVEL` sets the level, from `trace` to `fatal`; `silent` turns the logs off. `.env.test` has `fatal`, so the e2e suites print only `fatal` lines. In production the config schema allows only `trace`, `debug` or `info`.
 
 The extra fields on every line and the levels of the request line are set in the logger config:
 
 ```ts
-// libs/observability/src/logger/config/logger-setup.config.ts
+// libs/observability/src/logger/logger-setup.config.ts
 import { trace } from '@opentelemetry/api';
 import { ClsServiceManager } from 'nestjs-cls';
 import type { Params } from 'nestjs-pino';
@@ -5540,7 +5653,7 @@ import type { Options } from 'pino-http';
 import type { AppNameEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
-import { CorrelationIdHelper } from '../../correlation/correlation-id.helper';
+import { CorrelationIdHelper } from '../correlation/correlation-id.helper';
 
 export class LoggerSetupConfig implements Params {
   /*...*/
@@ -5593,11 +5706,11 @@ Traces rest on two tools with different roles. OpenTelemetry is there to write t
 The instrumentation settings hide the values, and `RedactingTraceExporter` passes every span through `SpanRedactHelper` before sending it:
 
 ```ts
-// libs/observability/src/tracer/helpers/tracer.helper.ts
+// libs/observability/src/tracer/tracer.helper.ts
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 
-import { RedactingTraceExporter } from '../exporters/redacting-trace.exporter';
+import { RedactingTraceExporter } from './redacting-trace.exporter';
 
 export class TracerHelper {
   public static start(): NodeSDK | null {
@@ -5615,7 +5728,7 @@ export class TracerHelper {
 ```
 
 ```ts
-// libs/observability/src/tracer/helpers/span-redact.helper.ts
+// libs/observability/src/tracer/span-redact.helper.ts
 import {
   ATTR_DB_SYSTEM_NAME,
   ATTR_EXCEPTION_MESSAGE,
@@ -5669,46 +5782,46 @@ export class SpanRedactHelper {
 
 **[:arrow_up: Observability](#observability)**
 
-Each app has two routes that need no authorization. One `HealthController` from `libs/health` serves them: `HealthLibModule.forRoot(<app name>)` in `AppModule` registers it.
+Each app has two routes that need no authorization. One `HealthController` from `libs/health` serves them: `HealthModule.forRoot(<app name>)` in `AppModule` registers it.
 
 | Route | What it checks | Response |
 | --- | --- | --- |
-| `GET /api/health` | that the process is alive, no deps | 200, `status: ok`, the app name and `uptimeSeconds` |
+| `GET /api/health` | that the process is alive, no deps | 200, `status: ok`, the app name and `uptimeMs`, whole milliseconds since the start: a monitor that wants seconds divides it by 1000 |
 | `GET /api/health/ready` | that MySQL and Redis answer right now | 200 `ready` or 503 `not-ready`, the status of each one |
 
-Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Redis, in parallel. Each check gets 1 second, a constant in `HealthLibDependencyProbeAdapter`. In the response, each dependency has a `status` (`ok` or `error`) and `latencyMs`, and on a failure a warning with the list of failed ones goes to the log.
+Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Redis, in parallel. Each check gets 1 second, a constant in `HealthDependencyProbeAdapter`. In the response, each dependency has a `status` (`ok` or `error`) and `latencyMs`, and on a failure a warning with the list of failed ones goes to the log.
 
 ```ts
-// libs/health/src/infrastructure/probes/health-lib-dependency-probe.adapter.ts
+// libs/health/src/infrastructure/dependency-probe/health-dependency-probe.adapter.ts
 import { HealthDependencyStatusEnum } from '@acme-libs/kernel';
 import { DeadlineHelper } from '@acme-libs/toolkit';
 import { CACHE_KEYS } from '@acme-libs/contracts/cache';
 
 import type {
-  IHealthLibDependenciesView,
-  IHealthLibDependencyProbePort,
-  IHealthLibDependencyView,
+  IHealthDependenciesView,
+  IHealthDependencyProbePort,
+  IHealthDependencyView,
 } from '../../outbound';
 
-export class HealthLibDependencyProbeAdapter implements IHealthLibDependencyProbePort {
+export class HealthDependencyProbeAdapter implements IHealthDependencyProbePort {
   /*...*/
   private static readonly TIMEOUT_MS = 1000;
   /*...*/
-  public async probeAll(): Promise<IHealthLibDependenciesView> {
+  public async probeAll(): Promise<IHealthDependenciesView> {
     const [database, cache] = await Promise.all([
-      HealthLibDependencyProbeAdapter.timed(() => this.dataSource.query('SELECT 1')),
-      HealthLibDependencyProbeAdapter.timed(() => this.cache.get(CACHE_KEYS.healthProbe())),
+      HealthDependencyProbeAdapter.timed(() => this.dataSource.query('SELECT 1')),
+      HealthDependencyProbeAdapter.timed(() => this.cache.get(CACHE_KEYS.healthProbe())),
     ]);
 
     return { database, cache };
   }
 
-  private static async timed(probe: () => Promise<unknown>): Promise<IHealthLibDependencyView> {
+  private static async timed(probe: () => Promise<unknown>): Promise<IHealthDependencyView> {
     const startedAt = Date.now();
 
     try {
       await DeadlineHelper.race(probe, {
-        timeoutMs: HealthLibDependencyProbeAdapter.TIMEOUT_MS,
+        timeoutMs: HealthDependencyProbeAdapter.TIMEOUT_MS,
         message: 'probe timed out',
       });
 
@@ -5748,7 +5861,7 @@ If traces don't arrive, set `OTEL_DIAG_LOG_LEVEL=debug`: the SDK starts printing
 - A log: inject `PinoLogger` with `@InjectPinoLogger(<class>.name)` and write `logger.info({ ...fields }, 'message')`. `correlationId` and `traceId` get added on their own.
 - A new entry point without HTTP (a processor, a schedule): wrap the work in [`CorrelationContextHelper.run(() => <work>, <incoming id>)`](#correlation-id), the way the `processor-app` [processors](#how-a-job-runs) do. If there's no incoming id, leave the second argument out and a new one gets made.
 - A span of your own: `trace.getTracer(<name>).startActiveSpan(...)` from `@opentelemetry/api`, like in `CacheTracerAdapter` (`libs/cache`).
-- A new dependency in readiness: add a check to [`HealthLibDependencyProbeAdapter.probeAll`](#health) and a field to `IHealthLibDependenciesView`.
+- A new dependency in readiness: add a check to [`HealthDependencyProbeAdapter.probeAll`](#health) and a field to `IHealthDependenciesView`.
 
 `CacheTracerAdapter` opens a span, records an error in it and ends it whatever happens:
 
@@ -5822,7 +5935,7 @@ You need the apps and the test infrastructure running. With the [Posting collect
      -H 'Content-Type: application/json' \
      -d '{"productIds":["100"]}'
 
-   curl -s "$ACME_STAFF/ledger?correlationId=<the order's x-correlation-id>" \
+   curl -s "$ACME_STAFF/ledger/entries?correlationId=<the order's x-correlation-id>" \
      -H "Authorization: Bearer $ACME_VIEWER_TOKEN"
    ```
 
@@ -5856,7 +5969,7 @@ All settings come from environment variables, and none of them has a default: if
 
 1. Node reads `env/apps/<app>/.env` with the `--env-file` flag before any app code runs, so the [tracer and the logger](#observability-at-startup), which start before Nest, already see their variables.
 2. The app's `ConfigSetupModule` reads the same file again (`.env.test` when `NODE_ENV=test`) and checks every variable with a Joi schema.
-3. If the check fails, startup fails with `Config validation error:` and a list of all the errors at once, not just the first one. `BootstrapLogger` writes the error, and the process exits with code 1.
+3. If the check fails, startup fails with `Config validation error:` and a list of all the errors at once, not just the first one. Nest writes this error itself, in its own console format rather than through pino, and the process exits with code 1.
 4. The values that pass are already converted to their types: `PORT` is a number, `DATABASE_LOGGING` is `true` or `false`. The global `ConfigService` hands them out.
 
 The `ConfigSetupModule` of `staff-app`:
@@ -6058,33 +6171,32 @@ export const LedgerCoreConfigRedisCommandTimeoutMsProvider: FactoryProvider<numb
 ```
 
 ```ts
-// core/modules/src/ledger/application/cases/ledger-core-append-enqueue.case.ts
+// core/modules/src/ledger/application/cases/ledger-core-enqueue.case.ts
 import { Inject } from '@nestjs/common';
 
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerCoreEnqueueCommand } from '@acme-core/contracts/ledger';
 
 import { LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN } from '../../outbound';
 
-export class LedgerCoreAppendEnqueueCase {
+export class LedgerCoreEnqueueCase {
   constructor(
     /*...*/
     @Inject(LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN)
-    private readonly timeoutMs: number,
+    private readonly enqueueTimeoutMs: number,
     /*...*/
   ) {}
-  /*...*/
-  private async enqueueOne(record: ILedgerAppendProcessorPayload): Promise<void> {
-    const { operationKey, subjectType, subjectId } = record;
 
-    await this.queue.add({ record, timeoutMs: this.timeoutMs });
-
-    this.logger.info({ subjectType, subjectId, operationKey }, 'Ledger record enqueued');
+  public async execute(command: ILedgerCoreEnqueueCommand): Promise<void> {
+    /*...*/
+    const ledgerRecord = { ...command, correlationId, timeoutMs: this.enqueueTimeoutMs };
+    /*...*/
   }
+  /*...*/
 }
 ```
 
 ```ts
-// libs/config/src/provider/types/config-value-properties.interface.ts
+// libs/config/src/provider/config-value-properties.interface.ts
 export interface IConfigValueProperties {
   CACHE_TTL_MS_DEFAULT: number;
   ENQUEUE_RETRY_ATTEMPTS: number;
@@ -6157,27 +6269,27 @@ Each app has its own API under the `/api` prefix. The description of every route
 
 `staff-app` is the staff API. Which permission each route needs is in [Staff permissions](#staff-permissions).
 
-| Prefix                    | What's there                                     |
-| ------------------------- | ------------------------------------------------ |
-| `auth`                    | login and the current staff user                 |
-| `access/permissions`      | the list of permission codes                     |
-| `access/roles`            | roles and their permissions                      |
-| `access/users`            | staff users: create, roles, disable, enable      |
-| `catalog/products`        | products: create, update, publish, archive, tags |
-| `sales/orders`            | the orders of all customers and their tags       |
-| `warehouse/product-stock` | restocking a product                             |
-| `ledger`                  | the ledger                                       |
-| `queues`                  | queues, failed jobs, retrying and deleting them  |
-| `tools/notes`             | staff notes on any subject and their revisions   |
-| `tools/tags`              | tags                                             |
-| `health`                  | liveness and readiness                           |
+| Prefix                     | What's there                                            |
+| -------------------------- | ------------------------------------------------------- |
+| `auth`                     | login and the current staff user                        |
+| `access/permissions`       | the list of permission codes                            |
+| `access/roles`             | roles and their permissions                             |
+| `access/users`             | staff users: list, read, create, roles, disable, enable |
+| `catalog/products`         | products: create, update, publish, archive, tags        |
+| `sales/orders`             | the orders of all customers and their tags              |
+| `warehouse/product-stocks` | the stock on hand of a product and restocking it        |
+| `ledger/entries`           | the ledger entries                                      |
+| `queues`                   | queues, failed jobs, retrying and deleting them         |
+| `tools/notes`              | staff notes on any subject and their revisions          |
+| `tools/tags`               | tags                                                    |
+| `health`                   | liveness and readiness                                  |
 
 `customer-app` is the customer API. Only registration, login and health are open without a token; the catalog needs a login too:
 
 | Prefix | What's there |
 | --- | --- |
 | `auth` | registration, login and the current customer |
-| `products` | published products |
+| `catalog/products` | published products, newest first |
 | `orders` | placing an order with an idempotency key, your orders, and one order with its products |
 | `health` | liveness and readiness |
 
@@ -6192,7 +6304,9 @@ Each app has its own API under the `/api` prefix. The description of every route
 - The page is `/api/reference` in each app, like <http://localhost:3000/api/reference>. Scalar renders it from the OpenAPI document that `@nestjs/swagger` builds from the controller and DTO decorators at startup.
 - `API_USE_API_REFERENCE=true` turns it on. In production, the config schema allows only `false`, so the API description won't get out.
 - In `staff-app` and `customer-app`, the document has bearer auth: take the `accessToken` from the login response and paste it into Scalar, and requests from the page go with the token.
-- Every route's default response is an error in the [common format](#error-format), and the route's own codes are listed next to their statuses.
+- `ApiDocument.create` from `libs/openapi` builds the document and adds the statuses a route can get, unless the route describes them itself: 400 `VALIDATION_FAILED` for a route with path params, query or a body, 401 for a route behind a token, 403 for a route with a permission and 429 for every route. A route with a permission also carries its code in the `x-permission` field and says `Needs the permission <code>.` in its description.
+- Every response lists the `x-correlation-id` and `X-RateLimit-*` headers. A 429, a 503 error and a 409 `IDEMPOTENCY_KEY_IN_FLIGHT` also list `Retry-After`. A route with `If-Match` or `Idempotency-Key` adds the header's own codes to its 400.
+- Every route's default response is an error in the [common format](#error-format). Each status lists its codes in the `code` enum, and `details` names the DTO of each code that has one and is `null` for the rest.
 - The page has its own [CSP policy](#cors-and-security-headers): the Scalar script and fonts load from a CDN, so without internet in the browser the page won't open.
 
 ---
@@ -6259,7 +6373,8 @@ ACME_ANN_TOKEN=$(curl -s -X POST "$ACME_CUSTOMER/auth/login" \
 The first e2e suite of each app (`apps/<app>/test/app/app.e2e-spec.ts`) reads the controllers of the running app and checks:
 
 - the list of all routes and the access to each: `public`, `authenticated` or a permission code;
-- which DTOs validate each route's path params, query and body.
+- which DTOs validate each route's path params, query and body;
+- that no response in the app's OpenAPI document has an array as its body.
 
 A new route, a dropped permission or a forgotten DTO breaks this suite until the table in it is fixed by hand. That way any change to the API surface shows up in the diff.
 
@@ -6271,8 +6386,8 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 
 1. In the module's controller (`shell/<module>.controller.ts`), add a method with `@Get`, `@Post` and so on, like `ProductController.publish` in [Product feature walkthrough](#product-feature-walkthrough). The controller already has `@ApiTags`, which puts the route in the right group of the reference.
 2. [Lock it down](#how-to-protect-a-route): `@RequiresPermission(<code>)` in `staff-app`, nothing in `customer-app` (a token is needed by default), or `@Public()`.
-3. Describe the [input](#input-validation) with DTOs in `presentation/dto` using `class-validator` and `@ApiProperty`, and the response with a DTO using `@ApiResponseProperty`.
-4. Describe the route for the reference: `@ApiOperation({ summary })`, `@ApiOkResponse` or `@ApiCreatedResponse` with the response type, and `@ApiErrorResponses` with the [module's codes](#how-to-return-your-own-error). If the route reads `If-Match` or `Idempotency-Key`, add `@ApiIfMatchHeader()` or `@ApiIdempotencyKeyHeader()`.
+3. Describe the [input](#input-validation) with DTOs in `presentation/dto` using `class-validator` and `@ApiProperty`, and the response with a DTO using `@ApiProperty({ readOnly: true })`. Every array of a response is `readonly`.
+4. Describe the route for the reference: `@ApiOperation({ summary })`, `@ApiOkResponse` or `@ApiCreatedResponse` with the response type, and `@ApiErrorResponses` with the [module's codes](#how-to-return-your-own-error). The summary starts with one verb: `List`, `Read`, `Create`, `Update`, `Replace`, `Delete`, or the action of the path. If the route reads `If-Match` or `Idempotency-Key`, add `@ApiIfMatchHeader()` or `@ApiIdempotencyKeyHeader()`.
 5. Fix the route table in `app.e2e-spec.ts`, write the route's e2e and add the cases worth checking by hand to `.http/`.
 
 **[:grey_question: Task index](#task-index)**
@@ -6359,7 +6474,7 @@ Here's the login case of `customer-app` and the password check it reaches throug
 // apps/customer-app/src/features/auth/application/cases/auth-login.case.ts
 import { EmailValue } from '@acme-core/domain';
 
-import { AuthCustomerLoginModel, AuthInvalidCredentialsException } from '../../domain';
+import { AuthInvalidCredentialsException, AuthLoginModel } from '../../domain';
 import type { IAuthLoginCommand, IAuthLoginView } from '../types';
 
 export class AuthLoginCase {
@@ -6369,7 +6484,7 @@ export class AuthLoginCase {
     const customerEmail = EmailValue.create(email);
 
     const customerRecord = await this.repository.findByEmail(customerEmail.address);
-    const customer = customerRecord ? AuthCustomerLoginModel.reconstitute(customerRecord) : null;
+    const customer = customerRecord ? AuthLoginModel.reconstitute(customerRecord) : null;
 
     const passwordHash = customer?.passwordHash ?? null;
     const isPasswordValid = await this.credentials.verifyPassword({ passwordHash, password });
@@ -6456,7 +6571,7 @@ A disabled user gets 403 instead of 401, but only with the right password. So on
 
 **[:arrow_up: Security](#security)**
 
-Passwords are hashed with argon2id using the `AUTH_ARGON2_*` settings. Hashing is slow and memory-hungry on purpose, so there are at most `AUTH_ARGON2_MAX_CONCURRENCY` hashes at once, and the rest wait in a queue. Whoever waits longer than `AUTH_ARGON2_QUEUE_TIMEOUT_MS` gets 503 "Too many password checks at once, retry later". That way a burst of logins doesn't eat all of the process's memory and CPU.
+Passwords are hashed with argon2id using the `AUTH_ARGON2_*` settings. Hashing is slow and memory-hungry on purpose, so there are at most `AUTH_ARGON2_MAX_CONCURRENCY` hashes at once, and the rest wait in a queue. Whoever waits longer than `AUTH_ARGON2_QUEUE_TIMEOUT_MS` gets 503 "Too many password checks at once, retry later" with `Retry-After: 1`. That way a burst of logins doesn't eat all of the process's memory and CPU.
 
 ```ts
 // libs/credentials/src/infrastructure/password-hasher/credentials-password-hasher.adapter.ts
@@ -6508,7 +6623,7 @@ If you change `AUTH_ARGON2_*` in `staff-app`, set the same ones in `env/migratio
 - There's one counter per "route + client IP" pair. 300 a minute is per route, not for the whole API.
 - The window is fixed: the first request opens it for `THROTTLE_TTL_MS`, and when it's over, the counter starts again.
 - The app finds the client's IP using `HTTP_TRUST_PROXY_HOPS`. [Security in production](#security-in-production) explains how to set it.
-- The counters live in Redis under `throttle:<hash>` keys, so all copies of the app count together.
+- The counters live in Redis under `throttle:<app>:<hash>` keys, so all copies of an app count together, and each app counts on its own: logins to `staff-app` don't use up the limit of `customer-app`.
 - Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and the login routes also get the same ones with an `-auth` suffix.
 - Over the limit, you get 429 `TOO_MANY_REQUESTS` and a `Retry-After` header (`Retry-After-auth` for the auth limit): how many seconds until the window ends.
 - If Redis is down, requests go through with no limit, and a warning goes to the log. The API shouldn't fail because of a counter.
@@ -6516,7 +6631,7 @@ If you change `AUTH_ARGON2_*` in `staff-app`, set the same ones in `env/migratio
 The two limits are two named throttlers, `default` and `auth`, and the auth one is skipped on every route without `@AuthThrottle()`. The counter is a Lua script in Redis: the first request sets the window's lifetime, and the window doesn't move after that.
 
 ```ts
-// libs/http/src/throttle/throttler-setup.module.ts
+// libs/http/src/throttle/throttle-setup.module.ts
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { ExecutionContext } from '@nestjs/common';
@@ -6524,10 +6639,10 @@ import type { ThrottlerModuleOptions } from '@nestjs/throttler';
 
 import type { Maybe } from '@acme-libs/toolkit';
 
-import { ThrottleMetadataKeyEnum } from './enums/throttle-metadata-key.enum';
-import { ThrottleRedisStorage } from './storage/throttle-redis.storage';
+import { ThrottleMetadataKeyEnum } from './throttle-metadata-key.enum';
+import { ThrottleRedisStorage } from './throttle-redis.storage';
 
-export class ThrottlerSetupModule {
+export class ThrottleSetupModule {
   /*...*/
   private static options(
     config: ConfigService,
@@ -6561,7 +6676,7 @@ export class ThrottlerSetupModule {
 ```
 
 ```ts
-// libs/http/src/throttle/storage/throttle-redis.storage.ts
+// libs/http/src/throttle/throttle-redis.storage.ts
 import type { OnApplicationShutdown } from '@nestjs/common';
 import type { ThrottlerStorage } from '@nestjs/throttler';
 
@@ -6582,7 +6697,7 @@ export class ThrottleRedisStorage implements ThrottlerStorage, OnApplicationShut
       const evalReply = await this.redis.eval(
         ThrottleRedisStorage.INCREMENT_SCRIPT,
         1,
-        `${ThrottleRedisStorage.KEY_PREFIX}${key}`,
+        `${ThrottleRedisStorage.KEY_PREFIX}${this.appName}:${key}`,
         ttl,
       );
       const [totalHits, ttlMs] = evalReply as [number, number];
@@ -6627,13 +6742,13 @@ The browser itself provides the protection here: it limits what a page may load,
 - The browser sends the request with an `Origin` header that says where the page is from. For requests with `Authorization`, a JSON body or methods like `PUT`, it first asks for permission with a separate `OPTIONS` request (preflight).
 - If the origin is in `HTTP_CORS_ORIGINS`, the app answers with `Access-Control-Allow-Origin` for that origin and the list of allowed methods, and the browser lets the request through and hands the response to the script.
 - If the origin isn't on the list or the list is empty, there are no CORS headers in the response at all. The server may still answer, but the browser won't hand the response to the page's script.
-- Besides the body, a script from another origin sees only the basic response headers. The template opens three more: [`x-correlation-id`](#correlation-id), `Retry-After` and `Retry-After-auth`, so a client app in the browser can show the error id and knows how long to wait after a 429.
+- Besides the body, a script from another origin sees only the basic response headers. The template opens more: [`x-correlation-id`](#correlation-id), `Retry-After` and `Retry-After-auth`, and `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` with and without the `-auth` suffix, so a client app in the browser can show the error id, knows how long to wait after a 429 or a 503 and sees how many requests it has left.
 - Cookies and credentials aren't allowed and aren't needed: the token goes in the `Authorization` header, and the client app puts it there itself. With cookies it would be different: the browser attaches a cookie to every request to its domain automatically, no matter which page sent the request. A malicious site can hold a hidden form with `action="https://staff.example.com/api/catalog/products/101/archive"` and submit it from a script as soon as a staff user opens the page. The browser attaches the session cookie, and the server archives the product on the staff user's behalf. CORS doesn't help here: it keeps the response from being read, but a form request goes out without a preflight and runs. This attack is called CSRF (Cross-Site Request Forgery). The browser never fills in the `Authorization` header by itself, and another site's page has no token, so it can't send a request on the user's behalf.
 
 The CORS settings live in one middleware:
 
 ```ts
-// libs/http/src/security/middlewares/http-cors.middleware.ts
+// libs/http/src/security/http-cors.middleware.ts
 import { ConfigService } from '@nestjs/config';
 import cors from 'cors';
 import type { NestMiddleware } from '@nestjs/common';
@@ -6645,6 +6760,12 @@ export class HttpCorsMiddleware implements NestMiddleware {
     CORRELATION_ID_HEADER,
     'Retry-After',
     'Retry-After-auth',
+    'X-RateLimit-Limit',
+    'X-RateLimit-Remaining',
+    'X-RateLimit-Reset',
+    'X-RateLimit-Limit-auth',
+    'X-RateLimit-Remaining-auth',
+    'X-RateLimit-Reset-auth',
   ];
   /*...*/
   constructor(config: ConfigService) {
@@ -6691,13 +6812,13 @@ How to set `HTTP_CORS_ORIGINS` is in [Security in production](#security-in-produ
 helmet sets the other headers with its own defaults. Here are our settings and where helmet gets plugged in:
 
 ```ts
-// libs/http/src/security/http-security.module.ts
+// libs/http/src/security/http-security-setup.module.ts
 import { RequestMethod, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
 import helmet, { type HelmetOptions } from 'helmet';
 
-import { HttpCorsMiddleware } from './middlewares/http-cors.middleware';
+import { HttpCorsMiddleware } from './http-cors.middleware';
 
-export class HttpSecurityModule implements NestModule {
+export class HttpSecuritySetupModule implements NestModule {
   private static readonly HELMET_OPTIONS: HelmetOptions = {
     contentSecurityPolicy: {
       useDefaults: false,
@@ -6707,7 +6828,7 @@ export class HttpSecurityModule implements NestModule {
   };
   /*...*/
   public configure(consumer: MiddlewareConsumer): void {
-    const headers = helmet(HttpSecurityModule.HELMET_OPTIONS);
+    const headers = helmet(HttpSecuritySetupModule.HELMET_OPTIONS);
 
     consumer
       .apply(headers, HttpCorsMiddleware)
@@ -6753,14 +6874,14 @@ From the logs:
 The logger config cuts the headers from the request log and hands every error to `ErrorSerializerHelper`:
 
 ```ts
-// libs/observability/src/logger/config/logger-setup.config.ts
+// libs/observability/src/logger/logger-setup.config.ts
 import type { Params } from 'nestjs-pino';
 import type { SerializedError } from 'pino';
 import type { Options } from 'pino-http';
 
 import type { AppNameEnum } from '@acme-libs/kernel';
 
-import { ErrorSerializerHelper } from '../helpers/error-serializer.helper';
+import { ErrorSerializerHelper } from './error-serializer.helper';
 
 export class LoggerSetupConfig implements Params {
   /*...*/
@@ -6782,7 +6903,7 @@ export class LoggerSetupConfig implements Params {
 The helper recognizes a MySQL error by its `sqlMessage` field and leaves other errors as they are:
 
 ```ts
-// libs/observability/src/logger/helpers/error-serializer.helper.ts
+// libs/observability/src/logger/error-serializer.helper.ts
 import type { SerializedError } from 'pino';
 
 interface ISerializedQueryError {
@@ -6869,7 +6990,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.logger.warn(details, 'Response with error');
     }
 
-    httpAdapter.reply(http.getResponse(), body, status);
+    const response: unknown = http.getResponse();
+
+    if (HttpExceptionFilter.asksToRetry(body)) {
+      httpAdapter.setHeader(
+        response,
+        HttpExceptionFilter.RETRY_AFTER_HEADER,
+        HttpExceptionFilter.RETRY_AFTER_SECONDS,
+      );
+    }
+
+    httpAdapter.reply(response, body, status);
   }
 
   private static toHttpException(exception: unknown): HttpException {
@@ -6934,6 +7065,8 @@ The production variables themselves are listed in [Production env files](#produc
 `DATABASE_SSL_CA` and `REDIS_TLS_CA` turn on an encrypted connection (TLS) to MySQL and Redis. They hold the path to the certificate authority file the app uses to check that it's talking to the real server; an empty value means a connection without TLS. You need them when the database or Redis is hosted by a cloud provider that only accepts TLS: get the file from the provider, mount it into the containers and put its path here. The migrations connect to the database too, so `DATABASE_SSL_CA` goes into `env/migrations/.env` as well.
 
 With `DATABASE_SSL_CA`, the apps, the migrations and the creation of the first administrator also check the MySQL server name: `DATABASE_HOST` has to match a name in the server's certificate, otherwise the connection fails with `Hostname/IP does not match certificate's altnames`. Put a host name there, not an IP address: for an IP address, `mysql2` compares the certificate with the name `localhost`, so even a certificate issued for that address is rejected.
+
+Without `DATABASE_SSL_CA`, the apps, the migrations, the creation of the first administrator and the e2e seed let `mysql2` ask MySQL for its public key (`allowPublicKeyRetrieval`). MySQL needs it when a user logs in for the first time after the server starts: the password goes over encrypted with this key. Without TLS, anyone between the app and MySQL can swap the key and read the password, so a connection without TLS is only for a closed network, such as the one Compose creates.
 
 For example, with the files mounted at `/app/certs/`:
 

@@ -16,8 +16,6 @@ export class AuthGlobalFacade implements IAuthUserValidatorPort {
   public async validateSubject(
     command: IAuthAccessTokenCommand,
   ): Promise<Nullable<IAuthCurrentUserView>> {
-    const { token } = command;
-
-    return await this.validateSubjectCase.execute({ token });
+    return await this.validateSubjectCase.execute(command);
   }
 }

@@ -5,18 +5,18 @@ export class PermissionE2EExpected {
     response: {
       status: HttpStatus.OK,
       body: {
-        codes: [
-          'ledger:read',
+        data: [
           'access:manage',
-          'product:read',
-          'product:write',
-          'product:archive',
-          'product:restock',
+          'ledger:read',
           'order:read',
           'order:write',
+          'product:archive',
+          'product:read',
+          'product:restock',
+          'product:write',
+          'queue:delete',
           'queue:read',
           'queue:retry',
-          'queue:delete',
           'tag:read',
           'tag:write',
         ],

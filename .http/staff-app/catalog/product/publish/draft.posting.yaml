@@ -3,7 +3,7 @@ description: |-
   Publishes draft 101 under If-Match.
 
   Expect: 200 OK, product 101 active at version 2
-  customer-app/catalog/get-product-list/First page shows product 101 right away: the publish invalidates the cached catalog.
+  customer-app/catalog/get-products/First page shows product 101 right away: the publish invalidates the cached catalog.
   processor-app writes the product-published record to the ledger.
   User: editor@example.com, token signed by scripts.py
 method: POST

@@ -7,8 +7,8 @@ describe('AuthLedgerCoreAdapter', () => {
   let adapter: AuthLedgerCoreAdapter;
 
   beforeEach(() => {
-    ledger = { appendEnqueue: jest.fn() };
-    ledger.appendEnqueue.mockResolvedValue(undefined);
+    ledger = { enqueue: jest.fn() };
+    ledger.enqueue.mockResolvedValue(undefined);
     adapter = new AuthLedgerCoreAdapter(ledger);
   });
 
@@ -20,12 +20,12 @@ describe('AuthLedgerCoreAdapter', () => {
         occurredAt: '2026-01-05T08:00:00.000Z',
       });
 
-      expect(ledger.appendEnqueue).toHaveBeenCalledTimes(1);
-      expect(ledger.appendEnqueue).toHaveBeenCalledWith({
+      expect(ledger.enqueue).toHaveBeenCalledTimes(1);
+      expect(ledger.enqueue).toHaveBeenCalledWith({
         operationKey: 'customer-registered:customer-1',
         subjectType: 'customer',
         subjectId: 'customer-1',
-        action: 'CustomerRegistered',
+        action: 'customer-registered',
         actorType: 'customer',
         actorId: 'customer-1',
         payload: {},

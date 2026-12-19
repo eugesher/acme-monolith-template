@@ -10,6 +10,7 @@ export const appsGlobalUnitShellModule = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
     '@acme-libs/contracts/auth',
+
     '@acme-<app>/common/modules',
 
     '@acme-<app>/global/<unit>/application',

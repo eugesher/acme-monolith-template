@@ -28,25 +28,25 @@ export class OrderController {
 
   @Post()
   @ApiIdempotencyKeyHeader()
-  @ApiOperation({ summary: 'Place an order for active products in stock (idempotent)' })
+  @ApiOperation({ summary: 'Create an order of active products in stock (idempotent)' })
   @ApiCreatedResponse({ type: OrderResponseDto })
   @ApiErrorResponses({
     filterStatus: OrderHttpExceptionFilter.STATUS,
+    filterDetails: OrderHttpExceptionFilter.DETAILS,
     codes: [
-      OrderExceptionCodeEnum.ORDER_EMPTY,
       OrderExceptionCodeEnum.ORDER_PRODUCT_NOT_FOUND,
       OrderExceptionCodeEnum.ORDER_STOCK_INSUFFICIENT,
-      OrderExceptionCodeEnum.ORDER_IDEMPOTENT_REQUEST_IN_FLIGHT,
+      OrderExceptionCodeEnum.ORDER_IDEMPOTENCY_KEY_IN_FLIGHT,
       OrderExceptionCodeEnum.ORDER_IDEMPOTENCY_KEY_REUSED,
     ],
   })
   public async place(
+    @Body() request: OrderPlaceRequestDto,
     @CurrentUser() user: IAuthCurrentUserView,
-    @Body() body: OrderPlaceRequestDto,
     @IdempotencyKey() idempotencyKey: string,
   ): Promise<OrderResponseDto> {
+    const { productIds } = request;
     const { id: customerId } = user;
-    const { productIds } = body;
 
     return await this.placeCase.execute({ customerId, productIds, idempotencyKey });
   }
@@ -55,11 +55,11 @@ export class OrderController {
   @ApiOperation({ summary: 'List the orders of the caller, newest first' })
   @ApiOkResponse({ type: OrderSummaryPageResponseDto })
   public async getList(
-    @CurrentUser() user: IAuthCurrentUserView,
     @Query() query: OrderGetListQueryDto,
+    @CurrentUser() user: IAuthCurrentUserView,
   ): Promise<OrderSummaryPageResponseDto> {
-    const { id: customerId } = user;
     const { page, limit } = query;
+    const { id: customerId } = user;
 
     return await this.getListCase.execute({ customerId, page, limit });
   }
@@ -69,14 +69,15 @@ export class OrderController {
   @ApiOkResponse({ type: OrderResponseDto })
   @ApiErrorResponses({
     filterStatus: OrderHttpExceptionFilter.STATUS,
+    filterDetails: OrderHttpExceptionFilter.DETAILS,
     codes: [OrderExceptionCodeEnum.ORDER_NOT_FOUND],
   })
   public async getDetails(
-    @CurrentUser() user: IAuthCurrentUserView,
     @Param() params: OrderIdParamDto,
+    @CurrentUser() user: IAuthCurrentUserView,
   ): Promise<OrderResponseDto> {
-    const { id: customerId } = user;
     const { orderId } = params;
+    const { id: customerId } = user;
 
     return await this.getDetailsCase.execute({ customerId, orderId });
   }

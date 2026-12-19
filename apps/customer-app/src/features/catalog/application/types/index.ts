@@ -1,3 +1,3 @@
-export * from './commands/catalog-get-product-list.command';
+export * from './commands/catalog-get-products.command';
 
-export * from './views/catalog-get-product-list.view';
+export * from './views/catalog-get-products.view';

@@ -1,8 +1,25 @@
 import { HttpStatus } from '@nestjs/common';
 
 export class ProductStockE2EExpected {
+  public static readonly GET_ONE_SUCCESS = {
+    response: { status: HttpStatus.OK, body: { productId: '100', onHand: 8 } },
+  };
+  public static readonly GET_ONE_WITHOUT_MOVEMENTS = {
+    response: { status: HttpStatus.OK, body: { productId: '104', onHand: 0 } },
+  };
+  public static readonly GET_ONE_UNKNOWN_PRODUCT = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'PRODUCT_STOCK_PRODUCT_NOT_FOUND',
+        details: null,
+        message: 'Product 999 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
   public static readonly ADD_SUCCESS = {
-    response: { status: HttpStatus.OK, body: { productId: '106', quantity: 5 } },
+    response: { status: HttpStatus.OK, body: { productId: '106', onHand: 5 } },
     state: {
       database: {
         product_stock: [
@@ -46,7 +63,7 @@ export class ProductStockE2EExpected {
             operationKey: expect.stringMatching(/^product-restocked:\d+$/),
             subjectType: 'product',
             subjectId: '106',
-            action: 'ProductRestocked',
+            action: 'product-restocked',
             actorType: 'staff-user',
             actorId: '2',
             payload: { sku: 'SKU-0007', quantity: 5 },
@@ -55,17 +72,17 @@ export class ProductStockE2EExpected {
           },
         ],
       },
-      cache: { keys: ['acme:catalog:v1:page:1:limit:20'] },
+      cache: { keys: ['acme:catalog:v2:page:1:limit:20'] },
     },
   };
   public static readonly ADD_DRAFT = {
-    response: { status: HttpStatus.OK, body: { productId: '101', quantity: 8 } },
+    response: { status: HttpStatus.OK, body: { productId: '101', onHand: 8 } },
   };
   public static readonly ADD_REPLAY = {
     arranged: {
-      productStockResponse: { status: HttpStatus.OK, body: { productId: '100', quantity: 10 } },
+      productStockResponse: { status: HttpStatus.OK, body: { productId: '100', onHand: 10 } },
     },
-    response: { status: HttpStatus.OK, body: { productId: '100', quantity: 10 } },
+    response: { status: HttpStatus.OK, body: { productId: '100', onHand: 10 } },
     state: {
       database: {
         product_stock: [
@@ -83,21 +100,20 @@ export class ProductStockE2EExpected {
       body: {
         code: 'IDEMPOTENCY_KEY_REUSED',
         details: null,
-        message:
-          'Idempotency-Key e2e-restock-reuse-key was already used with a different request body',
+        message: 'The Idempotency-Key was already used with a different request body',
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
     state: { database: { product_stock: [{ product_id: '102', quantity: 1 }] } },
   };
   public static readonly ADD_ARCHIVED_PRODUCT = {
-    response: { status: HttpStatus.OK, body: { productId: '105', quantity: 9 } },
+    response: { status: HttpStatus.OK, body: { productId: '105', onHand: 9 } },
     state: {
       database: {
         product: [{ id: '105', status: 'archived', version: 2 }],
         product_stock: [{ quantity: 4 }, { quantity: 5 }],
       },
-      queues: { ledgerAppend: ['ProductRestocked'] },
+      queues: { ledgerAppend: ['product-restocked'] },
     },
   };
   public static readonly ADD_UNKNOWN_PRODUCT = {
@@ -126,10 +142,9 @@ export class ProductStockE2EExpected {
     response: {
       status: HttpStatus.CONFLICT,
       body: {
-        code: 'IDEMPOTENT_REQUEST_IN_FLIGHT',
+        code: 'IDEMPOTENCY_KEY_IN_FLIGHT',
         details: null,
-        message:
-          'Idempotency-Key e2e-restock-in-flight-key is still being processed, retry shortly',
+        message: 'The request under this Idempotency-Key is still being processed, retry shortly',
         statusCode: HttpStatus.CONFLICT,
       },
     },

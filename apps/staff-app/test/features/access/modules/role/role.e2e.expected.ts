@@ -4,47 +4,61 @@ export class RoleE2EExpected {
   public static readonly GET_MANY_SUCCESS = {
     response: {
       status: HttpStatus.OK,
-      body: [
-        {
-          id: '1',
-          name: 'admin',
-          permissionCodes: [
-            'access:manage',
-            'ledger:read',
-            'order:read',
-            'order:write',
-            'product:archive',
-            'product:read',
-            'product:restock',
-            'product:write',
-            'queue:delete',
-            'queue:read',
-            'queue:retry',
-            'tag:read',
-            'tag:write',
-          ],
-        },
-        {
-          id: '2',
-          name: 'editor',
-          permissionCodes: [
-            'ledger:read',
-            'order:read',
-            'order:write',
-            'product:archive',
-            'product:read',
-            'product:restock',
-            'product:write',
-            'tag:read',
-            'tag:write',
-          ],
-        },
-        {
-          id: '3',
-          name: 'viewer',
-          permissionCodes: ['ledger:read', 'order:read', 'product:read', 'queue:read', 'tag:read'],
-        },
-      ],
+      body: {
+        data: [
+          {
+            id: '1',
+            name: 'admin',
+            description: null,
+            permissionCodes: [
+              'access:manage',
+              'ledger:read',
+              'order:read',
+              'order:write',
+              'product:archive',
+              'product:read',
+              'product:restock',
+              'product:write',
+              'queue:delete',
+              'queue:read',
+              'queue:retry',
+              'tag:read',
+              'tag:write',
+            ],
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: '2',
+            name: 'editor',
+            description: null,
+            permissionCodes: [
+              'ledger:read',
+              'order:read',
+              'order:write',
+              'product:archive',
+              'product:read',
+              'product:restock',
+              'product:write',
+              'tag:read',
+              'tag:write',
+            ],
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: '3',
+            name: 'viewer',
+            description: null,
+            permissionCodes: [
+              'ledger:read',
+              'order:read',
+              'product:read',
+              'queue:read',
+              'tag:read',
+            ],
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
     },
   };
   public static readonly CREATE_SUCCESS = {
@@ -53,12 +67,14 @@ export class RoleE2EExpected {
       body: {
         id: expect.stringMatching(/^\d+$/),
         name: 'auditor',
+        description: 'Reads the ledger',
         permissionCodes: ['ledger:read', 'order:read'],
+        createdAt: expect.any(String),
       },
     },
     state: {
       database: {
-        staff_role: [{ name: 'auditor' }],
+        staff_role: [{ name: 'auditor', description: 'Reads the ledger' }],
         staff_role_permissions: [{ code: 'ledger:read' }, { code: 'order:read' }],
       },
     },
@@ -66,17 +82,26 @@ export class RoleE2EExpected {
   public static readonly CREATE_EMPTY_PERMISSIONS = {
     response: {
       status: HttpStatus.CREATED,
-      body: { id: expect.stringMatching(/^\d+$/), name: 'auditor', permissionCodes: [] },
+      body: {
+        id: expect.stringMatching(/^\d+$/),
+        name: 'auditor',
+        description: null,
+        permissionCodes: [],
+        createdAt: expect.any(String),
+      },
     },
     state: {
-      database: { staff_role: [{ name: 'auditor' }], staff_role_permissions: [] },
+      database: {
+        staff_role: [{ name: 'auditor', description: null }],
+        staff_role_permissions: [],
+      },
     },
   };
   public static readonly CREATE_NAME_TAKEN = {
     response: {
       status: HttpStatus.CONFLICT,
       body: {
-        code: 'AUTH_ROLE_NAME_TAKEN',
+        code: 'ROLE_NAME_TAKEN',
         details: null,
         message: 'Role name admin is already taken',
         statusCode: HttpStatus.CONFLICT,
@@ -87,7 +112,7 @@ export class RoleE2EExpected {
     arranged: { ledgerResponse: { status: HttpStatus.OK } },
     response: {
       status: HttpStatus.OK,
-      body: { id: '3', name: 'viewer', permissionCodes: ['product:write'] },
+      body: { data: ['product:write'] },
     },
     state: {
       responses: {
@@ -108,7 +133,7 @@ export class RoleE2EExpected {
     response: {
       status: HttpStatus.NOT_FOUND,
       body: {
-        code: 'AUTH_ROLE_NOT_FOUND',
+        code: 'ROLE_NOT_FOUND',
         details: null,
         message: 'Role 99 was not found',
         statusCode: HttpStatus.NOT_FOUND,
@@ -119,7 +144,7 @@ export class RoleE2EExpected {
     response: {
       status: HttpStatus.CONFLICT,
       body: {
-        code: 'AUTH_OWN_ACCESS_LOST',
+        code: 'ROLE_OWN_ACCESS_LOST',
         details: null,
         message: 'This change would leave you without access:manage',
         statusCode: HttpStatus.CONFLICT,
@@ -145,8 +170,81 @@ export class RoleE2EExpected {
   public static readonly REASSIGN_PERMISSIONS_EMPTY = {
     response: {
       status: HttpStatus.OK,
-      body: { id: '3', name: 'viewer', permissionCodes: [] },
+      body: { data: [] },
     },
     state: { database: { staff_role_permissions: [] } },
+  };
+  public static readonly CREATE_BLANK_NAME = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'name', messages: ['name must be longer than or equal to 1 characters'] },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly CREATE_BLANK_DESCRIPTION = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'description',
+              messages: ['description must be longer than or equal to 1 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly GET_ONE_SUCCESS = {
+    response: {
+      status: HttpStatus.OK,
+      body: {
+        id: '3',
+        name: 'viewer',
+        description: null,
+        permissionCodes: ['ledger:read', 'order:read', 'product:read', 'queue:read', 'tag:read'],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    },
+  };
+  public static readonly GET_ONE_UNKNOWN_ROLE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'ROLE_NOT_FOUND',
+        details: null,
+        message: 'Role 99 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly GET_PERMISSIONS_SUCCESS = {
+    response: {
+      status: HttpStatus.OK,
+      body: { data: ['ledger:read', 'order:read', 'product:read', 'queue:read', 'tag:read'] },
+    },
+  };
+  public static readonly GET_PERMISSIONS_UNKNOWN_ROLE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'ROLE_NOT_FOUND',
+        details: null,
+        message: 'Role 99 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
   };
 }

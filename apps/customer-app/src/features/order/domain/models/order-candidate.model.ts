@@ -36,12 +36,13 @@ export class OrderCandidateModel {
   }
 
   public assertProducts(activeProducts: IOrderCandidateActiveProduct[]): void {
-    for (const productId of this.productIds) {
-      const isProductFound = activeProducts.some((product) => product.id === productId);
+    const activeProductIds = new Set(activeProducts.map((product) => product.id));
+    const missingProductIds = this._distinctProductIds.filter(
+      (productId) => !activeProductIds.has(productId),
+    );
 
-      if (!isProductFound) {
-        throw new OrderProductNotFoundException(productId);
-      }
+    if (missingProductIds.length > 0) {
+      throw new OrderProductNotFoundException(missingProductIds);
     }
   }
 

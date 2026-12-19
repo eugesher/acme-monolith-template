@@ -7,41 +7,57 @@ import type { IProductTransactionPort, IProductWriteRepositoryPort } from '../..
 import type { ProductAccessService } from '../product-access.service';
 
 describe('ProductWriteService', () => {
+  let calls: string[];
   let accessService: jest.Mocked<Pick<ProductAccessService, 'load'>>;
   let repository: jest.Mocked<IProductWriteRepositoryPort>;
   let transaction: jest.Mocked<IProductTransactionPort>;
-  let calls: string[];
   let logger: PinoLoggerMock;
   let service: ProductWriteService;
 
   beforeEach(() => {
-    accessService = { load: jest.fn() };
-    accessService.load.mockImplementation(
-      (_command: unknown, reconstitute: (record: IProductReconstitute) => unknown) =>
-        Promise.resolve(
-          reconstitute({
-            id: '12',
-            sku: 'SKU-0001',
-            name: 'Lamp',
-            status: ProductStatusEnum.ACTIVE,
-            version: 3,
-            createdAt: new Date('2026-01-01T00:00:00.000Z'),
-            updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-          }),
-        ),
-    );
-    repository = { findOne: jest.fn(), update: jest.fn() };
-    repository.findOne.mockResolvedValue({
-      id: '12',
-      sku: 'SKU-0001',
-      name: 'Desk lamp',
-      status: ProductStatusEnum.ACTIVE,
-      version: 4,
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-03T00:00:00.000Z'),
-    });
-    repository.update.mockResolvedValue(true);
     calls = [];
+    accessService = { load: jest.fn() };
+    accessService.load
+      .mockImplementation(
+        (_command: unknown, reconstitute: (record: IProductReconstitute) => unknown) => {
+          calls.push('load');
+
+          return Promise.resolve(
+            reconstitute({
+              id: '12',
+              sku: 'SKU-0001',
+              name: 'Desk lamp',
+              status: ProductStatusEnum.ACTIVE,
+              version: 4,
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+              updatedAt: new Date('2026-01-03T00:00:00.000Z'),
+            }),
+          );
+        },
+      )
+      .mockImplementationOnce(
+        (_command: unknown, reconstitute: (record: IProductReconstitute) => unknown) => {
+          calls.push('load');
+
+          return Promise.resolve(
+            reconstitute({
+              id: '12',
+              sku: 'SKU-0001',
+              name: 'Lamp',
+              status: ProductStatusEnum.ACTIVE,
+              version: 3,
+              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+              updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            }),
+          );
+        },
+      );
+    repository = { update: jest.fn() };
+    repository.update.mockImplementation(() => {
+      calls.push('update');
+
+      return Promise.resolve(true);
+    });
     transaction = { run: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
@@ -56,8 +72,8 @@ describe('ProductWriteService', () => {
     service = new ProductWriteService(
       accessService as unknown as ProductAccessService,
       repository,
-      5,
       transaction,
+      5,
       logger,
     );
   });
@@ -67,13 +83,11 @@ describe('ProductWriteService', () => {
       const written = await service.write(
         { productId: '12', expectedVersion: undefined },
         ProductUpdateModel.reconstitute,
-        (product) => {
-          product.update({ name: 'Desk lamp' });
-
-          return product.toLoggerPayload();
-        },
+        (product) => product.update({ name: 'Desk lamp' }),
       );
-      expect(accessService.load).toHaveBeenCalledWith(
+
+      expect(accessService.load).toHaveBeenNthCalledWith(
+        1,
         { productId: '12' },
         ProductUpdateModel.reconstitute,
       );
@@ -84,67 +98,53 @@ describe('ProductWriteService', () => {
         status: 'active',
         version: 4,
       });
-      expect(repository.findOne).toHaveBeenCalledWith('12');
+      expect(accessService.load).toHaveBeenNthCalledWith(
+        2,
+        { productId: '12' },
+        ProductUpdateModel.reconstitute,
+      );
       expect(written.product.toSnapshot().updatedAt).toBe('2026-01-03T00:00:00.000Z');
-      expect(written.answer).toEqual({ id: '12', version: 4 });
+      expect(written.answer).toBe(true);
       expect(logger.info).not.toHaveBeenCalled();
     });
 
-    it('saves the change and reads the stored product back inside one transaction', async () => {
-      repository.update.mockImplementation(() => {
-        calls.push('update');
+    it('updates, runs the step after the update and reads the product back inside one transaction', async () => {
+      const afterUpdate = jest.fn();
 
-        return Promise.resolve(true);
-      });
-      repository.findOne.mockImplementation(() => {
-        calls.push('findOne');
+      afterUpdate.mockImplementation(() => {
+        calls.push('afterUpdate');
 
-        return Promise.resolve({
-          id: '12',
-          sku: 'SKU-0001',
-          name: 'Desk lamp',
-          status: ProductStatusEnum.ACTIVE,
-          version: 4,
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-03T00:00:00.000Z'),
-        });
+        return Promise.resolve();
       });
 
       await service.write(
         { productId: '12', expectedVersion: undefined },
         ProductUpdateModel.reconstitute,
         (product) => product.update({ name: 'Desk lamp' }),
+        afterUpdate,
       );
 
+      const [[changedProduct]] = afterUpdate.mock.calls as [[ProductUpdateModel]];
+
       expect(transaction.run).toHaveBeenCalledTimes(1);
-      expect(calls).toEqual(['begin', 'update', 'findOne', 'commit']);
+      expect(calls).toEqual(['load', 'begin', 'update', 'afterUpdate', 'load', 'commit']);
+      expect(changedProduct.version).toBe(4);
     });
 
-    it('runs the check after the save, inside the transaction, and rolls back when it refuses', async () => {
-      repository.update.mockImplementation(() => {
-        calls.push('update');
-
-        return Promise.resolve(true);
-      });
-
+    it('rolls back when the step after the update refuses', async () => {
       await expect(
         service.write(
           { productId: '12', expectedVersion: undefined },
           ProductUpdateModel.reconstitute,
           (product) => product.update({ name: 'Desk lamp' }),
-          () => {
-            calls.push('verify');
-
-            return Promise.reject(new Error('refused'));
-          },
+          () => Promise.reject(new Error('refused')),
         ),
       ).rejects.toThrow('refused');
-      expect(calls).toEqual(['begin', 'update', 'verify']);
-      expect(accessService.load).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['load', 'begin', 'update']);
     });
 
-    it('skips the check when the write lost the race', async () => {
-      const verify = jest.fn();
+    it('skips the step after the update when the write lost the race', async () => {
+      const afterUpdate = jest.fn();
 
       repository.update.mockResolvedValue(false);
 
@@ -153,41 +153,42 @@ describe('ProductWriteService', () => {
           { productId: '12', expectedVersion: 3 },
           ProductUpdateModel.reconstitute,
           (product) => product.update({ name: 'Desk lamp' }),
-          verify,
+          afterUpdate,
         ),
       ).rejects.toMatchObject({ code: 'VERSION_MISMATCH' });
-      expect(verify).not.toHaveBeenCalled();
+      expect(afterUpdate).not.toHaveBeenCalled();
     });
 
     it('writes nothing when the change leaves the version as read', async () => {
-      const verify = jest.fn();
+      const afterUpdate = jest.fn();
       const written = await service.write(
         { productId: '12', expectedVersion: 3 },
         ProductUpdateModel.reconstitute,
         (product) => product.update({ name: 'Lamp' }),
-        verify,
+        afterUpdate,
       );
 
-      expect(verify).not.toHaveBeenCalled();
-      expect(repository.update).not.toHaveBeenCalled();
-      expect(repository.findOne).not.toHaveBeenCalled();
-      expect(transaction.run).not.toHaveBeenCalled();
+      expect(calls).toEqual(['load']);
+      expect(afterUpdate).not.toHaveBeenCalled();
       expect(written.product.version).toBe(3);
-      expect(written.answer).toBeUndefined();
+      expect(written.answer).toBe(false);
     });
 
     it('retries a lost race with a fresh read and logs the retry', async () => {
-      repository.update.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      repository.update.mockResolvedValueOnce(false);
 
       const written = await service.write(
         { productId: '12', expectedVersion: undefined },
         ProductUpdateModel.reconstitute,
-        (product) => product.update({ name: 'Desk lamp' }),
+        (product) => product.update({ name: 'Third name' }),
       );
 
-      expect(accessService.load).toHaveBeenCalledTimes(2);
+      expect(transaction.run).toHaveBeenCalledTimes(2);
       expect(repository.update).toHaveBeenCalledTimes(2);
-      expect(written.product.version).toBe(4);
+      expect(repository.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({ versionAsRead: 4, version: 5 }),
+      );
+      expect(written.answer).toBe(true);
       expect(logger.info).toHaveBeenCalledWith(
         { id: '12', version: 4, attempt: 1, maxAttempts: 5 },
         'Product write conflict — retrying with a fresh read',
@@ -201,7 +202,7 @@ describe('ProductWriteService', () => {
         service.write(
           { productId: '12', expectedVersion: undefined },
           ProductUpdateModel.reconstitute,
-          (product) => product.update({ name: 'Desk lamp' }),
+          (product) => product.update({ name: 'Third name' }),
         ),
       ).rejects.toMatchObject({
         code: 'VERSION_CONFLICT',
@@ -226,7 +227,7 @@ describe('ProductWriteService', () => {
         ),
       ).rejects.toMatchObject({
         code: 'VERSION_MISMATCH',
-        message: 'Product 12: If-Match version 3 does not match the current version 4',
+        message: 'Product 12: the If-Match version does not match the current version 4',
         details: { currentVersion: 4 },
       });
       expect(repository.update).toHaveBeenCalledTimes(1);
@@ -254,23 +255,30 @@ describe('ProductWriteService', () => {
           (product) => product.update({ name: ' ' }),
         ),
       ).rejects.toMatchObject({ code: 'PRODUCT_NAME_INVALID' });
-      expect(accessService.load).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['load']);
     });
 
     it.each([
       ['after a lost race', false],
       ['after a saved change', true],
-    ])('refuses with PRODUCT_NOT_FOUND when the product vanished %s', async (_case, updated) => {
-      repository.update.mockResolvedValue(updated);
-      repository.findOne.mockResolvedValue(null);
+    ])(
+      'passes on the refusal of the access service when the product vanished %s',
+      async (_case, isUpdated) => {
+        repository.update.mockImplementation(() => {
+          accessService.load.mockRejectedValue(new Error('PRODUCT_NOT_FOUND'));
 
-      await expect(
-        service.write(
-          { productId: '12', expectedVersion: undefined },
-          ProductUpdateModel.reconstitute,
-          (product) => product.update({ name: 'Desk lamp' }),
-        ),
-      ).rejects.toMatchObject({ code: 'PRODUCT_NOT_FOUND', message: 'Product 12 was not found' });
-    });
+          return Promise.resolve(isUpdated);
+        });
+
+        await expect(
+          service.write(
+            { productId: '12', expectedVersion: undefined },
+            ProductUpdateModel.reconstitute,
+            (product) => product.update({ name: 'Desk lamp' }),
+          ),
+        ).rejects.toThrow('PRODUCT_NOT_FOUND');
+        expect(repository.update).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 });

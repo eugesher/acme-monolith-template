@@ -3,7 +3,7 @@ import type { Job, JobsOptions } from 'bullmq';
 
 import { CorrelationContextHelper } from '@acme-libs/observability';
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { LedgerAppendProcessCase, LedgerAppendReportWorkerFailedCase } from '../application';
 
@@ -16,7 +16,7 @@ export class LedgerAppendProcessor extends WorkerHost {
     super();
   }
 
-  public async process(job: Job<ILedgerAppendProcessorPayload>): Promise<void> {
+  public async process(job: Job<ILedgerAppendQueuePayload>): Promise<void> {
     const { data } = job;
     const {
       operationKey,
@@ -47,10 +47,7 @@ export class LedgerAppendProcessor extends WorkerHost {
   }
 
   @OnWorkerEvent('failed')
-  public async onWorkerFailed(
-    job: Job<ILedgerAppendProcessorPayload>,
-    error: Error,
-  ): Promise<void> {
+  public async onWorkerFailed(job: Job<ILedgerAppendQueuePayload>, error: Error): Promise<void> {
     const { data, attemptsMade, opts } = job;
     const { operationKey, correlationId } = data;
     const { attempts } = opts as Required<Pick<JobsOptions, 'attempts'>>;

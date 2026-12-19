@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 
 export class ProductStockE2EExpected {
   public static readonly ADD_SUCCESS = {
-    response: { status: HttpStatus.OK, body: { productId: '106', quantity: 5 } },
+    response: { status: HttpStatus.OK, body: { productId: '106', onHand: 5 } },
     state: {
       database: {
         product_stock: [{ id: expect.stringMatching(/^\d+$/), product_id: '106', quantity: 5 }],
@@ -12,7 +12,7 @@ export class ProductStockE2EExpected {
             operation_key: expect.stringMatching(/^product-restocked:\d+$/),
             subject_type: 'product',
             subject_id: '106',
-            action: 'ProductRestocked',
+            action: 'product-restocked',
             actor_type: 'staff-user',
             actor_id: '2',
             payload: { sku: 'SKU-0007', quantity: 5 },

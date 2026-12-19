@@ -15,6 +15,7 @@ describe('OrmModule', () => {
   let tlsOptions: jest.SpyInstance;
   let connect: jest.SpyInstance;
   let context: INestApplicationContext;
+  let testModule: object;
 
   @Entity()
   class StockItem {
@@ -71,6 +72,7 @@ describe('OrmModule', () => {
     })
     class TestModule {}
 
+    testModule = TestModule;
     context = await NestFactory.createApplicationContext(TestModule, { logger: false });
   });
 
@@ -99,8 +101,24 @@ describe('OrmModule', () => {
         charset: 'utf8mb4',
         namingStrategy: expect.any(SnakeNamingStrategy) as SnakeNamingStrategy,
         poolSize: 20,
-        extra: { queueLimit: 100 },
+        extra: { queueLimit: 100, allowPublicKeyRetrieval: false },
         entities: [StockItem],
+      }),
+    );
+  });
+
+  it('lets mysql2 ask MySQL for its public key only without TLS', async () => {
+    tlsOptions.mockReturnValue(undefined);
+
+    const plain = await NestFactory.createApplicationContext(testModule, { logger: false });
+    const { options } = plain.get(DataSource);
+
+    await plain.close();
+
+    expect(options).toEqual(
+      expect.objectContaining({
+        ssl: undefined,
+        extra: { queueLimit: 100, allowPublicKeyRetrieval: true },
       }),
     );
   });

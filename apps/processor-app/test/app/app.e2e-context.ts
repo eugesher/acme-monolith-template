@@ -6,17 +6,26 @@ import { E2EContext } from '@acme-libs/testing';
 import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/queues';
 import { AppModule } from '@acme-processor/app';
 import type { Maybe } from '@acme-libs/toolkit';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
-import type { IProductStockPostSubtractPayload } from '@acme-core/contracts/product-stock';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
+import type { IProductStockPostSubtractQueuePayload } from '@acme-core/contracts/product-stock';
 
 export class AppE2EContext extends E2EContext {
-  public get ledgerAppendQueue(): Queue<ILedgerAppendProcessorPayload> {
+  private static readonly POLL_INTERVAL_MS = 100;
+  private static readonly POLL_ATTEMPTS = 100;
+
+  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendQueuePayload>>;
+  private _productStockPostSubtractQueue: Maybe<Queue<IProductStockPostSubtractQueuePayload>>;
+  private _productSoldOutArchiveQueue: Maybe<Queue>;
+  private _productSoldOutArchiveQueueJobSchedulers: Maybe<JobSchedulerJson[]>;
+  private _idempotencyPurgeQueue: Maybe<Queue>;
+
+  public get ledgerAppendQueue(): Queue<ILedgerAppendQueuePayload> {
     this.assertInitialized(this._ledgerAppendQueue);
 
     return this._ledgerAppendQueue;
   }
 
-  public get productStockPostSubtractQueue(): Queue<IProductStockPostSubtractPayload> {
+  public get productStockPostSubtractQueue(): Queue<IProductStockPostSubtractQueuePayload> {
     this.assertInitialized(this._productStockPostSubtractQueue);
 
     return this._productStockPostSubtractQueue;
@@ -40,15 +49,6 @@ export class AppE2EContext extends E2EContext {
     return this._idempotencyPurgeQueue;
   }
 
-  private static readonly POLL_INTERVAL_MS = 100;
-  private static readonly POLL_ATTEMPTS = 100;
-
-  private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendProcessorPayload>>;
-  private _productStockPostSubtractQueue: Maybe<Queue<IProductStockPostSubtractPayload>>;
-  private _productSoldOutArchiveQueue: Maybe<Queue>;
-  private _productSoldOutArchiveQueueJobSchedulers: Maybe<JobSchedulerJson[]>;
-  private _idempotencyPurgeQueue: Maybe<Queue>;
-
   constructor() {
     super(AppModule, AppNameEnum.PROCESSOR_APP);
   }
@@ -56,11 +56,11 @@ export class AppE2EContext extends E2EContext {
   public override async init(): Promise<void> {
     await super.init();
 
-    this._ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendProcessorPayload>>(
+    this._ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendQueuePayload>>(
       getQueueToken(LedgerAppendQueue.NAME),
     );
     this._productStockPostSubtractQueue = this.moduleFixture.get<
-      Queue<IProductStockPostSubtractPayload>
+      Queue<IProductStockPostSubtractQueuePayload>
     >(getQueueToken(ProductStockPostSubtractQueue.NAME));
     this._productSoldOutArchiveQueue = this.moduleFixture.get<Queue>(
       getQueueToken('product-sold-out-archive'),
@@ -82,25 +82,9 @@ export class AppE2EContext extends E2EContext {
     throw new Error(`Timed out waiting for ${description}`);
   }
 
-  public async waitForLedgerAppendQueue(): Promise<void> {
-    await this.waitFor(`the ${LedgerAppendQueue.NAME} queue to drain`, async () => {
-      const counts = await this.ledgerAppendQueue.getJobCounts();
-
-      return counts.waiting + counts.active + counts.delayed === 0;
-    });
-  }
-
-  public async waitForPostSubtractQueue(): Promise<void> {
-    await this.waitFor(`the ${ProductStockPostSubtractQueue.NAME} queue to drain`, async () => {
-      const counts = await this.productStockPostSubtractQueue.getJobCounts();
-
-      return counts.waiting + counts.active + counts.delayed === 0;
-    });
-  }
-
-  public async waitForProductSoldOutArchiveQueue(): Promise<void> {
-    await this.waitFor('the product-sold-out-archive queue to drain', async () => {
-      const counts = await this.productSoldOutArchiveQueue.getJobCounts();
+  public async waitForQueue(queue: Queue): Promise<void> {
+    await this.waitFor(`the ${queue.name} queue to drain`, async () => {
+      const counts = await queue.getJobCounts();
 
       return counts.waiting + counts.active + counts.delayed === 0;
     });

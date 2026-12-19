@@ -1,4 +1,4 @@
-import { HttpStatus } from '@nestjs/common';
+import { BadRequestException, HttpStatus } from '@nestjs/common';
 
 export class ProductE2EExpected {
   public static readonly GET_MANY_SUCCESS = {
@@ -141,6 +141,60 @@ export class ProductE2EExpected {
       },
     },
   };
+  public static readonly GET_ONE_UNKNOWN_QUERY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ field: 'expand', messages: ['property expand should not exist'] }] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly CREATE_INVALID_JSON = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: {
+      rootLoggerWarnCalls: [
+        [
+          {
+            context: 'HttpExceptionFilter',
+            err: expect.any(BadRequestException),
+            method: 'POST',
+            request: undefined,
+            response: {
+              code: 'VALIDATION_FAILED',
+              details: { fields: [] },
+              message: 'The request is not valid',
+              statusCode: HttpStatus.BAD_REQUEST,
+            },
+            status: HttpStatus.BAD_REQUEST,
+            url: '/api/catalog/products',
+          },
+          'Response with error',
+        ],
+      ],
+    },
+  };
+  public static readonly ARCHIVE_UNKNOWN_BODY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ field: 'reason', messages: ['property reason should not exist'] }] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
   public static readonly CREATE_SUCCESS = {
     response: {
       status: HttpStatus.CREATED,
@@ -174,7 +228,7 @@ export class ProductE2EExpected {
             operationKey: expect.stringMatching(/^product-created:\d+$/),
             subjectType: 'product',
             subjectId: expect.stringMatching(/^\d+$/),
-            action: 'ProductCreated',
+            action: 'product-created',
             actorType: 'staff-user',
             actorId: '2',
             payload: { sku: 'E2E-0001', name: 'Created product' },
@@ -184,6 +238,22 @@ export class ProductE2EExpected {
         ],
       },
     },
+  };
+  public static readonly CREATE_BLANK_NAME = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'name', messages: ['name must be longer than or equal to 1 characters'] },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { database: { product: [] } },
   };
   public static readonly CREATE_SKU_TAKEN = {
     response: {
@@ -256,13 +326,35 @@ export class ProductE2EExpected {
       },
     },
   };
+  public static readonly UPDATE_NULL_NAME = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'name',
+              messages: [
+                'name must be shorter than or equal to 255 characters',
+                'name must be longer than or equal to 1 characters',
+                'name must be a string',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
   public static readonly UPDATE_STALE_IF_MATCH = {
     response: {
       status: HttpStatus.PRECONDITION_FAILED,
       body: {
         code: 'VERSION_MISMATCH',
         details: { currentVersion: 1 },
-        message: 'Product 101: If-Match version 0 does not match the current version 1',
+        message: 'Product 101: the If-Match version does not match the current version 1',
         statusCode: HttpStatus.PRECONDITION_FAILED,
       },
     },
@@ -336,7 +428,7 @@ export class ProductE2EExpected {
             operationKey: 'product-archived:103:2',
             subjectType: 'product',
             subjectId: '103',
-            action: 'ProductArchived',
+            action: 'product-archived',
             actorType: 'staff-user',
             actorId: '2',
             payload: { sku: 'SKU-0004', previousStatus: 'active' },
@@ -350,12 +442,15 @@ export class ProductE2EExpected {
   };
   public static readonly ARCHIVE_ARCHIVED_PRODUCT = {
     response: {
-      status: HttpStatus.CONFLICT,
+      status: HttpStatus.OK,
       body: {
-        code: 'PRODUCT_ALREADY_ARCHIVED',
-        details: null,
-        message: 'Product 105 is already archived',
-        statusCode: HttpStatus.CONFLICT,
+        id: '105',
+        sku: 'SKU-0006',
+        name: 'Archived product',
+        status: 'archived',
+        version: 2,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
       },
     },
     state: {
@@ -408,7 +503,7 @@ export class ProductE2EExpected {
             operationKey: 'product-published:101:2',
             subjectType: 'product',
             subjectId: '101',
-            action: 'ProductPublished',
+            action: 'product-published',
             actorType: 'staff-user',
             actorId: '2',
             payload: { sku: 'SKU-0002', previousStatus: 'draft' },
@@ -483,7 +578,7 @@ export class ProductE2EExpected {
             operationKey: 'product-published:105:3',
             subjectType: 'product',
             subjectId: '105',
-            action: 'ProductPublished',
+            action: 'product-published',
             actorType: 'staff-user',
             actorId: '2',
             payload: { sku: 'SKU-0006', previousStatus: 'archived' },
@@ -507,7 +602,7 @@ export class ProductE2EExpected {
     state: {
       database: { product: [{ status: 'draft', version: 1 }] },
       queues: { ledgerAppend: [] },
-      cache: { keys: ['acme:catalog:v1:page:1:limit:20'] },
+      cache: { keys: ['acme:catalog:v2:page:1:limit:20'] },
       responses: {
         restocked: {
           status: HttpStatus.OK,
@@ -529,7 +624,7 @@ export class ProductE2EExpected {
     state: {
       database: { product: [{ status: 'archived', version: 1 }] },
       queues: { ledgerAppend: [] },
-      cache: { keys: ['acme:catalog:v1:page:1:limit:20'] },
+      cache: { keys: ['acme:catalog:v2:page:1:limit:20'] },
       responses: {
         restocked: {
           status: HttpStatus.OK,
@@ -553,7 +648,7 @@ export class ProductE2EExpected {
     response: {
       status: HttpStatus.OK,
       body: {
-        tags: [
+        data: [
           { id: '300', name: 'fragile' },
           { id: '301', name: 'promo' },
         ],
@@ -561,7 +656,7 @@ export class ProductE2EExpected {
     },
   };
   public static readonly GET_TAGS_EMPTY = {
-    response: { status: HttpStatus.OK, body: { tags: [] } },
+    response: { status: HttpStatus.OK, body: { data: [] } },
   };
   public static readonly GET_TAGS_UNKNOWN_PRODUCT = {
     response: {
@@ -578,7 +673,7 @@ export class ProductE2EExpected {
     response: {
       status: HttpStatus.OK,
       body: {
-        tags: [
+        data: [
           { id: '300', name: 'fragile' },
           { id: '301', name: 'promo' },
         ],
@@ -594,9 +689,9 @@ export class ProductE2EExpected {
     },
   };
   public static readonly REPLACE_TAGS_REPLACE_AND_CLEAR = {
-    response: { status: HttpStatus.OK, body: { tags: [{ id: '301', name: 'promo' }] } },
+    response: { status: HttpStatus.OK, body: { data: [{ id: '301', name: 'promo' }] } },
     state: {
-      responses: { cleared: { status: HttpStatus.OK, body: { tags: [] } } },
+      responses: { cleared: { status: HttpStatus.OK, body: { data: [] } } },
       database: { tag_subject: [] },
     },
   };
@@ -615,7 +710,7 @@ export class ProductE2EExpected {
         tags: {
           status: HttpStatus.OK,
           body: {
-            tags: [
+            data: [
               { id: '300', name: 'fragile' },
               { id: '301', name: 'promo' },
             ],

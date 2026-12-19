@@ -1,6 +1,6 @@
-import { Catch, HttpStatus } from '@nestjs/common';
+import { Catch, HttpStatus, type Type } from '@nestjs/common';
 
-import { DomainHttpExceptionFilter } from '@acme-libs/http';
+import { DomainHttpExceptionFilter, VersionDetailsResponseDto } from '@acme-libs/http';
 
 import { NoteBaseException, NoteExceptionCodeEnum } from '../../domain';
 
@@ -15,6 +15,10 @@ export class NoteHttpExceptionFilter extends DomainHttpExceptionFilter<NoteBaseE
     [NoteExceptionCodeEnum.NOTE_VERSION_CONFLICT]: HttpStatus.CONFLICT,
     [NoteExceptionCodeEnum.NOTE_VERSION_MISMATCH]: HttpStatus.PRECONDITION_FAILED,
     [NoteExceptionCodeEnum.NOTE_VERSION_INVALID]: HttpStatus.INTERNAL_SERVER_ERROR,
+  };
+  public static readonly DETAILS: Partial<Record<NoteBaseException['code'], Type<unknown>>> = {
+    [NoteExceptionCodeEnum.NOTE_VERSION_CONFLICT]: VersionDetailsResponseDto,
+    [NoteExceptionCodeEnum.NOTE_VERSION_MISMATCH]: VersionDetailsResponseDto,
   };
 
   protected readonly status = NoteHttpExceptionFilter.STATUS;

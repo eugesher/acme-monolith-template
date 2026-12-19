@@ -20,7 +20,7 @@ describe('OrderGetTagsCase', () => {
 
       expect(repository.findExisting).toHaveBeenCalledWith('600');
       expect(tag.find).toHaveBeenCalledWith({ orderId: '600' });
-      expect(view).toEqual({ tags: [{ id: '302', name: 'vip' }] });
+      expect(view).toEqual({ data: [{ id: '302', name: 'vip' }] });
     });
 
     it('refuses an unknown order with ORDER_NOT_FOUND and reads no tags', async () => {

@@ -6,7 +6,7 @@ import { NoteIdParamDto } from '../note-id.param.dto';
 describe('NoteIdParamDto', () => {
   it.each([
     ['a one-digit id', '7'],
-    ['an id of 20 digits', '18446744073709551615'],
+    ['an id of 19 digits', '9223372036854775807'],
   ])('accepts %s', (_case, noteId) => {
     const dto = plainToInstance(NoteIdParamDto, { noteId });
 
@@ -20,7 +20,7 @@ describe('NoteIdParamDto', () => {
     ['a leading zero', '012'],
     ['a negative id', '-1'],
     ['a word', 'abc'],
-    ['an id of 21 digits', '1'.repeat(21)],
+    ['an id of 20 digits', '18446744073709551615'],
   ])('rejects %s', (_case, noteId) => {
     const dto = plainToInstance(NoteIdParamDto, { noteId });
 

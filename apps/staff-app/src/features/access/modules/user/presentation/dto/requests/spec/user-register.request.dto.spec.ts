@@ -16,6 +16,19 @@ describe('UserRegisterRequestDto', () => {
     expect(errors).toEqual([]);
   });
 
+  it('trims the email before it checks it', () => {
+    const dto = plainToInstance(UserRegisterRequestDto, {
+      email: ' ann@example.com ',
+      password: ' long-enough-password ',
+      roleIds: [],
+    });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toEqual([]);
+    expect(dto).toMatchObject({ email: 'ann@example.com', password: ' long-enough-password ' });
+  });
+
   it('accepts an empty role list', () => {
     const dto = plainToInstance(UserRegisterRequestDto, {
       email: 'ann@example.com',
@@ -70,6 +83,16 @@ describe('UserRegisterRequestDto', () => {
       { email: 'ann@example.com', password: 'long-enough-password', roleIds: ['root'] },
       'roleIds',
       'matches',
+    ],
+    [
+      '21 role ids',
+      {
+        email: 'ann@example.com',
+        password: 'long-enough-password',
+        roleIds: Array.from({ length: 21 }, (_, index) => String(index + 1)),
+      },
+      'roleIds',
+      'arrayMaxSize',
     ],
   ])('rejects %s', (_case, body, property, constraint) => {
     const dto = plainToInstance(UserRegisterRequestDto, body);

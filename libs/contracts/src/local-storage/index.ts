@@ -1,1 +1,1 @@
-export * from './ports/local-storage-transaction.port';
+export * from './ports/transaction.port';

@@ -2,17 +2,17 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { ProductSoldOutArchiveProcessCase } from '../product-sold-out-archive-process.case';
 import type {
-  IProductSoldOutArchiveOnHandPort,
+  IProductSoldOutArchiveInventoryPort,
+  IProductSoldOutArchiveLifecyclePort,
   IProductSoldOutArchiveProcessRepositoryPort,
-  IProductSoldOutArchiveProductPort,
   IProductSoldOutArchiveTransactionPort,
 } from '../../../outbound';
 
 describe('ProductSoldOutArchiveProcessCase', () => {
   let calls: string[];
   let repository: jest.Mocked<IProductSoldOutArchiveProcessRepositoryPort>;
-  let onHand: jest.Mocked<IProductSoldOutArchiveOnHandPort>;
-  let product: jest.Mocked<IProductSoldOutArchiveProductPort>;
+  let inventory: jest.Mocked<IProductSoldOutArchiveInventoryPort>;
+  let lifecycle: jest.Mocked<IProductSoldOutArchiveLifecyclePort>;
   let transaction: jest.Mocked<IProductSoldOutArchiveTransactionPort>;
   let logger: PinoLoggerMock;
   let processCase: ProductSoldOutArchiveProcessCase;
@@ -25,14 +25,14 @@ describe('ProductSoldOutArchiveProcessCase', () => {
 
       return Promise.resolve([{ id: '106' }, { id: '107' }]);
     });
-    onHand = { lock: jest.fn() };
-    onHand.lock.mockImplementation(({ productIds }) => {
+    inventory = { lock: jest.fn() };
+    inventory.lock.mockImplementation(({ productIds }) => {
       calls.push(`lock ${productIds.join()}`);
 
       return Promise.resolve(productIds.map((productId) => ({ productId, quantity: 0 })));
     });
-    product = { archive: jest.fn() };
-    product.archive.mockImplementation(({ productId }) => {
+    lifecycle = { archive: jest.fn() };
+    lifecycle.archive.mockImplementation(({ productId }) => {
       calls.push(`archive ${productId}`);
 
       return Promise.resolve({ archived: true });
@@ -50,8 +50,8 @@ describe('ProductSoldOutArchiveProcessCase', () => {
     logger = makePinoLoggerMock();
     processCase = new ProductSoldOutArchiveProcessCase(
       repository,
-      onHand,
-      product,
+      inventory,
+      lifecycle,
       transaction,
       logger,
     );
@@ -79,24 +79,32 @@ describe('ProductSoldOutArchiveProcessCase', () => {
     });
 
     it('keeps a product restocked between the search and the lock', async () => {
-      onHand.lock.mockResolvedValueOnce([{ productId: '106', quantity: 5 }]);
+      inventory.lock.mockResolvedValueOnce([{ productId: '106', quantity: 5 }]);
 
       await processCase.execute();
 
-      expect(product.archive.mock.calls).toEqual([[{ productId: '107' }]]);
+      expect(lifecycle.archive.mock.calls).toEqual([[{ productId: '107' }]]);
       expect(logger.info.mock.calls).toEqual([
         [{ productIds: ['107'] }, 'Sold-out products archived'],
       ]);
     });
 
     it('leaves a product the core module did not archive out of the log', async () => {
-      product.archive.mockResolvedValueOnce({ archived: false });
+      lifecycle.archive.mockResolvedValueOnce({ archived: false });
 
       await processCase.execute();
 
       expect(logger.info.mock.calls).toEqual([
         [{ productIds: ['107'] }, 'Sold-out products archived'],
       ]);
+    });
+
+    it('logs nothing when no product was archived', async () => {
+      lifecycle.archive.mockResolvedValue({ archived: false });
+
+      await processCase.execute();
+
+      expect(logger.info).not.toHaveBeenCalled();
     });
 
     it('opens no transaction when nothing is sold out', async () => {
@@ -105,7 +113,7 @@ describe('ProductSoldOutArchiveProcessCase', () => {
       await processCase.execute();
 
       expect(transaction.run).not.toHaveBeenCalled();
-      expect(logger.info.mock.calls).toEqual([[{ productIds: [] }, 'Sold-out products archived']]);
+      expect(logger.info).not.toHaveBeenCalled();
     });
 
     it('logs a failed run as a warning instead of throwing', async () => {

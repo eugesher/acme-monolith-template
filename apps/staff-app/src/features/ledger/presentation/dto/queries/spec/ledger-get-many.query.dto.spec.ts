@@ -21,6 +21,14 @@ describe('LedgerGetManyQueryDto', () => {
     expect(dto).toEqual({ page: 2, limit: 50 });
   });
 
+  it('accepts a subject type on its own', () => {
+    const dto = plainToInstance(LedgerGetManyQueryDto, { subjectType: 'product' });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toEqual([]);
+  });
+
   it('accepts every filter', () => {
     const dto = plainToInstance(LedgerGetManyQueryDto, {
       subjectType: 'product',
@@ -33,26 +41,31 @@ describe('LedgerGetManyQueryDto', () => {
     expect(errors).toEqual([]);
   });
 
-  it('leaves a limit above 100 to the ledger, which caps it', () => {
-    const dto = plainToInstance(LedgerGetManyQueryDto, { limit: '500' });
-
-    const errors = validateSync(dto);
-
-    expect(errors).toEqual([]);
-  });
-
   it.each([
     ['a page of zero', { page: '0' }, 'page', 'isPositive'],
     ['a page that is not a number', { page: 'first' }, 'page', 'isInt'],
     ['a fractional limit', { limit: '2.5' }, 'limit', 'isInt'],
     ['a limit of zero', { limit: '0' }, 'limit', 'isPositive'],
-    ['a subject type longer than 64', { subjectType: 'x'.repeat(65) }, 'subjectType', 'maxLength'],
-    ['a subject id longer than 64', { subjectId: '1'.repeat(65) }, 'subjectId', 'maxLength'],
+    ['a limit above 100', { limit: '101' }, 'limit', 'max'],
     [
-      'a correlation id longer than 64',
-      { correlationId: 'c'.repeat(65) },
-      'correlationId',
+      'a subject type that is not one of the ledger',
+      { subjectType: 'note' },
+      'subjectType',
+      'isEnum',
+    ],
+    ['an empty subject id', { subjectType: 'product', subjectId: '' }, 'subjectId', 'minLength'],
+    [
+      'a subject id longer than 64',
+      { subjectType: 'product', subjectId: '1'.repeat(65) },
+      'subjectId',
       'maxLength',
+    ],
+    ['a subject id without its type', { subjectId: '12' }, 'subjectId', 'requiresField'],
+    [
+      'a correlation id that is not a UUID',
+      { correlationId: 'request-1' },
+      'correlationId',
+      'isUuid',
     ],
   ])('rejects %s', (_case, query, property, constraint) => {
     const dto = plainToInstance(LedgerGetManyQueryDto, query);

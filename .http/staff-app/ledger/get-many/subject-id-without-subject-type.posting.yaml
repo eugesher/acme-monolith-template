@@ -1,0 +1,16 @@
+name: Subject id without subject type
+description: |-
+  Lists the ledger records with subjectId but without subjectType.
+
+  Expect: 400 Bad Request, code VALIDATION_FAILED, details.fields has subjectId
+  User: viewer@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/ledger/entries
+params:
+  - name: subjectId
+    value: '100'
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

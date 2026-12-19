@@ -27,15 +27,17 @@ describe('QueueGetManyCase', () => {
         },
       ]);
 
-      const queues = await getManyCase.execute();
+      const view = await getManyCase.execute();
 
-      expect(queues).toEqual([
-        {
-          name: 'ledger-append',
-          paused: false,
-          jobCounts: { active: 0, completed: 0, failed: 2, delayed: 0, waiting: 1 },
-        },
-      ]);
+      expect(view).toEqual({
+        data: [
+          {
+            name: 'ledger-append',
+            paused: false,
+            jobCounts: { active: 0, completed: 0, failed: 2, delayed: 0, waiting: 1 },
+          },
+        ],
+      });
     });
   });
 });

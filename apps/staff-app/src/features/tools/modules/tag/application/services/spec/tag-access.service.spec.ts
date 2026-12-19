@@ -22,7 +22,7 @@ describe('TagAccessService', () => {
       const tag = await service.load({ tagId: '300' }, TagUpdateModel.reconstitute);
 
       expect(repository.findOne).toHaveBeenCalledWith('300');
-      expect(tag.name).toBe('fragile');
+      expect(tag.toSnapshot().name).toBe('fragile');
     });
 
     it('refuses an unknown tag with TAG_NOT_FOUND', async () => {

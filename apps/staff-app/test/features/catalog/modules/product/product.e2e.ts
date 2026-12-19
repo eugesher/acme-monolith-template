@@ -1,7 +1,7 @@
 import request from 'supertest';
 
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { ProductE2EExpected } from './product.e2e.expected';
 import type { AppE2EContext } from '../../../../app/app.e2e-context';
@@ -70,6 +70,17 @@ export class ProductE2E {
           ProductE2EExpected.GET_ONE_UNKNOWN_PRODUCT,
         );
       });
+
+      it('should refuse a query parameter the route does not take with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/catalog/products/102')
+          .query({ expand: 'tags' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductE2EExpected.GET_ONE_UNKNOWN_QUERY,
+        );
+      });
     });
   }
 
@@ -91,8 +102,9 @@ export class ProductE2E {
           'SELECT * FROM product WHERE id > ? ORDER BY id',
           [lastId],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -124,13 +136,45 @@ export class ProductE2E {
           state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.CREATE_SKU_TAKEN);
       });
+
+      it('should refuse a name of spaces with 400 from validation and write nothing', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/catalog/products')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({ sku: 'E2E-0002', name: '   ' });
+
+        const productData = await this.ctx.dataSource.query(
+          'SELECT id FROM product WHERE sku = ?',
+          ['E2E-0002'],
+        );
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { product: productData } },
+        }).toEqual(ProductE2EExpected.CREATE_BLANK_NAME);
+      });
+
+      it('should refuse a body that is not valid JSON with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/catalog/products')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .set('Content-Type', 'application/json')
+          .send('{"sku": "SKU-0900",');
+
+        const rootLoggerWarnCalls = this.ctx.extractRootLoggerWarnCalls();
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { rootLoggerWarnCalls },
+        }).toEqual(ProductE2EExpected.CREATE_INVALID_JSON);
+      });
     });
   }
 
   public update(): void {
     describe('PATCH /api/catalog/products/:productId', () => {
       it('should update the name with a quoted If-Match, bump the version and drop the cached customer catalog', async () => {
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
           .patch('/api/catalog/products/102')
@@ -159,6 +203,17 @@ export class ProductE2E {
           response: { status: response.status, body: response.body },
           state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.UPDATE_EMPTY_BODY);
+      });
+
+      it('should refuse null as the name with 400', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .patch('/api/catalog/products/101')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({ name: null });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductE2EExpected.UPDATE_NULL_NAME,
+        );
       });
 
       it('should refuse a stale If-Match with 412 and the current version', async () => {
@@ -217,7 +272,7 @@ export class ProductE2E {
     describe('POST /api/catalog/products/:productId/archive', () => {
       it('should archive, queue one ledger record under the correlation id and drop the cached customer catalog', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/103/archive')
@@ -226,8 +281,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
         expect({
@@ -240,7 +296,7 @@ export class ProductE2E {
         }).toEqual(ProductE2EExpected.ARCHIVE_SUCCESS);
       });
 
-      it('should refuse to archive an archived product with 409', async () => {
+      it('should keep an archived product as is and queue nothing', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
 
         const response = await request(this.ctx.app.getHttpServer())
@@ -248,8 +304,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -259,6 +316,17 @@ export class ProductE2E {
           },
         }).toEqual(ProductE2EExpected.ARCHIVE_ARCHIVED_PRODUCT);
       });
+
+      it('should refuse a body the action does not take with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/catalog/products/105/archive')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({ reason: 'sold out' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductE2EExpected.ARCHIVE_UNKNOWN_BODY,
+        );
+      });
     });
   }
 
@@ -266,7 +334,7 @@ export class ProductE2E {
     describe('POST /api/catalog/products/:productId/publish', () => {
       it('should publish a draft, queue one ledger record under the correlation id and drop the cached customer catalog', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/101/publish')
@@ -275,8 +343,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 101');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
         const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
         expect({
@@ -297,8 +366,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 100');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -318,8 +388,9 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 105');
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -349,7 +420,7 @@ export class ProductE2E {
 
           try {
             await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-            await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+            await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
             const response = await publish();
 
@@ -357,9 +428,7 @@ export class ProductE2E {
               'SELECT status, version FROM product WHERE id = 190',
             );
             const ledgerAppendQueueData =
-              await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(
-                LedgerAppendQueue.NAME,
-              );
+              await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(LedgerAppendQueue.NAME);
             const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
 
             await this.ctx.dataSource.query(
@@ -385,7 +454,7 @@ export class ProductE2E {
           } finally {
             await this.ctx.dataSource.query('DELETE FROM product_stock WHERE product_id = 190');
             await this.ctx.dataSource.query('DELETE FROM product WHERE id = 190');
-            await this.ctx.redis.del('acme:catalog:v1:page:1:limit:20');
+            await this.ctx.redis.del('acme:catalog:v2:page:1:limit:20');
           }
         },
       );

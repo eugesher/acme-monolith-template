@@ -24,9 +24,9 @@ describe('ProductStockCorePersistenceBuilder', () => {
     baseBuilder = dataSource.getRepository(ProductStock).createQueryBuilder(ProductStock.name);
   });
 
-  describe('forSumStock', () => {
+  describe('forSumProductStocks', () => {
     it('sums the stock of every given product under a shared lock', () => {
-      const builder = new ProductStockCorePersistenceBuilder(baseBuilder).forSumStock([
+      const builder = new ProductStockCorePersistenceBuilder(baseBuilder).forSumProductStocks([
         '100',
         '101',
       ]);

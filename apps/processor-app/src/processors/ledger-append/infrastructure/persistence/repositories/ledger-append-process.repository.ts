@@ -6,10 +6,10 @@ import type { LedgerEntry } from '@acme-core/entities';
 
 import {
   LEDGER_APPEND_PROCESS_REPOSITORY_PORT,
-  LedgerAppendProcessEntryInsertOutcomeEnum,
-  type ILedgerAppendProcessEntryInsertQuery,
-  type ILedgerAppendProcessEntryInsertRecord,
-  type ILedgerAppendProcessEntryRecord,
+  LedgerAppendProcessInsertOutcomeEnum,
+  type ILedgerAppendProcessInsertQuery,
+  type ILedgerAppendProcessInsertRecord,
+  type ILedgerAppendProcessRecord,
   type ILedgerAppendProcessRepositoryPort,
 } from '../../../outbound';
 import { LedgerAppendPersistenceHost } from '../host/ledger-append-persistence.host';
@@ -25,21 +25,21 @@ export class LedgerAppendProcessRepository
   };
 
   public async insert(
-    record: ILedgerAppendProcessEntryInsertQuery,
-  ): Promise<ILedgerAppendProcessEntryInsertRecord> {
+    record: ILedgerAppendProcessInsertQuery,
+  ): Promise<ILedgerAppendProcessInsertRecord> {
     const payload = record.payload as QueryDeepPartialEntity<LedgerEntry>['payload'];
     const entryId = await MysqlErrorHelper.catchDuplicateKey(() =>
       this.ledgerEntryRepository.insertOne({ ...record, payload }),
     );
 
     if (entryId === null) {
-      return { outcome: LedgerAppendProcessEntryInsertOutcomeEnum.DUPLICATE };
+      return { outcome: LedgerAppendProcessInsertOutcomeEnum.DUPLICATE };
     }
 
-    return { outcome: LedgerAppendProcessEntryInsertOutcomeEnum.INSERTED, id: entryId };
+    return { outcome: LedgerAppendProcessInsertOutcomeEnum.INSERTED, id: entryId };
   }
 
-  public async findByOperationKey(operationKey: string): Promise<ILedgerAppendProcessEntryRecord> {
+  public async findByOperationKey(operationKey: string): Promise<ILedgerAppendProcessRecord> {
     return await this.createLedgerEntryBuilder().forOperationKey(operationKey).getOneOrFail();
   }
 }

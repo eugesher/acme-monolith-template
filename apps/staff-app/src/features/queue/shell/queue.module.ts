@@ -3,8 +3,8 @@ import { Module } from '@nestjs/common';
 import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/queues';
 
 import {
+  QueueAccessService,
   QueueDeleteFailedJobCase,
-  QueueFailedJobService,
   QueueGetFailedJobsCase,
   QueueGetManyCase,
   QueueRetryFailedJobCase,
@@ -16,11 +16,11 @@ import { QueueController } from './queue.controller';
   imports: [LedgerAppendQueue.register(), ProductStockPostSubtractQueue.register()],
   controllers: [QueueController],
   providers: [
-    QueueGetManyCase,
-    QueueGetFailedJobsCase,
-    QueueRetryFailedJobCase,
     QueueDeleteFailedJobCase,
-    QueueFailedJobService,
+    QueueGetFailedJobsCase,
+    QueueGetManyCase,
+    QueueRetryFailedJobCase,
+    QueueAccessService,
     QueueRegistryAdapter.PROVIDER,
   ],
 })

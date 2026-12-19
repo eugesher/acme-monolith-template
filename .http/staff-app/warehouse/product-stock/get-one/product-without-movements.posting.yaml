@@ -1,0 +1,13 @@
+name: Product without movements
+description: |-
+  Reads the stock on hand of product 104, which has no stock rows.
+
+  Expect: 200 OK, product 104 with onHand 0
+  User: editor@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/warehouse/product-stocks/104
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_editor

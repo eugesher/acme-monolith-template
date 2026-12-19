@@ -25,12 +25,23 @@ describe('ProductCreateRequestDto', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].property).toBe('sku');
     expect(errors[0].constraints).toEqual({
-      matches: 'sku must be uppercase alphanumeric with dashes, 3-64 chars',
+      matches:
+        'sku must be 3 to 64 uppercase letters, digits and dashes, starting with a letter or a digit',
     });
+  });
+
+  it('trims a padded name', () => {
+    const dto = plainToInstance(ProductCreateRequestDto, { sku: 'SKU-1001', name: '  Lamp ' });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toEqual([]);
+    expect(dto.name).toBe('Lamp');
   });
 
   it.each([
     ['an empty name', '', ['minLength']],
+    ['a blank name', '   ', ['minLength']],
     ['a name of 256 characters', 'n'.repeat(256), ['maxLength']],
     ['a missing name', undefined, ['maxLength', 'minLength', 'isString']],
   ])('rejects %s', (_case, name, constraints) => {

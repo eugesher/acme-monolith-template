@@ -1,16 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
-  ProductAlreadyArchivedException,
   ProductGetOneModel,
   ProductNotFoundException,
   ProductVersionMismatchException,
 } from '../../domain';
 import {
-  PRODUCT_STATUS_PORT,
+  PRODUCT_LIFECYCLE_PORT,
   PRODUCT_TRANSACTION_PORT,
-  ProductStatusArchiveOutcomeEnum,
-  type IProductStatusPort,
+  ProductLifecycleArchiveOutcomeEnum,
+  type IProductLifecyclePort,
   type IProductTransactionPort,
 } from '../../outbound';
 import { ProductAccessService } from '../services/product-access.service';
@@ -20,8 +19,8 @@ import type { IProductArchiveCommand, IProductView } from '../types';
 export class ProductArchiveCase {
   constructor(
     private readonly accessService: ProductAccessService,
-    @Inject(PRODUCT_STATUS_PORT)
-    private readonly status: IProductStatusPort,
+    @Inject(PRODUCT_LIFECYCLE_PORT)
+    private readonly lifecycle: IProductLifecyclePort,
     @Inject(PRODUCT_TRANSACTION_PORT)
     private readonly transaction: IProductTransactionPort,
   ) {}
@@ -34,19 +33,15 @@ export class ProductArchiveCase {
 
   private async archive(command: IProductArchiveCommand): Promise<ProductGetOneModel> {
     const { productId, expectedVersion, actorId } = command;
-    const archiveResult = await this.status.archive({ productId, expectedVersion, actorId });
+    const archiveResult = await this.lifecycle.archive({ productId, expectedVersion, actorId });
     const { outcome, currentVersion } = archiveResult;
 
-    if (outcome === ProductStatusArchiveOutcomeEnum.NOT_FOUND) {
+    if (outcome === ProductLifecycleArchiveOutcomeEnum.NOT_FOUND) {
       throw new ProductNotFoundException(productId);
     }
 
-    if (outcome === ProductStatusArchiveOutcomeEnum.VERSION_MISMATCH) {
-      throw new ProductVersionMismatchException(productId, expectedVersion, currentVersion);
-    }
-
-    if (outcome === ProductStatusArchiveOutcomeEnum.ALREADY_ARCHIVED) {
-      throw new ProductAlreadyArchivedException(productId);
+    if (outcome === ProductLifecycleArchiveOutcomeEnum.VERSION_MISMATCH) {
+      throw new ProductVersionMismatchException(productId, currentVersion);
     }
 
     return await this.accessService.load({ productId }, ProductGetOneModel.reconstitute);

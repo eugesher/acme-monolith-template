@@ -2,7 +2,7 @@ name: Unknown role
 description: |-
   Gives the disabled user a role that does not exist.
 
-  Expect: 422 Unprocessable Entity, code AUTH_ROLE_NOT_FOUND; user 4 keeps its roles
+  Expect: 422 Unprocessable Entity, code USER_ROLE_NOT_FOUND, details.missingRoleIds has 99; user 4 keeps its roles
   User: admin@example.com, token signed by scripts.py
 method: PUT
 url: $STAFF_APP_BASE_URL/access/users/4/roles

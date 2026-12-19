@@ -58,7 +58,7 @@ export abstract class NoteAggregate extends VersionedEntity {
       return;
     }
 
-    throw new NoteVersionMismatchException(this.id, expectedVersion, this.version);
+    throw new NoteVersionMismatchException(this.id, this.version);
   }
 
   public toUpdatePayload(versionAsRead: number): INoteUpdatePayload {
@@ -90,7 +90,8 @@ export abstract class NoteAggregate extends VersionedEntity {
   protected static validSubjectType(subjectType: string): string {
     if (!NoteAggregate.SUBJECT_TYPE_PATTERN.test(subjectType)) {
       throw new NoteSubjectInvalidException(
-        `Note.subjectType must match ${String(NoteAggregate.SUBJECT_TYPE_PATTERN)}, got ${subjectType}`,
+        'subjectType',
+        'be 2 to 64 lowercase letters and dashes, starting with a letter',
       );
     }
 
@@ -105,7 +106,8 @@ export abstract class NoteAggregate extends VersionedEntity {
       trimmedSubjectId.length > NoteAggregate.SUBJECT_ID_MAX_LENGTH
     ) {
       throw new NoteSubjectInvalidException(
-        `Note.subjectId must be a non-empty string of at most ${NoteAggregate.SUBJECT_ID_MAX_LENGTH} characters`,
+        'subjectId',
+        `be a non-empty string of at most ${NoteAggregate.SUBJECT_ID_MAX_LENGTH} characters`,
       );
     }
 
@@ -129,8 +131,9 @@ export abstract class NoteAggregate extends VersionedEntity {
 
   protected static validBody(body: string): string {
     const trimmedBody = body.trim();
+    const length = Array.from(trimmedBody).length;
 
-    if (trimmedBody.length === 0 || trimmedBody.length > NoteAggregate.BODY_MAX_LENGTH) {
+    if (length === 0 || length > NoteAggregate.BODY_MAX_LENGTH) {
       throw new NoteBodyInvalidException(NoteAggregate.BODY_MAX_LENGTH);
     }
 

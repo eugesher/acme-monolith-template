@@ -5,7 +5,7 @@ import { makePinoLoggerMock } from '@acme-libs/testing';
 
 import {
   AuthInvalidCredentialsException,
-  AuthUserInactiveException,
+  AuthUserDisabledException,
   AuthUserNotFoundException,
 } from '../../../domain';
 import { AuthHttpExceptionFilter } from '../auth-http-exception.filter';
@@ -38,7 +38,7 @@ describe('AuthHttpExceptionFilter', () => {
 
   it.each([
     ['AUTH_INVALID_CREDENTIALS', 401, new AuthInvalidCredentialsException('domain message')],
-    ['AUTH_USER_INACTIVE', 403, new AuthUserInactiveException('1', 'domain message')],
+    ['AUTH_USER_DISABLED', 403, new AuthUserDisabledException('1', 'domain message')],
     ['AUTH_USER_NOT_FOUND', 404, new AuthUserNotFoundException('1', 'domain message')],
   ])(
     'maps %s to %i with the code and the domain message in the body',

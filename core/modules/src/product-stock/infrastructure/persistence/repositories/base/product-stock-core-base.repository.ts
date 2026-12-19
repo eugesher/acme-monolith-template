@@ -17,7 +17,7 @@ export abstract class ProductStockCoreBaseRepository extends ProductStockCorePer
     return await this.createProductBuilder().forLockMany(productIds).getMany();
   }
 
-  public async sumStock(
+  public async sumProductStocks(
     productIds: readonly string[],
   ): Promise<(IProductStockCoreLockSumRecord & IProductStockCoreMoveSumRecord)[]> {
     if (productIds.length === 0) {
@@ -25,7 +25,7 @@ export abstract class ProductStockCoreBaseRepository extends ProductStockCorePer
     }
 
     const sumRows = await this.createProductStockBuilder()
-      .forSumStock(productIds)
+      .forSumProductStocks(productIds)
       .getRawMany<{ productId: string; quantity: string }>();
 
     return sumRows.map((row) => ({ productId: row.productId, quantity: Number(row.quantity) }));

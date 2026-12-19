@@ -33,15 +33,15 @@ export class ProductCreateCase {
   public async execute(command: IProductCreateCommand): Promise<IProductView> {
     const { sku, name, actorId } = command;
     const productCandidate = ProductCreateModel.initCandidate({ sku, name });
-    const product = await this.transaction.run(() => this.create(productCandidate));
-    const productLedgerPayload = product.toLedgerPayload(actorId);
-    const productLoggerPayload = product.toLoggerPayload();
+    const createdProduct = await this.transaction.run(() => this.create(productCandidate));
+    const productLedgerPayload = createdProduct.toLedgerPayload(actorId);
+    const productLoggerPayload = createdProduct.toLoggerPayload();
 
     await this.ledger.appendCreated(productLedgerPayload);
 
     this.logger.info(productLoggerPayload, 'Product created');
 
-    return product.toSnapshot();
+    return createdProduct.toSnapshot();
   }
 
   private async create(candidate: IProductCreateCandidate): Promise<ProductCreateModel> {

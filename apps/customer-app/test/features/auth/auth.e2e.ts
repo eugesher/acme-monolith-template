@@ -2,7 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 
 import { LedgerAppendQueue } from '@acme-core/queues';
-import type { ILedgerAppendProcessorPayload } from '@acme-core/contracts/ledger';
+import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
 import { AuthE2EExpected } from './auth.e2e.expected';
 import type { AppE2EContext } from '../../app/app.e2e-context';
@@ -34,8 +34,9 @@ export class AuthE2E {
           'SELECT * FROM customer WHERE email = ? ORDER BY id',
           ['eve@example.com'],
         );
-        const ledgerAppendQueueData =
-          await this.ctx.extractQueueData<ILedgerAppendProcessorPayload>(LedgerAppendQueue.NAME);
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
+        );
 
         expect({
           response: { status: response.status, body: response.body },
@@ -107,6 +108,23 @@ export class AuthE2E {
           response: { status: response.status, body: response.body },
           state: { database: { customer: customerData } },
         }).toEqual(AuthE2EExpected.REGISTER_MALFORMED_EMAIL);
+      });
+
+      it('should trim a padded email before it checks it', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/auth/register')
+          .set('X-Forwarded-For', '203.0.113.20')
+          .send({ email: '  hana@example.com ', password: 'hana-password-please-change' });
+
+        const customerData = await this.ctx.dataSource.query(
+          'SELECT email FROM customer WHERE email = ? ORDER BY id',
+          ['hana@example.com'],
+        );
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { customer: customerData } },
+        }).toEqual(AuthE2EExpected.REGISTER_PADDED_EMAIL);
       });
     });
   }
