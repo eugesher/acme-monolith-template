@@ -17,13 +17,17 @@ describe('AuthIdentityCommonAdapter', () => {
       auth.findSubject.mockResolvedValue({
         id: 'user-1',
         email: 'ann@example.com',
-        roles: ['admin'],
+        roles: [{ id: '1', name: 'admin' }],
         permissionCodes: [PermissionCodeEnum.LEDGER_READ],
       });
 
       const subject = await adapter.findSubject({ userId: 'user-1' });
 
-      expect(subject).toEqual({ id: 'user-1', email: 'ann@example.com', roles: ['admin'] });
+      expect(subject).toEqual({
+        id: 'user-1',
+        email: 'ann@example.com',
+        roles: [{ id: '1', name: 'admin' }],
+      });
       expect(auth.findSubject).toHaveBeenCalledWith({ userId: 'user-1' });
     });
 

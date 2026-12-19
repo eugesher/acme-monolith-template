@@ -29,7 +29,7 @@ describe('RolePersistenceStaffRoleBuilder', () => {
       const builder = new RolePersistenceStaffRoleBuilder(baseBuilder).forOne('2');
 
       expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `StaffRole`.`id` AS `StaffRole_id`, `StaffRole`.`name` AS `StaffRole_name`, `StaffRolePermission`.`roleId` AS `StaffRolePermission_roleId`, `StaffRolePermission`.`code` AS `StaffRolePermission_code` FROM `staff_role` `StaffRole` LEFT JOIN `staff_role_permissions` `StaffRolePermission` ON `StaffRolePermission`.`role_id`=`StaffRole`.`id` WHERE `StaffRole`.`id` = ?',
+        'SELECT `StaffRole`.`id` AS `StaffRole_id`, `StaffRole`.`name` AS `StaffRole_name`, `StaffRole`.`description` AS `StaffRole_description`, `StaffRole`.`createdAt` AS `StaffRole_createdAt`, `StaffRolePermission`.`roleId` AS `StaffRolePermission_roleId`, `StaffRolePermission`.`code` AS `StaffRolePermission_code` FROM `staff_role` `StaffRole` LEFT JOIN `staff_role_permissions` `StaffRolePermission` ON `StaffRolePermission`.`role_id`=`StaffRole`.`id` WHERE `StaffRole`.`id` = ?',
         ['2'],
       ]);
     });
@@ -40,7 +40,7 @@ describe('RolePersistenceStaffRoleBuilder', () => {
       const builder = new RolePersistenceStaffRoleBuilder(baseBuilder).forList();
 
       expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `StaffRole`.`id` AS `StaffRole_id`, `StaffRole`.`name` AS `StaffRole_name`, `StaffRolePermission`.`roleId` AS `StaffRolePermission_roleId`, `StaffRolePermission`.`code` AS `StaffRolePermission_code` FROM `staff_role` `StaffRole` LEFT JOIN `staff_role_permissions` `StaffRolePermission` ON `StaffRolePermission`.`role_id`=`StaffRole`.`id` ORDER BY `StaffRole_id` ASC',
+        'SELECT `StaffRole`.`id` AS `StaffRole_id`, `StaffRole`.`name` AS `StaffRole_name`, `StaffRole`.`description` AS `StaffRole_description`, `StaffRole`.`createdAt` AS `StaffRole_createdAt`, `StaffRolePermission`.`roleId` AS `StaffRolePermission_roleId`, `StaffRolePermission`.`code` AS `StaffRolePermission_code` FROM `staff_role` `StaffRole` LEFT JOIN `staff_role_permissions` `StaffRolePermission` ON `StaffRolePermission`.`role_id`=`StaffRole`.`id` ORDER BY `StaffRole_id` ASC',
         [],
       ]);
     });
@@ -51,7 +51,7 @@ describe('RolePersistenceStaffRoleBuilder', () => {
       const builder = new RolePersistenceStaffRoleBuilder(baseBuilder).forLockOne('2');
 
       expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `StaffRole`.`id` AS `StaffRole_id`, `StaffRole`.`name` AS `StaffRole_name`, `StaffRolePermission`.`roleId` AS `StaffRolePermission_roleId`, `StaffRolePermission`.`code` AS `StaffRolePermission_code` FROM `staff_role` `StaffRole` LEFT JOIN `staff_role_permissions` `StaffRolePermission` ON `StaffRolePermission`.`role_id`=`StaffRole`.`id` WHERE `StaffRole`.`id` = ? FOR UPDATE',
+        'SELECT `StaffRole`.`id` AS `StaffRole_id`, `StaffRole`.`name` AS `StaffRole_name`, `StaffRole`.`description` AS `StaffRole_description`, `StaffRole`.`createdAt` AS `StaffRole_createdAt`, `StaffRolePermission`.`roleId` AS `StaffRolePermission_roleId`, `StaffRolePermission`.`code` AS `StaffRolePermission_code` FROM `staff_role` `StaffRole` LEFT JOIN `staff_role_permissions` `StaffRolePermission` ON `StaffRolePermission`.`role_id`=`StaffRole`.`id` WHERE `StaffRole`.`id` = ? FOR UPDATE',
         ['2'],
       ]);
     });

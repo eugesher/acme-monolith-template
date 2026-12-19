@@ -42,7 +42,7 @@ describe('AuthLoginModel', () => {
       expect(() => customer.assertActive()).not.toThrow();
     });
 
-    it('refuses a disabled customer with AUTH_USER_INACTIVE', () => {
+    it('refuses a disabled customer with AUTH_USER_DISABLED', () => {
       const customer = AuthLoginModel.reconstitute({
         id: 'customer-1',
         passwordHash: 'hash',
@@ -51,7 +51,7 @@ describe('AuthLoginModel', () => {
 
       expect(() => customer.assertActive()).toThrow(
         expect.objectContaining({
-          code: 'AUTH_USER_INACTIVE',
+          code: 'AUTH_USER_DISABLED',
           message: 'Customer customer-1 is disabled',
         }) as Error,
       );

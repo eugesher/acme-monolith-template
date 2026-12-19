@@ -1,0 +1,13 @@
+name: Disabled user
+description: |-
+  Reads the disabled user of the seed.
+
+  Expect: 200 OK, user 4 with the status disabled, roleIds with 3, createdAt and updatedAt
+  User: admin@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/access/users/4
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin

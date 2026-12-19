@@ -34,6 +34,8 @@ describe('RoleCreateCase', () => {
       return Promise.resolve({
         id: '7',
         name: 'auditor',
+        description: 'Reads the ledger',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
         rolePermissions: [
           { code: PermissionCodeEnum.LEDGER_READ },
           { code: PermissionCodeEnum.ORDER_READ },
@@ -58,6 +60,7 @@ describe('RoleCreateCase', () => {
     it('stores the role with its unique permission codes in one transaction', async () => {
       const view = await createCase.execute({
         name: ' auditor ',
+        description: 'Reads the ledger',
         permissionCodes: [
           PermissionCodeEnum.LEDGER_READ,
           PermissionCodeEnum.ORDER_READ,
@@ -68,9 +71,14 @@ describe('RoleCreateCase', () => {
       expect(view).toEqual({
         id: '7',
         name: 'auditor',
+        description: 'Reads the ledger',
         permissionCodes: ['ledger:read', 'order:read'],
+        createdAt: '2026-01-01T00:00:00.000Z',
       });
-      expect(repository.insert).toHaveBeenCalledWith({ name: 'auditor' });
+      expect(repository.insert).toHaveBeenCalledWith({
+        name: 'auditor',
+        description: 'Reads the ledger',
+      });
       expect(repository.insertRolePermissions).toHaveBeenCalledWith([
         { roleId: '7', code: 'ledger:read' },
         { roleId: '7', code: 'order:read' },
@@ -81,16 +89,36 @@ describe('RoleCreateCase', () => {
     });
 
     it('stores a role without permissions', async () => {
-      repository.findInserted.mockResolvedValue({ id: '7', name: 'auditor', rolePermissions: [] });
+      repository.findInserted.mockResolvedValue({
+        id: '7',
+        name: 'auditor',
+        description: null,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        rolePermissions: [],
+      });
 
-      const view = await createCase.execute({ name: 'auditor', permissionCodes: [] });
+      const view = await createCase.execute({
+        name: 'auditor',
+        description: undefined,
+        permissionCodes: [],
+      });
 
-      expect(view).toEqual({ id: '7', name: 'auditor', permissionCodes: [] });
+      expect(view).toEqual({
+        id: '7',
+        name: 'auditor',
+        description: null,
+        permissionCodes: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      });
       expect(repository.insertRolePermissions).toHaveBeenCalledWith([]);
     });
 
     it('rejects a blank name before opening the transaction', async () => {
-      const create = createCase.execute({ name: '   ', permissionCodes: [] });
+      const create = createCase.execute({
+        name: '   ',
+        description: undefined,
+        permissionCodes: [],
+      });
 
       await expect(create).rejects.toMatchObject({ code: 'ROLE_NAME_INVALID' });
       expect(transaction.run).not.toHaveBeenCalled();
@@ -99,7 +127,11 @@ describe('RoleCreateCase', () => {
     it('refuses a taken name and rolls the transaction back', async () => {
       repository.insert.mockResolvedValue({ outcome: RoleCreateInsertOutcomeEnum.DUPLICATE });
 
-      const create = createCase.execute({ name: 'admin', permissionCodes: [] });
+      const create = createCase.execute({
+        name: 'admin',
+        description: undefined,
+        permissionCodes: [],
+      });
 
       await expect(create).rejects.toMatchObject({
         code: 'ROLE_NAME_TAKEN',
@@ -113,7 +145,11 @@ describe('RoleCreateCase', () => {
       const failure = new Error('connection lost');
       repository.insert.mockRejectedValue(failure);
 
-      const create = createCase.execute({ name: 'auditor', permissionCodes: [] });
+      const create = createCase.execute({
+        name: 'auditor',
+        description: undefined,
+        permissionCodes: [],
+      });
 
       await expect(create).rejects.toBe(failure);
     });
@@ -123,6 +159,7 @@ describe('RoleCreateCase', () => {
 
       const create = createCase.execute({
         name: 'auditor',
+        description: undefined,
         permissionCodes: [PermissionCodeEnum.LEDGER_READ],
       });
 

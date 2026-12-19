@@ -1,0 +1,16 @@
+name: Padded email
+description: |-
+  Logs in as the editor with spaces around the email.
+
+  Expect: 200 OK, accessToken: the email is trimmed first
+method: POST
+url: $STAFF_APP_BASE_URL/auth/login
+body:
+  content: |-
+    {
+      "email": "  editor@example.com ",
+      "password": "editor-password-please-change"
+    }
+headers:
+  - name: Content-Type
+    value: application/json

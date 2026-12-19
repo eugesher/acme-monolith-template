@@ -1,0 +1,13 @@
+name: Admin
+description: |-
+  Reads the roles of the admin.
+
+  Expect: 200 OK, data with role 1, admin, as id and name
+  User: admin@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/access/users/1/roles
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin

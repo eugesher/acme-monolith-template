@@ -87,7 +87,7 @@ describe('AuthLoginCase', () => {
       const login = loginCase.execute({ email: 'ann@example.com', password: 'correct-horse' });
 
       await expect(login).rejects.toMatchObject({
-        code: 'AUTH_USER_INACTIVE',
+        code: 'AUTH_USER_DISABLED',
       });
       expect(credentials.issueAccessToken).not.toHaveBeenCalled();
     });

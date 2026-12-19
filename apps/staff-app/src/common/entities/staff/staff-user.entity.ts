@@ -5,6 +5,7 @@ import {
   Index,
   OneToMany,
   PrimaryGeneratedColumn,
+  UpdateDateColumn,
 } from 'typeorm';
 
 import { UserStatusEnum } from '@acme-libs/kernel';
@@ -28,6 +29,14 @@ export class StaffUser {
 
   @CreateDateColumn({ type: 'timestamp', precision: 3, default: () => 'CURRENT_TIMESTAMP(3)' })
   public readonly createdAt: Date;
+
+  @UpdateDateColumn({
+    type: 'timestamp',
+    precision: 3,
+    default: () => 'CURRENT_TIMESTAMP(3)',
+    onUpdate: 'CURRENT_TIMESTAMP(3)',
+  })
+  public readonly updatedAt: Date;
 
   @OneToMany(() => StaffUserRole, (userRole) => userRole.user)
   public readonly userRoles: StaffUserRole[];

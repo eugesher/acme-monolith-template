@@ -33,7 +33,7 @@ export class AuthController {
     filterStatus: AuthHttpExceptionFilter.STATUS,
     codes: [
       AuthExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
-      AuthExceptionCodeEnum.AUTH_USER_INACTIVE,
+      AuthExceptionCodeEnum.AUTH_USER_DISABLED,
     ],
   })
   @ApiOverloadResponse()

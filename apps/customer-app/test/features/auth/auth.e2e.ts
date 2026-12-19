@@ -109,6 +109,23 @@ export class AuthE2E {
           state: { database: { customer: customerData } },
         }).toEqual(AuthE2EExpected.REGISTER_MALFORMED_EMAIL);
       });
+
+      it('should trim a padded email before it checks it', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/auth/register')
+          .set('X-Forwarded-For', '203.0.113.20')
+          .send({ email: '  hana@example.com ', password: 'hana-password-please-change' });
+
+        const customerData = await this.ctx.dataSource.query(
+          'SELECT email FROM customer WHERE email = ? ORDER BY id',
+          ['hana@example.com'],
+        );
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { customer: customerData } },
+        }).toEqual(AuthE2EExpected.REGISTER_PADDED_EMAIL);
+      });
     });
   }
 

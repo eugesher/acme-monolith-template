@@ -5,4 +5,6 @@ export interface IUserSnapshot {
   readonly email: string;
   readonly status: UserStatusEnum;
   readonly roleIds: readonly string[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
 }

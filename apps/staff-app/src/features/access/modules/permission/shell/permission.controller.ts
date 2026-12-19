@@ -5,7 +5,7 @@ import { RequiresPermission } from '@acme-libs/auth';
 import { PermissionCodeEnum } from '@acme-libs/kernel';
 
 import { PermissionGetManyCase } from '../application';
-import { PermissionGetManyResponseDto } from '../presentation';
+import { PermissionListResponseDto } from '../presentation';
 
 @ApiTags('Access/Permission')
 @Controller('access/permissions')
@@ -15,8 +15,8 @@ export class PermissionController {
   @Get()
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
   @ApiOperation({ summary: 'List every permission code' })
-  @ApiOkResponse({ type: PermissionGetManyResponseDto })
-  public getMany(): PermissionGetManyResponseDto {
+  @ApiOkResponse({ type: PermissionListResponseDto })
+  public getMany(): PermissionListResponseDto {
     return this.getManyCase.execute();
   }
 }

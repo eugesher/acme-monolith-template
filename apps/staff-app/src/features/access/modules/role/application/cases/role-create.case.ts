@@ -23,8 +23,8 @@ export class RoleCreateCase {
   ) {}
 
   public async execute(command: IRoleCreateCommand): Promise<IRoleView> {
-    const { name, permissionCodes } = command;
-    const roleCandidate = RoleCandidateModel.create({ name, permissionCodes });
+    const { name, description, permissionCodes } = command;
+    const roleCandidate = RoleCandidateModel.create({ name, description, permissionCodes });
     const createdRole = await this.transaction.run(() => this.create(roleCandidate));
     const roleLoggerPayload = createdRole.toLoggerPayload();
 

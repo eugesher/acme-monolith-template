@@ -10,7 +10,7 @@ export class AuthHttpExceptionFilter extends DomainHttpExceptionFilter<AuthBaseE
     [AuthExceptionCodeEnum.AUTH_EMAIL_INVALID]: HttpStatus.BAD_REQUEST,
     [AuthExceptionCodeEnum.AUTH_PASSWORD_TOO_WEAK]: HttpStatus.BAD_REQUEST,
     [AuthExceptionCodeEnum.AUTH_INVALID_CREDENTIALS]: HttpStatus.UNAUTHORIZED,
-    [AuthExceptionCodeEnum.AUTH_USER_INACTIVE]: HttpStatus.FORBIDDEN,
+    [AuthExceptionCodeEnum.AUTH_USER_DISABLED]: HttpStatus.FORBIDDEN,
     [AuthExceptionCodeEnum.AUTH_EMAIL_TAKEN]: HttpStatus.CONFLICT,
   };
 

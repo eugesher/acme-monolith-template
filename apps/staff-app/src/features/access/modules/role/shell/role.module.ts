@@ -2,8 +2,16 @@ import { Module } from '@nestjs/common';
 
 import { AuthCommonModule } from '@acme-staff/common/modules';
 
-import { RoleCreateCase, RoleGetManyCase, RoleReassignPermissionsCase } from '../application';
 import {
+  RoleAccessService,
+  RoleCreateCase,
+  RoleGetManyCase,
+  RoleGetOneCase,
+  RoleGetPermissionsCase,
+  RoleReassignPermissionsCase,
+} from '../application';
+import {
+  RoleAccessRepository,
   RoleCreateRepository,
   RoleGetManyRepository,
   RoleIdentityCommonAdapter,
@@ -18,7 +26,11 @@ import { RoleController } from './role.controller';
   providers: [
     RoleCreateCase,
     RoleGetManyCase,
+    RoleGetOneCase,
+    RoleGetPermissionsCase,
     RoleReassignPermissionsCase,
+    RoleAccessService,
+    RoleAccessRepository.PROVIDER,
     RoleCreateRepository.PROVIDER,
     RoleGetManyRepository.PROVIDER,
     RoleReassignPermissionsRepository.PROVIDER,

@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
   Post,
   Put,
+  Query,
   UseFilters,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -18,16 +20,22 @@ import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 import {
   UserDisableCase,
   UserEnableCase,
+  UserGetManyCase,
+  UserGetOneCase,
+  UserGetRolesCase,
   UserReassignRolesCase,
   UserRegisterCase,
 } from '../application';
 import { UserExceptionCodeEnum } from '../domain';
 import {
+  UserGetManyQueryDto,
   UserHttpExceptionFilter,
   UserIdParamDto,
+  UserPageResponseDto,
   UserReassignRolesRequestDto,
   UserRegisterRequestDto,
   UserResponseDto,
+  UserRoleListResponseDto,
 } from '../presentation';
 
 @ApiTags('Access/User')
@@ -36,8 +44,11 @@ import {
 export class UserController {
   constructor(
     private readonly registerCase: UserRegisterCase,
+    private readonly getManyCase: UserGetManyCase,
+    private readonly getOneCase: UserGetOneCase,
     private readonly disableCase: UserDisableCase,
     private readonly enableCase: UserEnableCase,
+    private readonly getRolesCase: UserGetRolesCase,
     private readonly reassignRolesCase: UserReassignRolesCase,
   ) {}
 
@@ -59,6 +70,30 @@ export class UserController {
     const { email, password, roleIds } = request;
 
     return await this.registerCase.execute({ email, password, roleIds });
+  }
+
+  @Get()
+  @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
+  @ApiOperation({ summary: 'List the staff users, newest first' })
+  @ApiOkResponse({ type: UserPageResponseDto })
+  public async getMany(@Query() query: UserGetManyQueryDto): Promise<UserPageResponseDto> {
+    const { page, limit } = query;
+
+    return await this.getManyCase.execute({ page, limit });
+  }
+
+  @Get(':userId')
+  @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
+  @ApiOperation({ summary: 'Read a staff user' })
+  @ApiOkResponse({ type: UserResponseDto })
+  @ApiErrorResponses({
+    filterStatus: UserHttpExceptionFilter.STATUS,
+    codes: [UserExceptionCodeEnum.USER_NOT_FOUND],
+  })
+  public async getOne(@Param() params: UserIdParamDto): Promise<UserResponseDto> {
+    const { userId } = params;
+
+    return await this.getOneCase.execute({ userId });
   }
 
   @Post(':userId/disable')
@@ -99,10 +134,24 @@ export class UserController {
     return await this.enableCase.execute({ userId });
   }
 
+  @Get(':userId/roles')
+  @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
+  @ApiOperation({ summary: 'Read the roles of a staff user, by id' })
+  @ApiOkResponse({ type: UserRoleListResponseDto })
+  @ApiErrorResponses({
+    filterStatus: UserHttpExceptionFilter.STATUS,
+    codes: [UserExceptionCodeEnum.USER_NOT_FOUND],
+  })
+  public async getRoles(@Param() params: UserIdParamDto): Promise<UserRoleListResponseDto> {
+    const { userId } = params;
+
+    return await this.getRolesCase.execute({ userId });
+  }
+
   @Put(':userId/roles')
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'Reassign the roles of a staff user' })
-  @ApiOkResponse({ type: UserResponseDto })
+  @ApiOperation({ summary: 'Reassign the roles of a staff user; answers them by id' })
+  @ApiOkResponse({ type: UserRoleListResponseDto })
   @ApiErrorResponses({
     filterStatus: UserHttpExceptionFilter.STATUS,
     codes: [
@@ -115,7 +164,7 @@ export class UserController {
     @Param() params: UserIdParamDto,
     @Body() request: UserReassignRolesRequestDto,
     @CurrentUser() user: IAuthCurrentUserView,
-  ): Promise<UserResponseDto> {
+  ): Promise<UserRoleListResponseDto> {
     const { userId } = params;
     const { roleIds } = request;
     const { id: actorId } = user;

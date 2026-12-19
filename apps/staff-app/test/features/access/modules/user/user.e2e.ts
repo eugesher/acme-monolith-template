@@ -10,6 +10,78 @@ export class UserE2E {
     return new UserE2E(ctx);
   }
 
+  public getMany(): void {
+    describe('GET /api/access/users', () => {
+      it('should list the users newest first with their roles and timestamps', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/access/users')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          UserE2EExpected.GET_MANY_SUCCESS,
+        );
+      });
+
+      it('should answer the asked page of the asked size', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/access/users?page=2&limit=3')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          UserE2EExpected.GET_MANY_SECOND_PAGE,
+        );
+      });
+    });
+  }
+
+  public getOne(): void {
+    describe('GET /api/access/users/:userId', () => {
+      it('should answer the user with their roles and timestamps', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/access/users/4')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          UserE2EExpected.GET_ONE_SUCCESS,
+        );
+      });
+
+      it('should answer 404 for an unknown user', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/access/users/99')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          UserE2EExpected.GET_ONE_UNKNOWN_USER,
+        );
+      });
+    });
+  }
+
+  public getRoles(): void {
+    describe('GET /api/access/users/:userId/roles', () => {
+      it('should answer the roles of the user by id in data', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/access/users/1/roles')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          UserE2EExpected.GET_ROLES_SUCCESS,
+        );
+      });
+
+      it('should answer 404 for an unknown user', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/access/users/99/roles')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          UserE2EExpected.GET_ROLES_UNKNOWN_USER,
+        );
+      });
+    });
+  }
+
   public register(): void {
     describe('POST /api/access/users', () => {
       it('should create a user who can log in at once', async () => {
@@ -111,6 +183,27 @@ export class UserE2E {
           response: { status: response.status, body: response.body },
           state: { database: { staff_user: staffUserData } },
         }).toEqual(UserE2EExpected.REGISTER_EMAIL_TAKEN);
+      });
+
+      it('should trim a padded email before it checks it', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/access/users')
+          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+          .send({
+            email: '  padded@example.com ',
+            password: 'padded-password-please-change',
+            roleIds: [],
+          });
+
+        const staffUserData = await this.ctx.dataSource.query(
+          'SELECT email FROM staff_user WHERE email = ? ORDER BY id',
+          ['padded@example.com'],
+        );
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { staff_user: staffUserData } },
+        }).toEqual(UserE2EExpected.REGISTER_PADDED_EMAIL);
       });
 
       it('should create a user without roles for an empty list', async () => {

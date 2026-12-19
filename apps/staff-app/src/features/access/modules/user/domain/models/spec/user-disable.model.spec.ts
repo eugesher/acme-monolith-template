@@ -10,6 +10,8 @@ describe('UserDisableModel', () => {
       id: '3',
       email: 'editor@example.com',
       status: UserStatusEnum.ACTIVE,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       userRoles: [{ roleId: '2' }],
     });
   });
@@ -57,6 +59,8 @@ describe('UserDisableModel', () => {
         email: 'editor@example.com',
         status: 'disabled',
         roleIds: ['2'],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
       });
     });
   });
