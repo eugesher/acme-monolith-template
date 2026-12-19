@@ -70,6 +70,17 @@ export class ProductE2E {
           ProductE2EExpected.GET_ONE_UNKNOWN_PRODUCT,
         );
       });
+
+      it('should refuse a query parameter the route does not take with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/catalog/products/102')
+          .query({ expand: 'tags' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductE2EExpected.GET_ONE_UNKNOWN_QUERY,
+        );
+      });
     });
   }
 
@@ -124,6 +135,18 @@ export class ProductE2E {
           response: { status: response.status, body: response.body },
           state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.CREATE_SKU_TAKEN);
+      });
+
+      it('should refuse a body that is not valid JSON with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/catalog/products')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .set('Content-Type', 'application/json')
+          .send('{"sku": "SKU-0900",');
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductE2EExpected.CREATE_INVALID_JSON,
+        );
       });
     });
   }
@@ -272,6 +295,17 @@ export class ProductE2E {
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(ProductE2EExpected.ARCHIVE_ARCHIVED_PRODUCT);
+      });
+
+      it('should refuse a body the action does not take with 400 from validation', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/catalog/products/105/archive')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({ reason: 'sold out' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          ProductE2EExpected.ARCHIVE_UNKNOWN_BODY,
+        );
       });
     });
   }

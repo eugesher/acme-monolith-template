@@ -26,7 +26,7 @@ export class StaffUser {
   @Column({ type: 'varchar', length: 16, default: UserStatusEnum.ACTIVE })
   public readonly status: UserStatusEnum;
 
-  @CreateDateColumn({ type: 'timestamp', precision: 0, default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn({ type: 'timestamp', precision: 3, default: () => 'CURRENT_TIMESTAMP(3)' })
   public readonly createdAt: Date;
 
   @OneToMany(() => StaffUserRole, (userRole) => userRole.user)

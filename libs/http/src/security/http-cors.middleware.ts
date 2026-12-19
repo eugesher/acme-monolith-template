@@ -11,6 +11,12 @@ export class HttpCorsMiddleware implements NestMiddleware {
     CORRELATION_ID_HEADER,
     'Retry-After',
     'Retry-After-auth',
+    'X-RateLimit-Limit',
+    'X-RateLimit-Remaining',
+    'X-RateLimit-Reset',
+    'X-RateLimit-Limit-auth',
+    'X-RateLimit-Remaining-auth',
+    'X-RateLimit-Reset-auth',
   ];
 
   private readonly handler: ReturnType<typeof cors>;

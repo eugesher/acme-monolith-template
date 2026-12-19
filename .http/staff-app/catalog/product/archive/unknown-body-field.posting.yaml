@@ -1,0 +1,22 @@
+name: Unknown body field
+description: |-
+  Archives product 105 with a body the action does not take.
+
+  Expect: 400 Bad Request, code VALIDATION_FAILED for reason
+  User: editor@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/catalog/products/105/archive
+body:
+  content: |-
+    {
+      "reason": "sold out"
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_editor

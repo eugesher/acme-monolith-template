@@ -390,9 +390,10 @@ flowchart TD
 
 1. The app's `jest-e2e.config.js` takes the shared config `jest/jest-common.e2e.config.js`: variables from `env/apps/<app>/.env.test` and the `America/New_York` time zone. Unit tests run in UTC. Code that uses the process's zone instead of UTC gets the right answer in UTC but is off by 4 or 5 hours in New York, so e2e catches it on any machine. For example, without `timezone: 'Z'` in [`OrmModule`](#database-at-startup), mysql2 reads a `TIMESTAMP` as local time. Order 601 from the seed was created at `2026-01-01 00:00:00` UTC, and `GET /api/orders` in the `customer-app` suite would return its `createdAt` as `2026-01-01T05:00:00.000Z` instead of the expected `2026-01-01T00:00:00.000Z`, so the test case fails.
 2. `app.e2e-spec.ts` creates the app context, and in `beforeAll` it brings up the real app: it builds the whole `AppModule` and starts it with the same `AppBootstrap` as `main.ts`. The app connects to MySQL and Redis from the test infrastructure, which are already running by then.
-3. First the suite checks the app as a whole: the process runs in `America/New_York`, and the [route tables](#route-table-in-e2e) with access and DTOs match the running controllers. The `staff-app` suite, which knows every entity (`core/entities` and its own), also checks that the migrations give the same schema the entities describe.
+3. First the suite checks the app as a whole: the process runs in `America/New_York`, the [route tables](#route-table-in-e2e) with access and DTOs match the running controllers, and no response in the app's OpenAPI document is an array. The `staff-app` suite, which knows every entity (`core/entities` and its own), also checks that the migrations give the same schema the entities describe.
 4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's test cases.
 5. After each test case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a [`correlationId`](#correlation-id) outside a context or a request brings a non-UUID one. A warning means the test case hit something that shouldn't happen.
+6. After each test case of any e2e run, the shared setup checks that no JSON response had an array as its body: [Test helpers](#test-helpers) has the details.
 
 The context `apps/<app>/test/app/app.e2e-context.ts` gives the test cases everything they need:
 
@@ -589,7 +590,7 @@ What tests of all apps share lives in `libs/testing`. [An app's context](#how-an
 
 | What | What for |
 | --- | --- |
-| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data and drains queues, watches root logger warnings, reads the running app's routes and their access, signs tokens for `staff-app` and `customer-app`, and with `timeZone()` reports the time zone the tests run in |
+| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data and drains queues, watches root logger warnings and responses with an array as the body, reads the running app's routes and their access, lists the responses of its OpenAPI document that are arrays, signs tokens for `staff-app` and `customer-app`, and with `timeZone()` reports the time zone the tests run in |
 | `HealthE2E` | `/api/health` and `/api/health/ready` test cases shared by the three apps |
 | `makePinoLoggerMock` | a `PinoLogger` mock for unit specs: a `jest.fn()` for each logger method |
 | `CACHE_REDIS_CLIENT_TOKEN` | the token the app keeps the cache Redis client under |
@@ -659,6 +660,37 @@ export class E2EContext {
     this.e2eContextState.rootLoggerWarn.mockClear();
 
     return warnings;
+  }
+  /*...*/
+}
+```
+
+**Array bodies.** No response body is an array: a list goes into the `data` field of an object. `init()` puts `E2EArrayBodyRecorder` in front of the app's handlers: it wraps `res.send` and records `METHOD url status` of each JSON response whose body starts with `[`. The shared config `jest/jest-common.e2e.config.js` loads `libs/testing/src/e2e/e2e-array-body.e2e.ts` into every e2e run through `setupFilesAfterEnv`, and it expects an empty list after each test case, so a route that answers with an array fails the test case that called it. `arrayResponses()` checks the same without requests: it builds the app's OpenAPI document with `ApiDocument.create` and lists each response whose schema is `type: array` at the top level. The first test cases of every `app.e2e-spec.ts` expect an empty list.
+
+```ts
+// libs/testing/src/e2e/e2e-array-body.recorder.ts
+import type { IncomingMessage, ServerResponse } from 'http';
+
+export class E2EArrayBodyRecorder {
+  /*...*/
+  public static record(
+    request: IncomingMessage,
+    response: IE2EArrayBodyResponse,
+    next: () => void,
+  ): void {
+    const send = response.send.bind(response);
+
+    response.send = (body?: unknown): unknown => {
+      if (E2EArrayBodyRecorder.isJsonArray(response, body)) {
+        E2EArrayBodyRecorder.ANSWERS.push(
+          `${request.method} ${request.url} ${response.statusCode}`,
+        );
+      }
+
+      return send(body);
+    };
+
+    next();
   }
   /*...*/
 }
@@ -852,6 +884,7 @@ You can't skip steps 2–4: a [structure spec](#structure-specs) checks that eve
 - Change the `Product created` log text in `ProductCreateCase` and run `yarn test:unit apps/staff-app/src/features/catalog`: the case's spec fails.
 - Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/modules/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
 - Remove a field from `toSnapshot()` in `ProductAggregate`, for example `updatedAt`, and run `yarn test:e2e:staff`: the product routes' test cases fail with a diff against the `ProductE2EExpected` constants. The response is what `toSnapshot()` returns; `ProductResponseDto` only describes it for the types and OpenAPI, so removing a field from the DTO fails no test case.
+- Change the type in `@ApiOkResponse` of `ProductController.getOne` to an array, `{ type: [ProductResponseDto] }`, and run `yarn test:e2e:staff`: the `arrayResponses()` test case of `app.e2e-spec.ts` names `GET /api/catalog/products/{productId} 200`.
 
 **[:grey_question: Task index](#task-index)**
 
@@ -1048,7 +1081,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | 409 `USER_SELF_DISABLE` | you're disabling yourself | ask another staff user with `access:manage` to do it | [Staff permissions](#staff-permissions) |
 | 409 `PRODUCT_OUT_OF_STOCK` | you're publishing a draft or an archived product with zero or less in stock | restock it, then publish | [Product lifecycle](#product-lifecycle) |
 | 412 `VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
-| 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
+| 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later, `Retry-After` gives the pause: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
 | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation | a new action needs a new key | [What retries get back](#what-retries-get-back) |
 | 429 `TOO_MANY_REQUESTS` | this IP went over the throttling limit | wait as many seconds as `Retry-After` says (`Retry-After-auth` for login) | [Throttling](#throttling) |
 | the browser reports a CORS error | the page's origin isn't in `HTTP_CORS_ORIGINS` | add the origin to `HTTP_CORS_ORIGINS` | [CORS and security headers](#cors-and-security-headers) |
@@ -2890,9 +2923,10 @@ An exception from the guards, the pipe or the handler is seen first by the [modu
 Path params, query and body are described by DTOs with `class-validator` decorators, and the global `StrictValidationPipe` checks them:
 
 - A field that isn't in the DTO is an error, not a value quietly dropped (`whitelist` + `forbidNonWhitelisted`).
+- A route without a query DTO refuses any query parameter, and a `POST`, `PUT` or `PATCH` without a body DTO refuses any body field. The global `StrictInputInterceptor` checks this before the handler and answers with the same 400 `VALIDATION_FAILED`.
 - A field that can be left out is marked with `@IsOptionalField()`. `null` in it isn't the same as leaving it out, it's an error. `@IsOptional()` from `class-validator` lets `null` through, so the lint forbids it.
 - The data becomes a DTO instance, and query strings become numbers where there's `@Type(() => Number)`.
-- Ids in the API are strings of digits, like `"12"`: in the database they're `BIGINT`, which doesn't fit in a JavaScript number. `@IsEntityId()` checks them: a positive integer of up to 20 digits.
+- Ids in the API are strings of digits, like `"12"`: in the database they're `BIGINT`, which doesn't fit in a JavaScript number. `@IsEntityId()` checks them: a positive integer of up to 19 digits.
 
 ```ts
 // libs/http/src/validation/strict-validation.pipe.ts
@@ -2948,6 +2982,8 @@ An order with `"productIds": ["abc"]` gets this response:
 }
 ```
 
+A body that isn't valid JSON is also 400 `VALIDATION_FAILED`, with an empty `details.fields`.
+
 ---
 
 #### Error format
@@ -2995,6 +3031,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
 The module puts in `details` whatever helps the client app: the current version on a 412, the missing ids, and so on.
 
+A 503 error and a 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` come with `Retry-After: 1`: the filter sets it, and the client app can repeat the request in a second.
+
 What from errors doesn't reach the client app and what gets masked in the log is in [What stays inside](#what-stays-inside).
 
 ---
@@ -3009,31 +3047,45 @@ Lists take `page` and `limit` in the query (`PageQueryDto`) and answer like this
 { "page": 1, "limit": 20, "count": 20, "pageCount": 3, "total": 42, "data": [] }
 ```
 
-A list without pages (roles, permission codes, queues, the tags of a product or an order) answers with `data` alone. By default `page=1` and `limit=20`. Values that are too big aren't an error: `limit` is capped at 100, `page` at 1000. But zero, a negative or a fractional number is 400 `VALIDATION_FAILED`. The DTO checks the format, and the case caps the values with `PaginationHelper.clampPageWindow`:
+A list without pages (roles, permission codes, queues, the tags of a product or an order) answers with `data` alone. By default `page=1` and `limit=20`. `page` goes up to 1000 and `limit` up to 100: a bigger value, zero, a negative or a fractional number is 400 `VALIDATION_FAILED`. The DTO checks the bounds, and the case fills in the defaults with `PaginationHelper.clampPageWindow`:
 
 ```ts
 // libs/http/src/pagination/page.query.dto.ts
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsPositive } from 'class-validator';
+import { IsInt, IsPositive, Max } from 'class-validator';
 
 import { PaginationHelper } from '@acme-libs/toolkit';
 
 import { IsOptionalField } from '../validation/is-optional-field.decorator';
 
 export class PageQueryDto {
-  @ApiPropertyOptional({ example: 1, description: `Capped at ${PaginationHelper.MAX_PAGE}` })
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: PaginationHelper.MAX_PAGE,
+    default: PaginationHelper.DEFAULT_PAGE,
+    example: 1,
+  })
   @IsOptionalField()
   @Type(() => Number)
   @IsInt()
   @IsPositive()
+  @Max(PaginationHelper.MAX_PAGE)
   public page?: number;
 
-  @ApiPropertyOptional({ example: 20, description: `Capped at ${PaginationHelper.MAX_LIMIT}` })
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: PaginationHelper.MAX_LIMIT,
+    default: PaginationHelper.DEFAULT_LIMIT,
+    example: 20,
+  })
   @IsOptionalField()
   @Type(() => Number)
   @IsInt()
   @IsPositive()
+  @Max(PaginationHelper.MAX_LIMIT)
   public limit?: number;
 }
 ```
@@ -3046,13 +3098,15 @@ import type { IPageWindow } from './page-window.interface';
 export class PaginationHelper {
   public static readonly MAX_PAGE = 1000;
   public static readonly MAX_LIMIT = 100;
+  public static readonly DEFAULT_PAGE = 1;
+  public static readonly DEFAULT_LIMIT = 20;
 
   public static clampPageWindow(options: IPageWindowClampOptions): IPageWindow {
     const { query, limits = {} } = options;
     const { page: queryPage, limit: queryLimit } = query;
     const {
-      defaultPage = 1,
-      defaultLimit = 20,
+      defaultPage = PaginationHelper.DEFAULT_PAGE,
+      defaultLimit = PaginationHelper.DEFAULT_LIMIT,
       maxLimit = PaginationHelper.MAX_LIMIT,
       maxPage = PaginationHelper.MAX_PAGE,
     } = limits;
@@ -3565,7 +3619,7 @@ export const TRANSACTION_PORT = Symbol('TRANSACTION_PORT');
 
 **[:arrow_up: Database and transactions](#database-and-transactions)**
 
-`AppSetupBaseModule` wires `OrmModule` from `libs/database` into every app. At startup TypeORM opens a connection pool to MySQL from `DATABASE_*`, with TLS if `DATABASE_SSL_CA` is set. All dates are written and read in UTC (`timezone: 'Z'`), and the charset is `utf8mb4`. If the database is unreachable, TypeORM tries to connect a few more times (up to 10 attempts, 3 seconds apart), and then the app crashes.
+`AppSetupBaseModule` wires `OrmModule` from `libs/database` into every app. At startup TypeORM opens a connection pool to MySQL from `DATABASE_*`, with TLS if `DATABASE_SSL_CA` is set. All dates are written and read in UTC (`timezone: 'Z'`), and the charset is `utf8mb4`. The dates the API answers with are `TIMESTAMP(3)` columns: they keep milliseconds, so two changes within one second keep their order. If the database is unreachable, TypeORM tries to connect a few more times (up to 10 attempts, 3 seconds apart), and then the app crashes.
 
 ```ts
 // libs/database/src/orm/shell/orm.module.ts
@@ -4480,7 +4534,7 @@ If the key already existed, the answer depends on its row in `idempotency_key`: 
 | `status` | Fingerprint | Answer | What it means |
 | --- | --- | --- | --- |
 | `completed` | matches | the first request's stored response, the same code | a retry: the operation already ran |
-| `in_flight` | matches | 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` | the first request is still running, retry later |
+| `in_flight` | matches | 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` with `Retry-After: 1` | the first request is still running, retry later |
 | any | doesn't match | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation |
 
 The case compares the fingerprints first and only then looks at `status`, so 422 comes back both while the first request is still running and after it's done. In practice that happens when:
@@ -6232,6 +6286,8 @@ Each app has its own API under the `/api` prefix. The description of every route
 - The page is `/api/reference` in each app, like <http://localhost:3000/api/reference>. Scalar renders it from the OpenAPI document that `@nestjs/swagger` builds from the controller and DTO decorators at startup.
 - `API_USE_API_REFERENCE=true` turns it on. In production, the config schema allows only `false`, so the API description won't get out.
 - In `staff-app` and `customer-app`, the document has bearer auth: take the `accessToken` from the login response and paste it into Scalar, and requests from the page go with the token.
+- `ApiDocument.create` from `libs/openapi` builds the document and adds the statuses a route can get, unless the route describes them itself: 400 `VALIDATION_FAILED` for a route with path params, query or a body, 401 for a route behind a token, 403 for a route with a permission and 429 for every route. A route with a permission also carries its code in the `x-permission` field.
+- Every response lists the `x-correlation-id` and `X-RateLimit-*` headers. A 429, a 503 error and a 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` also list `Retry-After`.
 - Every route's default response is an error in the [common format](#error-format), and the route's own codes are listed next to their statuses.
 - The page has its own [CSP policy](#cors-and-security-headers): the Scalar script and fonts load from a CDN, so without internet in the browser the page won't open.
 
@@ -6299,7 +6355,8 @@ ACME_ANN_TOKEN=$(curl -s -X POST "$ACME_CUSTOMER/auth/login" \
 The first e2e suite of each app (`apps/<app>/test/app/app.e2e-spec.ts`) reads the controllers of the running app and checks:
 
 - the list of all routes and the access to each: `public`, `authenticated` or a permission code;
-- which DTOs validate each route's path params, query and body.
+- which DTOs validate each route's path params, query and body;
+- that no response in the app's OpenAPI document has an array as its body.
 
 A new route, a dropped permission or a forgotten DTO breaks this suite until the table in it is fixed by hand. That way any change to the API surface shows up in the diff.
 
@@ -6496,7 +6553,7 @@ A disabled user gets 403 instead of 401, but only with the right password. So on
 
 **[:arrow_up: Security](#security)**
 
-Passwords are hashed with argon2id using the `AUTH_ARGON2_*` settings. Hashing is slow and memory-hungry on purpose, so there are at most `AUTH_ARGON2_MAX_CONCURRENCY` hashes at once, and the rest wait in a queue. Whoever waits longer than `AUTH_ARGON2_QUEUE_TIMEOUT_MS` gets 503 "Too many password checks at once, retry later". That way a burst of logins doesn't eat all of the process's memory and CPU.
+Passwords are hashed with argon2id using the `AUTH_ARGON2_*` settings. Hashing is slow and memory-hungry on purpose, so there are at most `AUTH_ARGON2_MAX_CONCURRENCY` hashes at once, and the rest wait in a queue. Whoever waits longer than `AUTH_ARGON2_QUEUE_TIMEOUT_MS` gets 503 "Too many password checks at once, retry later" with `Retry-After: 1`. That way a burst of logins doesn't eat all of the process's memory and CPU.
 
 ```ts
 // libs/credentials/src/infrastructure/password-hasher/credentials-password-hasher.adapter.ts
@@ -6667,7 +6724,7 @@ The browser itself provides the protection here: it limits what a page may load,
 - The browser sends the request with an `Origin` header that says where the page is from. For requests with `Authorization`, a JSON body or methods like `PUT`, it first asks for permission with a separate `OPTIONS` request (preflight).
 - If the origin is in `HTTP_CORS_ORIGINS`, the app answers with `Access-Control-Allow-Origin` for that origin and the list of allowed methods, and the browser lets the request through and hands the response to the script.
 - If the origin isn't on the list or the list is empty, there are no CORS headers in the response at all. The server may still answer, but the browser won't hand the response to the page's script.
-- Besides the body, a script from another origin sees only the basic response headers. The template opens three more: [`x-correlation-id`](#correlation-id), `Retry-After` and `Retry-After-auth`, so a client app in the browser can show the error id and knows how long to wait after a 429.
+- Besides the body, a script from another origin sees only the basic response headers. The template opens more: [`x-correlation-id`](#correlation-id), `Retry-After` and `Retry-After-auth`, and `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` with and without the `-auth` suffix, so a client app in the browser can show the error id, knows how long to wait after a 429 or a 503 and sees how many requests it has left.
 - Cookies and credentials aren't allowed and aren't needed: the token goes in the `Authorization` header, and the client app puts it there itself. With cookies it would be different: the browser attaches a cookie to every request to its domain automatically, no matter which page sent the request. A malicious site can hold a hidden form with `action="https://staff.example.com/api/catalog/products/101/archive"` and submit it from a script as soon as a staff user opens the page. The browser attaches the session cookie, and the server archives the product on the staff user's behalf. CORS doesn't help here: it keeps the response from being read, but a form request goes out without a preflight and runs. This attack is called CSRF (Cross-Site Request Forgery). The browser never fills in the `Authorization` header by itself, and another site's page has no token, so it can't send a request on the user's behalf.
 
 The CORS settings live in one middleware:
@@ -6685,6 +6742,12 @@ export class HttpCorsMiddleware implements NestMiddleware {
     CORRELATION_ID_HEADER,
     'Retry-After',
     'Retry-After-auth',
+    'X-RateLimit-Limit',
+    'X-RateLimit-Remaining',
+    'X-RateLimit-Reset',
+    'X-RateLimit-Limit-auth',
+    'X-RateLimit-Remaining-auth',
+    'X-RateLimit-Reset-auth',
   ];
   /*...*/
   constructor(config: ConfigService) {

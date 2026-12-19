@@ -21,7 +21,7 @@ export class StrictValidationPipe extends ValidationPipe {
     });
   }
 
-  private static toException(errors: ValidationError[]): BadRequestException {
+  public static toException(errors: ValidationError[]): BadRequestException {
     const statusCode = HttpStatus.BAD_REQUEST;
     const fields = StrictValidationPipe.toFields(errors, '');
 

@@ -11,6 +11,7 @@ export * from './filters/http-exception.filter';
 
 export * from './idempotency/api-idempotency-key-header.decorator';
 export * from './idempotency/idempotency-key.decorator';
+export * from './idempotency/idempotency-key.helper';
 
 export * from './pagination/page-response.type';
 export * from './pagination/page.query.dto';
@@ -24,4 +25,5 @@ export * from './validation/entity-id.options';
 export * from './validation/is-entity-id.decorator';
 export * from './validation/is-optional-field.decorator';
 export * from './validation/requires-field.decorator';
+export * from './validation/strict-input.interceptor';
 export * from './validation/strict-validation.pipe';
