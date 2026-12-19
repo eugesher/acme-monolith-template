@@ -173,6 +173,18 @@ describe('NoteCreateModel', () => {
       expect(candidate.body).toHaveLength(4000);
     });
 
+    it('counts the body in characters, not UTF-16 units', () => {
+      const candidate = NoteCreateModel.initCandidate({
+        subjectType: 'product',
+        subjectId: '42',
+        title: 'Customer call',
+        body: '😀'.repeat(4000),
+        authorId: 'admin-1',
+      });
+
+      expect(Array.from(candidate.body)).toHaveLength(4000);
+    });
+
     it.each([
       ['a blank body', '   '],
       ['a body longer than 4000', 'b'.repeat(4001)],

@@ -131,8 +131,9 @@ export abstract class NoteAggregate extends VersionedEntity {
 
   protected static validBody(body: string): string {
     const trimmedBody = body.trim();
+    const length = Array.from(trimmedBody).length;
 
-    if (trimmedBody.length === 0 || trimmedBody.length > NoteAggregate.BODY_MAX_LENGTH) {
+    if (length === 0 || length > NoteAggregate.BODY_MAX_LENGTH) {
       throw new NoteBodyInvalidException(NoteAggregate.BODY_MAX_LENGTH);
     }
 

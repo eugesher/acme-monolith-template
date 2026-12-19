@@ -1,5 +1,6 @@
 export * from './queries/note-access.query';
 export * from './queries/note-create.query';
+export * from './queries/note-delete.query';
 export * from './queries/note-get-list.query';
 export * from './queries/note-get-revisions.query';
 export * from './queries/note-update.query';

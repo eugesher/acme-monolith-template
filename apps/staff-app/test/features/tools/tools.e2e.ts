@@ -25,6 +25,7 @@ export class ToolsE2E {
 
     describe('Tag', () => {
       this.tagE2E.getMany();
+      this.tagE2E.getOne();
       this.tagE2E.create();
       this.tagE2E.update();
       this.tagE2E.delete();

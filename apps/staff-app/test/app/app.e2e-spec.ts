@@ -172,8 +172,10 @@ describe('App', () => {
       ['GET /api/tools/tags', 'tag:read'],
       ['POST /api/tools/tags', 'tag:write'],
       ['DELETE /api/tools/tags/:tagId', 'tag:write'],
+      ['GET /api/tools/tags/:tagId', 'tag:read'],
       ['PATCH /api/tools/tags/:tagId', 'tag:write'],
-      ['POST /api/warehouse/product-stock/:productId/add', 'product:restock'],
+      ['GET /api/warehouse/product-stocks/:productId', 'product:restock'],
+      ['POST /api/warehouse/product-stocks/:productId/add', 'product:restock'],
     ]);
   });
 
@@ -231,9 +233,11 @@ describe('App', () => {
       ['GET /api/tools/tags', 'TagGetManyQueryDto'],
       ['POST /api/tools/tags', 'TagCreateRequestDto'],
       ['DELETE /api/tools/tags/:tagId', 'TagIdParamDto'],
+      ['GET /api/tools/tags/:tagId', 'TagIdParamDto'],
       ['PATCH /api/tools/tags/:tagId', 'TagIdParamDto', 'TagUpdateRequestDto'],
+      ['GET /api/warehouse/product-stocks/:productId', 'ProductStockProductIdParamDto'],
       [
-        'POST /api/warehouse/product-stock/:productId/add',
+        'POST /api/warehouse/product-stocks/:productId/add',
         'ProductStockProductIdParamDto',
         'ProductStockAddRequestDto',
       ],

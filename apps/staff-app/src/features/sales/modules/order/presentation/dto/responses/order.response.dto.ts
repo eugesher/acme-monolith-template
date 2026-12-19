@@ -1,34 +1,29 @@
-import { ApiResponseProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
-class OrderResponseItemProductDto {
-  @ApiResponseProperty({ example: '100' })
+import { ProductShortResponseDto } from './product-short.response.dto';
+
+class OrderProductResponseDto {
+  @ApiProperty({ readOnly: true, example: '900' })
   public id: string;
 
-  @ApiResponseProperty({ example: 'SKU-0001' })
-  public sku: string;
-
-  @ApiResponseProperty({ example: 'Reference product' })
-  public name: string;
-}
-
-class OrderResponseItemDto {
-  @ApiResponseProperty({ example: '900' })
-  public id: string;
-
-  @ApiResponseProperty({ type: OrderResponseItemProductDto })
-  public product: OrderResponseItemProductDto;
+  @ApiProperty({ readOnly: true, type: ProductShortResponseDto })
+  public product: ProductShortResponseDto;
 }
 
 export class OrderResponseDto {
-  @ApiResponseProperty({ example: '600' })
+  @ApiProperty({ readOnly: true, example: '600' })
   public id: string;
 
-  @ApiResponseProperty({ example: '101' })
+  @ApiProperty({ readOnly: true, example: '101' })
   public customerId: string;
 
-  @ApiResponseProperty({ example: '2026-01-01T00:00:00.000Z' })
+  @ApiProperty({ readOnly: true, format: 'date-time', example: '2026-01-01T00:00:00.000Z' })
   public createdAt: string;
 
-  @ApiResponseProperty({ type: [OrderResponseItemDto] })
-  public orderProducts: readonly OrderResponseItemDto[];
+  @ApiProperty({
+    readOnly: true,
+    type: [OrderProductResponseDto],
+    description: 'One row per ordered unit, sorted by id',
+  })
+  public orderProducts: readonly OrderProductResponseDto[];
 }

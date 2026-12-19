@@ -20,8 +20,18 @@ describe('ProductUpdateRequestDto', () => {
     expect(errors).toEqual([]);
   });
 
+  it('trims a padded name', () => {
+    const dto = plainToInstance(ProductUpdateRequestDto, { name: ' Lamp  ' });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toEqual([]);
+    expect(dto.name).toBe('Lamp');
+  });
+
   it.each([
     ['an empty name', '', ['minLength']],
+    ['a blank name', '  ', ['minLength']],
     ['a name of 256 characters', 'n'.repeat(256), ['maxLength']],
     ['a number', 7, ['maxLength', 'minLength', 'isString']],
   ])('rejects %s', (_case, name, constraints) => {

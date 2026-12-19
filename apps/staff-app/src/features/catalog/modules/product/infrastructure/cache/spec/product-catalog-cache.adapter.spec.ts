@@ -17,7 +17,7 @@ describe('ProductCatalogCacheAdapter', () => {
 
       await adapter.invalidate();
 
-      expect(cache.delByPrefix).toHaveBeenCalledWith('acme:catalog:v1:');
+      expect(cache.delByPrefix).toHaveBeenCalledWith('acme:catalog:v2:');
     });
 
     it('lets a failed delete reject', async () => {

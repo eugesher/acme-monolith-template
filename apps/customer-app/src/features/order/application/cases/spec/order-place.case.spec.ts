@@ -232,7 +232,7 @@ describe('OrderPlaceCase', () => {
     >([
       [
         OrderIdempotencyOutcomeEnum.IN_FLIGHT,
-        'IDEMPOTENT_REQUEST_IN_FLIGHT',
+        'IDEMPOTENCY_KEY_IN_FLIGHT',
         'Idempotency-Key key-1 is still being processed, retry shortly',
       ],
       [

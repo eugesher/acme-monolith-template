@@ -42,7 +42,7 @@ export class RoleController {
   @ApiCreatedResponse({ type: RoleResponseDto })
   @ApiErrorResponses({
     filterStatus: RoleHttpExceptionFilter.STATUS,
-    codes: [RoleExceptionCodeEnum.ROLE_NAME_INVALID, RoleExceptionCodeEnum.ROLE_NAME_TAKEN],
+    codes: [RoleExceptionCodeEnum.ROLE_NAME_TAKEN],
   })
   public async create(@Body() request: RoleCreateRequestDto): Promise<RoleResponseDto> {
     const { name, description, permissionCodes } = request;

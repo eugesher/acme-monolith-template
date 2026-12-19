@@ -21,10 +21,10 @@ export class CatalogE2E {
   }
 
   public getProducts(): void {
-    describe('GET /api/products', () => {
-      it('should list every active product by id, whatever its stock', async () => {
+    describe('GET /api/catalog/products', () => {
+      it('should list every active product, newest first, whatever its stock', async () => {
         const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/products')
+          .get('/api/catalog/products')
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
         expect({ response: { status: response.status, body: response.body } }).toEqual(
@@ -34,7 +34,7 @@ export class CatalogE2E {
 
       it('should answer the page of the window with the total of every page', async () => {
         const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/products')
+          .get('/api/catalog/products')
           .query({ page: 2, limit: 1 })
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
@@ -44,10 +44,10 @@ export class CatalogE2E {
       });
 
       it('should keep the page in the cache under the key of its window for the TTL', async () => {
-        const key = 'acme:catalog:v1:page:1:limit:2';
+        const key = 'acme:catalog:v2:page:1:limit:2';
 
         const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/products')
+          .get('/api/catalog/products')
           .query({ page: 1, limit: 2 })
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
@@ -78,10 +78,10 @@ export class CatalogE2E {
           total: 1,
           data: [{ id: '999', sku: 'SKU-CACHED', name: 'Cached product' }],
         };
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', JSON.stringify(cachedPage));
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', JSON.stringify(cachedPage));
 
         const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/products')
+          .get('/api/catalog/products')
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 
         expect({ response: { status: response.status, body: response.body } }).toEqual(
@@ -91,7 +91,7 @@ export class CatalogE2E {
 
       it('should refuse a limit of zero with 400 from validation', async () => {
         const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/products')
+          .get('/api/catalog/products')
           .query({ limit: 0 })
           .auth(this.ctx.accessTokenBob, { type: 'bearer' });
 

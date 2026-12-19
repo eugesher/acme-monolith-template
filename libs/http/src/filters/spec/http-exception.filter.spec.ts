@@ -279,7 +279,7 @@ describe('HttpExceptionFilter', () => {
     [
       'a request still in flight',
       new HttpException(
-        { statusCode: 409, code: 'IDEMPOTENT_REQUEST_IN_FLIGHT', message: 'In flight' },
+        { statusCode: 409, code: 'IDEMPOTENCY_KEY_IN_FLIGHT', message: 'In flight' },
         409,
       ),
     ],

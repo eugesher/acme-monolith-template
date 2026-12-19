@@ -1,6 +1,10 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
 
-import { NOTE_DELETE_REPOSITORY_PORT, type INoteDeleteRepositoryPort } from '../../../outbound';
+import {
+  NOTE_DELETE_REPOSITORY_PORT,
+  type INoteDeleteQuery,
+  type INoteDeleteRepositoryPort,
+} from '../../../outbound';
 import { NotePersistenceHost } from '../host/note-persistence.host';
 
 @Injectable()
@@ -10,7 +14,12 @@ export class NoteDeleteRepository extends NotePersistenceHost implements INoteDe
     useClass: NoteDeleteRepository,
   };
 
-  public async delete(noteId: string): Promise<void> {
-    await this.noteRepository.softDelete({ id: noteId });
+  public async delete(query: INoteDeleteQuery): Promise<boolean> {
+    const { id, versionAsRead } = query;
+    const deleteResult = await this.noteRepository.softDelete(
+      versionAsRead === undefined ? { id } : { id, version: versionAsRead },
+    );
+
+    return deleteResult.affected === 1;
   }
 }

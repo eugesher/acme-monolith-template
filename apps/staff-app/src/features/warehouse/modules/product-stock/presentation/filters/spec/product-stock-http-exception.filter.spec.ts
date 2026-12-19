@@ -4,8 +4,8 @@ import { HttpExceptionFilter } from '@acme-libs/http';
 import { makePinoLoggerMock } from '@acme-libs/testing';
 
 import {
+  ProductStockIdempotencyKeyInFlightException,
   ProductStockIdempotencyKeyReusedException,
-  ProductStockIdempotentRequestInFlightException,
   ProductStockProductNotFoundException,
   ProductStockQuantityInvalidException,
 } from '../../../domain';
@@ -31,7 +31,7 @@ describe('ProductStockHttpExceptionFilter', () => {
   it('hands the HttpException over together with the same host', () => {
     const host = {} as ArgumentsHost;
 
-    filter.catch(new ProductStockIdempotentRequestInFlightException('key-1'), host);
+    filter.catch(new ProductStockIdempotencyKeyInFlightException('key-1'), host);
 
     expect(baseCatch).toHaveBeenCalledTimes(1);
     expect(baseCatch).toHaveBeenCalledWith(expect.any(HttpException), host);
@@ -49,9 +49,9 @@ describe('ProductStockHttpExceptionFilter', () => {
       new ProductStockProductNotFoundException('100', 'domain message'),
     ],
     [
-      'IDEMPOTENT_REQUEST_IN_FLIGHT',
+      'IDEMPOTENCY_KEY_IN_FLIGHT',
       409,
-      new ProductStockIdempotentRequestInFlightException('key-1', 'domain message'),
+      new ProductStockIdempotencyKeyInFlightException('key-1', 'domain message'),
     ],
     [
       'IDEMPOTENCY_KEY_REUSED',

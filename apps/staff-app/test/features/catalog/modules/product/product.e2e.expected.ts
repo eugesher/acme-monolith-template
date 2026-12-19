@@ -239,6 +239,22 @@ export class ProductE2EExpected {
       },
     },
   };
+  public static readonly CREATE_BLANK_NAME = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'name', messages: ['name must be longer than or equal to 1 characters'] },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { database: { product: [] } },
+  };
   public static readonly CREATE_SKU_TAKEN = {
     response: {
       status: HttpStatus.CONFLICT,
@@ -586,7 +602,7 @@ export class ProductE2EExpected {
     state: {
       database: { product: [{ status: 'draft', version: 1 }] },
       queues: { ledgerAppend: [] },
-      cache: { keys: ['acme:catalog:v1:page:1:limit:20'] },
+      cache: { keys: ['acme:catalog:v2:page:1:limit:20'] },
       responses: {
         restocked: {
           status: HttpStatus.OK,
@@ -608,7 +624,7 @@ export class ProductE2EExpected {
     state: {
       database: { product: [{ status: 'archived', version: 1 }] },
       queues: { ledgerAppend: [] },
-      cache: { keys: ['acme:catalog:v1:page:1:limit:20'] },
+      cache: { keys: ['acme:catalog:v2:page:1:limit:20'] },
       responses: {
         restocked: {
           status: HttpStatus.OK,

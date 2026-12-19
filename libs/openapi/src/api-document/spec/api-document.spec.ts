@@ -43,7 +43,7 @@ class ItemController {
   @ApiExtension(AuthOpenApiExtensionEnum.PERMISSION, 'product:write')
   @ApiOkResponse({ type: ItemResponseDto })
   @ApiOverloadResponse()
-  @ApiConflictResponse({ type: ErrorResponseDto, description: 'IDEMPOTENT_REQUEST_IN_FLIGHT' })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'IDEMPOTENCY_KEY_IN_FLIGHT' })
   public create(@Body() request: ItemResponseDto): ItemResponseDto {
     return request;
   }

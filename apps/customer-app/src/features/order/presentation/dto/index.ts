@@ -6,3 +6,4 @@ export * from './requests/order-place.request.dto';
 
 export * from './responses/order-summary-page.response.dto';
 export * from './responses/order.response.dto';
+export * from './responses/product-short.response.dto';

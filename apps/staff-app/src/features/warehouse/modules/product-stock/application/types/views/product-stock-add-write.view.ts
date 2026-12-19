@@ -1,8 +1,8 @@
 import type { IProductStockAddLedgerPayload } from '../../../domain';
-import type { IProductStockAddView } from './product-stock-add.view';
+import type { IProductStockView } from './product-stock.view';
 
 export interface IProductStockAddWriteView {
-  stockOnHand: IProductStockAddView;
+  stockOnHand: IProductStockView;
   productStockId: string;
   productStockLedgerPayload: IProductStockAddLedgerPayload;
 }

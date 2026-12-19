@@ -11,7 +11,7 @@ export class CatalogPersistenceProductBuilder extends SelectQueryBuilder<Product
 
     this.select([`${this.alias}.id`, `${this.alias}.sku`, `${this.alias}.name`])
       .where(`${this.alias}.status = :status`, { status: ProductStatusEnum.ACTIVE })
-      .orderBy(`${this.alias}.id`, 'ASC')
+      .orderBy(`${this.alias}.id`, 'DESC')
       .skip(offset)
       .take(limit);
 

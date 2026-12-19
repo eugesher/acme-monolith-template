@@ -5,8 +5,8 @@ import { makePinoLoggerMock } from '@acme-libs/testing';
 
 import {
   OrderEmptyException,
+  OrderIdempotencyKeyInFlightException,
   OrderIdempotencyKeyReusedException,
-  OrderIdempotentRequestInFlightException,
   OrderNotFoundException,
   OrderProductNotFoundException,
   OrderStockInsufficientException,
@@ -48,9 +48,9 @@ describe('OrderHttpExceptionFilter', () => {
       new OrderStockInsufficientException('100', 9, 8, 'domain message'),
     ],
     [
-      'IDEMPOTENT_REQUEST_IN_FLIGHT',
+      'IDEMPOTENCY_KEY_IN_FLIGHT',
       409,
-      new OrderIdempotentRequestInFlightException('key-1', 'domain message'),
+      new OrderIdempotencyKeyInFlightException('key-1', 'domain message'),
     ],
     [
       'IDEMPOTENCY_KEY_REUSED',
