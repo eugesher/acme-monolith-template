@@ -52,6 +52,8 @@ export class UserEnableCase {
 
     await this.repository.update(userUpdatePayload);
 
-    return { user, isChanged: true };
+    const updatedUser = await this.accessService.load({ userId }, UserEnableModel.reconstitute);
+
+    return { user: updatedUser, isChanged: true };
   }
 }

@@ -10,7 +10,17 @@ describe('UserReassignRolesModel', () => {
       id: '3',
       email: 'editor@example.com',
       status: UserStatusEnum.ACTIVE,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
       userRoles: [{ roleId: '1' }, { roleId: '2' }],
+    });
+  });
+
+  describe('toRoleSnapshots', () => {
+    it('answers the id and the name of each role', () => {
+      const snapshots = UserReassignRolesModel.toRoleSnapshots([{ id: '2', name: 'editor' }]);
+
+      expect(snapshots).toEqual([{ id: '2', name: 'editor' }]);
     });
   });
 

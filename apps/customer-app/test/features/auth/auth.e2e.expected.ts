@@ -106,7 +106,7 @@ export class AuthE2EExpected {
     response: {
       status: HttpStatus.FORBIDDEN,
       body: {
-        code: 'AUTH_USER_INACTIVE',
+        code: 'AUTH_USER_DISABLED',
         details: null,
         message: 'Customer 104 is disabled',
         statusCode: HttpStatus.FORBIDDEN,
@@ -148,5 +148,12 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.UNAUTHORIZED,
       },
     },
+  };
+  public static readonly REGISTER_PADDED_EMAIL = {
+    response: {
+      status: HttpStatus.CREATED,
+      body: { id: expect.stringMatching(/^\d+$/), email: 'hana@example.com' },
+    },
+    state: { database: { customer: [{ email: 'hana@example.com' }] } },
   };
 }

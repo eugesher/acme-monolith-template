@@ -21,4 +21,18 @@ describe('UserRolesHelper', () => {
       expect(assert).not.toThrow();
     });
   });
+
+  describe('toSnapshots', () => {
+    it('answers the id and the name of each role in the given order', () => {
+      const snapshots = UserRolesHelper.toSnapshots([
+        { id: '2', name: 'editor' },
+        { id: '10', name: 'auditor' },
+      ]);
+
+      expect(snapshots).toEqual([
+        { id: '2', name: 'editor' },
+        { id: '10', name: 'auditor' },
+      ]);
+    });
+  });
 });

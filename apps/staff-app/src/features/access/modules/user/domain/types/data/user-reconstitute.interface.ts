@@ -4,5 +4,7 @@ export interface IUserReconstitute {
   id: string;
   email: string;
   status: UserStatusEnum;
+  createdAt: Date;
+  updatedAt: Date;
   userRoles: { roleId: string }[];
 }

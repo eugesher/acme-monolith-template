@@ -1,14 +1,10 @@
-import { ArrayMaxSize, IsArray } from 'class-validator';
-
-import { IsEntityId } from '@acme-libs/http';
+import { IsEntityIdList } from '@acme-libs/http';
 
 export class UserReassignRolesRequestDto {
-  @IsEntityId({
+  @IsEntityIdList({
     example: ['2', '3'],
-    description: 'The ids of the roles the staff user keeps, up to 20; an empty list clears them',
-    each: true,
+    description: 'The ids of the roles the staff user keeps; an empty list clears them',
+    maxItems: 20,
   })
-  @IsArray()
-  @ArrayMaxSize(20)
   public roleIds: string[];
 }

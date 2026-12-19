@@ -1,0 +1,13 @@
+name: All users
+description: |-
+  Lists the staff users.
+
+  Expect: 200 OK, users 4, 3, 2 and 1, newest first, each with roleIds, createdAt and updatedAt; page 1, limit 20, total 4
+  User: admin@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/access/users
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin

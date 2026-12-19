@@ -11,9 +11,8 @@ import {
   AuthAccessTokenResponseDto,
   AuthHttpExceptionFilter,
   AuthLoginRequestDto,
-  AuthMeResponseDto,
   AuthRegisterRequestDto,
-  AuthRegisterResponseDto,
+  CustomerResponseDto,
 } from '../presentation';
 
 @ApiTags('Auth')
@@ -29,7 +28,7 @@ export class AuthController {
   @Public()
   @AuthThrottle()
   @ApiOperation({ summary: 'Sign up as a customer; log in afterwards for a token' })
-  @ApiCreatedResponse({ type: AuthRegisterResponseDto })
+  @ApiCreatedResponse({ type: CustomerResponseDto })
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,
     codes: [
@@ -39,7 +38,7 @@ export class AuthController {
     ],
   })
   @ApiOverloadResponse()
-  public async register(@Body() request: AuthRegisterRequestDto): Promise<AuthRegisterResponseDto> {
+  public async register(@Body() request: AuthRegisterRequestDto): Promise<CustomerResponseDto> {
     const { email, password } = request;
 
     return await this.registerCase.execute({ email, password });
@@ -55,7 +54,7 @@ export class AuthController {
     filterStatus: AuthHttpExceptionFilter.STATUS,
     codes: [
       AuthExceptionCodeEnum.AUTH_INVALID_CREDENTIALS,
-      AuthExceptionCodeEnum.AUTH_USER_INACTIVE,
+      AuthExceptionCodeEnum.AUTH_USER_DISABLED,
     ],
   })
   @ApiOverloadResponse()
@@ -67,8 +66,8 @@ export class AuthController {
 
   @Get('me')
   @ApiOperation({ summary: 'The authenticated customer, as the guards resolved them' })
-  @ApiOkResponse({ type: AuthMeResponseDto })
-  public me(@CurrentUser() user: IAuthCurrentUserView): AuthMeResponseDto {
+  @ApiOkResponse({ type: CustomerResponseDto })
+  public me(@CurrentUser() user: IAuthCurrentUserView): CustomerResponseDto {
     const { id, email } = user;
 
     return { id, email };

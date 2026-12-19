@@ -22,7 +22,7 @@ describe('UserIdentityCommonAdapter', () => {
         auth.lockSubject.mockResolvedValue({
           id: 'admin-1',
           email: 'admin@example.com',
-          roles: ['admin'],
+          roles: [{ id: '1', name: 'admin' }],
           permissionCodes,
         });
 

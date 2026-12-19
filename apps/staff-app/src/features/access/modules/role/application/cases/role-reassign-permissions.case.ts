@@ -14,7 +14,11 @@ import {
   type IRoleReassignPermissionsRepositoryPort,
   type IRoleTransactionPort,
 } from '../../outbound';
-import type { IRoleReassignPermissionsCommand, IRoleView, IRoleWriteView } from '../types';
+import type {
+  IRolePermissionsView,
+  IRoleReassignPermissionsCommand,
+  IRoleWriteView,
+} from '../types';
 
 @Injectable()
 export class RoleReassignPermissionsCase {
@@ -29,20 +33,21 @@ export class RoleReassignPermissionsCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  public async execute(command: IRoleReassignPermissionsCommand): Promise<IRoleView> {
+  public async execute(command: IRoleReassignPermissionsCommand): Promise<IRolePermissionsView> {
     const writeResult = await this.transaction.run(() => this.reassignPermissions(command));
     const { role, isChanged } = writeResult;
     const roleLoggerPayload = role.toLoggerPayload();
+    const { permissionCodes } = role.toSnapshot();
 
     if (!isChanged) {
       this.logger.info(roleLoggerPayload, 'Role permissions reassign was a no-op');
 
-      return role.toSnapshot();
+      return { data: permissionCodes };
     }
 
     this.logger.info(roleLoggerPayload, 'Role permissions reassigned');
 
-    return role.toSnapshot();
+    return { data: permissionCodes };
   }
 
   private async reassignPermissions(

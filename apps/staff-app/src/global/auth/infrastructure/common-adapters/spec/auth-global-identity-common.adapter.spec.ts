@@ -17,7 +17,7 @@ describe('AuthGlobalIdentityCommonAdapter', () => {
       auth.findSubject.mockResolvedValue({
         id: 'user-1',
         email: 'ann@example.com',
-        roles: ['admin'],
+        roles: [{ id: '1', name: 'admin' }],
         permissionCodes: [PermissionCodeEnum.LEDGER_READ],
       });
 

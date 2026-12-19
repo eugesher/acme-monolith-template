@@ -9,6 +9,8 @@ describe('RoleReassignPermissionsModel', () => {
     role = RoleReassignPermissionsModel.reconstitute({
       id: '2',
       name: 'editor',
+      description: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
       rolePermissions: [
         { code: PermissionCodeEnum.LEDGER_READ },
         { code: PermissionCodeEnum.ACCESS_MANAGE },
@@ -21,7 +23,9 @@ describe('RoleReassignPermissionsModel', () => {
       expect(role.toSnapshot()).toEqual({
         id: '2',
         name: 'editor',
+        description: null,
         permissionCodes: ['access:manage', 'ledger:read'],
+        createdAt: '2026-01-01T00:00:00.000Z',
       });
     });
   });

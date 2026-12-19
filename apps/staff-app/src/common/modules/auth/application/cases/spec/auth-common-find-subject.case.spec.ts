@@ -13,7 +13,13 @@ describe('AuthCommonFindSubjectCase', () => {
       id: 'user-1',
       email: 'editor@example.com',
       userRoles: [
-        { role: { name: 'editor', rolePermissions: [{ code: PermissionCodeEnum.LEDGER_READ }] } },
+        {
+          role: {
+            id: '2',
+            name: 'editor',
+            rolePermissions: [{ code: PermissionCodeEnum.LEDGER_READ }],
+          },
+        },
       ],
     });
     findSubjectCase = new AuthCommonFindSubjectCase(repository);
@@ -26,7 +32,7 @@ describe('AuthCommonFindSubjectCase', () => {
       expect(subject).toEqual({
         id: 'user-1',
         email: 'editor@example.com',
-        roles: ['editor'],
+        roles: [{ id: '2', name: 'editor' }],
         permissionCodes: ['ledger:read'],
       });
       expect(repository.findActiveOne).toHaveBeenCalledWith('user-1');

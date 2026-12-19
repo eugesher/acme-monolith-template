@@ -1,0 +1,17 @@
+name: Padded email
+description: |-
+  Registers a customer whose email has spaces around it.
+
+  Expect: 201 Created, the id and the email hana@example.com, trimmed
+  Send it again: 409 Conflict, code AUTH_EMAIL_TAKEN.
+method: POST
+url: $CUSTOMER_APP_BASE_URL/auth/register
+body:
+  content: |-
+    {
+      "email": "  hana@example.com ",
+      "password": "hana-password-please-change"
+    }
+headers:
+  - name: Content-Type
+    value: application/json

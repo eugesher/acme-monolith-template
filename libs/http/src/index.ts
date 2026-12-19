@@ -21,9 +21,14 @@ export * from './security/http-security-setup.module';
 export * from './throttle/auth-throttle.decorator';
 export * from './throttle/throttle-setup.module';
 
+export * from './validation/entity-id-list.options';
 export * from './validation/entity-id.options';
+export * from './validation/enum-list.options';
+export * from './validation/is-entity-id-list.decorator';
 export * from './validation/is-entity-id.decorator';
+export * from './validation/is-enum-list.decorator';
 export * from './validation/is-optional-field.decorator';
 export * from './validation/requires-field.decorator';
 export * from './validation/strict-input.interceptor';
 export * from './validation/strict-validation.pipe';
+export * from './validation/trim.decorator';
