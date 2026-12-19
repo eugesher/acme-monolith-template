@@ -1,5 +1,6 @@
 import { Controller, Get, Module, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NodeAdapter } from '@nestjs/platform-node';
 import { ApiOkResponse } from '@nestjs/swagger';
 
 import { AppNameEnum } from '@acme-libs/kernel';
@@ -37,7 +38,7 @@ describe('OpenApiArrayHelper', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    app = await NestFactory.create(ItemModule, { logger: false });
+    app = await NestFactory.create(ItemModule, new NodeAdapter(), { logger: false });
     app.setGlobalPrefix('api');
   });
 

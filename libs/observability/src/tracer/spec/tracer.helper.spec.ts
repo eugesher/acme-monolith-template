@@ -1,6 +1,7 @@
 import { diag, DiagConsoleLogger } from '@opentelemetry/api';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { NodeSDK } from '@opentelemetry/sdk-node';
+import { register } from 'import-in-the-middle/register-hooks.mjs';
 
 import { RedactingTraceExporter } from '../redacting-trace.exporter';
 import { TracerHelper } from '../tracer.helper';
@@ -13,6 +14,9 @@ jest.mock('@opentelemetry/sdk-node', () => ({
 }));
 jest.mock('@opentelemetry/auto-instrumentations-node', () => ({
   getNodeAutoInstrumentations: jest.fn().mockReturnValue(['http-instrumentation']),
+}));
+jest.mock('import-in-the-middle/register-hooks.mjs', () => ({
+  register: jest.fn(),
 }));
 
 describe('TracerHelper', () => {
@@ -46,6 +50,7 @@ describe('TracerHelper', () => {
       } | null;
 
       expect(sdk).toBeNull();
+      expect(register).not.toHaveBeenCalled();
       expect(NodeSDK).not.toHaveBeenCalled();
     });
 
@@ -69,6 +74,17 @@ describe('TracerHelper', () => {
         'deployment.environment.name': 'production',
       });
       expect(options.instrumentations).toEqual([['http-instrumentation']]);
+    });
+
+    it('hooks the ESM imports of http and https before the SDK starts', () => {
+      process.env.OTEL_SDK_DISABLED = 'false';
+
+      const sdk = TracerHelper.start() as unknown as { start: jest.Mock } | null;
+
+      expect(register).toHaveBeenCalledWith({ include: ['http', 'https'] });
+      expect((register as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+        sdk?.start.mock.invocationCallOrder[0] ?? 0,
+      );
     });
 
     it('keeps the values of queries and commands out of the spans', () => {

@@ -9,6 +9,7 @@ export const repoTestSystem = {
     'ioredis',
     'supertest',
 
+    '@acme-libs/app',
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/testing',

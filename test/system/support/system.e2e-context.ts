@@ -1,5 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 
+import { AppHttpAdapter } from '@acme-libs/app';
+import { AppNameEnum } from '@acme-libs/kernel';
 import { E2EContext } from '@acme-libs/testing';
 import { AppModule as ProcessorAppModule } from '@acme-processor/app';
 import type { Maybe } from '@acme-libs/toolkit';
@@ -19,7 +21,9 @@ export abstract class SystemE2EContext extends E2EContext {
   public override async init(): Promise<void> {
     const processorFixture = await SystemE2EContext.compile(ProcessorAppModule);
 
-    this._processor = processorFixture.createNestApplication();
+    const httpAdapter = AppHttpAdapter.create(AppNameEnum.PROCESSOR_APP);
+
+    this._processor = processorFixture.createNestApplication(httpAdapter);
     await this.processor.init();
     await super.init();
   }

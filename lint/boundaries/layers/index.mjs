@@ -137,6 +137,8 @@ import { coreModulesUnitIndex } from './core/modules/unit/unit-index.mjs';
 import { coreQueues } from './core/queues.mjs';
 import { libsApp } from './libs/app/app.mjs';
 import { libsAppBootstrap } from './libs/app/bootstrap.mjs';
+import { libsAppHttpAdapter } from './libs/app/http-adapter.mjs';
+import { libsAppHttpAdapterSpec } from './libs/app/http-adapter-spec.mjs';
 import { libsAppSetup } from './libs/app/setup.mjs';
 import { libsAuth } from './libs/auth/auth.mjs';
 import { libsCache } from './libs/cache/cache.mjs';
@@ -332,6 +334,8 @@ export const layers = layersOf(import.meta.dirname, [
   libsOpenapi,
   libsQueue,
   libsTesting,
+  libsAppHttpAdapter,
+  libsAppHttpAdapterSpec,
   libsAppSetup,
   libsAppBootstrap,
   libsHealthPresentation,

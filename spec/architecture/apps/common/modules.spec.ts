@@ -277,7 +277,7 @@ describe('common modules (common/modules/<module>)', () => {
     it('a facade may NOT import the HTTP platform', async () => {
       await expect({
         file: 'apps/__common-fixture__/src/common/modules/idempotency/shell/idempotency-common.facade.ts',
-        code: 'import { x } from "@nestjs/platform-express";',
+        code: 'import { x } from "@nestjs/platform-node";',
       }).toBreakRule('boundaries/dependencies');
     });
 

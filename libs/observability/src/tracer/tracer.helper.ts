@@ -6,6 +6,7 @@ import {
   ATTR_DEPLOYMENT_ENVIRONMENT_NAME,
   ATTR_SERVICE_NAME,
 } from '@opentelemetry/semantic-conventions';
+import { register } from 'import-in-the-middle/register-hooks.mjs';
 
 import { RedactingTraceExporter } from './redacting-trace.exporter';
 
@@ -18,6 +19,8 @@ export class TracerHelper {
     if (process.env.OTEL_DIAG_LOG_LEVEL === 'debug') {
       diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.DEBUG);
     }
+
+    register({ include: ['http', 'https'] });
 
     const resource = resourceFromAttributes({
       [ATTR_SERVICE_NAME]: process.env.OTEL_SERVICE_NAME ?? 'unknown-service',

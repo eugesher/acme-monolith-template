@@ -1317,7 +1317,7 @@ All services are on one `backend` network and find each other by service name: `
 | `jaeger`                                     | 16686, the trace UI: <http://127.0.0.1:16686> |
 | `otel-collector`                             | 4317, 4318                                    |
 
-To open an app to other machines, put a proxy on the same machine, nginx for example, point it at `127.0.0.1:<port>` and set `HTTP_TRUST_PROXY_HOPS=1` in that app's env file. Without a proxy, remove `127.0.0.1:` from the app's `ports` in `docker-compose.yml` and leave `HTTP_TRUST_PROXY_HOPS=0`. Don't combine an open port with a non-zero `HTTP_TRUST_PROXY_HOPS`: a request that goes around the proxy can fake its IP in `X-Forwarded-For` and get past the [request limits](#throttling).
+To open an app to other machines, put a proxy on the same machine, nginx for example, and point it at `127.0.0.1:<port>`. Docker forwards the published port through the gateway of the `acme_backend` network, so the app sees the gateway's address, not `127.0.0.1`: put it in `HTTP_TRUSTED_PROXIES` in that app's env file. `docker network inspect acme_backend --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'` prints it, and it can change once `docker compose down` removes the network. Without a proxy, remove `127.0.0.1:` from the app's `ports` in `docker-compose.yml` and leave `HTTP_TRUSTED_PROXIES` empty. Don't combine an open port with trusted proxies: a request that goes around the proxy can fake its IP in `X-Forwarded-For` and get past the [request limits](#throttling).
 
 Each app answers `GET /api/health` on its port, and Docker itself checks it every 10 seconds with the `HEALTHCHECK` from the `Dockerfile`:
 
@@ -1398,7 +1398,7 @@ docker run --rm \
   acme-staff-app
 ```
 
-The port opens only from the machine itself, as with [Compose](#with-compose), and the same rules apply for opening an app to other machines: a proxy on the same machine, or `--publish 3000:3000` with `HTTP_TRUST_PROXY_HOPS=0`.
+The port opens only from the machine itself, as with [Compose](#with-compose), and the same rules apply for opening an app to other machines: a proxy on the same machine, or `--publish 3000:3000` with an empty `HTTP_TRUSTED_PROXIES`.
 
 ---
 
@@ -2802,7 +2802,7 @@ Everything that's the same for every route in all three apps: input validation, 
 
 - `AppSetupBaseModule` plugs into every app the security headers and CORS, throttling, the global `HttpExceptionFilter` and the global `StrictValidationPipe`.
 - `AppBootstrap` puts the `API_PREFIX` prefix (`api` in the examples) on every route, plugs in the API reference and starts listening on `PORT`.
-- Express gets `trust proxy` from `HTTP_TRUST_PROXY_HOPS`: that's how it finds the client's real IP.
+- The apps run on the Nest `NodeAdapter` from `@nestjs/platform-node`, straight on `node:http`, with no Express. `AppHttpAdapter` creates it before Nest builds the modules, so it reads `HTTP_TRUSTED_PROXIES` itself, from the environment or the app's env file, and checks it with the rule of the config schema: that's how the app finds the client's real IP.
 - The [throttling](#throttling) counters get their own Redis connection, with the same settings as [the cache](#cache-at-startup): if Redis is down, commands fail right away instead of waiting.
 
 What's plugged in and in what order is easiest to see in the code:
@@ -2876,15 +2876,32 @@ export class AppBootstrap {
 ```
 
 ```ts
-// libs/http/src/throttle/throttle-trust-proxy.setup.ts
-import type { OnModuleInit } from '@nestjs/common';
+// libs/app/src/http-adapter/app-http-adapter.ts
+import { NodeAdapter } from '@nestjs/platform-node';
+import { existsSync, readFileSync } from 'fs';
+import Joi from 'joi';
+import { parseEnv } from 'util';
 
-export class ThrottleTrustProxySetup implements OnModuleInit {
-  /*...*/
-  public onModuleInit(): void {
-    const hops = this.config.getOrThrow<number>('HTTP_TRUST_PROXY_HOPS');
+import { ConfigSchema, EnvHelper } from '@acme-libs/config';
+import type { AppNameEnum } from '@acme-libs/kernel';
 
-    this.adapterHost.httpAdapter.getInstance<IThrottleHttpSettings>().set('trust proxy', hops);
+export class AppHttpAdapter {
+  private static readonly TRUSTED_PROXIES = 'HTTP_TRUSTED_PROXIES';
+
+  public static create(appName: AppNameEnum): NodeAdapter {
+    const trustProxy = AppHttpAdapter.trustedProxies(appName);
+
+    return new NodeAdapter(trustProxy === '' ? {} : { trustProxy });
+  }
+
+  private static trustedProxies(appName: AppNameEnum): string {
+    const key = AppHttpAdapter.TRUSTED_PROXIES;
+    const files = EnvHelper.appEnvFilePaths(appName).filter((file) => existsSync(file));
+    const fileValues = files.map((file) => parseEnv(readFileSync(file, 'utf8'))[key]);
+    const value = process.env[key] ?? fileValues.findLast((fileValue) => fileValue !== undefined);
+    const schema = ConfigSchema.TRUSTED_PROXIES.label(key);
+
+    return Joi.attempt(value, schema);
   }
 }
 ```
@@ -3146,7 +3163,7 @@ export class PaginationHelper {
 | --- | --- | --- |
 | `PORT` | all apps | the port, `3000`, `3001` and `3002` in the examples |
 | `API_PREFIX` | all apps | the prefix of every route, `api` in the examples |
-| `HTTP_TRUST_PROXY_HOPS` | all apps | how many proxies sit in front of the app, `0` in the examples |
+| `HTTP_TRUSTED_PROXIES` | all apps | the proxies in front of the app whose `X-Forwarded-For` it trusts: addresses, subnets, `loopback`, `linklocal` or `uniquelocal`, comma-separated; empty in the examples, `loopback` in `.env.test` |
 | `HTTP_CORS_ORIGINS` | all apps | comma-separated origins allowed by CORS; empty in the examples |
 | `THROTTLE_TTL_MS` | all apps | the window of the default limit, `60000` in the examples |
 | `THROTTLE_LIMIT` | all apps | how many requests to one route from one IP per window, `300` |
@@ -5504,7 +5521,7 @@ Logs and traces take different paths: logs go to stdout, where the environment c
 
 - The first line of `main.ts` is `import '@acme-libs/observability/tracer/tracer-start'`. The tracer has to start before Nest, `mysql2` and ioredis load, otherwise auto-instrumentation can't hook into them. The env file is already read by then: Node loads it with the `--env-file` flag before any app code runs.
 - The tracer starts only when `OTEL_SDK_DISABLED=false`. It's off in `.env.test`.
-- While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the app plugs it in. If a module fails to build (a config error, a missing provider), Nest itself catches the error inside `NestFactory.create`: it prints the error with its own console logger (`[Nest] … ERROR [ExceptionHandler]`), not with pino, so in production that line isn't JSON either, and it exits the process with code 1. `BootstrapLogger` writes the errors that come later, from `bootstrap.execute()`, such as a taken port, and the process exits with code 1 too.
+- While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the app plugs it in. If a module fails to build (a config error, a missing provider), Nest itself catches the error inside `NestFactory.create`: it prints the error with its own console logger (`[Nest] … ERROR [ExceptionHandler]`), not with pino, so in production that line isn't JSON either, and it exits the process with code 1. `BootstrapLogger` writes the errors that come later, from `bootstrap.execute()`, such as a taken port, and the process exits with code 1 too. An invalid `HTTP_TRUSTED_PROXIES` stops the app even earlier, in `AppHttpAdapter.create()`, and that error goes to `BootstrapLogger` as well.
 - The observability variables are required by the config schema: without `LOG_LEVEL` or any of the `OTEL_*` ones except `OTEL_DIAG_LOG_LEVEL`, the app won't start.
 - On shutdown, the app waits for the tracer to send the [spans](#traces) it has collected.
 
@@ -5517,7 +5534,7 @@ import '@acme-libs/observability/tracer/tracer-start';
 import { NestFactory } from '@nestjs/core';
 import type { NestApplicationOptions } from '@nestjs/common';
 
-import { AppBootstrap } from '@acme-libs/app';
+import { AppBootstrap, AppHttpAdapter } from '@acme-libs/app';
 import { AppNameEnum } from '@acme-libs/kernel';
 import { BootstrapLogger } from '@acme-libs/observability';
 import { AppModule } from '@acme-staff/app';
@@ -5528,7 +5545,8 @@ void (async () => {
   const options: NestApplicationOptions = { bufferLogs: true };
 
   try {
-    const app = await NestFactory.create(AppModule, options);
+    const httpAdapter = AppHttpAdapter.create(appName);
+    const app = await NestFactory.create(AppModule, httpAdapter, options);
     const bootstrap = AppBootstrap.create(app, appName);
 
     await bootstrap.execute();
@@ -5696,7 +5714,8 @@ A trace is everything one request did, broken down into operations. Each operati
 
 Traces rest on two tools with different roles. OpenTelemetry is there to write traces: it's a standard and a set of libraries where the SDK inside the app creates spans, auto-instrumentation wraps HTTP, MySQL and Redis without any code from you, and an exporter sends the spans over OTLP. OpenTelemetry can't store or show traces. Jaeger is there to look at traces: it receives spans, assembles them into traces by `traceId`, stores them and lets you search by service, route, duration or the `traceId` from a log line. Jaeger doesn't create spans itself. That's why they need each other: without OpenTelemetry in the app, Jaeger has nothing to show, and without Jaeger the spans have nowhere to go and nowhere to be seen. The only thing tying them together is the OTLP protocol: the app doesn't know Jaeger is on the other end, so it can be swapped for any other system that accepts OTLP without touching the code. Only the `exporters` in the collector config change.
 
-- The tracer is the OpenTelemetry SDK with Node auto-instrumentation. Out of the box, it writes spans for HTTP requests, routes, MySQL queries and Redis commands. Only the [cache](#cache-traces) has its own spans.
+- The tracer is the OpenTelemetry SDK with Node auto-instrumentation. Out of the box, it writes spans for HTTP requests, MySQL queries and Redis commands. Only the [cache](#cache-traces) has its own spans.
+- `@nestjs/platform-node` is an ES module, so Node loads `http` for it without `require`, the place where auto-instrumentation hooks in. That's why `TracerHelper` registers the synchronous hooks of `import-in-the-middle` for `http` and `https` before the SDK starts: without them, a request gets no span, and its log lines get no `traceId`.
 - Spans go over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. OTLP (OpenTelemetry Protocol) is OpenTelemetry's standard protocol for sending traces, metrics and logs, and both the collector and Jaeger speak it. It has two transports: HTTP on port 4318, which the apps use via `@opentelemetry/exporter-trace-otlp-http`, and gRPC on port 4317. The OpenTelemetry Collector (`otel-collector.config.yaml`) receives the spans, batches them once a second and forwards them to Jaeger, also over OTLP, but via gRPC.
 - In Jaeger, the service is named after `OTEL_SERVICE_NAME`, and the environment comes from `OTEL_RESOURCE_ATTRIBUTES`.
 - A trace doesn't continue through a queue: the job holds only the [`correlationId`](#correlation-id), not the trace context. So what `processor-app` does won't show up inside the request's trace. You can tie them together by `correlationId` in the logs.
@@ -5709,11 +5728,15 @@ The instrumentation settings hide the values, and `RedactingTraceExporter` passe
 // libs/observability/src/tracer/tracer.helper.ts
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { NodeSDK } from '@opentelemetry/sdk-node';
+import { register } from 'import-in-the-middle/register-hooks.mjs';
 
 import { RedactingTraceExporter } from './redacting-trace.exporter';
 
 export class TracerHelper {
   public static start(): NodeSDK | null {
+    /*...*/
+    register({ include: ['http', 'https'] });
+
     /*...*/
     const traceExporter = new RedactingTraceExporter();
     const autoInstrumentations = getNodeAutoInstrumentations({
@@ -6622,7 +6645,7 @@ If you change `AUTH_ARGON2_*` in `staff-app`, set the same ones in `env/migratio
 - Every route is limited to `THROTTLE_LIMIT` requests per `THROTTLE_TTL_MS` (300 a minute in the examples). [Login](#login) and registration get their own, stricter auth limit, `THROTTLE_AUTH_*`, on top of that.
 - There's one counter per "route + client IP" pair. 300 a minute is per route, not for the whole API.
 - The window is fixed: the first request opens it for `THROTTLE_TTL_MS`, and when it's over, the counter starts again.
-- The app finds the client's IP using `HTTP_TRUST_PROXY_HOPS`. [Security in production](#security-in-production) explains how to set it.
+- The app finds the client's IP using `HTTP_TRUSTED_PROXIES`. [Security in production](#security-in-production) explains how to set it.
 - The counters live in Redis under `throttle:<app>:<hash>` keys, so all copies of an app count together, and each app counts on its own: logins to `staff-app` don't use up the limit of `customer-app`.
 - Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and the login routes also get the same ones with an `-auth` suffix.
 - Over the limit, you get 429 `TOO_MANY_REQUESTS` and a `Retry-After` header (`Retry-After-auth` for the auth limit): how many seconds until the window ends.
@@ -6799,7 +6822,7 @@ sequenceDiagram
 
 How to set `HTTP_CORS_ORIGINS` is in [Security in production](#security-in-production).
 
-**helmet** is an Express middleware package that sets a bunch of security headers. In the template it's on for every route, and the CSP policy and the frame ban are our own, stricter than the defaults. This is an API, not pages, so as little as possible is allowed:
+**helmet** is a middleware package that sets a bunch of security headers. It was written for Express and works the same on the Node adapter. In the template it's on for every route, and the CSP policy and the frame ban are our own, stricter than the defaults. This is an API, not pages, so as little as possible is allowed:
 
 | Header | Value | What the browser does |
 | --- | --- | --- |
@@ -6807,7 +6830,7 @@ How to set `HTTP_CORS_ORIGINS` is in [Security in production](#security-in-produ
 | `X-Frame-Options` | `DENY` | the same about frames for older browsers: the response can't be shown inside another site's page, which is what clickjacking is built on |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | once it gets this header over HTTPS, for a year it goes to the domain and its subdomains only over HTTPS, even if you type `http://`. Intercepting the first unencrypted request and swapping the response no longer works |
 | `X-Content-Type-Options` | `nosniff` | trusts `Content-Type` and doesn't guess the type from the content: JSON with a piece of HTML in it won't become a page or a script |
-| `X-Powered-By` | removed | Express puts `Express` there by default; without it, nobody outside sees what the server runs on, and it's harder to pick a known vulnerability |
+| `X-Powered-By` | removed | some servers put their name there, Express puts `Express`; without it, nobody outside sees what the server runs on, and it's harder to pick a known vulnerability |
 
 helmet sets the other headers with its own defaults. Here are our settings and where helmet gets plugged in:
 
@@ -7092,13 +7115,14 @@ CREATE USER 'acme_app'@'%' IDENTIFIED BY '<password>';
 GRANT SELECT, INSERT, UPDATE, DELETE ON acme_db.* TO 'acme_app'@'%';
 ```
 
-`HTTP_TRUST_PROXY_HOPS` tells the app how many of your proxies (a load balancer, nginx and so on) sit in front of it. With that number the app finds the real client IP in the `X-Forwarded-For` header, and the request limits are counted per client IP. Set it lower than the actual number of proxies, and the app takes a proxy for the client, so all users share one limit; set it higher, and the app trusts an address the client could have faked, so the limit can be bypassed. For example:
+`HTTP_TRUSTED_PROXIES` lists your proxies in front of the app (a load balancer, nginx and so on): IP addresses, subnets, or the words `loopback`, `linklocal` and `uniquelocal`, comma-separated. For a request from one of them the app takes the client IP from the `X-Forwarded-For` header, and the request limits are counted per client IP. Leave a proxy out, and the app takes it for the client, so all users behind it share one limit; list an address a client can reach the app from, and that client can fake its IP in `X-Forwarded-For` and bypass the limit. A number or `true` isn't accepted: the app won't start. For example:
 
-| Value | Setup                               |
-| ----- | ----------------------------------- |
-| `0`   | the app faces the internet directly |
-| `1`   | one load balancer or nginx in front |
-| `2`   | Cloudflare → nginx → the app        |
+| Value        | Setup                                                                        |
+| ------------ | ---------------------------------------------------------------------------- |
+| empty        | the app faces the internet directly                                          |
+| `loopback`   | nginx on the same machine, the app without Docker                            |
+| `172.20.0.1` | nginx on the same machine, the app in Compose: the gateway of `acme_backend` |
+| `10.0.0.0/8` | a load balancer in a private network                                         |
 
 For a client app in the browser served from another origin, list that origin in `HTTP_CORS_ORIGINS`, for example `https://app.example.com`, or several separated by commas. Left empty, the browser refuses every request from another origin.
 

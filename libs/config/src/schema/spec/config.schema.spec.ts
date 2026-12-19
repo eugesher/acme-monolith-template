@@ -49,6 +49,43 @@ describe('ConfigSchema', () => {
     });
   });
 
+  describe('HTTP', () => {
+    const schema = Joi.object({ HTTP_TRUSTED_PROXIES: ConfigSchema.HTTP.HTTP_TRUSTED_PROXIES });
+
+    it.each([
+      '',
+      'loopback',
+      'linklocal,uniquelocal',
+      '10.0.0.0/8',
+      '127.0.0.1, ::1',
+      '172.18.0.0/16,fd00::/8',
+    ])('accepts the trusted proxies "%s"', (proxies) => {
+      const { error } = schema.validate({ HTTP_TRUSTED_PROXIES: proxies });
+
+      expect(error).toBeUndefined();
+    });
+
+    it.each([
+      ['true', 'true'],
+      ['1', '1'],
+      ['loopback,', ''],
+      ['10.0.0.0/33', '10.0.0.0/33'],
+      ['loopback,proxy.local', 'proxy.local'],
+    ])('refuses the trusted proxies "%s"', (proxies, invalid) => {
+      const { error } = schema.validate({ HTTP_TRUSTED_PROXIES: proxies });
+
+      expect(error?.message).toBe(
+        `"HTTP_TRUSTED_PROXIES" has "${invalid}": list IP addresses, subnets, loopback, linklocal or uniquelocal, comma-separated`,
+      );
+    });
+
+    it('refuses a missing list', () => {
+      const { error } = schema.validate({});
+
+      expect(error?.message).toBe('"HTTP_TRUSTED_PROXIES" is required');
+    });
+  });
+
   describe('OBSERVABILITY', () => {
     const schema = Joi.object({
       NODE_ENV: ConfigSchema.APP.NODE_ENV,

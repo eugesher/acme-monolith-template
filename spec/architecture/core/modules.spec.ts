@@ -204,7 +204,7 @@ describe('core modules', () => {
     it('a facade may NOT import the HTTP platform', async () => {
       await expect({
         file: 'core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts',
-        code: 'import { x } from "@nestjs/platform-express";',
+        code: 'import { x } from "@nestjs/platform-node";',
       }).toBreakRule('boundaries/dependencies');
     });
   });
