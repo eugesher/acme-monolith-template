@@ -8,7 +8,7 @@ export class LedgerAppendE2EExpected {
             operation_key: 'e2e-record:1',
             subject_type: 'product',
             subject_id: '100',
-            action: 'ProductCreated',
+            action: 'product-created',
             actor_type: 'staff-user',
             actor_id: '2',
             payload: { sku: 'SKU-0001', name: 'Recorded product' },
@@ -22,7 +22,7 @@ export class LedgerAppendE2EExpected {
   };
   public static readonly PROCESS_REPLAYED_RECORD = {
     state: {
-      database: { ledger_entry: [{ operation_key: 'e2e-record:2', action: 'ProductArchived' }] },
+      database: { ledger_entry: [{ operation_key: 'e2e-record:2', action: 'product-archived' }] },
     },
   };
   public static readonly PROCESS_FAILED_RECORD = {
@@ -33,7 +33,7 @@ export class LedgerAppendE2EExpected {
           operationKey: 'e2e-record:3',
           subjectType: 'p'.repeat(65),
           subjectId: '102',
-          action: 'ProductCreated',
+          action: 'product-created',
           actorType: 'staff-user',
           actorId: '2',
           payload: {},

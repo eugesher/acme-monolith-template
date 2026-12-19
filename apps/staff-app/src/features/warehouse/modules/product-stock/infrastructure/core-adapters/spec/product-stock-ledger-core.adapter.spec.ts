@@ -26,7 +26,7 @@ describe('ProductStockLedgerCoreAdapter', () => {
         operationKey: 'product-restocked:700',
         subjectType: 'product',
         subjectId: '12',
-        action: 'ProductRestocked',
+        action: 'product-restocked',
         actorType: 'staff-user',
         actorId: '2',
         payload: { sku: 'SKU-0001', quantity: 5 },

@@ -4,14 +4,14 @@ import { HealthCheckLivenessCase } from '../health-check-liveness.case';
 
 describe('HealthCheckLivenessCase', () => {
   describe('execute', () => {
-    it('names the deployable and reports whole seconds of uptime', () => {
+    it('names the deployable and reports whole milliseconds of uptime', () => {
       const checkLivenessCase = new HealthCheckLivenessCase(AppNameEnum.CUSTOMER_APP, {
-        seconds: () => 42.9,
+        milliseconds: () => 42_900.7,
       });
 
       const view = checkLivenessCase.execute();
 
-      expect(view).toEqual({ status: 'ok', app: 'customer-app', uptimeSeconds: 42 });
+      expect(view).toEqual({ status: 'ok', app: 'customer-app', uptimeMs: 42_900 });
     });
   });
 });

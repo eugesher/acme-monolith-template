@@ -47,7 +47,13 @@ describe('LedgerGetManyQueryDto', () => {
     ['a fractional limit', { limit: '2.5' }, 'limit', 'isInt'],
     ['a limit of zero', { limit: '0' }, 'limit', 'isPositive'],
     ['a limit above 100', { limit: '101' }, 'limit', 'max'],
-    ['a subject type longer than 64', { subjectType: 'x'.repeat(65) }, 'subjectType', 'maxLength'],
+    [
+      'a subject type that is not one of the ledger',
+      { subjectType: 'note' },
+      'subjectType',
+      'isEnum',
+    ],
+    ['an empty subject id', { subjectType: 'product', subjectId: '' }, 'subjectId', 'minLength'],
     [
       'a subject id longer than 64',
       { subjectType: 'product', subjectId: '1'.repeat(65) },
@@ -56,10 +62,10 @@ describe('LedgerGetManyQueryDto', () => {
     ],
     ['a subject id without its type', { subjectId: '12' }, 'subjectId', 'requiresField'],
     [
-      'a correlation id longer than 64',
-      { correlationId: 'c'.repeat(65) },
+      'a correlation id that is not a UUID',
+      { correlationId: 'request-1' },
       'correlationId',
-      'maxLength',
+      'isUuid',
     ],
   ])('rejects %s', (_case, query, property, constraint) => {
     const dto = plainToInstance(LedgerGetManyQueryDto, query);

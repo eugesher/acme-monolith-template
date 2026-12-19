@@ -63,7 +63,7 @@ export class ProductStockE2EExpected {
             operationKey: expect.stringMatching(/^product-restocked:\d+$/),
             subjectType: 'product',
             subjectId: '106',
-            action: 'ProductRestocked',
+            action: 'product-restocked',
             actorType: 'staff-user',
             actorId: '2',
             payload: { sku: 'SKU-0007', quantity: 5 },
@@ -114,7 +114,7 @@ export class ProductStockE2EExpected {
         product: [{ id: '105', status: 'archived', version: 2 }],
         product_stock: [{ quantity: 4 }, { quantity: 5 }],
       },
-      queues: { ledgerAppend: ['ProductRestocked'] },
+      queues: { ledgerAppend: ['product-restocked'] },
     },
   };
   public static readonly ADD_UNKNOWN_PRODUCT = {

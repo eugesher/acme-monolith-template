@@ -1,0 +1,16 @@
+name: Unknown subject type
+description: |-
+  Lists the ledger records of a subject type the ledger does not have.
+
+  Expect: 400 Bad Request, code VALIDATION_FAILED for subjectType: customer, order or product
+  User: viewer@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/ledger/entries
+params:
+  - name: subjectType
+    value: note
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

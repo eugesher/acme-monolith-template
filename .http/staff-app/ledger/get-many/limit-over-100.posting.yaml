@@ -4,7 +4,7 @@ description: |-
 
   Expect: 400 Bad Request, code VALIDATION_FAILED, limit must not be greater than 100
   User: viewer@example.com, token signed by scripts.py
-url: $STAFF_APP_BASE_URL/ledger
+url: $STAFF_APP_BASE_URL/ledger/entries
 params:
   - name: limit
     value: '101'

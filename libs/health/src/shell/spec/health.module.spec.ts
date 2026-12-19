@@ -51,7 +51,7 @@ describe('HealthModule', () => {
     expect(view).toEqual({
       status: 'ok',
       app: 'staff-app',
-      uptimeSeconds: expect.any(Number) as number,
+      uptimeMs: expect.any(Number) as number,
     });
   });
 

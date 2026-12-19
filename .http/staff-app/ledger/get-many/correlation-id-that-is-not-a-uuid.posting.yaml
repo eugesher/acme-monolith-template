@@ -1,0 +1,16 @@
+name: Correlation id that is not a UUID
+description: |-
+  Lists the ledger records of a correlation id that is not a UUID.
+
+  Expect: 400 Bad Request, code VALIDATION_FAILED for correlationId
+  User: viewer@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/ledger/entries
+params:
+  - name: correlationId
+    value: request-1
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

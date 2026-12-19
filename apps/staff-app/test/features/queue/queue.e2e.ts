@@ -15,7 +15,7 @@ export class QueueE2E {
 
   public getMany(): void {
     describe('GET /api/queues', () => {
-      it('should list the queues with their job counts', async () => {
+      it('should list the queues with their job counts, by name', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
         await this.ctx.drainQueue(ProductStockPostSubtractQueue.NAME);
 
@@ -37,7 +37,7 @@ export class QueueE2E {
           operationKey: 'e2e-queue:1',
           subjectType: 'product',
           subjectId: '200',
-          action: 'ProductCreated',
+          action: 'product-created',
           actorType: 'staff-user',
           actorId: '2',
           payload: {},
@@ -60,7 +60,45 @@ export class QueueE2E {
         }
       });
 
-      it('should refuse an unknown queue with 404 QUEUE_NOT_FOUND', async () => {
+      it('should answer the latest failure first', async () => {
+        const record = {
+          subjectType: 'product',
+          subjectId: '200',
+          action: 'product-created',
+          actorType: 'staff-user',
+          actorId: '2',
+          payload: {},
+          occurredAt: '2026-01-06T08:00:00.000Z',
+          correlationId: 'e2e00000-0000-4000-8000-000000000009',
+        };
+        const earlierJob = await this.ctx.failLedgerRecord({
+          ...record,
+          operationKey: 'e2e-queue:earlier',
+        });
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        const laterJob = await this.ctx.failLedgerRecord({
+          ...record,
+          operationKey: 'e2e-queue:later',
+        });
+
+        try {
+          const response = await request(this.ctx.app.getHttpServer())
+            .get('/api/queues/ledger-append/jobs/failed')
+            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+          expect({
+            response: { status: response.status, body: { total: response.body.total } },
+          }).toEqual(QueueE2EExpected.GET_FAILED_JOBS_LATEST_FIRST);
+          const { data } = response.body as { data: { id: string }[] };
+
+          expect(data.map(({ id }) => id)).toEqual([laterJob.id, earlierJob.id]);
+        } finally {
+          await earlierJob.remove();
+          await laterJob.remove();
+        }
+      });
+
+      it('should refuse an unknown queue with 400 from validation', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/queues/unknown/jobs/failed')
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
@@ -80,7 +118,7 @@ export class QueueE2E {
           operationKey: 'e2e-queue:2',
           subjectType: 'product',
           subjectId: '201',
-          action: 'ProductArchived',
+          action: 'product-archived',
           actorType: 'staff-user',
           actorId: '2',
           payload: { sku: 'SKU-0004', previousStatus: 'active' },
@@ -115,7 +153,7 @@ export class QueueE2E {
             operationKey: 'e2e-queue:3',
             subjectType: 'product',
             subjectId: '202',
-            action: 'ProductCreated',
+            action: 'product-created',
             actorType: 'staff-user',
             actorId: '2',
             payload: {},
@@ -151,7 +189,7 @@ export class QueueE2E {
         );
       });
 
-      it('should refuse an unknown queue with 404 QUEUE_NOT_FOUND', async () => {
+      it('should refuse an unknown queue with 400 from validation', async () => {
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/queues/unknown/jobs/failed/1/retry')
           .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
@@ -170,7 +208,7 @@ export class QueueE2E {
           operationKey: 'e2e-queue:4',
           subjectType: 'product',
           subjectId: '203',
-          action: 'ProductCreated',
+          action: 'product-created',
           actorType: 'staff-user',
           actorId: '2',
           payload: {},

@@ -14,7 +14,7 @@ export class AuthE2EExpected {
             operation_key: expect.stringMatching(/^customer-registered:\d+$/),
             subject_type: 'customer',
             subject_id: expect.stringMatching(/^\d+$/),
-            action: 'CustomerRegistered',
+            action: 'customer-registered',
             actor_type: 'customer',
             actor_id: expect.stringMatching(/^\d+$/),
             payload: {},

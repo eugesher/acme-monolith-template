@@ -4,7 +4,7 @@ description: |-
 
   Expect: 200 OK, product 101 active at version 2
   customer-app/catalog/get-products/First page shows product 101 right away: the publish invalidates the cached catalog.
-  processor-app writes the ProductPublished record to the ledger.
+  processor-app writes the product-published record to the ledger.
   User: editor@example.com, token signed by scripts.py
 method: POST
 url: $STAFF_APP_BASE_URL/catalog/products/101/publish

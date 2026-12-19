@@ -1,31 +1,31 @@
-import { ApiResponseProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 import { QueueNameEnum } from '@acme-libs/kernel';
 
-class QueueResponseJobCountsDto {
-  @ApiResponseProperty({ example: 0 })
+class QueueJobCountsResponseDto {
+  @ApiProperty({ readOnly: true, type: 'integer', example: 0 })
   public active: number;
 
-  @ApiResponseProperty({ example: 0 })
+  @ApiProperty({ readOnly: true, type: 'integer', example: 0 })
   public completed: number;
 
-  @ApiResponseProperty({ example: 2 })
+  @ApiProperty({ readOnly: true, type: 'integer', example: 2 })
   public failed: number;
 
-  @ApiResponseProperty({ example: 0 })
+  @ApiProperty({ readOnly: true, type: 'integer', example: 0 })
   public delayed: number;
 
-  @ApiResponseProperty({ example: 5 })
+  @ApiProperty({ readOnly: true, type: 'integer', example: 5 })
   public waiting: number;
 }
 
 export class QueueResponseDto {
-  @ApiResponseProperty({ example: QueueNameEnum.LEDGER_APPEND })
+  @ApiProperty({ readOnly: true, enum: QueueNameEnum, example: QueueNameEnum.LEDGER_APPEND })
   public name: string;
 
-  @ApiResponseProperty({ example: false })
+  @ApiProperty({ readOnly: true, example: false })
   public paused: boolean;
 
-  @ApiResponseProperty({ type: QueueResponseJobCountsDto })
-  public jobCounts: QueueResponseJobCountsDto;
+  @ApiProperty({ readOnly: true, type: QueueJobCountsResponseDto })
+  public jobCounts: QueueJobCountsResponseDto;
 }

@@ -19,12 +19,12 @@ export class HealthCheckLivenessCase {
   ) {}
 
   public execute(): IHealthLivenessView {
-    const seconds = this.uptime.seconds();
+    const milliseconds = this.uptime.milliseconds();
 
     return {
       status: HealthLivenessStatusEnum.OK,
       app: this.appName,
-      uptimeSeconds: Math.floor(seconds),
+      uptimeMs: Math.floor(milliseconds),
     };
   }
 }

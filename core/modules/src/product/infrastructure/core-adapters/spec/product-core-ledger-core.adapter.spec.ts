@@ -29,7 +29,7 @@ describe('ProductCoreLedgerCoreAdapter', () => {
         operationKey: 'product-archived:12:4',
         subjectType: 'product',
         subjectId: '12',
-        action: 'ProductArchived',
+        action: 'product-archived',
         actorType: 'staff-user',
         actorId: '2',
         payload: { sku: 'SKU-0001', previousStatus: 'active' },

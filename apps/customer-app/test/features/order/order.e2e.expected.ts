@@ -67,7 +67,7 @@ export class OrderE2EExpected {
       queues: {
         ledgerAppend: [
           {
-            action: 'OrderPlaced',
+            action: 'order-placed',
             actorType: 'customer',
             actorId: '101',
             subjectType: 'order',
@@ -129,7 +129,7 @@ export class OrderE2EExpected {
       queues: {
         ledgerAppend: [
           {
-            action: 'OrderPlaced',
+            action: 'order-placed',
             actorType: 'customer',
             actorId: '103',
             subjectType: 'order',
@@ -188,7 +188,7 @@ export class OrderE2EExpected {
       queues: {
         ledgerAppend: [
           {
-            action: 'OrderPlaced',
+            action: 'order-placed',
             actorType: 'customer',
             actorId: '103',
             subjectType: 'order',

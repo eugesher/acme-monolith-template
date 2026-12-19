@@ -25,7 +25,7 @@ describe('AuthLedgerCoreAdapter', () => {
         operationKey: 'customer-registered:customer-1',
         subjectType: 'customer',
         subjectId: 'customer-1',
-        action: 'CustomerRegistered',
+        action: 'customer-registered',
         actorType: 'customer',
         actorId: 'customer-1',
         payload: {},
