@@ -2,6 +2,7 @@ export * from './app/app-name.enum';
 
 export * from './auth/auth-audience.enum';
 export * from './auth/auth-metadata-key.enum';
+export * from './auth/auth-open-api-extension.enum';
 export * from './auth/auth-token-algorithm.enum';
 export * from './auth/permission-code.enum';
 

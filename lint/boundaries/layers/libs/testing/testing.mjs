@@ -7,8 +7,10 @@ export const libsTesting = {
     '@nestjs/config',
     '@nestjs/core',
     '@nestjs/jwt',
+    '@nestjs/swagger',
     '@nestjs/testing',
     'bullmq',
+    'http',
     'nestjs-pino',
     'supertest',
     'typeorm',
@@ -17,6 +19,7 @@ export const libsTesting = {
     '@acme-libs/cache/outbound',
     '@acme-libs/domain',
     '@acme-libs/kernel',
+    '@acme-libs/openapi',
     '@acme-libs/toolkit',
   ],
 };

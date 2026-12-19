@@ -7,6 +7,7 @@ export class IdempotencyKeyHelper {
   public static readonly MAX_LENGTH = 128;
   public static readonly REQUIRED_CODE = 'IDEMPOTENCY_KEY_REQUIRED';
   public static readonly INVALID_CODE = 'IDEMPOTENCY_KEY_INVALID';
+  public static readonly IN_FLIGHT_CODE = 'IDEMPOTENT_REQUEST_IN_FLIGHT';
 
   public static parse(header: Maybe<string | string[]>): string {
     const key = typeof header === 'string' ? header.trim() : '';

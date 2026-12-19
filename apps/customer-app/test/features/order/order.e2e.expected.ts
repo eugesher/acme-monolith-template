@@ -302,6 +302,7 @@ export class OrderE2EExpected {
   public static readonly PLACE_KEY_IN_FLIGHT = {
     response: {
       status: HttpStatus.CONFLICT,
+      retryAfter: '1',
       body: {
         code: 'IDEMPOTENT_REQUEST_IN_FLIGHT',
         details: null,
