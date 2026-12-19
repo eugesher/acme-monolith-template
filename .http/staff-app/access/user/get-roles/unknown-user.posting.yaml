@@ -1,0 +1,13 @@
+name: Unknown user
+description: |-
+  Reads the roles of a staff user who does not exist.
+
+  Expect: 404 Not Found, code USER_NOT_FOUND
+  User: admin@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/access/users/99/roles
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_admin

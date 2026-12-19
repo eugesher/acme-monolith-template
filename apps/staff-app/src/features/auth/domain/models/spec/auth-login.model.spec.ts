@@ -35,7 +35,7 @@ describe('AuthLoginModel', () => {
 
       expect(() => user.assertActive()).toThrow(
         expect.objectContaining({
-          code: 'AUTH_USER_INACTIVE',
+          code: 'AUTH_USER_DISABLED',
           message: 'User user-1 is disabled',
         }) as Error,
       );

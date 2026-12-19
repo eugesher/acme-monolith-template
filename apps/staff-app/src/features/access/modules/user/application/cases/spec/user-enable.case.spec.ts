@@ -19,7 +19,19 @@ describe('UserEnableCase', () => {
 
   beforeEach(() => {
     calls = [];
-    accessRepository = { lockOne: jest.fn() };
+    accessRepository = { findOne: jest.fn(), lockOne: jest.fn() };
+    accessRepository.findOne.mockImplementation(() => {
+      calls.push('findOne');
+
+      return Promise.resolve({
+        id: '3',
+        email: 'editor@example.com',
+        status: UserStatusEnum.ACTIVE,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+        userRoles: [{ roleId: '2' }],
+      });
+    });
     accessRepository.lockOne.mockImplementation(() => {
       calls.push('lockOne');
 
@@ -27,6 +39,8 @@ describe('UserEnableCase', () => {
         id: '3',
         email: 'editor@example.com',
         status: UserStatusEnum.DISABLED,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
         userRoles: [{ roleId: '2' }],
       });
     });
@@ -64,9 +78,11 @@ describe('UserEnableCase', () => {
         email: 'editor@example.com',
         status: 'active',
         roleIds: ['2'],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
       });
       expect(repository.update).toHaveBeenCalledWith({ id: '3', status: 'active' });
-      expect(calls).toEqual(['begin', 'lockOne', 'update', 'commit']);
+      expect(calls).toEqual(['begin', 'lockOne', 'update', 'findOne', 'commit']);
       expect(logger.info).toHaveBeenCalledWith({ id: '3' }, 'User enabled');
     });
 
@@ -75,6 +91,8 @@ describe('UserEnableCase', () => {
         id: '3',
         email: 'editor@example.com',
         status: UserStatusEnum.ACTIVE,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
         userRoles: [],
       });
 

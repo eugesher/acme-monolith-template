@@ -5,11 +5,17 @@ import type {
   IUserReassignRolesLoggerPayload,
   IUserReconstitute,
   IUserRole,
+  IUserRoleReconstitute,
+  IUserRoleSnapshot,
 } from '../types';
 
 export class UserReassignRolesModel extends UserAggregate {
   public static assertRoles(roleIds: readonly string[], roles: readonly IUserRole[]): void {
     UserRolesHelper.assertRoles(roleIds, roles);
+  }
+
+  public static toRoleSnapshots(roles: readonly IUserRoleReconstitute[]): IUserRoleSnapshot[] {
+    return UserRolesHelper.toSnapshots(roles);
   }
 
   public static reconstitute(this: void, record: IUserReconstitute): UserReassignRolesModel {

@@ -13,7 +13,13 @@ describe('AuthCommonLockSubjectCase', () => {
       id: 'user-1',
       email: 'editor@example.com',
       userRoles: [
-        { role: { name: 'editor', rolePermissions: [{ code: PermissionCodeEnum.LEDGER_READ }] } },
+        {
+          role: {
+            id: '2',
+            name: 'editor',
+            rolePermissions: [{ code: PermissionCodeEnum.LEDGER_READ }],
+          },
+        },
       ],
     });
     lockSubjectCase = new AuthCommonLockSubjectCase(repository);
@@ -26,7 +32,7 @@ describe('AuthCommonLockSubjectCase', () => {
       expect(subject).toEqual({
         id: 'user-1',
         email: 'editor@example.com',
-        roles: ['editor'],
+        roles: [{ id: '2', name: 'editor' }],
         permissionCodes: ['ledger:read'],
       });
       expect(repository.lockActiveOne).toHaveBeenCalledWith('user-1');

@@ -37,6 +37,19 @@ describe('RoleCreateRequestDto', () => {
     ['a missing name', { permissionCodes: [] }, 'name', 'isString'],
     ['an empty name', { name: '', permissionCodes: [] }, 'name', 'minLength'],
     ['a name longer than 64', { name: 'a'.repeat(65), permissionCodes: [] }, 'name', 'maxLength'],
+    ['a blank name', { name: '   ', permissionCodes: [] }, 'name', 'minLength'],
+    [
+      'a blank description',
+      { name: 'auditor', description: '  ', permissionCodes: [] },
+      'description',
+      'minLength',
+    ],
+    [
+      'a description longer than 255',
+      { name: 'auditor', description: 'a'.repeat(256), permissionCodes: [] },
+      'description',
+      'maxLength',
+    ],
   ])('rejects %s', (_case, body, property, constraint) => {
     const dto = plainToInstance(RoleCreateRequestDto, body);
 
@@ -45,5 +58,18 @@ describe('RoleCreateRequestDto', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].property).toBe(property);
     expect(Object.keys(errors[0].constraints ?? {})).toContain(constraint);
+  });
+
+  it('trims the name and the description', () => {
+    const dto = plainToInstance(RoleCreateRequestDto, {
+      name: ' auditor ',
+      description: ' Reads the ledger ',
+      permissionCodes: [],
+    });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toEqual([]);
+    expect(dto).toMatchObject({ name: 'auditor', description: 'Reads the ledger' });
   });
 });

@@ -33,7 +33,7 @@ describe('UserRegisterCase', () => {
     repository.findRoles.mockImplementation(() => {
       calls.push('findRoles');
 
-      return Promise.resolve([{ id: '2' }]);
+      return Promise.resolve([{ id: '2', name: 'editor' }]);
     });
     repository.insertUserRoles.mockImplementation(() => {
       calls.push('insertUserRoles');
@@ -47,6 +47,8 @@ describe('UserRegisterCase', () => {
         id: '5',
         email: 'editor@example.com',
         status: UserStatusEnum.ACTIVE,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
         userRoles: [{ roleId: '2' }],
       });
     });
@@ -83,6 +85,8 @@ describe('UserRegisterCase', () => {
         email: 'editor@example.com',
         status: 'active',
         roleIds: ['2'],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
       });
       expect(credentials.hashPassword).toHaveBeenCalledWith('correct-horse-battery');
       expect(repository.insert).toHaveBeenCalledWith({

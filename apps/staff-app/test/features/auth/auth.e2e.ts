@@ -38,6 +38,17 @@ export class AuthE2E {
         expect(jwtPayload.exp - jwtPayload.iat).toEqual(43_200);
       });
 
+      it('should trim a padded email before it checks it', async () => {
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/auth/login')
+          .set('X-Forwarded-For', '203.0.113.20')
+          .send({ email: '  editor@example.com ', password: 'editor-password-please-change' });
+
+        expect({ response: { status: response.status, body: response.body } }).toEqual(
+          AuthE2EExpected.LOGIN_PADDED_EMAIL,
+        );
+      });
+
       it.each([
         ['a wrong password', { email: 'editor@example.com', password: 'wrong-password-123' }],
         [

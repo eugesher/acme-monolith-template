@@ -2,7 +2,7 @@ name: Viewer
 description: |-
   Enables the viewer back after access/user/disable/viewer.
 
-  Expect: 200 OK, user 3 with the status active
+  Expect: 200 OK, user 3 with the status active and a new updatedAt
   Send it again: the same answer.
   User: admin@example.com, token signed by scripts.py
 method: POST

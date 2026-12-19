@@ -2927,6 +2927,8 @@ Path params, query and body are described by DTOs with `class-validator` decorat
 - A field that can be left out is marked with `@IsOptionalField()`. `null` in it isn't the same as leaving it out, it's an error. `@IsOptional()` from `class-validator` lets `null` through, so the lint forbids it.
 - The data becomes a DTO instance, and query strings become numbers where there's `@Type(() => Number)`.
 - Ids in the API are strings of digits, like `"12"`: in the database they're `BIGINT`, which doesn't fit in a JavaScript number. `@IsEntityId()` checks them: a positive integer of up to 19 digits.
+- `@Trim()` trims a string field before the checks, so a value of spaces alone fails `@MinLength(1)`. It's on the name and description of a role and on emails, never on passwords.
+- `@IsEntityIdList()` and `@IsEnumList()` describe a list of ids or of enum values together with its size limit in one decorator.
 
 ```ts
 // libs/http/src/validation/strict-validation.pipe.ts
@@ -3455,17 +3457,24 @@ Permissions are given to roles, and roles to staff users: a staff user has every
 | `GET /api/access/permissions`               | every permission on the list             |
 | `GET /api/access/roles`                     | the roles with their permissions         |
 | `POST /api/access/roles`                    | creates a role                           |
+| `GET /api/access/roles/:roleId`             | one role                                 |
+| `GET /api/access/roles/:roleId/permissions` | a role's permissions                     |
 | `PUT /api/access/roles/:roleId/permissions` | replaces a role's permissions as a whole |
+| `GET /api/access/users`                     | a page of staff users, newest first      |
 | `POST /api/access/users`                    | creates a staff user                     |
-| `PUT /api/access/users/:userId/roles`       | replaces a staff user's roles as a whole |
+| `GET /api/access/users/:userId`             | one staff user                           |
 | `POST /api/access/users/:userId/disable`    | disables a staff user                    |
 | `POST /api/access/users/:userId/enable`     | enables a staff user back                |
+| `GET /api/access/users/:userId/roles`       | a staff user's roles                     |
+| `PUT /api/access/users/:userId/roles`       | replaces a staff user's roles as a whole |
+
+A role answers `{ id, name, description, permissionCodes, createdAt }`: `description` is `null` when it wasn't given, and the codes are sorted. The role's own row doesn't change after it's created, since replacing its permissions doesn't touch it, so a role has no `updatedAt`. A staff user answers `{ id, email, status, roleIds, createdAt, updatedAt }` with `roleIds` sorted by id. `updatedAt` moves when the status changes, not when the roles are replaced. Replacing a nested list answers what its `GET` answers: `{ data }` with the sorted permission codes, or with the roles as `{ id, name }` sorted by id.
 
 The first administrator, who has `access:manage`, is created by the [`admin-create` script](#first-administrator), and the rest by that administrator through `/api/access`.
 
 You can't take `access:manage` from yourself. If replacing a staff user's roles or a role's permissions would leave the author of the request without it, the answer is 409 `USER_OWN_ACCESS_LOST` for the roles or `ROLE_OWN_ACCESS_LOST` for the permissions, and nothing changes. If the author still has the permission through another role, the change goes through. Only a holder of `access:manage` can send such a request, so at least one holder is left after it. Both cases check this after writing, in the same transaction: they read the author's permissions through `AuthCommonModule` and roll back if `access:manage` is gone. The check reads the author's rows with a [lock](#row-locks), so at least one active holder is left even when the last two administrators take the permission from each other at the same moment: only one of the two changes goes through.
 
-A disabled staff user gets 401 on every request with a token and 403 `AUTH_USER_INACTIVE` at [login](#login). Their roles stay as they were, so after enabling they have the same permissions, and a token that hasn't expired works again. Disabling a disabled user or enabling an active one gives the same 200 and changes nothing. You can't disable yourself: that's 409 `USER_SELF_DISABLE`, so the author of the request always stays active. Disabling checks the author the same way, in the same transaction: if another administrator has just disabled them or taken their `access:manage`, the answer is 409 `USER_OWN_ACCESS_LOST`. So the last two administrators can't disable each other at the same moment either.
+A disabled staff user gets 401 on every request with a token and 403 `AUTH_USER_DISABLED` at [login](#login). Their roles stay as they were, so after enabling they have the same permissions, and a token that hasn't expired works again. Disabling a disabled user or enabling an active one gives the same 200 and changes nothing. You can't disable yourself: that's 409 `USER_SELF_DISABLE`, so the author of the request always stays active. Disabling checks the author the same way, in the same transaction: if another administrator has just disabled them or taken their `access:manage`, the answer is 409 `USER_OWN_ACCESS_LOST`. So the last two administrators can't disable each other at the same moment either.
 
 ---
 
@@ -3476,12 +3485,13 @@ A disabled staff user gets 401 on every request with a token and 403 `AUTH_USER_
 `POST /api/auth/login` with `{ email, password }` exists in both apps. It's open (`@Public()`) and answers `{ accessToken }`.
 
 - An unknown email and a wrong password give the same 401 `AUTH_INVALID_CREDENTIALS`, and you can't tell them apart by response time either (how that's done is in [Login doesn't reveal whether a user exists](#login-doesnt-reveal-whether-a-user-exists)).
-- A disabled user with the right password gets 403 `AUTH_USER_INACTIVE`.
+- A disabled user with the right password gets 403 `AUTH_USER_DISABLED`.
+- The email is trimmed before it's checked, the password is taken as sent.
 - Every failure is logged as a warning, a successful login at `info`.
 
 Login and registration are throttled harder than the other routes, and passwords are checked with slow argon2. That's [protection against brute force](#brute-force-protection).
 
-`GET /api/auth/me` returns the current user by the token.
+`GET /api/auth/me` returns the current user by the token: `{ id, email, roles }` in `staff-app`, with `roles` as `{ id, name }` sorted by id, and `{ id, email }` in `customer-app`, the same schema as the answer of registration.
 
 ---
 
@@ -6251,20 +6261,20 @@ Each app has its own API under the `/api` prefix. The description of every route
 
 `staff-app` is the staff API. Which permission each route needs is in [Staff permissions](#staff-permissions).
 
-| Prefix                    | What's there                                     |
-| ------------------------- | ------------------------------------------------ |
-| `auth`                    | login and the current staff user                 |
-| `access/permissions`      | the list of permission codes                     |
-| `access/roles`            | roles and their permissions                      |
-| `access/users`            | staff users: create, roles, disable, enable      |
-| `catalog/products`        | products: create, update, publish, archive, tags |
-| `sales/orders`            | the orders of all customers and their tags       |
-| `warehouse/product-stock` | restocking a product                             |
-| `ledger`                  | the ledger                                       |
-| `queues`                  | queues, failed jobs, retrying and deleting them  |
-| `tools/notes`             | staff notes on any subject and their revisions   |
-| `tools/tags`              | tags                                             |
-| `health`                  | liveness and readiness                           |
+| Prefix                    | What's there                                            |
+| ------------------------- | ------------------------------------------------------- |
+| `auth`                    | login and the current staff user                        |
+| `access/permissions`      | the list of permission codes                            |
+| `access/roles`            | roles and their permissions                             |
+| `access/users`            | staff users: list, read, create, roles, disable, enable |
+| `catalog/products`        | products: create, update, publish, archive, tags        |
+| `sales/orders`            | the orders of all customers and their tags              |
+| `warehouse/product-stock` | restocking a product                                    |
+| `ledger`                  | the ledger                                              |
+| `queues`                  | queues, failed jobs, retrying and deleting them         |
+| `tools/notes`             | staff notes on any subject and their revisions          |
+| `tools/tags`              | tags                                                    |
+| `health`                  | liveness and readiness                                  |
 
 `customer-app` is the customer API. Only registration, login and health are open without a token; the catalog needs a login too:
 

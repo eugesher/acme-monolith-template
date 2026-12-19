@@ -9,6 +9,8 @@ describe('RoleCreateModel', () => {
     role = RoleCreateModel.reconstitute({
       id: '7',
       name: 'auditor',
+      description: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
       rolePermissions: [
         { code: PermissionCodeEnum.ORDER_READ },
         { code: PermissionCodeEnum.LEDGER_READ },
@@ -21,7 +23,9 @@ describe('RoleCreateModel', () => {
       expect(role.toSnapshot()).toEqual({
         id: '7',
         name: 'auditor',
+        description: null,
         permissionCodes: ['ledger:read', 'order:read'],
+        createdAt: '2026-01-01T00:00:00.000Z',
       });
     });
   });

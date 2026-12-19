@@ -88,7 +88,7 @@ describe('AuthLoginCase', () => {
       });
 
       await expect(execution).rejects.toMatchObject({
-        code: 'AUTH_USER_INACTIVE',
+        code: 'AUTH_USER_DISABLED',
         message: 'User user-1 is disabled',
       });
       expect(credentials.verifyPassword).toHaveBeenCalled();

@@ -2,7 +2,7 @@ name: Without permissions
 description: |-
   Creates the support role with an empty permission list.
 
-  Expect: 201 Created, the support role without codes
+  Expect: 201 Created, the support role with the description null, without codes, and createdAt
   User: admin@example.com, token signed by scripts.py
 method: POST
 url: $STAFF_APP_BASE_URL/access/roles

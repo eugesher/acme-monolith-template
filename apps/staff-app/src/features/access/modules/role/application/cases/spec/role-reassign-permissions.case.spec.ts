@@ -29,6 +29,8 @@ describe('RoleReassignPermissionsCase', () => {
       return Promise.resolve({
         id: '2',
         name: 'editor',
+        description: null,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
         rolePermissions: [
           { code: PermissionCodeEnum.LEDGER_READ },
           { code: PermissionCodeEnum.ACCESS_MANAGE },
@@ -78,11 +80,7 @@ describe('RoleReassignPermissionsCase', () => {
         actorId: '1',
       });
 
-      expect(view).toEqual({
-        id: '2',
-        name: 'editor',
-        permissionCodes: ['access:manage', 'product:read'],
-      });
+      expect(view).toEqual({ data: ['access:manage', 'product:read'] });
       expect(repository.lockOne).toHaveBeenCalledWith('2');
       expect(repository.deleteRolePermissions).toHaveBeenCalledWith({
         roleId: '2',
@@ -118,7 +116,7 @@ describe('RoleReassignPermissionsCase', () => {
         actorId: '1',
       });
 
-      expect(view.permissionCodes).toEqual(['access:manage', 'ledger:read']);
+      expect(view).toEqual({ data: ['access:manage', 'ledger:read'] });
       expect(calls).toEqual(['begin', 'lockOne', 'commit']);
       expect(logger.info).toHaveBeenCalledWith(
         { id: '2', rolePermissions: [{ code: 'access:manage' }, { code: 'ledger:read' }] },

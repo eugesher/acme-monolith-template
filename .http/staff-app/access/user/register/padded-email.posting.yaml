@@ -1,0 +1,25 @@
+name: Padded email
+description: |-
+  Creates a staff user whose email has spaces around it.
+
+  Expect: 201 Created, the new staff user with the email padded@example.com, trimmed
+  Send it again: 409 Conflict, code USER_EMAIL_TAKEN.
+  User: admin@example.com, token signed by scripts.py
+method: POST
+url: $STAFF_APP_BASE_URL/access/users
+body:
+  content: |-
+    {
+      "email": "  padded@example.com ",
+      "password": "padded-password-please-change",
+      "roleIds": []
+    }
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: Content-Type
+    value: application/json
+scripts:
+  setup: scripts.py:as_admin

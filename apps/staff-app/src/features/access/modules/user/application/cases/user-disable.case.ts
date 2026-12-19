@@ -66,6 +66,8 @@ export class UserDisableCase {
       throw new UserOwnAccessLostException();
     }
 
-    return { user, isChanged: true };
+    const updatedUser = await this.accessService.load({ userId }, UserDisableModel.reconstitute);
+
+    return { user: updatedUser, isChanged: true };
   }
 }

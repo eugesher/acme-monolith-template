@@ -3,7 +3,7 @@ description: |-
   Reads the current staff user with the token of a real login.
   Send auth/login/Editor first: until then Posting has no access_token variable.
 
-  Expect: 200 OK, the editor with the editor role
+  Expect: 200 OK, the editor with roles holding role 2, editor, as id and name
   User: the access_token variable, saved by the login
 url: $STAFF_APP_BASE_URL/auth/me
 auth:

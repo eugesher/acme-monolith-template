@@ -16,6 +16,10 @@ export class UserAccessRepository extends UserPersistenceHost implements IUserAc
     useClass: UserAccessRepository,
   };
 
+  public async findOne(userId: string): Promise<Nullable<IUserAccessRecord>> {
+    return await this.createStaffUserBuilder().forOne(userId).getOne();
+  }
+
   public async lockOne(userId: string): Promise<Nullable<IUserAccessRecord>> {
     return await this.createStaffUserBuilder().forLockOne(userId).getOne();
   }

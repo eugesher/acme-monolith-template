@@ -2,7 +2,7 @@ name: Empty list
 description: |-
   Takes every permission from the viewer role.
 
-  Expect: 200 OK, the viewer role without permissions
+  Expect: 200 OK, an empty data list
   User: admin@example.com, token signed by scripts.py
 method: PUT
 url: $STAFF_APP_BASE_URL/access/roles/3/permissions

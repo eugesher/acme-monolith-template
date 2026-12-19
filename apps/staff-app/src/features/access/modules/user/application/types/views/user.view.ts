@@ -5,4 +5,6 @@ export interface IUserView {
   email: string;
   status: UserStatusEnum;
   roleIds: readonly string[];
+  createdAt: string;
+  updatedAt: string;
 }

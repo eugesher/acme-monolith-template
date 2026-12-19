@@ -8,7 +8,7 @@ import { AuthBaseException, AuthExceptionCodeEnum } from '../../domain';
 export class AuthHttpExceptionFilter extends DomainHttpExceptionFilter<AuthBaseException> {
   public static readonly STATUS: Record<AuthBaseException['code'], HttpStatus> = {
     [AuthExceptionCodeEnum.AUTH_INVALID_CREDENTIALS]: HttpStatus.UNAUTHORIZED,
-    [AuthExceptionCodeEnum.AUTH_USER_INACTIVE]: HttpStatus.FORBIDDEN,
+    [AuthExceptionCodeEnum.AUTH_USER_DISABLED]: HttpStatus.FORBIDDEN,
     [AuthExceptionCodeEnum.AUTH_USER_NOT_FOUND]: HttpStatus.NOT_FOUND,
   };
 

@@ -24,7 +24,12 @@ export class RolePersistenceStaffRoleBuilder extends SelectQueryBuilder<StaffRol
   }
 
   private selectRole(): this {
-    this.select([`${this.alias}.id`, `${this.alias}.name`]);
+    this.select([
+      `${this.alias}.id`,
+      `${this.alias}.name`,
+      `${this.alias}.description`,
+      `${this.alias}.createdAt`,
+    ]);
 
     return this;
   }

@@ -1,12 +1,14 @@
-import { ApiResponseProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
+
+import { RoleShortResponseDto } from './role-short.response.dto';
 
 export class AuthMeResponseDto {
-  @ApiResponseProperty({ example: '1' })
+  @ApiProperty({ readOnly: true, example: '1' })
   public id: string;
 
-  @ApiResponseProperty({ example: 'admin@example.com' })
+  @ApiProperty({ readOnly: true, example: 'admin@example.com', maxLength: 255 })
   public email: string;
 
-  @ApiResponseProperty({ example: ['admin'] })
-  public roles: readonly string[];
+  @ApiProperty({ readOnly: true, type: [RoleShortResponseDto], description: 'Sorted by id' })
+  public roles: readonly RoleShortResponseDto[];
 }
