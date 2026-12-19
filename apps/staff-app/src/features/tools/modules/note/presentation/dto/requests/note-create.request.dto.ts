@@ -4,9 +4,16 @@ import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { IsOptionalField, MaxChars, Trim } from '@acme-libs/http';
 
 export class NoteCreateRequestDto {
-  @ApiProperty({ example: 'product', description: 'The kind of thing the note is about' })
+  @ApiProperty({
+    example: 'product',
+    description:
+      'The kind of thing the note is about: 2 to 64 lowercase letters and dashes, starting with a letter',
+    pattern: '^[a-z][a-z-]{1,63}$',
+  })
   @IsString()
-  @Matches(/^[a-z][a-z-]{1,63}$/, { message: 'subjectType must be lowercase letters and dashes' })
+  @Matches(/^[a-z][a-z-]{1,63}$/, {
+    message: 'subjectType must be 2 to 64 lowercase letters and dashes, starting with a letter',
+  })
   public subjectType: string;
 
   @ApiProperty({

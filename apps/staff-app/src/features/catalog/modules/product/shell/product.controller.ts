@@ -63,6 +63,7 @@ export class ProductController {
   @ApiCreatedResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
+    filterDetails: ProductHttpExceptionFilter.DETAILS,
     codes: [ProductExceptionCodeEnum.PRODUCT_SKU_TAKEN],
   })
   public async create(
@@ -91,6 +92,7 @@ export class ProductController {
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
+    filterDetails: ProductHttpExceptionFilter.DETAILS,
     codes: [ProductExceptionCodeEnum.PRODUCT_NOT_FOUND],
   })
   public async getOne(@Param() params: ProductIdParamDto): Promise<ProductResponseDto> {
@@ -106,6 +108,7 @@ export class ProductController {
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
+    filterDetails: ProductHttpExceptionFilter.DETAILS,
     codes: [
       ProductExceptionCodeEnum.PRODUCT_NOT_FOUND,
       ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT,
@@ -133,6 +136,7 @@ export class ProductController {
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
+    filterDetails: ProductHttpExceptionFilter.DETAILS,
     codes: [
       ProductExceptionCodeEnum.PRODUCT_NOT_FOUND,
       ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK,
@@ -159,6 +163,7 @@ export class ProductController {
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
+    filterDetails: ProductHttpExceptionFilter.DETAILS,
     codes: [
       ProductExceptionCodeEnum.PRODUCT_NOT_FOUND,
       ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH,
@@ -177,10 +182,11 @@ export class ProductController {
 
   @Get(':productId/tags')
   @RequiresPermission(PermissionCodeEnum.PRODUCT_READ)
-  @ApiOperation({ summary: 'Read the tags of a product, by name' })
+  @ApiOperation({ summary: 'List the tags of a product, by name' })
   @ApiOkResponse({ type: ProductTagListResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
+    filterDetails: ProductHttpExceptionFilter.DETAILS,
     codes: [ProductExceptionCodeEnum.PRODUCT_NOT_FOUND],
   })
   public async getTags(@Param() params: ProductIdParamDto): Promise<ProductTagListResponseDto> {
@@ -195,6 +201,7 @@ export class ProductController {
   @ApiOkResponse({ type: ProductTagListResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
+    filterDetails: ProductHttpExceptionFilter.DETAILS,
     codes: [
       ProductExceptionCodeEnum.PRODUCT_NOT_FOUND,
       ProductExceptionCodeEnum.PRODUCT_TAG_NOT_FOUND,

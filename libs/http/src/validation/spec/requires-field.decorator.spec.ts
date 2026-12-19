@@ -26,6 +26,8 @@ describe('RequiresField', () => {
     const errors = validateSync(Object.assign(new ItemGetManyQueryDto(), { subjectId: '42' }));
 
     expect(errors).toHaveLength(1);
-    expect(errors[0].constraints).toEqual({ requiresField: 'subjectId needs subjectType' });
+    expect(errors[0].constraints).toEqual({
+      requiresField: 'subjectId must come with subjectType',
+    });
   });
 });

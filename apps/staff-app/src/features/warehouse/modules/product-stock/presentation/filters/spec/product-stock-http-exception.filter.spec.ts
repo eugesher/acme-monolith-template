@@ -31,7 +31,7 @@ describe('ProductStockHttpExceptionFilter', () => {
   it('hands the HttpException over together with the same host', () => {
     const host = {} as ArgumentsHost;
 
-    filter.catch(new ProductStockIdempotencyKeyInFlightException('key-1'), host);
+    filter.catch(new ProductStockIdempotencyKeyInFlightException(), host);
 
     expect(baseCatch).toHaveBeenCalledTimes(1);
     expect(baseCatch).toHaveBeenCalledWith(expect.any(HttpException), host);
@@ -51,12 +51,12 @@ describe('ProductStockHttpExceptionFilter', () => {
     [
       'IDEMPOTENCY_KEY_IN_FLIGHT',
       409,
-      new ProductStockIdempotencyKeyInFlightException('key-1', 'domain message'),
+      new ProductStockIdempotencyKeyInFlightException('domain message'),
     ],
     [
       'IDEMPOTENCY_KEY_REUSED',
       422,
-      new ProductStockIdempotencyKeyReusedException('key-1', 'domain message'),
+      new ProductStockIdempotencyKeyReusedException('domain message'),
     ],
   ])(
     'maps %s to %i with the code and the domain message in the body',

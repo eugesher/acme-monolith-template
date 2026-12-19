@@ -135,7 +135,7 @@ describe('ProductArchiveCase', () => {
         archiveCase.execute({ productId: '12', expectedVersion: 2, actorId: '2' }),
       ).rejects.toMatchObject({
         code: 'VERSION_MISMATCH',
-        message: 'Product 12: If-Match version 2 does not match the current version 3',
+        message: 'Product 12: the If-Match version does not match the current version 3',
         details: { currentVersion: 3 },
       });
     });

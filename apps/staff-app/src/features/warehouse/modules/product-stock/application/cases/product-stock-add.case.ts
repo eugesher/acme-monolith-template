@@ -58,11 +58,11 @@ export class ProductStockAddCase {
     }
 
     if (idempotencyClaim.outcome === ProductStockIdempotencyOutcomeEnum.IN_FLIGHT) {
-      throw new ProductStockIdempotencyKeyInFlightException(idempotencyKey);
+      throw new ProductStockIdempotencyKeyInFlightException();
     }
 
     if (idempotencyClaim.outcome === ProductStockIdempotencyOutcomeEnum.MISMATCH) {
-      throw new ProductStockIdempotencyKeyReusedException(idempotencyKey);
+      throw new ProductStockIdempotencyKeyReusedException();
     }
 
     const { claimId } = idempotencyClaim;

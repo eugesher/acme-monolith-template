@@ -43,7 +43,7 @@ describe('NoteCreateRequestDto', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].property).toBe('subjectType');
     expect(errors[0].constraints).toEqual({
-      matches: 'subjectType must be lowercase letters and dashes',
+      matches: 'subjectType must be 2 to 64 lowercase letters and dashes, starting with a letter',
     });
   });
 

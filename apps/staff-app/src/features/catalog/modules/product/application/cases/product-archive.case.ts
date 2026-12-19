@@ -41,7 +41,7 @@ export class ProductArchiveCase {
     }
 
     if (outcome === ProductLifecycleArchiveOutcomeEnum.VERSION_MISMATCH) {
-      throw new ProductVersionMismatchException(productId, expectedVersion, currentVersion);
+      throw new ProductVersionMismatchException(productId, currentVersion);
     }
 
     return await this.accessService.load({ productId }, ProductGetOneModel.reconstitute);

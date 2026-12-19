@@ -100,8 +100,7 @@ export class ProductStockE2EExpected {
       body: {
         code: 'IDEMPOTENCY_KEY_REUSED',
         details: null,
-        message:
-          'Idempotency-Key e2e-restock-reuse-key was already used with a different request body',
+        message: 'The Idempotency-Key was already used with a different request body',
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
@@ -145,8 +144,7 @@ export class ProductStockE2EExpected {
       body: {
         code: 'IDEMPOTENCY_KEY_IN_FLIGHT',
         details: null,
-        message:
-          'Idempotency-Key e2e-restock-in-flight-key is still being processed, retry shortly',
+        message: 'The request under this Idempotency-Key is still being processed, retry shortly',
         statusCode: HttpStatus.CONFLICT,
       },
     },

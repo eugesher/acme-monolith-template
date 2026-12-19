@@ -1,16 +1,25 @@
-import { Body, Controller, Get, Module, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Module, Param, Post } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
   ApiConflictResponse,
   ApiExtension,
+  ApiHeader,
   ApiOkResponse,
+  ApiOperation,
   ApiSecurity,
   ApiServiceUnavailableResponse,
 } from '@nestjs/swagger';
 import type { INestApplication } from '@nestjs/common';
 import type { OpenAPIObject, ResponseObject } from '@nestjs/swagger';
 
-import { ApiOverloadResponse, ErrorResponseDto } from '@acme-libs/http';
+import {
+  ApiErrorResponses,
+  ApiIdempotencyKeyHeader,
+  ApiIfMatchHeader,
+  ApiOverloadResponse,
+  ErrorResponseDto,
+  ErrorResponseSchema,
+} from '@acme-libs/http';
 import { AppNameEnum, AuthOpenApiExtensionEnum } from '@acme-libs/kernel';
 
 import { ApiDocument } from '../api-document';
@@ -34,8 +43,29 @@ class ItemController {
   }
 
   @Get(':itemId')
+  @ApiHeader({ name: 'Accept-Language', required: false })
   @ApiOkResponse({ type: ItemResponseDto })
   public getOne(@Param('itemId') itemId: string): ItemResponseDto {
+    return { id: itemId };
+  }
+
+  @Post(':itemId/archive')
+  @ApiOperation({ summary: 'Archive an item', description: 'Hides the item from the catalog.' })
+  @ApiExtension(AuthOpenApiExtensionEnum.PERMISSION, 'product:archive')
+  @ApiIfMatchHeader()
+  @ApiOkResponse({ type: ItemResponseDto })
+  public archive(@Param('itemId') itemId: string): ItemResponseDto {
+    return { id: itemId };
+  }
+
+  @Post(':itemId/rename')
+  @ApiIdempotencyKeyHeader()
+  @ApiErrorResponses({
+    filterStatus: { ITEM_NAME_INVALID: HttpStatus.BAD_REQUEST },
+    codes: ['ITEM_NAME_INVALID'],
+  })
+  @ApiOkResponse({ type: ItemResponseDto })
+  public rename(@Param('itemId') itemId: string): ItemResponseDto {
     return { id: itemId };
   }
 
@@ -99,16 +129,117 @@ describe('ApiDocument', () => {
     ]);
   });
 
-  it('describes an added status by its code with the error schema', async () => {
+  it('describes an added status by its code, as an enum of the error schema', async () => {
     const document = await documentOf(AppNameEnum.STAFF_APP);
 
     expect(document.paths['/api/items/{itemId}'].get?.responses['400']).toEqual({
       description: 'VALIDATION_FAILED',
       content: {
-        'application/json': { schema: { $ref: '#/components/schemas/ErrorResponseDto' } },
+        'application/json': {
+          schema: {
+            allOf: [
+              { $ref: '#/components/schemas/ErrorResponseDto' },
+              {
+                type: 'object',
+                properties: {
+                  code: { type: 'string', enum: ['VALIDATION_FAILED'] },
+                  details: {
+                    allOf: [{ $ref: '#/components/schemas/ValidationFailedDetailsResponseDto' }],
+                    nullable: false,
+                    description: 'VALIDATION_FAILED: ValidationFailedDetailsResponseDto',
+                  },
+                },
+              },
+            ],
+          },
+        },
       },
       headers: expect.any(Object) as unknown,
     });
+    expect(Object.keys(document.components?.schemas ?? {})).toEqual(
+      expect.arrayContaining([
+        'ErrorResponseDto',
+        'ValidationFailedDetailsResponseDto',
+        'ValidationFieldResponseDto',
+      ]),
+    );
+  });
+
+  it('names the permission of a route in its description', async () => {
+    const document = await documentOf(AppNameEnum.STAFF_APP);
+
+    expect([
+      document.paths['/api/items'].post?.description,
+      document.paths['/api/items/{itemId}/archive'].post?.description,
+      document.paths['/api/items/{itemId}'].get?.description,
+    ]).toEqual([
+      'Needs the permission product:write.',
+      'Hides the item from the catalog. Needs the permission product:archive.',
+      undefined,
+    ]);
+  });
+
+  it('adds the codes of a refused header to the 400 of a route that takes it', async () => {
+    const document = await documentOf(AppNameEnum.STAFF_APP);
+    const response = document.paths['/api/items/{itemId}/archive'].post?.responses[
+      '400'
+    ] as ResponseObject;
+    const schema = JSON.stringify(response.content);
+
+    expect(response.description).toBe('VALIDATION_FAILED, IF_MATCH_INVALID');
+    expect(schema).toContain('"enum":["VALIDATION_FAILED","IF_MATCH_INVALID"]');
+  });
+
+  it('adds the codes of a refused header to the error schema a route declares itself', async () => {
+    const document = await documentOf(AppNameEnum.STAFF_APP);
+    const response = document.paths['/api/items/{itemId}/rename'].post?.responses[
+      '400'
+    ] as ResponseObject;
+
+    expect(response.description).toBe(
+      'VALIDATION_FAILED, ITEM_NAME_INVALID, IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_INVALID',
+    );
+    expect(response.content?.['application/json']?.schema).toEqual(
+      ErrorResponseSchema.of([
+        'VALIDATION_FAILED',
+        'ITEM_NAME_INVALID',
+        'IDEMPOTENCY_KEY_REQUIRED',
+        'IDEMPOTENCY_KEY_INVALID',
+      ]),
+    );
+  });
+
+  it('adds no codes for a header that is never refused', async () => {
+    const document = await documentOf(AppNameEnum.STAFF_APP);
+    const response = document.paths['/api/items/{itemId}'].get?.responses['400'] as ResponseObject;
+
+    expect(response.description).toBe('VALIDATION_FAILED');
+  });
+
+  it('adds the codes of a refused header to a 400 without content', () => {
+    const document = ApiDocument.complete(
+      {
+        openapi: '3.0.0',
+        info: { title: 'Items', version: '1' },
+        paths: {
+          '/api/items/{itemId}/archive': {
+            post: {
+              parameters: [{ in: 'header', name: 'If-Match', required: true }],
+              responses: { '400': { description: 'VALIDATION_FAILED' } },
+            },
+          },
+        },
+      },
+      false,
+    );
+    const response = document.paths['/api/items/{itemId}/archive'].post?.responses[
+      '400'
+    ] as ResponseObject;
+
+    expect([response.description, response.content]).toEqual([
+      'VALIDATION_FAILED, IF_MATCH_INVALID',
+      undefined,
+    ]);
   });
 
   it('adds no 401 in an app without sign-in', async () => {

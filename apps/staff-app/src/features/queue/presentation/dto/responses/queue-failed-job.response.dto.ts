@@ -27,7 +27,7 @@ export class QueueFailedJobResponseDto {
   public failedReason: string | null;
 
   @ApiProperty({ readOnly: true, type: [String], example: ['Error: Data too long for column'] })
-  public stacktrace: string[];
+  public stacktrace: readonly string[];
 
   @ApiProperty({ readOnly: true, format: 'date-time', example: '2026-01-01T00:00:00.000Z' })
   public createdAt: string;

@@ -21,7 +21,7 @@ describe('ApiIdempotencyKeyHeader', () => {
         required: true,
         description:
           'At most 128 characters; a missing key answers IDEMPOTENCY_KEY_REQUIRED (400), a longer one IDEMPOTENCY_KEY_INVALID (400)',
-        schema: { type: 'string' },
+        schema: { type: 'string', minLength: 1, maxLength: 128 },
       },
     ]);
   });

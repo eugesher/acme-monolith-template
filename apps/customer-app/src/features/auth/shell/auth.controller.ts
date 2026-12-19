@@ -27,7 +27,7 @@ export class AuthController {
   @Post('register')
   @Public()
   @AuthThrottle()
-  @ApiOperation({ summary: 'Sign up as a customer; log in afterwards for a token' })
+  @ApiOperation({ summary: 'Register as a customer; log in afterwards for a token' })
   @ApiCreatedResponse({ type: CustomerResponseDto })
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,
@@ -48,7 +48,7 @@ export class AuthController {
   @Public()
   @AuthThrottle()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Exchange credentials for an access token' })
+  @ApiOperation({ summary: 'Log in with customer credentials for an access token' })
   @ApiOkResponse({ type: AuthAccessTokenResponseDto })
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,
@@ -65,7 +65,7 @@ export class AuthController {
   }
 
   @Get('me')
-  @ApiOperation({ summary: 'The authenticated customer, as the guards resolved them' })
+  @ApiOperation({ summary: 'Read the authenticated customer, as the guards resolved them' })
   @ApiOkResponse({ type: CustomerResponseDto })
   public me(@CurrentUser() user: IAuthCurrentUserView): CustomerResponseDto {
     const { id, email } = user;

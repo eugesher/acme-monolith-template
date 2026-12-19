@@ -28,10 +28,11 @@ export class OrderController {
 
   @Post()
   @ApiIdempotencyKeyHeader()
-  @ApiOperation({ summary: 'Place an order for active products in stock (idempotent)' })
+  @ApiOperation({ summary: 'Create an order of active products in stock (idempotent)' })
   @ApiCreatedResponse({ type: OrderResponseDto })
   @ApiErrorResponses({
     filterStatus: OrderHttpExceptionFilter.STATUS,
+    filterDetails: OrderHttpExceptionFilter.DETAILS,
     codes: [
       OrderExceptionCodeEnum.ORDER_PRODUCT_NOT_FOUND,
       OrderExceptionCodeEnum.ORDER_STOCK_INSUFFICIENT,
@@ -68,6 +69,7 @@ export class OrderController {
   @ApiOkResponse({ type: OrderResponseDto })
   @ApiErrorResponses({
     filterStatus: OrderHttpExceptionFilter.STATUS,
+    filterDetails: OrderHttpExceptionFilter.DETAILS,
     codes: [OrderExceptionCodeEnum.ORDER_NOT_FOUND],
   })
   public async getDetails(

@@ -4,7 +4,12 @@ import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import { IsEntityIdList, Trim } from '@acme-libs/http';
 
 export class UserRegisterRequestDto {
-  @ApiProperty({ example: 'editor@example.com', maxLength: 255, description: 'Trimmed' })
+  @ApiProperty({
+    example: 'editor@example.com',
+    format: 'email',
+    maxLength: 255,
+    description: 'Trimmed',
+  })
   @Trim()
   @IsEmail()
   @MaxLength(255)

@@ -5,9 +5,7 @@ export class ProductSkuInvalidException extends ProductBaseException {
   public readonly code = ProductExceptionCodeEnum.PRODUCT_SKU_INVALID;
 
   constructor(
-    pattern: RegExp,
-    sku: string,
-    message = `Product.sku must match ${String(pattern)}, got ${sku}`,
+    message = 'Product.sku must be 3 to 64 uppercase letters, digits and dashes, starting with a letter or a digit',
   ) {
     super(message);
   }

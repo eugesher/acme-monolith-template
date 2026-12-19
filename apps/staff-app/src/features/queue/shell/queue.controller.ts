@@ -53,7 +53,7 @@ export class QueueController {
 
   @Get(':queueName/jobs/failed')
   @RequiresPermission(PermissionCodeEnum.QUEUE_READ)
-  @ApiOperation({ summary: 'Browse the failed jobs of a queue, the latest failure first' })
+  @ApiOperation({ summary: 'List the failed jobs of a queue, the latest failure first' })
   @ApiOkResponse({ type: QueueFailedJobPageResponseDto })
   public async getFailedJobs(
     @Param() params: QueueNameParamDto,
@@ -68,7 +68,7 @@ export class QueueController {
   @Post(':queueName/jobs/failed/:jobId/retry')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequiresPermission(PermissionCodeEnum.QUEUE_RETRY)
-  @ApiOperation({ summary: 'Return a failed job to the queue' })
+  @ApiOperation({ summary: 'Retry a failed job: return it to its queue' })
   @ApiNoContentResponse()
   @ApiErrorResponses({
     filterStatus: QueueHttpExceptionFilter.STATUS,

@@ -74,7 +74,7 @@ export class RoleController {
 
   @Get(':roleId/permissions')
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'Read the permissions of a role, by code' })
+  @ApiOperation({ summary: 'List the permissions of a role, by code' })
   @ApiOkResponse({ type: PermissionListResponseDto })
   @ApiErrorResponses({
     filterStatus: RoleHttpExceptionFilter.STATUS,
@@ -88,7 +88,7 @@ export class RoleController {
 
   @Put(':roleId/permissions')
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'Reassign the permissions of a role; answers them by code' })
+  @ApiOperation({ summary: 'Replace the permissions of a role; answers them by code' })
   @ApiOkResponse({ type: PermissionListResponseDto })
   @ApiErrorResponses({
     filterStatus: RoleHttpExceptionFilter.STATUS,

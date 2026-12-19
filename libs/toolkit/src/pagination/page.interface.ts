@@ -4,5 +4,5 @@ export interface IPage<T> {
   count: number;
   pageCount: number;
   total: number;
-  data: T[];
+  data: readonly T[];
 }

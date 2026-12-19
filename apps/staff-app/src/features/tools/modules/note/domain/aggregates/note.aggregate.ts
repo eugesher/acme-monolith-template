@@ -58,7 +58,7 @@ export abstract class NoteAggregate extends VersionedEntity {
       return;
     }
 
-    throw new NoteVersionMismatchException(this.id, expectedVersion, this.version);
+    throw new NoteVersionMismatchException(this.id, this.version);
   }
 
   public toUpdatePayload(versionAsRead: number): INoteUpdatePayload {
@@ -91,7 +91,7 @@ export abstract class NoteAggregate extends VersionedEntity {
     if (!NoteAggregate.SUBJECT_TYPE_PATTERN.test(subjectType)) {
       throw new NoteSubjectInvalidException(
         'subjectType',
-        `match ${String(NoteAggregate.SUBJECT_TYPE_PATTERN)}, got ${subjectType}`,
+        'be 2 to 64 lowercase letters and dashes, starting with a letter',
       );
     }
 
