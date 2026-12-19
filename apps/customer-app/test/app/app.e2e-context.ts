@@ -6,6 +6,11 @@ import { AppModule } from '@acme-customer/app';
 import type { Maybe } from '@acme-libs/toolkit';
 
 export class AppE2EContext extends E2EContext {
+  private _redis: Maybe<Redis>;
+  private _accessTokenAnn: Maybe<string>;
+  private _accessTokenBob: Maybe<string>;
+  private _accessTokenCarol: Maybe<string>;
+
   public get redis(): Redis {
     this.assertInitialized(this._redis);
 
@@ -29,11 +34,6 @@ export class AppE2EContext extends E2EContext {
 
     return this._accessTokenCarol;
   }
-
-  private _redis: Maybe<Redis>;
-  private _accessTokenAnn: Maybe<string>;
-  private _accessTokenBob: Maybe<string>;
-  private _accessTokenCarol: Maybe<string>;
 
   constructor() {
     super(AppModule, AppNameEnum.CUSTOMER_APP, AuthAudienceEnum.CUSTOMER);

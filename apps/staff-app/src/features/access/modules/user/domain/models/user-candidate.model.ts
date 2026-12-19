@@ -11,11 +11,11 @@ import type {
 } from '../types';
 
 export class UserCandidateModel {
+  private static readonly MIN_PASSWORD_LENGTH = 12;
+
   public get distinctRoleIds(): readonly string[] {
     return this._distinctRoleIds;
   }
-
-  private static readonly MIN_PASSWORD_LENGTH = 12;
 
   private constructor(
     private readonly email: EmailValue,

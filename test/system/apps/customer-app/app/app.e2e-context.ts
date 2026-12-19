@@ -8,6 +8,9 @@ import type { Maybe } from '@acme-libs/toolkit';
 import { SystemE2EContext } from '../../../support/system.e2e-context';
 
 export class AppE2EContext extends SystemE2EContext {
+  private _redis: Maybe<Redis>;
+  private _accessTokenAnn: Maybe<string>;
+
   public get redis(): Redis {
     this.assertInitialized(this._redis);
 
@@ -19,9 +22,6 @@ export class AppE2EContext extends SystemE2EContext {
 
     return this._accessTokenAnn;
   }
-
-  private _redis: Maybe<Redis>;
-  private _accessTokenAnn: Maybe<string>;
 
   constructor() {
     super(AppModule, AppNameEnum.CUSTOMER_APP, AuthAudienceEnum.CUSTOMER);
