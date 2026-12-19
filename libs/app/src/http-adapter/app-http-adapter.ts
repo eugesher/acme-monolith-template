@@ -1,6 +1,5 @@
 import { NodeAdapter } from '@nestjs/platform-node';
 import { existsSync, readFileSync } from 'fs';
-import Joi from 'joi';
 import { parseEnv } from 'util';
 
 import { ConfigSchema, EnvHelper } from '@acme-libs/config';
@@ -20,8 +19,8 @@ export class AppHttpAdapter {
     const files = EnvHelper.appEnvFilePaths(appName).filter((file) => existsSync(file));
     const fileValues = files.map((file) => parseEnv(readFileSync(file, 'utf8'))[key]);
     const value = process.env[key] ?? fileValues.findLast((fileValue) => fileValue !== undefined);
-    const schema = ConfigSchema.TRUSTED_PROXIES.label(key);
+    const { error } = ConfigSchema.TRUSTED_PROXIES.validate(value);
 
-    return Joi.attempt(value, schema);
+    return error === undefined && value !== undefined ? value : '';
   }
 }

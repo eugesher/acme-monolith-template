@@ -959,7 +959,7 @@ Unit tests and e2e don't replace this check: they run the sources through `ts-je
 | `yarn test:e2e:infra:seed` | the seed only: the SQL files in `test/infra/seed/data`, one per table |
 | `yarn test:e2e:infra:reload` | `down` and `up`: fresh containers with an empty database |
 
-The seed is the e2e fixtures: staff users with roles, customers, products, stock, orders, notes and tags. It's also handy for filling the database for a local run. Keep in mind that local runs and e2e share the database and Redis: `reseed` wipes everything a local run wrote.
+The seed is the e2e fixtures: staff users with roles, customers, products, stock, orders, notes and tags. It's also handy for filling the database for a local run. Keep in mind that local runs and e2e share the database and Redis: `reseed` wipes everything a local run wrote. Flushing Redis also deletes the schedules of the [scheduled jobs](#scheduled-jobs), and `processor-app` registers them only at startup: restart it after `reseed`.
 
 ---
 
@@ -1264,7 +1264,7 @@ Change these values in the env files. "Apps" means the three `env/apps/<app>/.en
 
 Without Compose, put the addresses of your MySQL, Redis and collector instead of `mysql`, `redis` and `otel-collector`, with their ports and passwords. Without a collector, set `OTEL_SDK_DISABLED=true`.
 
-[Security in production](#security-in-production) covers what else to set up in production for security: TLS to MySQL and Redis, a separate database user for the apps, the number of proxies and CORS.
+[Security in production](#security-in-production) covers what else to set up in production for security: TLS to MySQL and Redis, a separate database user for the apps, the trusted proxies and CORS.
 
 If you change `AUTH_ARGON2_*` in `env/apps/staff-app/.env`, set the same values in `env/migrations/.env`: they hash the password of the first administrator.
 
@@ -2187,7 +2187,7 @@ export abstract class ProductAggregate extends VersionedEntity {
   /*...*/
   protected static validSku(sku: string): string {
     if (!ProductAggregate.SKU_PATTERN.test(sku)) {
-      throw new ProductSkuInvalidException(ProductAggregate.SKU_PATTERN, sku);
+      throw new ProductSkuInvalidException();
     }
 
     return sku;
@@ -2802,7 +2802,7 @@ Everything that's the same for every route in all three apps: input validation, 
 
 - `AppSetupBaseModule` plugs into every app the security headers and CORS, throttling, the global `HttpExceptionFilter` and the global `StrictValidationPipe`.
 - `AppBootstrap` puts the `API_PREFIX` prefix (`api` in the examples) on every route, plugs in the API reference and starts listening on `PORT`.
-- The apps run on the Nest `NodeAdapter` from `@nestjs/platform-node`, straight on `node:http`, with no Express. `AppHttpAdapter` creates it before Nest builds the modules, so it reads `HTTP_TRUSTED_PROXIES` itself, from the environment or the app's env file, and checks it with the rule of the config schema: that's how the app finds the client's real IP.
+- The apps run on the Nest `NodeAdapter` from `@nestjs/platform-node`, straight on `node:http`, with no Express. `AppHttpAdapter` creates it before Nest builds the modules, so it reads `HTTP_TRUSTED_PROXIES` itself, from the environment or the app's env file: that's how the app finds the client's real IP. It takes the value only if it passes the rule of the config schema. Otherwise it trusts no proxy, and the config check stops the start with this error among the others.
 - The [throttling](#throttling) counters get their own Redis connection, with the same settings as [the cache](#cache-at-startup): if Redis is down, commands fail right away instead of waiting.
 
 What's plugged in and in what order is easiest to see in the code:
@@ -2879,7 +2879,6 @@ export class AppBootstrap {
 // libs/app/src/http-adapter/app-http-adapter.ts
 import { NodeAdapter } from '@nestjs/platform-node';
 import { existsSync, readFileSync } from 'fs';
-import Joi from 'joi';
 import { parseEnv } from 'util';
 
 import { ConfigSchema, EnvHelper } from '@acme-libs/config';
@@ -2899,9 +2898,9 @@ export class AppHttpAdapter {
     const files = EnvHelper.appEnvFilePaths(appName).filter((file) => existsSync(file));
     const fileValues = files.map((file) => parseEnv(readFileSync(file, 'utf8'))[key]);
     const value = process.env[key] ?? fileValues.findLast((fileValue) => fileValue !== undefined);
-    const schema = ConfigSchema.TRUSTED_PROXIES.label(key);
+    const { error } = ConfigSchema.TRUSTED_PROXIES.validate(value);
 
-    return Joi.attempt(value, schema);
+    return error === undefined && value !== undefined ? value : '';
   }
 }
 ```
@@ -4501,11 +4500,11 @@ export class OrderPlaceCase {
     }
 
     if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.IN_FLIGHT) {
-      throw new OrderIdempotencyKeyInFlightException(idempotencyKey);
+      throw new OrderIdempotencyKeyInFlightException();
     }
 
     if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.MISMATCH) {
-      throw new OrderIdempotencyKeyReusedException(idempotencyKey);
+      throw new OrderIdempotencyKeyReusedException();
     }
 
     const { claimId } = idempotencyClaim;
@@ -5521,7 +5520,7 @@ Logs and traces take different paths: logs go to stdout, where the environment c
 
 - The first line of `main.ts` is `import '@acme-libs/observability/tracer/tracer-start'`. The tracer has to start before Nest, `mysql2` and ioredis load, otherwise auto-instrumentation can't hook into them. The env file is already read by then: Node loads it with the `--env-file` flag before any app code runs.
 - The tracer starts only when `OTEL_SDK_DISABLED=false`. It's off in `.env.test`.
-- While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the app plugs it in. If a module fails to build (a config error, a missing provider), Nest itself catches the error inside `NestFactory.create`: it prints the error with its own console logger (`[Nest] … ERROR [ExceptionHandler]`), not with pino, so in production that line isn't JSON either, and it exits the process with code 1. `BootstrapLogger` writes the errors that come later, from `bootstrap.execute()`, such as a taken port, and the process exits with code 1 too. An invalid `HTTP_TRUSTED_PROXIES` stops the app even earlier, in `AppHttpAdapter.create()`, and that error goes to `BootstrapLogger` as well.
+- While Nest builds the modules, its logs pile up in a buffer (`bufferLogs`) and go to pino once the app plugs it in. If a module fails to build (a config error, a missing provider), Nest itself catches the error inside `NestFactory.create`: it prints the error with its own console logger (`[Nest] … ERROR [ExceptionHandler]`), not with pino, so in production that line isn't JSON either, and it exits the process with code 1. `BootstrapLogger` writes the errors that come later, from `bootstrap.execute()`, such as a taken port, and the process exits with code 1 too.
 - The observability variables are required by the config schema: without `LOG_LEVEL` or any of the `OTEL_*` ones except `OTEL_DIAG_LOG_LEVEL`, the app won't start.
 - On shutdown, the app waits for the tracer to send the [spans](#traces) it has collected.
 
@@ -5716,19 +5715,23 @@ Traces rest on two tools with different roles. OpenTelemetry is there to write t
 
 - The tracer is the OpenTelemetry SDK with Node auto-instrumentation. Out of the box, it writes spans for HTTP requests, MySQL queries and Redis commands. Only the [cache](#cache-traces) has its own spans.
 - `@nestjs/platform-node` is an ES module, so Node loads `http` for it without `require`, the place where auto-instrumentation hooks in. That's why `TracerHelper` registers the synchronous hooks of `import-in-the-middle` for `http` and `https` before the SDK starts: without them, a request gets no span, and its log lines get no `traceId`.
+- The span of an HTTP request is named by its method and route, like `GET /api/catalog/products/:productId`, and holds the route in `http.route`. `NodeAdapter` puts the route on the request, and `TracerHelper` takes it from there in `applyCustomAttributesOnSpan`. A request that matched no route, like a 404 or a CORS preflight, gets the method alone, like `GET` or `OPTIONS`.
 - Spans go over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. OTLP (OpenTelemetry Protocol) is OpenTelemetry's standard protocol for sending traces, metrics and logs, and both the collector and Jaeger speak it. It has two transports: HTTP on port 4318, which the apps use via `@opentelemetry/exporter-trace-otlp-http`, and gRPC on port 4317. The OpenTelemetry Collector (`otel-collector.config.yaml`) receives the spans, batches them once a second and forwards them to Jaeger, also over OTLP, but via gRPC.
 - In Jaeger, the service is named after `OTEL_SERVICE_NAME`, and the environment comes from `OTEL_RESOURCE_ATTRIBUTES`.
 - A trace doesn't continue through a queue: the job holds only the [`correlationId`](#correlation-id), not the trace context. So what `processor-app` does won't show up inside the request's trace. You can tie them together by `correlationId` in the logs.
 - Values stay out of the spans. A MySQL query is recorded with `?` in place of its values, and a Redis command by its name alone: the arguments of `evalsha` would hold the data of a queue job.
 - The text of a MySQL error stays out too, because for a duplicate key it holds the value itself, like an email. The span keeps its error status, and a recorded exception keeps the stack and the code, like `ER_DUP_ENTRY`. The name of the key is in the [log](#what-stays-inside), under the same `traceId`.
 
-The instrumentation settings hide the values, and `RedactingTraceExporter` passes every span through `SpanRedactHelper` before sending it:
+The instrumentation settings name the HTTP spans by route and hide the values, and `RedactingTraceExporter` passes every span through `SpanRedactHelper` before sending it:
 
 ```ts
 // libs/observability/src/tracer/tracer.helper.ts
+import type { Span } from '@opentelemetry/api';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { NodeSDK } from '@opentelemetry/sdk-node';
+import { ATTR_HTTP_ROUTE } from '@opentelemetry/semantic-conventions';
 import { register } from 'import-in-the-middle/register-hooks.mjs';
+import type { ClientRequest, IncomingMessage } from 'http';
 
 import { RedactingTraceExporter } from './redacting-trace.exporter';
 
@@ -5740,12 +5743,26 @@ export class TracerHelper {
     /*...*/
     const traceExporter = new RedactingTraceExporter();
     const autoInstrumentations = getNodeAutoInstrumentations({
+      '@opentelemetry/instrumentation-http': {
+        applyCustomAttributesOnSpan: (span, request) => TracerHelper.nameByRoute(span, request),
+      },
       '@opentelemetry/instrumentation-mysql2': { maskStatement: true },
       '@opentelemetry/instrumentation-ioredis': {
         dbStatementSerializer: (commandName) => commandName,
       },
     });
     /*...*/
+  }
+
+  private static nameByRoute(span: Span, request: ClientRequest | IncomingMessage): void {
+    const { route } = request as { route?: { path: string } };
+
+    if (route === undefined) {
+      return;
+    }
+
+    span.setAttribute(ATTR_HTTP_ROUTE, route.path);
+    span.updateName(`${request.method} ${route.path}`);
   }
 }
 ```
@@ -6353,7 +6370,7 @@ How a collection is laid out:
 - The description says what the request sends. `Expect:` is the answer on a fresh seed, the lines after it say what a second send or the next request shows, and `User:` is whose token goes with the request.
 - If a request needs another one first, its description names it.
 
-Write requests change the data, so a second send can get another answer: a second create of the same tag gets 409. `yarn test:e2e:infra:reseed` brings the seed back, and you don't need to stop the apps for it.
+Write requests change the data, so a second send can get another answer: a second create of the same tag gets 409. `yarn test:e2e:infra:reseed` brings the seed back, and you don't need to stop the apps for it. Only restart `processor-app` afterwards, or the [scheduled jobs](#scheduled-jobs) stop running.
 
 You don't need to log in. The `setup` script of a request, like `scripts.py:as_editor`, signs an HS256 token of a seed user (`sub`, `aud`, `iat`) with `JWT_SECRET` from `env/apps/<app>/.env` and puts it into the `token` variable. This way you also get tokens no login gives out: of a disabled user, with forged role claims, or for the audience of the other app. The `auth/login` requests save a real token to the `access_token` variable, and `auth/me/token-from-the-login` sends it.
 

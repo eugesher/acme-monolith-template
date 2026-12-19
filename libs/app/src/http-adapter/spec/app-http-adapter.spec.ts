@@ -80,24 +80,15 @@ describe('AppHttpAdapter', () => {
     expect(await ipOf('127.0.0.1')).toBe('203.0.113.7');
   });
 
-  it('refuses an invalid list before the app is created', () => {
-    writeFileSync(envFile, 'HTTP_TRUSTED_PROXIES=1\n');
-
-    expect(() => AppHttpAdapter.create(AppNameEnum.STAFF_APP)).toThrow(
-      '"HTTP_TRUSTED_PROXIES" has "1": list IP addresses, subnets, loopback, linklocal or uniquelocal, comma-separated',
-    );
-  });
-
   it.each([
+    ['an invalid list', 'HTTP_TRUSTED_PROXIES=1\n'],
     ['an env file without the variable', 'PORT=3000\n'],
     ['no env file', undefined],
-  ])('refuses %s', (_case, content) => {
+  ])('trusts no proxy with %s', async (_case, content) => {
     if (content !== undefined) {
       writeFileSync(envFile, content);
     }
 
-    expect(() => AppHttpAdapter.create(AppNameEnum.STAFF_APP)).toThrow(
-      '"HTTP_TRUSTED_PROXIES" is required',
-    );
+    expect(await ipOf('127.0.0.1')).toBe('127.0.0.1');
   });
 });

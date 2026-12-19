@@ -23,6 +23,30 @@ describe('TracerHelper', () => {
   let env: NodeJS.ProcessEnv;
   let once: jest.SpyInstance;
 
+  const nameHttpSpan = (request: object): { setAttribute: jest.Mock; updateName: jest.Mock } => {
+    process.env.OTEL_SDK_DISABLED = 'false';
+
+    TracerHelper.start();
+
+    const [[instrumentations]] = (getNodeAutoInstrumentations as jest.Mock).mock.calls as [
+      [
+        {
+          '@opentelemetry/instrumentation-http': {
+            applyCustomAttributesOnSpan: (span: unknown, request: unknown) => void;
+          };
+        },
+      ],
+    ];
+    const span = { setAttribute: jest.fn(), updateName: jest.fn() };
+
+    instrumentations['@opentelemetry/instrumentation-http'].applyCustomAttributesOnSpan(
+      span,
+      request,
+    );
+
+    return span;
+  };
+
   beforeEach(() => {
     env = process.env;
     process.env = { ...env };
@@ -111,6 +135,20 @@ describe('TracerHelper', () => {
       expect(options.traceExporter).toBeInstanceOf(RedactingTraceExporter);
       expect(mysql).toEqual({ maskStatement: true });
       expect(redis.dbStatementSerializer('evalsha', ['job data'])).toBe('evalsha');
+    });
+
+    it('names the HTTP span of a request by its route', () => {
+      const span = nameHttpSpan({ method: 'GET', route: { path: '/api/products/:productId' } });
+
+      expect(span.setAttribute).toHaveBeenCalledWith('http.route', '/api/products/:productId');
+      expect(span.updateName).toHaveBeenCalledWith('GET /api/products/:productId');
+    });
+
+    it('keeps the name of the HTTP span of a request without a route', () => {
+      const span = nameHttpSpan({ method: 'OPTIONS' });
+
+      expect(span.setAttribute).not.toHaveBeenCalled();
+      expect(span.updateName).not.toHaveBeenCalled();
     });
 
     it('leaves the process signals to the shutdown hooks of Nest', () => {
