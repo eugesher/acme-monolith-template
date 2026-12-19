@@ -50,7 +50,7 @@ describe('NoteHttpExceptionFilter', () => {
     ['NOTE_NOT_FOUND', 404, new NoteNotFoundException('1', 'domain message')],
     ['NOTE_RESOLVED', 409, new NoteResolvedException('1', 'domain message')],
     ['VERSION_CONFLICT', 409, new NoteVersionConflictException('1', 5, 4, 'domain message')],
-    ['VERSION_MISMATCH', 412, new NoteVersionMismatchException('1', 3, 4, 'domain message')],
+    ['VERSION_MISMATCH', 412, new NoteVersionMismatchException('1', 4, 'domain message')],
     ['NOTE_VERSION_INVALID', 500, new NoteVersionInvalidException(0, 'domain message')],
   ])(
     'maps %s to %i with the code and the domain message in the body',

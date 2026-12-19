@@ -8,5 +8,6 @@ export * from './requests/product-update.request.dto';
 
 export * from './responses/product-page.response.dto';
 export * from './responses/product-tag-list.response.dto';
+export * from './responses/product-tag-not-found-details.response.dto';
 export * from './responses/product.response.dto';
 export * from './responses/tag-short.response.dto';

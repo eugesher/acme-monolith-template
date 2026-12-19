@@ -27,7 +27,7 @@ export class AuthController {
   @Public()
   @AuthThrottle()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Exchange staff credentials for an access token' })
+  @ApiOperation({ summary: 'Log in with staff credentials for an access token' })
   @ApiOkResponse({ type: AuthAccessTokenResponseDto })
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,
@@ -44,7 +44,7 @@ export class AuthController {
   }
 
   @Get('me')
-  @ApiOperation({ summary: 'The authenticated staff user and the roles they hold' })
+  @ApiOperation({ summary: 'Read the authenticated staff user and the roles they hold' })
   @ApiOkResponse({ type: AuthMeResponseDto })
   @ApiErrorResponses({
     filterStatus: AuthHttpExceptionFilter.STATUS,

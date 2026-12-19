@@ -18,7 +18,7 @@ class HealthReadinessDependencyResponseDto {
   public latencyMs: number | null;
 }
 
-class HealthReadinessDependenciesResponseDto {
+class HealthReadinessDependencyMapResponseDto {
   @ApiProperty({ readOnly: true, type: HealthReadinessDependencyResponseDto })
   public database: HealthReadinessDependencyResponseDto;
 
@@ -37,6 +37,6 @@ export class HealthReadinessResponseDto {
   @ApiProperty({ readOnly: true, enum: AppNameEnum, example: AppNameEnum.STAFF_APP })
   public app: string;
 
-  @ApiProperty({ readOnly: true, type: HealthReadinessDependenciesResponseDto })
-  public dependencies: HealthReadinessDependenciesResponseDto;
+  @ApiProperty({ readOnly: true, type: HealthReadinessDependencyMapResponseDto })
+  public dependencies: HealthReadinessDependencyMapResponseDto;
 }

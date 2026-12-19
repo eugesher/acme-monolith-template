@@ -1,10 +1,15 @@
 export * from './concurrency/api-if-match-header.decorator';
 export * from './concurrency/if-match.decorator';
+export * from './concurrency/if-match.helper';
 
 export * from './errors/api-error-responses.decorator';
 export * from './errors/api-error-responses.options';
 export * from './errors/api-overload-response.decorator';
+export * from './errors/error-response.schema';
 export * from './errors/error.response.dto';
+export * from './errors/validation-failed-details.response.dto';
+export * from './errors/validation-field.response.dto';
+export * from './errors/version-details.response.dto';
 
 export * from './filters/domain-http-exception.filter';
 export * from './filters/http-exception.filter';

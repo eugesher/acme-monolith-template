@@ -54,11 +54,11 @@ export class OrderPlaceCase {
     }
 
     if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.IN_FLIGHT) {
-      throw new OrderIdempotencyKeyInFlightException(idempotencyKey);
+      throw new OrderIdempotencyKeyInFlightException();
     }
 
     if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.MISMATCH) {
-      throw new OrderIdempotencyKeyReusedException(idempotencyKey);
+      throw new OrderIdempotencyKeyReusedException();
     }
 
     const { claimId } = idempotencyClaim;

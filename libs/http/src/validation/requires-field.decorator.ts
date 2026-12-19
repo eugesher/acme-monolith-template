@@ -9,5 +9,5 @@ export const RequiresField = (field: string): PropertyDecorator =>
           (args?.object as Record<string, unknown>)[field] !== undefined,
       },
     },
-    { message: `$property needs ${field}` },
+    { message: `$property must come with ${field}` },
   );

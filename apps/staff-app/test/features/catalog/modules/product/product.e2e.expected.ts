@@ -354,7 +354,7 @@ export class ProductE2EExpected {
       body: {
         code: 'VERSION_MISMATCH',
         details: { currentVersion: 1 },
-        message: 'Product 101: If-Match version 0 does not match the current version 1',
+        message: 'Product 101: the If-Match version does not match the current version 1',
         statusCode: HttpStatus.PRECONDITION_FAILED,
       },
     },

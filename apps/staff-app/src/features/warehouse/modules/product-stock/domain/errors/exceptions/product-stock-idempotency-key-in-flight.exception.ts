@@ -5,8 +5,7 @@ export class ProductStockIdempotencyKeyInFlightException extends ProductStockBas
   public readonly code = ProductStockExceptionCodeEnum.PRODUCT_STOCK_IDEMPOTENCY_KEY_IN_FLIGHT;
 
   constructor(
-    idempotencyKey: string,
-    message = `Idempotency-Key ${idempotencyKey} is still being processed, retry shortly`,
+    message = 'The request under this Idempotency-Key is still being processed, retry shortly',
   ) {
     super(message);
   }

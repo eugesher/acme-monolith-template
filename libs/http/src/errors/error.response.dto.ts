@@ -1,7 +1,7 @@
-import { ApiProperty, ApiResponseProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class ErrorResponseDto {
-  @ApiResponseProperty({ example: 404 })
+  @ApiProperty({ readOnly: true, type: 'integer', example: 404 })
   public statusCode: number;
 
   @ApiProperty({
@@ -12,7 +12,7 @@ export class ErrorResponseDto {
   })
   public code: string;
 
-  @ApiResponseProperty({ example: 'Product 12 was not found' })
+  @ApiProperty({ readOnly: true, example: 'Product 12 was not found' })
   public message: string;
 
   @ApiProperty({
@@ -20,7 +20,7 @@ export class ErrorResponseDto {
     nullable: true,
     type: 'object',
     additionalProperties: true,
-    example: { currentVersion: 4 },
+    example: null,
     description: 'What the code adds: the refused fields, the current version, the missing ids',
   })
   public details: Readonly<Record<string, unknown>> | null;

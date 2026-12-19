@@ -123,7 +123,8 @@ describe('NoteCreateModel', () => {
       ).toThrow(
         expect.objectContaining({
           code: 'NOTE_SUBJECT_INVALID',
-          message: `Note.subjectType must match /^[a-z][a-z-]{1,63}$/, got ${subjectType}`,
+          message:
+            'Note.subjectType must be 2 to 64 lowercase letters and dashes, starting with a letter',
         }) as Error,
       );
     });

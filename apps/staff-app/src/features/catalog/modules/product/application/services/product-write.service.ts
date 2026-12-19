@@ -56,11 +56,7 @@ export class ProductWriteService {
         exhaustedContext: () => ({ id: productId }),
         onExhausted: (conflict, attempts) => {
           if (expectedVersion !== undefined) {
-            throw new ProductVersionMismatchException(
-              productId,
-              expectedVersion,
-              conflict.currentVersion,
-            );
+            throw new ProductVersionMismatchException(productId, conflict.currentVersion);
           }
 
           throw new ProductVersionConflictException(productId, attempts, conflict.currentVersion);

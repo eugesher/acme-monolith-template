@@ -54,10 +54,11 @@ export class UserController {
 
   @Post()
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'Register a staff user with their roles' })
+  @ApiOperation({ summary: 'Create a staff user with their roles' })
   @ApiCreatedResponse({ type: UserResponseDto })
   @ApiErrorResponses({
     filterStatus: UserHttpExceptionFilter.STATUS,
+    filterDetails: UserHttpExceptionFilter.DETAILS,
     codes: [
       UserExceptionCodeEnum.USER_EMAIL_INVALID,
       UserExceptionCodeEnum.USER_PASSWORD_TOO_WEAK,
@@ -88,6 +89,7 @@ export class UserController {
   @ApiOkResponse({ type: UserResponseDto })
   @ApiErrorResponses({
     filterStatus: UserHttpExceptionFilter.STATUS,
+    filterDetails: UserHttpExceptionFilter.DETAILS,
     codes: [UserExceptionCodeEnum.USER_NOT_FOUND],
   })
   public async getOne(@Param() params: UserIdParamDto): Promise<UserResponseDto> {
@@ -103,6 +105,7 @@ export class UserController {
   @ApiOkResponse({ type: UserResponseDto })
   @ApiErrorResponses({
     filterStatus: UserHttpExceptionFilter.STATUS,
+    filterDetails: UserHttpExceptionFilter.DETAILS,
     codes: [
       UserExceptionCodeEnum.USER_NOT_FOUND,
       UserExceptionCodeEnum.USER_OWN_ACCESS_LOST,
@@ -126,6 +129,7 @@ export class UserController {
   @ApiOkResponse({ type: UserResponseDto })
   @ApiErrorResponses({
     filterStatus: UserHttpExceptionFilter.STATUS,
+    filterDetails: UserHttpExceptionFilter.DETAILS,
     codes: [UserExceptionCodeEnum.USER_NOT_FOUND],
   })
   public async enable(@Param() params: UserIdParamDto): Promise<UserResponseDto> {
@@ -136,10 +140,11 @@ export class UserController {
 
   @Get(':userId/roles')
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'Read the roles of a staff user, by id' })
+  @ApiOperation({ summary: 'List the roles of a staff user, by id' })
   @ApiOkResponse({ type: UserRoleListResponseDto })
   @ApiErrorResponses({
     filterStatus: UserHttpExceptionFilter.STATUS,
+    filterDetails: UserHttpExceptionFilter.DETAILS,
     codes: [UserExceptionCodeEnum.USER_NOT_FOUND],
   })
   public async getRoles(@Param() params: UserIdParamDto): Promise<UserRoleListResponseDto> {
@@ -150,10 +155,11 @@ export class UserController {
 
   @Put(':userId/roles')
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'Reassign the roles of a staff user; answers them by id' })
+  @ApiOperation({ summary: 'Replace the roles of a staff user; answers them by id' })
   @ApiOkResponse({ type: UserRoleListResponseDto })
   @ApiErrorResponses({
     filterStatus: UserHttpExceptionFilter.STATUS,
+    filterDetails: UserHttpExceptionFilter.DETAILS,
     codes: [
       UserExceptionCodeEnum.USER_NOT_FOUND,
       UserExceptionCodeEnum.USER_OWN_ACCESS_LOST,

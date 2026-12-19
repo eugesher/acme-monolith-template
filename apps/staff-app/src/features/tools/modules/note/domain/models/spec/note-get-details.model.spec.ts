@@ -107,7 +107,7 @@ describe('NoteGetDetailsModel', () => {
       expect(() => note.assertExpectedVersion(2)).toThrow(
         expect.objectContaining({
           code: 'VERSION_MISMATCH',
-          message: 'Note 7: If-Match version 2 does not match the current version 3',
+          message: 'Note 7: the If-Match version does not match the current version 3',
           details: { currentVersion: 3 },
         }) as Error,
       );

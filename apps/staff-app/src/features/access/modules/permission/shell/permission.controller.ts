@@ -14,7 +14,7 @@ export class PermissionController {
 
   @Get()
   @RequiresPermission(PermissionCodeEnum.ACCESS_MANAGE)
-  @ApiOperation({ summary: 'List every permission code' })
+  @ApiOperation({ summary: 'List every permission code, by code' })
   @ApiOkResponse({ type: PermissionListResponseDto })
   public getMany(): PermissionListResponseDto {
     return this.getManyCase.execute();

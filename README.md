@@ -2279,11 +2279,12 @@ export class ProductOutOfStockException extends ProductBaseException {
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/presentation/filters/product-http-exception.filter.ts
-import { Catch, HttpStatus } from '@nestjs/common';
+import { Catch, HttpStatus, type Type } from '@nestjs/common';
 
-import { DomainHttpExceptionFilter } from '@acme-libs/http';
+import { DomainHttpExceptionFilter, VersionDetailsResponseDto } from '@acme-libs/http';
 
 import { ProductBaseException, ProductExceptionCodeEnum } from '../../domain';
+import { ProductTagNotFoundDetailsResponseDto } from '../dto';
 
 @Catch(ProductBaseException)
 export class ProductHttpExceptionFilter extends DomainHttpExceptionFilter<ProductBaseException> {
@@ -2297,6 +2298,11 @@ export class ProductHttpExceptionFilter extends DomainHttpExceptionFilter<Produc
     [ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH]: HttpStatus.PRECONDITION_FAILED,
     [ProductExceptionCodeEnum.PRODUCT_TAG_NOT_FOUND]: HttpStatus.UNPROCESSABLE_ENTITY,
     [ProductExceptionCodeEnum.PRODUCT_VERSION_INVALID]: HttpStatus.INTERNAL_SERVER_ERROR,
+  };
+  public static readonly DETAILS: Partial<Record<ProductBaseException['code'], Type<unknown>>> = {
+    [ProductExceptionCodeEnum.PRODUCT_TAG_NOT_FOUND]: ProductTagNotFoundDetailsResponseDto,
+    [ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT]: VersionDetailsResponseDto,
+    [ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH]: VersionDetailsResponseDto,
   };
 
   protected readonly status = ProductHttpExceptionFilter.STATUS;
@@ -2523,6 +2529,7 @@ export class ProductController {
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
+    filterDetails: ProductHttpExceptionFilter.DETAILS,
     codes: [
       ProductExceptionCodeEnum.PRODUCT_NOT_FOUND,
       ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK,
@@ -2955,6 +2962,7 @@ A validation error is 400 `VALIDATION_FAILED`, and `details.fields` lists the fi
 
 ```ts
 // apps/customer-app/src/features/order/presentation/dto/requests/order-place.request.dto.ts
+import { ApiProperty } from '@nestjs/swagger';
 import { ArrayMaxSize, ArrayMinSize, IsArray } from 'class-validator';
 
 import { IsEntityId } from '@acme-libs/http';
@@ -2962,9 +2970,10 @@ import { IsEntityId } from '@acme-libs/http';
 export class OrderPlaceRequestDto {
   @IsEntityId({
     example: ['100', '100', '103'],
-    description: 'One product id per unit: a repeated id orders one more unit, 1-100 units',
+    description: 'One product id per unit: a repeated id orders one more unit',
     each: true,
   })
+  @ApiProperty({ minItems: 1, maxItems: 100 })
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
@@ -3034,7 +3043,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 }
 ```
 
-The module puts in `details` whatever helps the client app: the current version on a 412, the missing ids, and so on.
+The module puts in `details` whatever helps the client app: the current version on a 412, the missing ids, and so on. Each such code has its own response DTO, `<Code>DetailsResponseDto`, and the filter's `DETAILS` table ties the code to it for the reference.
 
 A 503 error and a 409 `IDEMPOTENCY_KEY_IN_FLIGHT` come with `Retry-After: 1`: the filter sets it, and the client app can repeat the request in a second.
 
@@ -3152,7 +3161,7 @@ The `THROTTLE_AUTH_*` auth limit is in [Auth settings](#auth-settings). In `.env
 
 1. In the module's domain, add an exception: a subclass of `DomainException` with a code from the module's code enum. The client app gets the enum member's value in `code`, not its name: `ORDER_IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED'` answers with the code `IDEMPOTENCY_KEY_REUSED`. The message is for a human, and `details` is for the client app.
 2. In `presentation/filters`, write a filter that extends `DomainHttpExceptionFilter`, with `@Catch(<the module's base exception>)` and a `STATUS` table: which code answers with which HTTP status. `ProductHttpExceptionFilter` in [Domain model](#domain-model) is an example.
-3. Put the filter on the controller with `@UseFilters` and describe the responses in OpenAPI with `@ApiErrorResponses({ filterStatus: <filter>.STATUS, codes: [...] })`. For 400, the decorator adds `VALIDATION_FAILED` on its own. A route that hashes or checks a password also gets `@ApiOverloadResponse()`: it describes the 503 of a [full hash queue](#passwords).
+3. Put the filter on the controller with `@UseFilters` and describe the responses in OpenAPI with `@ApiErrorResponses({ filterStatus: <filter>.STATUS, filterDetails: <filter>.DETAILS, codes: [...] })`. For 400, the decorator adds `VALIDATION_FAILED` on its own. A code with `details` gets a DTO in `presentation/dto/responses` and a line in the filter's `DETAILS`. A route that hashes or checks a password also gets `@ApiOverloadResponse()`: it describes the 503 of a [full hash queue](#passwords).
 
 If a code isn't in the filter's table, the exception goes to the global filter and becomes a 500.
 
@@ -3457,7 +3466,7 @@ Permissions are given to roles, and roles to staff users: a staff user has every
 
 | Route                                       | What it does                             |
 | ------------------------------------------- | ---------------------------------------- |
-| `GET /api/access/permissions`               | every permission on the list             |
+| `GET /api/access/permissions`               | every permission, sorted by code         |
 | `GET /api/access/roles`                     | the roles with their permissions         |
 | `POST /api/access/roles`                    | creates a role                           |
 | `GET /api/access/roles/:roleId`             | one role                                 |
@@ -4248,11 +4257,7 @@ export class ProductWriteService {
         exhaustedContext: () => ({ id: productId }),
         onExhausted: (conflict, attempts) => {
           if (expectedVersion !== undefined) {
-            throw new ProductVersionMismatchException(
-              productId,
-              expectedVersion,
-              conflict.currentVersion,
-            );
+            throw new ProductVersionMismatchException(productId, conflict.currentVersion);
           }
 
           throw new ProductVersionConflictException(productId, attempts, conflict.currentVersion);
@@ -6299,9 +6304,9 @@ Each app has its own API under the `/api` prefix. The description of every route
 - The page is `/api/reference` in each app, like <http://localhost:3000/api/reference>. Scalar renders it from the OpenAPI document that `@nestjs/swagger` builds from the controller and DTO decorators at startup.
 - `API_USE_API_REFERENCE=true` turns it on. In production, the config schema allows only `false`, so the API description won't get out.
 - In `staff-app` and `customer-app`, the document has bearer auth: take the `accessToken` from the login response and paste it into Scalar, and requests from the page go with the token.
-- `ApiDocument.create` from `libs/openapi` builds the document and adds the statuses a route can get, unless the route describes them itself: 400 `VALIDATION_FAILED` for a route with path params, query or a body, 401 for a route behind a token, 403 for a route with a permission and 429 for every route. A route with a permission also carries its code in the `x-permission` field.
-- Every response lists the `x-correlation-id` and `X-RateLimit-*` headers. A 429, a 503 error and a 409 `IDEMPOTENCY_KEY_IN_FLIGHT` also list `Retry-After`.
-- Every route's default response is an error in the [common format](#error-format), and the route's own codes are listed next to their statuses.
+- `ApiDocument.create` from `libs/openapi` builds the document and adds the statuses a route can get, unless the route describes them itself: 400 `VALIDATION_FAILED` for a route with path params, query or a body, 401 for a route behind a token, 403 for a route with a permission and 429 for every route. A route with a permission also carries its code in the `x-permission` field and says `Needs the permission <code>.` in its description.
+- Every response lists the `x-correlation-id` and `X-RateLimit-*` headers. A 429, a 503 error and a 409 `IDEMPOTENCY_KEY_IN_FLIGHT` also list `Retry-After`. A route with `If-Match` or `Idempotency-Key` adds the header's own codes to its 400.
+- Every route's default response is an error in the [common format](#error-format). Each status lists its codes in the `code` enum, and `details` names the DTO of each code that has one and is `null` for the rest.
 - The page has its own [CSP policy](#cors-and-security-headers): the Scalar script and fonts load from a CDN, so without internet in the browser the page won't open.
 
 ---
@@ -6381,8 +6386,8 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 
 1. In the module's controller (`shell/<module>.controller.ts`), add a method with `@Get`, `@Post` and so on, like `ProductController.publish` in [Product feature walkthrough](#product-feature-walkthrough). The controller already has `@ApiTags`, which puts the route in the right group of the reference.
 2. [Lock it down](#how-to-protect-a-route): `@RequiresPermission(<code>)` in `staff-app`, nothing in `customer-app` (a token is needed by default), or `@Public()`.
-3. Describe the [input](#input-validation) with DTOs in `presentation/dto` using `class-validator` and `@ApiProperty`, and the response with a DTO using `@ApiResponseProperty`.
-4. Describe the route for the reference: `@ApiOperation({ summary })`, `@ApiOkResponse` or `@ApiCreatedResponse` with the response type, and `@ApiErrorResponses` with the [module's codes](#how-to-return-your-own-error). If the route reads `If-Match` or `Idempotency-Key`, add `@ApiIfMatchHeader()` or `@ApiIdempotencyKeyHeader()`.
+3. Describe the [input](#input-validation) with DTOs in `presentation/dto` using `class-validator` and `@ApiProperty`, and the response with a DTO using `@ApiProperty({ readOnly: true })`. Every array of a response is `readonly`.
+4. Describe the route for the reference: `@ApiOperation({ summary })`, `@ApiOkResponse` or `@ApiCreatedResponse` with the response type, and `@ApiErrorResponses` with the [module's codes](#how-to-return-your-own-error). The summary starts with one verb: `List`, `Read`, `Create`, `Update`, `Replace`, `Delete`, or the action of the path. If the route reads `If-Match` or `Idempotency-Key`, add `@ApiIfMatchHeader()` or `@ApiIdempotencyKeyHeader()`.
 5. Fix the route table in `app.e2e-spec.ts`, write the route's e2e and add the cases worth checking by hand to `.http/`.
 
 **[:grey_question: Task index](#task-index)**

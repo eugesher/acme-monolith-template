@@ -25,7 +25,8 @@ describe('ProductCreateRequestDto', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].property).toBe('sku');
     expect(errors[0].constraints).toEqual({
-      matches: 'sku must be uppercase alphanumeric with dashes, 3-64 chars',
+      matches:
+        'sku must be 3 to 64 uppercase letters, digits and dashes, starting with a letter or a digit',
     });
   });
 

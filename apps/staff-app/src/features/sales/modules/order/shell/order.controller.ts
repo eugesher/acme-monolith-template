@@ -49,6 +49,7 @@ export class OrderController {
   @ApiOkResponse({ type: OrderResponseDto })
   @ApiErrorResponses({
     filterStatus: OrderHttpExceptionFilter.STATUS,
+    filterDetails: OrderHttpExceptionFilter.DETAILS,
     codes: [OrderExceptionCodeEnum.ORDER_NOT_FOUND],
   })
   public async getOne(@Param() params: OrderIdParamDto): Promise<OrderResponseDto> {
@@ -59,10 +60,11 @@ export class OrderController {
 
   @Get(':orderId/tags')
   @RequiresPermission(PermissionCodeEnum.ORDER_READ)
-  @ApiOperation({ summary: 'Read the tags of an order, by name' })
+  @ApiOperation({ summary: 'List the tags of an order, by name' })
   @ApiOkResponse({ type: OrderTagListResponseDto })
   @ApiErrorResponses({
     filterStatus: OrderHttpExceptionFilter.STATUS,
+    filterDetails: OrderHttpExceptionFilter.DETAILS,
     codes: [OrderExceptionCodeEnum.ORDER_NOT_FOUND],
   })
   public async getTags(@Param() params: OrderIdParamDto): Promise<OrderTagListResponseDto> {
@@ -77,6 +79,7 @@ export class OrderController {
   @ApiOkResponse({ type: OrderTagListResponseDto })
   @ApiErrorResponses({
     filterStatus: OrderHttpExceptionFilter.STATUS,
+    filterDetails: OrderHttpExceptionFilter.DETAILS,
     codes: [OrderExceptionCodeEnum.ORDER_NOT_FOUND, OrderExceptionCodeEnum.ORDER_TAG_NOT_FOUND],
   })
   public async replaceTags(

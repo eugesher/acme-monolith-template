@@ -114,7 +114,9 @@ export class NoteE2EExpected {
       status: HttpStatus.BAD_REQUEST,
       body: {
         code: 'VALIDATION_FAILED',
-        details: { fields: [{ field: 'subjectId', messages: ['subjectId needs subjectType'] }] },
+        details: {
+          fields: [{ field: 'subjectId', messages: ['subjectId must come with subjectType'] }],
+        },
         message: 'The request is not valid',
         statusCode: HttpStatus.BAD_REQUEST,
       },
@@ -471,7 +473,7 @@ export class NoteE2EExpected {
       body: {
         code: 'VERSION_MISMATCH',
         details: { currentVersion: 1 },
-        message: 'Note 204: If-Match version 7 does not match the current version 1',
+        message: 'Note 204: the If-Match version does not match the current version 1',
         statusCode: HttpStatus.PRECONDITION_FAILED,
       },
     },
@@ -682,7 +684,7 @@ export class NoteE2EExpected {
       body: {
         code: 'VERSION_MISMATCH',
         details: { currentVersion: 1 },
-        message: 'Note 204: If-Match version 7 does not match the current version 1',
+        message: 'Note 204: the If-Match version does not match the current version 1',
         statusCode: HttpStatus.PRECONDITION_FAILED,
       },
     },
@@ -850,7 +852,7 @@ export class NoteE2EExpected {
       body: {
         code: 'VERSION_MISMATCH',
         details: { currentVersion: 1 },
-        message: 'Note 204: If-Match version 7 does not match the current version 1',
+        message: 'Note 204: the If-Match version does not match the current version 1',
         statusCode: HttpStatus.PRECONDITION_FAILED,
       },
     },

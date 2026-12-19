@@ -61,7 +61,7 @@ export class NoteController {
   ) {}
 
   @Post()
-  @ApiOperation({ summary: 'Attach a back-office note to any subject' })
+  @ApiOperation({ summary: 'Create a back-office note about any subject' })
   @ApiCreatedResponse({ type: NoteResponseDto })
   public async create(
     @Body() request: NoteCreateRequestDto,
@@ -74,7 +74,7 @@ export class NoteController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Browse your notes, newest first, optionally of one subject' })
+  @ApiOperation({ summary: 'List your notes, newest first, optionally of one subject' })
   @ApiOkResponse({ type: NoteSummaryPageResponseDto })
   public async getList(
     @Query() query: NoteGetListQueryDto,
@@ -98,6 +98,7 @@ export class NoteController {
   @ApiOkResponse({ type: NoteResponseDto })
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
+    filterDetails: NoteHttpExceptionFilter.DETAILS,
     codes: [NoteExceptionCodeEnum.NOTE_NOT_FOUND],
   })
   public async getDetails(
@@ -119,6 +120,7 @@ export class NoteController {
   @ApiOkResponse({ type: NoteResponseDto })
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
+    filterDetails: NoteHttpExceptionFilter.DETAILS,
     codes: [
       NoteExceptionCodeEnum.NOTE_NOT_FOUND,
       NoteExceptionCodeEnum.NOTE_RESOLVED,
@@ -149,6 +151,7 @@ export class NoteController {
   @ApiOkResponse({ type: NoteResponseDto })
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
+    filterDetails: NoteHttpExceptionFilter.DETAILS,
     codes: [
       NoteExceptionCodeEnum.NOTE_NOT_FOUND,
       NoteExceptionCodeEnum.NOTE_VERSION_CONFLICT,
@@ -167,10 +170,11 @@ export class NoteController {
   }
 
   @Get(':noteId/revisions')
-  @ApiOperation({ summary: 'Read the update history of one of your notes, newest first' })
+  @ApiOperation({ summary: 'List the revisions of one of your notes, newest first' })
   @ApiOkResponse({ type: NoteRevisionPageResponseDto })
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
+    filterDetails: NoteHttpExceptionFilter.DETAILS,
     codes: [NoteExceptionCodeEnum.NOTE_NOT_FOUND],
   })
   public async getRevisions(
@@ -192,6 +196,7 @@ export class NoteController {
   @ApiNoContentResponse()
   @ApiErrorResponses({
     filterStatus: NoteHttpExceptionFilter.STATUS,
+    filterDetails: NoteHttpExceptionFilter.DETAILS,
     codes: [NoteExceptionCodeEnum.NOTE_NOT_FOUND, NoteExceptionCodeEnum.NOTE_VERSION_MISMATCH],
   })
   public async delete(
