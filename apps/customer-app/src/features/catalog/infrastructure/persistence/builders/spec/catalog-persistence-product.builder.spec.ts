@@ -25,14 +25,14 @@ describe('CatalogPersistenceProductBuilder', () => {
   });
 
   describe('forList', () => {
-    it('selects the active products in id order inside the page window', () => {
+    it('selects the active products newest first inside the page window', () => {
       const builder = new CatalogPersistenceProductBuilder(baseBuilder).forList({
         limit: 20,
         offset: 40,
       });
 
       expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `Product`.`id` AS `Product_id`, `Product`.`sku` AS `Product_sku`, `Product`.`name` AS `Product_name` FROM `product` `Product` WHERE `Product`.`status` = ? ORDER BY `Product_id` ASC LIMIT 20 OFFSET 40',
+        'SELECT `Product`.`id` AS `Product_id`, `Product`.`sku` AS `Product_sku`, `Product`.`name` AS `Product_name` FROM `product` `Product` WHERE `Product`.`status` = ? ORDER BY `Product_id` DESC LIMIT 20 OFFSET 40',
         ['active'],
       ]);
     });

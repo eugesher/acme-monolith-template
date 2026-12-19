@@ -1,15 +1,16 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, MaxLength, MinLength } from 'class-validator';
 
-import { IsOptionalField } from '@acme-libs/http';
+import { IsOptionalField, Trim } from '@acme-libs/http';
 
 export class TagUpdateRequestDto {
   @ApiPropertyOptional({
     example: 'handle-with-care',
-    description: 'When left out, the name stays',
+    description: 'Trimmed; when left out, the name stays',
     minLength: 1,
     maxLength: 64,
   })
+  @Trim()
   @IsOptionalField()
   @IsString()
   @MinLength(1)

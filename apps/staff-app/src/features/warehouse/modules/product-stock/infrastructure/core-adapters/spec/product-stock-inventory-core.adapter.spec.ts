@@ -41,7 +41,7 @@ describe('ProductStockInventoryCoreAdapter', () => {
       expect(view).toEqual({
         productStockId: '700',
         createdAt: '2026-01-05T08:00:00.000Z',
-        quantity: 15,
+        onHand: 15,
       });
     });
   });

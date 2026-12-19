@@ -418,7 +418,7 @@ export class ProductE2E {
     describe('POST /api/catalog/products/:productId/archive', () => {
       it('should archive, queue one ledger record under the correlation id and drop the cached customer catalog', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        await this.ctx.redis.set('acme:catalog:v1:page:1:limit:20', '{}');
+        await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/103/archive')
@@ -771,12 +771,12 @@ describe('App', () => {
       ['POST /api/auth/login', 'public'],
       ['GET /api/auth/me', 'authenticated'],
       ['POST /api/auth/register', 'public'],
+      ['GET /api/catalog/products', 'authenticated'],
       ['GET /api/health', 'public'],
       ['GET /api/health/ready', 'public'],
       ['GET /api/orders', 'authenticated'],
       ['POST /api/orders', 'authenticated'],
       ['GET /api/orders/:orderId', 'authenticated'],
-      ['GET /api/products', 'authenticated'],
     ]);
   });
   /*...*/
@@ -1081,7 +1081,7 @@ Common failures: what you see, why, and what to do. The details are behind the l
 | 409 `USER_SELF_DISABLE` | you're disabling yourself | ask another staff user with `access:manage` to do it | [Staff permissions](#staff-permissions) |
 | 409 `PRODUCT_OUT_OF_STOCK` | you're publishing a draft or an archived product with zero or less in stock | restock it, then publish | [Product lifecycle](#product-lifecycle) |
 | 412 `VERSION_MISMATCH` | `If-Match` has a stale version: the row was already changed | reread the object and send its new `version` | [Row version](#row-version) |
-| 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later, `Retry-After` gives the pause: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
+| 409 `IDEMPOTENCY_KEY_IN_FLIGHT` on every retry | the first request is still running, or its process died and the key got stuck in `in_flight` | retry later, `Retry-After` gives the pause: the purge removes a stuck key | [Stuck and old keys](#stuck-and-old-keys) |
 | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation | a new action needs a new key | [What retries get back](#what-retries-get-back) |
 | 429 `TOO_MANY_REQUESTS` | this IP went over the throttling limit | wait as many seconds as `Retry-After` says (`Retry-After-auth` for login) | [Throttling](#throttling) |
 | the browser reports a CORS error | the page's origin isn't in `HTTP_CORS_ORIGINS` | add the origin to `HTTP_CORS_ORIGINS` | [CORS and security headers](#cors-and-security-headers) |
@@ -1764,13 +1764,13 @@ The jobs are added after the commit, so if `customer-app` dies between the commi
 
 **[:arrow_up: Reference domain](#reference-domain)**
 
-`POST /api/warehouse/product-stock/:productId/add` in `staff-app` with `quantity` and `Idempotency-Key` works like an order, just with one product:
+`POST /api/warehouse/product-stocks/:productId/add` in `staff-app` with `quantity` and `Idempotency-Key` works like an order, just with one product:
 
 1. The key is claimed in the staff user's scope, `staff:<id>`; retries get the same answers as for an order.
 2. Inside a transaction, it takes `FOR UPDATE` on the product row and writes the `+quantity` movement and the response for the key.
-3. After the commit, `ProductRestocked` goes to the ledger, and the client app gets 200 with the new stock on hand.
+3. After the commit, `ProductRestocked` goes to the ledger, and the client app gets 200 with `{ productId, onHand }`, where `onHand` is the new stock on hand.
 
-`quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product gives 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived: only publishing puts it back on sale, and it needs [stock](#product-lifecycle). The catalog cache isn't invalidated: the customer catalog has no stock, just the id, `sku` and name.
+`quantity` is an integer from 1 to 100,000, otherwise 400; an unknown product gives 404. A restock doesn't change the product status: you can restock a draft or an archived product, and an archived one stays archived: only publishing puts it back on sale, and it needs [stock](#product-lifecycle). The catalog cache isn't invalidated: the customer catalog has no stock, just the id, `sku` and name. `GET /api/warehouse/product-stocks/:productId` with the same `product:restock` answers the same `{ productId, onHand }` without a lock: `onHand` is the sum of the product's movements, `0` for a product without any, and an unknown product gives 404.
 
 ---
 
@@ -1807,8 +1807,8 @@ Name updates, notes, tags and anything done to staff and roles don't go to the l
 
 Staff tools in `staff-app`, shared across different objects:
 
-- **Notes**, `tools/notes`. A staff user writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be updated with `If-Match`, marked resolved and deleted. Resolving a resolved note gives 200 and changes nothing, but updating it gives 409 `NOTE_RESOLVED`. The list can be filtered by object type alone or by type and id together. Every update that changes something saves a revision with the title and text before and after, who made it and the [`correlationId`](#correlation-id). `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
-- **Tags**, `tools/tags`. A tag list you attach to a product (`PUT /api/catalog/products/:productId/tags`) and to an order (`PUT /api/sales/orders/:orderId/tags`); an object's tag list is replaced as a whole. The product list can be filtered by tag.
+- **Notes**, `tools/notes`. A staff user writes a note about any object: they set the object's type and id themselves, for example `product` and `101`. A note can be updated, marked resolved and deleted, and each of these takes `If-Match`. The title and the text are trimmed, and their limits of 100 and 4,000 count characters, so an emoji counts as one. Resolving a resolved note gives 200 and changes nothing, but updating it gives 409 `NOTE_RESOLVED`. The list can be filtered by object type alone or by type and id together. Every update that changes something saves a revision with the title and text before and after, who made it and the [`correlationId`](#correlation-id). `GET /api/tools/notes/:noteId/revisions` returns the history. A deleted note disappears from responses, but its row stays in the table with `deleted_at`.
+- **Tags**, `tools/tags`. A tag list you attach to a product (`PUT /api/catalog/products/:productId/tags`) and to an order (`PUT /api/sales/orders/:orderId/tags`); an object's tag list is replaced as a whole. `GET /api/tools/tags/:tagId` reads one tag. The product list can be filtered by tag.
 
 ---
 
@@ -1874,7 +1874,7 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
      -d '{"sku":"README-0001","name":"Readme product"}' \
      | jq -r .id)
 
-   curl -s -X POST "$ACME_STAFF/warehouse/product-stock/$ACME_PRODUCT_ID/add" \
+   curl -s -X POST "$ACME_STAFF/warehouse/product-stocks/$ACME_PRODUCT_ID/add" \
      -H "Authorization: Bearer $ACME_EDITOR_TOKEN" \
      -H 'Idempotency-Key: domain-restock-1' \
      -H 'Content-Type: application/json' \
@@ -1883,7 +1883,7 @@ Bring up the infrastructure, load the [seed](#test-data) and [start all three ap
    curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/publish" \
      -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
 
-   curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
+   curl -s "$ACME_CUSTOMER/catalog/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
 
    curl -s -X POST "$ACME_STAFF/catalog/products/$ACME_PRODUCT_ID/archive" \
      -H "Authorization: Bearer $ACME_EDITOR_TOKEN"
@@ -2802,7 +2802,7 @@ What's plugged in and in what order is easiest to see in the code:
 
 ```ts
 // libs/app/src/setup/app-setup-base.module.ts
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import type { DynamicModule } from '@nestjs/common';
 
 import { CacheModule } from '@acme-libs/cache';
@@ -2810,6 +2810,7 @@ import { OrmModule } from '@acme-libs/database';
 import {
   HttpExceptionFilter,
   HttpSecuritySetupModule,
+  StrictInputInterceptor,
   StrictValidationPipe,
   ThrottleSetupModule,
 } from '@acme-libs/http';
@@ -2839,6 +2840,7 @@ export class AppSetupBaseModule {
       ],
       providers: [
         { provide: APP_FILTER, useClass: HttpExceptionFilter },
+        { provide: APP_INTERCEPTOR, useClass: StrictInputInterceptor },
         { provide: APP_PIPE, useClass: StrictValidationPipe },
       ],
     };
@@ -2927,7 +2929,8 @@ Path params, query and body are described by DTOs with `class-validator` decorat
 - A field that can be left out is marked with `@IsOptionalField()`. `null` in it isn't the same as leaving it out, it's an error. `@IsOptional()` from `class-validator` lets `null` through, so the lint forbids it.
 - The data becomes a DTO instance, and query strings become numbers where there's `@Type(() => Number)`.
 - Ids in the API are strings of digits, like `"12"`: in the database they're `BIGINT`, which doesn't fit in a JavaScript number. `@IsEntityId()` checks them: a positive integer of up to 19 digits.
-- `@Trim()` trims a string field before the checks, so a value of spaces alone fails `@MinLength(1)`. It's on the name and description of a role and on emails, never on passwords.
+- `@Trim()` trims a string field before the checks, so a value of spaces alone fails `@MinLength(1)`. It's on the names of a role, a product and a tag, on the description of a role, on the subject id, title and body of a note and on emails, never on passwords.
+- `@MaxChars()` limits the length of a string in characters, so an emoji counts as one, while `@MaxLength()` counts UTF-16 code units. It's on the title and body of a note.
 - `@IsEntityIdList()` and `@IsEnumList()` describe a list of ids or of enum values together with its size limit in one decorator.
 
 ```ts
@@ -3033,7 +3036,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
 The module puts in `details` whatever helps the client app: the current version on a 412, the missing ids, and so on.
 
-A 503 error and a 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` come with `Retry-After: 1`: the filter sets it, and the client app can repeat the request in a second.
+A 503 error and a 409 `IDEMPOTENCY_KEY_IN_FLIGHT` come with `Retry-After: 1`: the filter sets it, and the client app can repeat the request in a second.
 
 What from errors doesn't reach the client app and what gets masked in the log is in [What stays inside](#what-stays-inside).
 
@@ -3438,7 +3441,7 @@ Permissions are a fixed list in `PermissionCodeEnum` (`libs/kernel`); there's no
 | `product:read`    | reading products and their tags                                     |
 | `product:write`   | creating, updating and publishing products and replacing their tags |
 | `product:archive` | archiving products                                                  |
-| `product:restock` | restocking                                                          |
+| `product:restock` | reading the stock on hand and restocking                            |
 | `order:read`      | reading orders                                                      |
 | `order:write`     | replacing an order's tags                                           |
 | `tag:read`        | reading tags                                                        |
@@ -4420,7 +4423,7 @@ The key is required on two routes that must not run twice:
 | Route | App | Whose key |
 | --- | --- | --- |
 | `POST /api/orders` | `customer-app` | the customer's, `customer:<id>` |
-| `POST /api/warehouse/product-stock/:productId/add` | `staff-app` | the staff user's, `staff:<id>` |
+| `POST /api/warehouse/product-stocks/:productId/add` | `staff-app` | the staff user's, `staff:<id>` |
 
 The key comes in the `Idempotency-Key` HTTP header: any string up to 128 characters, compared byte for byte (`abc` and `ABC` are two keys), usually a UUID the client app generates for each operation. If the header is missing, you get 400 `IDEMPOTENCY_KEY_REQUIRED`; if it's longer than 128 characters, 400 `IDEMPOTENCY_KEY_INVALID`.
 
@@ -4452,8 +4455,8 @@ After the commit, as usual, an `OrderPlaced` entry goes to the [ledger](#ledger-
 ```ts
 // apps/customer-app/src/features/order/application/cases/order-place.case.ts
 import {
+  OrderIdempotencyKeyInFlightException,
   OrderIdempotencyKeyReusedException,
-  OrderIdempotentRequestInFlightException,
   OrderPlaceModel,
 } from '../../domain';
 import { OrderIdempotencyOutcomeEnum } from '../../outbound';
@@ -4476,7 +4479,7 @@ export class OrderPlaceCase {
     }
 
     if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.IN_FLIGHT) {
-      throw new OrderIdempotentRequestInFlightException(idempotencyKey);
+      throw new OrderIdempotencyKeyInFlightException(idempotencyKey);
     }
 
     if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.MISMATCH) {
@@ -4526,7 +4529,7 @@ sequenceDiagram
     DB-->>R2: duplicate on the unique index
     R2->>DB: SELECT the key row
     DB-->>R2: in_flight
-    Note over R2: 409 IDEMPOTENT_REQUEST_IN_FLIGHT
+    Note over R2: 409 IDEMPOTENCY_KEY_IN_FLIGHT
     R1->>DB: BEGIN, order, key to completed with response, COMMIT
     R2->>DB: INSERT again, duplicate, SELECT
     DB-->>R2: completed, the first response
@@ -4544,13 +4547,13 @@ If the key already existed, the answer depends on its row in `idempotency_key`: 
 | `status` | Fingerprint | Answer | What it means |
 | --- | --- | --- | --- |
 | `completed` | matches | the first request's stored response, the same code | a retry: the operation already ran |
-| `in_flight` | matches | 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` with `Retry-After: 1` | the first request is still running, retry later |
+| `in_flight` | matches | 409 `IDEMPOTENCY_KEY_IN_FLIGHT` with `Retry-After: 1` | the first request is still running, retry later |
 | any | doesn't match | 422 `IDEMPOTENCY_KEY_REUSED` | the key was already spent on another operation |
 
 The case compares the fingerprints first and only then looks at `status`, so 422 comes back both while the first request is still running and after it's done. In practice that happens when:
 
 - the client app creates a key less often than per action, say one per cart or session, and after editing the cart sends a different order with the old key;
-- the body changed in the retry: a different `quantity` in a restock, a different product in the URL (`/product-stock/101/add` and `/product-stock/102/add` with one key), a different set of `productIds`;
+- the body changed in the retry: a different `quantity` in a restock, a different product in the URL (`/product-stocks/101/add` and `/product-stocks/102/add` with one key), a different set of `productIds`;
 - the order of array elements changed in the retry: `["100", "101"]` and `["101", "100"]` give different fingerprints.
 
 You don't get 422 if another user sent the key (they have their own scope), if the first request [failed](#when-the-request-fails) and released the key, or if the [purge](#stuck-and-old-keys) already deleted the key: then the request runs as a new one.
@@ -4665,7 +4668,7 @@ With the [Posting collections](#the-http-collections) in `.http/` or curl (varia
 For a restock, `.http/staff-app/warehouse/product-stock/add/sold-out-product.posting.yaml` or curl does the same:
 
 ```bash
-curl -s -X POST "$ACME_STAFF/warehouse/product-stock/106/add" \
+curl -s -X POST "$ACME_STAFF/warehouse/product-stocks/106/add" \
   -H "Authorization: Bearer $ACME_EDITOR_TOKEN" \
   -H 'Idempotency-Key: idem-restock-1' \
   -H 'Content-Type: application/json' \
@@ -4682,7 +4685,7 @@ curl -s -X POST "$ACME_STAFF/warehouse/product-stock/106/add" \
 
 **[:arrow_up: Mechanisms](#mechanisms)**
 
-The cache lives in Redis, and all three apps share one Redis. The scheme is simple (cache-aside): look for the value in Redis, and if it isn't there, compute it and store it with a TTL. When a write makes the value stale, it just gets deleted. Right now one thing is cached: the product catalog, `GET /api/products` in `customer-app`. `staff-app` and `processor-app` invalidate it when they change products.
+The cache lives in Redis, and all three apps share one Redis. The scheme is simple (cache-aside): look for the value in Redis, and if it isn't there, compute it and store it with a TTL. When a write makes the value stale, it just gets deleted. Right now one thing is cached: the product catalog, `GET /api/catalog/products` in `customer-app`. `staff-app` and `processor-app` invalidate it when they change products.
 
 1. [What the cache is made of](#what-the-cache-is-made-of)
 2. [Cache at startup](#cache-at-startup)
@@ -4704,12 +4707,12 @@ The cache lives in Redis, and all three apps share one Redis. The scheme is simp
 - `libs/contracts/src/cache` holds `CACHE_PORT` and the `CACHE_KEYS`. The keys live in a shared contract because one app stores them and another one deletes them.
 - Module ports. Features don't touch `CACHE_PORT` directly: each one has its own port (`CATALOG_CACHE_PORT`, `PRODUCT_CATALOG_CACHE_PORT`, `PRODUCT_CORE_CATALOG_CACHE_PORT`), and an adapter in `infrastructure/cache` builds the key and calls `CACHE_PORT`.
 
-Keys look like this: `acme:catalog:v1:page:<page>:limit:<limit>`. The shared prefix lets one `delByPrefix('acme:catalog:v1:')` delete every page of the catalog. The keys are built in one file:
+Keys look like this: `acme:catalog:v2:page:<page>:limit:<limit>`. The shared prefix lets one `delByPrefix('acme:catalog:v2:')` delete every page of the catalog. The keys are built in one file:
 
 ```ts
 // libs/contracts/src/cache/keys/cache-keys.ts
 const ROOT = 'acme';
-const CATALOG_KEY_VERSION = 'v1';
+const CATALOG_KEY_VERSION = 'v2';
 
 export const CACHE_KEYS = {
   healthProbe: (): string => `${ROOT}:health:probe`,
@@ -4719,7 +4722,7 @@ export const CACHE_KEYS = {
 };
 ```
 
-The `v1` is there for when the format of the value changes (say, a product gets a new field). Then you change `CATALOG_KEY_VERSION` in this file to `v2` by hand, and the new code reads and writes only `acme:catalog:v2:...` keys. Nobody deletes the old `v1` entries: they're just never read again and expire on their TTL. It also saves you during a rollout: while old copies are still running, they read their `v1` and new ones read their `v2`, so nobody gets a value in the wrong format.
+The `v2` is there for when the format of the value changes (say, a product gets a new field). Then you change `CATALOG_KEY_VERSION` in this file to `v3` by hand, and the new code reads and writes only `acme:catalog:v3:...` keys. Nobody deletes the old `v2` entries: they're just never read again and expire on their TTL. It also saves you during a rollout: while old copies are still running, they read their `v2` and new ones read their `v3`, so nobody gets a value in the wrong format.
 
 ---
 
@@ -4782,10 +4785,10 @@ On shutdown the app [closes its Redis connection](#stopping-an-app).
 
 **[:arrow_up: Caching](#caching)**
 
-What happens on `GET /api/products?page=1&limit=2` in `customer-app`:
+What happens on `GET /api/catalog/products?page=1&limit=2` in `customer-app`:
 
 1. `CatalogGetProductsCase` [fixes up](#pagination) `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function: it calls the case's private method `listPage`, which reads the page from the database through the repository. The case doesn't call `compute` itself. `CacheWrapCase` from `libs/cache` calls it inside `wrap`, and only on a miss: in the same process, inside the [span](#traces) `cache.wrap` of the request that missed the key first. The case knows nothing about keys or hits.
-2. `CatalogCacheAdapter` builds the key `acme:catalog:v1:page:1:limit:2` and calls `CACHE_PORT.wrap`.
+2. `CatalogCacheAdapter` builds the key `acme:catalog:v2:page:1:limit:2` and calls `CACHE_PORT.wrap`.
 3. `wrap` looks the key up in Redis. If it's there, it returns it and the database isn't read. If not, it calls `compute` and stores the result with the TTL. An empty result (`null` or `undefined`) doesn't go into the cache.
 
 The case and the adapter:
@@ -4895,10 +4898,10 @@ The catalog is read in `customer-app` but changed in other apps, so they're the 
 
 Every page goes at once, not just the changed ones: one write can shift products across all pages and change the `total` of each. If the write fails or changes nothing, the cache is left alone.
 
-Invalidation runs through the same chain from anywhere. The case calls `invalidate()` on its catalog cache port, the adapter takes the prefix `CACHE_KEYS.catalogPrefix()`, which is `acme:catalog:v1:`, and calls `CACHE_PORT.delByPrefix`. From there `libs/cache` takes over:
+Invalidation runs through the same chain from anywhere. The case calls `invalidate()` on its catalog cache port, the adapter takes the prefix `CACHE_KEYS.catalogPrefix()`, which is `acme:catalog:v2:`, and calls `CACHE_PORT.delByPrefix`. From there `libs/cache` takes over:
 
 1. `CacheDelByPrefixCase` opens a [span](#traces) `cache.delByPrefix` with the `cache.prefix` attribute and passes the prefix to `CacheStoreAdapter.unlinkByPrefix`.
-2. The adapter walks the Redis keys with a cursor-based `SCAN`. The first call goes with cursor `0`, each call passes `MATCH acme:catalog:v1:*` and `COUNT 100` and gets back the next cursor and a batch of matching keys.
+2. The adapter walks the Redis keys with a cursor-based `SCAN`. The first call goes with cursor `0`, each call passes `MATCH acme:catalog:v2:*` and `COUNT 100` and gets back the next cursor and a batch of matching keys.
 3. The adapter deletes each non-empty batch with a single `UNLINK`.
 4. The walk repeats until Redis returns cursor `0`. The number of deleted keys adds up and goes into the span attribute `cache.keys_unlinked`.
 5. If any command fails, the case logs the warning `Cache invalidation failed, entries expire on TTL`, sets `cache.error=unlink` on the span and returns 0. The request doesn't fail, same as with the other failures covered in [When Redis is down](#when-redis-is-down).
@@ -4941,7 +4944,7 @@ export class CacheStoreAdapter implements ICacheStorePort, OnApplicationShutdown
 }
 ```
 
-Why not `KEYS acme:catalog:v1:*` and `DEL`? Redis runs commands one at a time, and `KEYS` walks the whole database in one call: while it runs, every other command waits, including the BullMQ queues on the same Redis. `SCAN` does the same walk in short steps, and Redis serves others between them. `COUNT` sets roughly how many keys to look at per step, not how many to return: `MATCH` filters what was already looked at, so a step can return an empty batch, and the whole walk goes over every key in the database, not just the catalog. Unlike `DEL`, `UNLINK` removes the keys right away and frees the values' memory in the background, without holding up other commands.
+Why not `KEYS acme:catalog:v2:*` and `DEL`? Redis runs commands one at a time, and `KEYS` walks the whole database in one call: while it runs, every other command waits, including the BullMQ queues on the same Redis. `SCAN` does the same walk in short steps, and Redis serves others between them. `COUNT` sets roughly how many keys to look at per step, not how many to return: `MATCH` filters what was already looked at, so a step can return an empty batch, and the whole walk goes over every key in the database, not just the catalog. Unlike `DEL`, `UNLINK` removes the keys right away and frees the values' memory in the background, without holding up other commands.
 
 A key that shows up during the walk may not be returned by `SCAN`. Such a page stays in the cache until its TTL runs out.
 
@@ -5009,10 +5012,10 @@ This works when there aren't many keys, since every write invalidates them all. 
 
 The easiest way is the [Posting collections](#the-http-collections) in `.http/`: they sign the right users' tokens themselves, so you don't need to log in.
 
-Send `GET /api/products` from the `customer-app` collection (`.http/customer-app/catalog/get-products/first-page.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query inside, and the second one has `cache.hit=true` and no MySQL query inside. Both requests still read the customer from MySQL outside `cache.wrap`: the [token check](#authorization-on-a-request) does that on every request.
+Send `GET /api/catalog/products` from the `customer-app` collection (`.http/customer-app/catalog/get-products/first-page.posting.yaml`) twice in a row. The first request doesn't find the page in the cache, reads it from the database and stores it in Redis; the second one takes it from the cache. In Jaeger the first one has `cache.wrap` with `cache.hit=false` and a MySQL query inside, and the second one has `cache.hit=true` and no MySQL query inside. Both requests still read the customer from MySQL outside `cache.wrap`: the [token check](#authorization-on-a-request) does that on every request.
 
 ```bash
-curl -s "$ACME_CUSTOMER/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
+curl -s "$ACME_CUSTOMER/catalog/products" -H "Authorization: Bearer $ACME_ANN_TOKEN"
 ```
 
 If the first request is already a hit, the page was cached recently: wait a minute (the TTL) or rename a product in `staff-app` to invalidate the cache. The `staff-app` collection has `PATCH /api/catalog/products/102` for that (`.http/staff-app/catalog/product/update/rename-under-if-match.posting.yaml`): it sends a new product name as an editor with the `product:write` permission. Its `If-Match` header is the product version you expect to see. The request goes through the first time, and the next time it answers 412 because the version has moved on. Then remove the header (it's optional) or set it to the current version from the last response.
@@ -5629,7 +5632,7 @@ export class CorrelationContextHelper {
 
 - pino writes the logs through `nestjs-pino`. Locally it's one colored line per event (`[staff-app] [Context] message`); in production (`NODE_ENV=production`) it's JSON to stdout, and collecting it is the environment's job.
 - Every line gets `app`, `correlationId` and, when the tracer is on, the `traceId` and `spanId` of the current [span](#traces). With the `traceId` from a log line, you can find the trace in Jaeger.
-- Every HTTP request gets one line like `GET /api/products 200 12ms`: responses below 400 are `info`, 4xx are `warn`, 5xx and exceptions are `error`.
+- Every HTTP request gets one line like `GET /api/catalog/products 200 12ms`: responses below 400 are `info`, 4xx are `warn`, 5xx and exceptions are `error`.
 - What gets cut and masked in the logs is in [What stays inside](#what-stays-inside).
 - `LOG_LEVEL` sets the level, from `trace` to `fatal`; `silent` turns the logs off. `.env.test` has `fatal`, so the e2e suites print only `fatal` lines. In production the config schema allows only `trace`, `debug` or `info`.
 
@@ -6261,27 +6264,27 @@ Each app has its own API under the `/api` prefix. The description of every route
 
 `staff-app` is the staff API. Which permission each route needs is in [Staff permissions](#staff-permissions).
 
-| Prefix                    | What's there                                            |
-| ------------------------- | ------------------------------------------------------- |
-| `auth`                    | login and the current staff user                        |
-| `access/permissions`      | the list of permission codes                            |
-| `access/roles`            | roles and their permissions                             |
-| `access/users`            | staff users: list, read, create, roles, disable, enable |
-| `catalog/products`        | products: create, update, publish, archive, tags        |
-| `sales/orders`            | the orders of all customers and their tags              |
-| `warehouse/product-stock` | restocking a product                                    |
-| `ledger`                  | the ledger                                              |
-| `queues`                  | queues, failed jobs, retrying and deleting them         |
-| `tools/notes`             | staff notes on any subject and their revisions          |
-| `tools/tags`              | tags                                                    |
-| `health`                  | liveness and readiness                                  |
+| Prefix                     | What's there                                            |
+| -------------------------- | ------------------------------------------------------- |
+| `auth`                     | login and the current staff user                        |
+| `access/permissions`       | the list of permission codes                            |
+| `access/roles`             | roles and their permissions                             |
+| `access/users`             | staff users: list, read, create, roles, disable, enable |
+| `catalog/products`         | products: create, update, publish, archive, tags        |
+| `sales/orders`             | the orders of all customers and their tags              |
+| `warehouse/product-stocks` | the stock on hand of a product and restocking it        |
+| `ledger`                   | the ledger                                              |
+| `queues`                   | queues, failed jobs, retrying and deleting them         |
+| `tools/notes`              | staff notes on any subject and their revisions          |
+| `tools/tags`               | tags                                                    |
+| `health`                   | liveness and readiness                                  |
 
 `customer-app` is the customer API. Only registration, login and health are open without a token; the catalog needs a login too:
 
 | Prefix | What's there |
 | --- | --- |
 | `auth` | registration, login and the current customer |
-| `products` | published products |
+| `catalog/products` | published products, newest first |
 | `orders` | placing an order with an idempotency key, your orders, and one order with its products |
 | `health` | liveness and readiness |
 
@@ -6297,7 +6300,7 @@ Each app has its own API under the `/api` prefix. The description of every route
 - `API_USE_API_REFERENCE=true` turns it on. In production, the config schema allows only `false`, so the API description won't get out.
 - In `staff-app` and `customer-app`, the document has bearer auth: take the `accessToken` from the login response and paste it into Scalar, and requests from the page go with the token.
 - `ApiDocument.create` from `libs/openapi` builds the document and adds the statuses a route can get, unless the route describes them itself: 400 `VALIDATION_FAILED` for a route with path params, query or a body, 401 for a route behind a token, 403 for a route with a permission and 429 for every route. A route with a permission also carries its code in the `x-permission` field.
-- Every response lists the `x-correlation-id` and `X-RateLimit-*` headers. A 429, a 503 error and a 409 `IDEMPOTENT_REQUEST_IN_FLIGHT` also list `Retry-After`.
+- Every response lists the `x-correlation-id` and `X-RateLimit-*` headers. A 429, a 503 error and a 409 `IDEMPOTENCY_KEY_IN_FLIGHT` also list `Retry-After`.
 - Every route's default response is an error in the [common format](#error-format), and the route's own codes are listed next to their statuses.
 - The page has its own [CSP policy](#cors-and-security-headers): the Scalar script and fonts load from a CDN, so without internet in the browser the page won't open.
 
@@ -6982,7 +6985,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.logger.warn(details, 'Response with error');
     }
 
-    httpAdapter.reply(http.getResponse(), body, status);
+    const response: unknown = http.getResponse();
+
+    if (HttpExceptionFilter.asksToRetry(body)) {
+      httpAdapter.setHeader(
+        response,
+        HttpExceptionFilter.RETRY_AFTER_HEADER,
+        HttpExceptionFilter.RETRY_AFTER_SECONDS,
+      );
+    }
+
+    httpAdapter.reply(response, body, status);
   }
 
   private static toHttpException(exception: unknown): HttpException {

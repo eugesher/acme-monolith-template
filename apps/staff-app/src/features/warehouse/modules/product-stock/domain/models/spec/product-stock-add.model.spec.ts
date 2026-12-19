@@ -51,7 +51,7 @@ describe('ProductStockAddModel', () => {
     it('answers the stock on hand of the product', () => {
       const productStock = ProductStockAddModel.reconstitute({ id: '12', sku: 'SKU-0001' });
 
-      expect(productStock.toOnHandSnapshot(15)).toEqual({ productId: '12', quantity: 15 });
+      expect(productStock.toOnHandSnapshot(15)).toEqual({ productId: '12', onHand: 15 });
     });
 
     it('answers the log fields of a restock', () => {

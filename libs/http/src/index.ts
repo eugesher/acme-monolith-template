@@ -28,6 +28,7 @@ export * from './validation/is-entity-id-list.decorator';
 export * from './validation/is-entity-id.decorator';
 export * from './validation/is-enum-list.decorator';
 export * from './validation/is-optional-field.decorator';
+export * from './validation/max-chars.decorator';
 export * from './validation/requires-field.decorator';
 export * from './validation/strict-input.interceptor';
 export * from './validation/strict-validation.pipe';

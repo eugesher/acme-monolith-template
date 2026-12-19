@@ -304,7 +304,7 @@ export class OrderE2EExpected {
       status: HttpStatus.CONFLICT,
       retryAfter: '1',
       body: {
-        code: 'IDEMPOTENT_REQUEST_IN_FLIGHT',
+        code: 'IDEMPOTENCY_KEY_IN_FLIGHT',
         details: null,
         message: 'Idempotency-Key e2e-order-in-flight-key is still being processed, retry shortly',
         statusCode: HttpStatus.CONFLICT,
@@ -335,7 +335,7 @@ export class OrderE2EExpected {
       refused: expect.arrayOf({
         status: HttpStatus.CONFLICT,
         body: {
-          code: 'IDEMPOTENT_REQUEST_IN_FLIGHT',
+          code: 'IDEMPOTENCY_KEY_IN_FLIGHT',
           details: null,
           message:
             'Idempotency-Key e2e-order-same-key-race is still being processed, retry shortly',

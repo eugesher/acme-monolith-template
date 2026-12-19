@@ -4,7 +4,7 @@ description: |-
 
   Expect: 200 OK, product 103 alone, total 3
   User: bob@example.com, token signed by scripts.py
-url: $CUSTOMER_APP_BASE_URL/products
+url: $CUSTOMER_APP_BASE_URL/catalog/products
 params:
   - name: page
     value: '2'

@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
+import { Trim } from '@acme-libs/http';
+
 export class ProductCreateRequestDto {
   @ApiProperty({
     example: 'SKU-0001',
@@ -12,7 +14,13 @@ export class ProductCreateRequestDto {
   })
   public sku: string;
 
-  @ApiProperty({ minLength: 1, maxLength: 255, example: 'Reference product' })
+  @ApiProperty({
+    minLength: 1,
+    maxLength: 255,
+    example: 'Reference product',
+    description: 'Trimmed',
+  })
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(255)

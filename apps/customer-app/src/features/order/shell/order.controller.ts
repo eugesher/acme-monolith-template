@@ -33,10 +33,9 @@ export class OrderController {
   @ApiErrorResponses({
     filterStatus: OrderHttpExceptionFilter.STATUS,
     codes: [
-      OrderExceptionCodeEnum.ORDER_EMPTY,
       OrderExceptionCodeEnum.ORDER_PRODUCT_NOT_FOUND,
       OrderExceptionCodeEnum.ORDER_STOCK_INSUFFICIENT,
-      OrderExceptionCodeEnum.ORDER_IDEMPOTENT_REQUEST_IN_FLIGHT,
+      OrderExceptionCodeEnum.ORDER_IDEMPOTENCY_KEY_IN_FLIGHT,
       OrderExceptionCodeEnum.ORDER_IDEMPOTENCY_KEY_REUSED,
     ],
   })

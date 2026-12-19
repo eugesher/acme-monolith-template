@@ -1,0 +1,13 @@
+name: Tag
+description: |-
+  Reads tag 301.
+
+  Expect: 200 OK, tag 301, promo
+  User: viewer@example.com, token signed by scripts.py
+url: $STAFF_APP_BASE_URL/tools/tags/301
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+scripts:
+  setup: scripts.py:as_viewer

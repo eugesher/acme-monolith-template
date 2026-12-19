@@ -11,9 +11,9 @@ export class CatalogE2EExpected {
         pageCount: 1,
         total: 3,
         data: [
-          { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
-          { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
           { id: '106', sku: 'SKU-0007', name: 'Sold out product' },
+          { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
+          { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
         ],
       },
     },
@@ -41,14 +41,14 @@ export class CatalogE2EExpected {
         pageCount: 2,
         total: 3,
         data: [
-          { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
+          { id: '106', sku: 'SKU-0007', name: 'Sold out product' },
           { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
         ],
       },
     },
     state: {
       cache: {
-        keys: ['acme:catalog:v1:page:1:limit:2'],
+        keys: ['acme:catalog:v2:page:1:limit:2'],
         value: {
           page: 1,
           limit: 2,
@@ -56,7 +56,7 @@ export class CatalogE2EExpected {
           pageCount: 2,
           total: 3,
           data: [
-            { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
+            { id: '106', sku: 'SKU-0007', name: 'Sold out product' },
             { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
           ],
         },

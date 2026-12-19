@@ -20,6 +20,8 @@ describe('NoteUpdateRequestDto', () => {
 
   it.each([
     ['an empty body', '', ['minLength']],
+    ['a blank body', '  ', ['minLength']],
+    ['a body of 4001 emoji', '😀'.repeat(4001), ['maxLength']],
     ['a body of 4001 characters', 'b'.repeat(4001), ['maxLength']],
     ['null as the body', null, ['maxLength', 'minLength', 'isString']],
   ])('rejects %s', (_case, body, constraints) => {
@@ -44,5 +46,18 @@ describe('NoteUpdateRequestDto', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].property).toBe('title');
     expect(Object.keys(errors[0].constraints ?? {})).toEqual(constraints);
+  });
+
+  it('trims the title and body and counts them in characters', () => {
+    const dto = plainToInstance(NoteUpdateRequestDto, {
+      title: ` ${'😀'.repeat(100)} `,
+      body: `  ${'😀'.repeat(4000)}`,
+    });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toEqual([]);
+    expect(dto.title).toBe('😀'.repeat(100));
+    expect(dto.body).toBe('😀'.repeat(4000));
   });
 });

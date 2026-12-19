@@ -1,0 +1,17 @@
+name: Stale If-Match
+description: |-
+  Deletes note 204 with If-Match set to a version it does not have.
+
+  Expect: 412 Precondition Failed, code VERSION_MISMATCH, details.currentVersion 1; nothing is deleted
+  User: admin@example.com, token signed by scripts.py
+method: DELETE
+url: $STAFF_APP_BASE_URL/tools/notes/204
+auth:
+  type: bearer_token
+  bearer_token:
+    token: $token
+headers:
+  - name: If-Match
+    value: '7'
+scripts:
+  setup: scripts.py:as_admin

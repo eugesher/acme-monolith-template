@@ -1,9 +1,14 @@
-import { ApiResponseProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class ProductStockResponseDto {
-  @ApiResponseProperty({ example: '12' })
+  @ApiProperty({ readOnly: true, example: '12' })
   public productId: string;
 
-  @ApiResponseProperty({ example: 25 })
-  public quantity: number;
+  @ApiProperty({
+    readOnly: true,
+    type: 'integer',
+    example: 25,
+    description: 'The sum of the movements of the product',
+  })
+  public onHand: number;
 }

@@ -53,6 +53,28 @@ export class TagE2EExpected {
       },
     },
   };
+  public static readonly GET_ONE_SUCCESS = {
+    response: {
+      status: HttpStatus.OK,
+      body: {
+        id: '301',
+        name: 'promo',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    },
+  };
+  public static readonly GET_ONE_UNKNOWN_TAG = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'TAG_NOT_FOUND',
+        details: null,
+        message: 'Tag 999 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
   public static readonly CREATE_SUCCESS = {
     response: {
       status: HttpStatus.CREATED,
@@ -91,9 +113,13 @@ export class TagE2EExpected {
     response: {
       status: HttpStatus.BAD_REQUEST,
       body: {
-        code: 'TAG_NAME_INVALID',
-        details: null,
-        message: 'Tag.name must be a non-empty string of at most 64 characters',
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'name', messages: ['name must be longer than or equal to 1 characters'] },
+          ],
+        },
+        message: 'The request is not valid',
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },

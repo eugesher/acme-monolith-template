@@ -3,8 +3,8 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
 import {
   OrderCandidateModel,
+  OrderIdempotencyKeyInFlightException,
   OrderIdempotencyKeyReusedException,
-  OrderIdempotentRequestInFlightException,
   OrderPlaceModel,
 } from '../../domain';
 import {
@@ -54,7 +54,7 @@ export class OrderPlaceCase {
     }
 
     if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.IN_FLIGHT) {
-      throw new OrderIdempotentRequestInFlightException(idempotencyKey);
+      throw new OrderIdempotencyKeyInFlightException(idempotencyKey);
     }
 
     if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.MISMATCH) {

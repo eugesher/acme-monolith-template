@@ -46,7 +46,7 @@ export class ProductStockInventoryCoreAdapter implements IProductStockInventoryP
     return {
       productStockId: productStock.id,
       createdAt: productStock.createdAt,
-      quantity: onHand.quantity,
+      onHand: onHand.quantity,
     };
   }
 }

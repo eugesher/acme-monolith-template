@@ -5,6 +5,7 @@ import {
   TagCreateCase,
   TagDeleteCase,
   TagGetManyCase,
+  TagGetOneCase,
   TagUpdateCase,
 } from '../application';
 import {
@@ -23,6 +24,7 @@ import { TagController } from './tag.controller';
     TagCreateCase,
     TagDeleteCase,
     TagGetManyCase,
+    TagGetOneCase,
     TagUpdateCase,
     TagAccessService,
     TagAccessRepository.PROVIDER,

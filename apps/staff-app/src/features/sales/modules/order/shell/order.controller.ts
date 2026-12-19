@@ -19,7 +19,7 @@ import {
   OrderReplaceTagsRequestDto,
   OrderResponseDto,
   OrderSummaryPageResponseDto,
-  OrderTagsResponseDto,
+  OrderTagListResponseDto,
 } from '../presentation';
 
 @ApiTags('Sales/Order')
@@ -60,12 +60,12 @@ export class OrderController {
   @Get(':orderId/tags')
   @RequiresPermission(PermissionCodeEnum.ORDER_READ)
   @ApiOperation({ summary: 'Read the tags of an order, by name' })
-  @ApiOkResponse({ type: OrderTagsResponseDto })
+  @ApiOkResponse({ type: OrderTagListResponseDto })
   @ApiErrorResponses({
     filterStatus: OrderHttpExceptionFilter.STATUS,
     codes: [OrderExceptionCodeEnum.ORDER_NOT_FOUND],
   })
-  public async getTags(@Param() params: OrderIdParamDto): Promise<OrderTagsResponseDto> {
+  public async getTags(@Param() params: OrderIdParamDto): Promise<OrderTagListResponseDto> {
     const { orderId } = params;
 
     return await this.getTagsCase.execute({ orderId });
@@ -74,7 +74,7 @@ export class OrderController {
   @Put(':orderId/tags')
   @RequiresPermission(PermissionCodeEnum.ORDER_WRITE)
   @ApiOperation({ summary: 'Replace the tags of an order' })
-  @ApiOkResponse({ type: OrderTagsResponseDto })
+  @ApiOkResponse({ type: OrderTagListResponseDto })
   @ApiErrorResponses({
     filterStatus: OrderHttpExceptionFilter.STATUS,
     codes: [OrderExceptionCodeEnum.ORDER_NOT_FOUND, OrderExceptionCodeEnum.ORDER_TAG_NOT_FOUND],
@@ -82,7 +82,7 @@ export class OrderController {
   public async replaceTags(
     @Param() params: OrderIdParamDto,
     @Body() request: OrderReplaceTagsRequestDto,
-  ): Promise<OrderTagsResponseDto> {
+  ): Promise<OrderTagListResponseDto> {
     const { orderId } = params;
     const { tagIds } = request;
 

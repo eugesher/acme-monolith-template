@@ -2,10 +2,10 @@ name: Archived product
 description: |-
   Adds 5 units to archived product 105, which has 4.
 
-  Expect: 200 OK, product 105 with 9 units; it stays archived
+  Expect: 200 OK, product 105 with onHand 9; it stays archived
   User: editor@example.com, token signed by scripts.py
 method: POST
-url: $STAFF_APP_BASE_URL/warehouse/product-stock/105/add
+url: $STAFF_APP_BASE_URL/warehouse/product-stocks/105/add
 body:
   content: |-
     {

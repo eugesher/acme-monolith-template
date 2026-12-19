@@ -11,14 +11,14 @@ export class ProductStockE2E {
   }
 
   public add(): void {
-    describe('POST /api/warehouse/product-stock/:productId/add', () => {
+    describe('POST /api/warehouse/product-stocks/:productId/add', () => {
       it('should add the units and append the ledger entry of the stock row', async () => {
         const [{ lastId }] = await this.ctx.dataSource.query(
           'SELECT MAX(id) AS lastId FROM product_stock',
         );
 
         const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/warehouse/product-stock/106/add')
+          .post('/api/warehouse/product-stocks/106/add')
           .set('Idempotency-Key', 'system-restock-key')
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000019')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })

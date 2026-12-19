@@ -38,7 +38,7 @@ import {
   ProductPageResponseDto,
   ProductReplaceTagsRequestDto,
   ProductResponseDto,
-  ProductTagsResponseDto,
+  ProductTagListResponseDto,
   ProductUpdateRequestDto,
 } from '../presentation';
 
@@ -63,11 +63,7 @@ export class ProductController {
   @ApiCreatedResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
-    codes: [
-      ProductExceptionCodeEnum.PRODUCT_SKU_INVALID,
-      ProductExceptionCodeEnum.PRODUCT_NAME_INVALID,
-      ProductExceptionCodeEnum.PRODUCT_SKU_TAKEN,
-    ],
+    codes: [ProductExceptionCodeEnum.PRODUCT_SKU_TAKEN],
   })
   public async create(
     @Body() request: ProductCreateRequestDto,
@@ -111,7 +107,6 @@ export class ProductController {
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
     codes: [
-      ProductExceptionCodeEnum.PRODUCT_NAME_INVALID,
       ProductExceptionCodeEnum.PRODUCT_NOT_FOUND,
       ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT,
       ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH,
@@ -183,12 +178,12 @@ export class ProductController {
   @Get(':productId/tags')
   @RequiresPermission(PermissionCodeEnum.PRODUCT_READ)
   @ApiOperation({ summary: 'Read the tags of a product, by name' })
-  @ApiOkResponse({ type: ProductTagsResponseDto })
+  @ApiOkResponse({ type: ProductTagListResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
     codes: [ProductExceptionCodeEnum.PRODUCT_NOT_FOUND],
   })
-  public async getTags(@Param() params: ProductIdParamDto): Promise<ProductTagsResponseDto> {
+  public async getTags(@Param() params: ProductIdParamDto): Promise<ProductTagListResponseDto> {
     const { productId } = params;
 
     return await this.getTagsCase.execute({ productId });
@@ -197,7 +192,7 @@ export class ProductController {
   @Put(':productId/tags')
   @RequiresPermission(PermissionCodeEnum.PRODUCT_WRITE)
   @ApiOperation({ summary: 'Replace the tags of a product' })
-  @ApiOkResponse({ type: ProductTagsResponseDto })
+  @ApiOkResponse({ type: ProductTagListResponseDto })
   @ApiErrorResponses({
     filterStatus: ProductHttpExceptionFilter.STATUS,
     codes: [
@@ -208,7 +203,7 @@ export class ProductController {
   public async replaceTags(
     @Param() params: ProductIdParamDto,
     @Body() request: ProductReplaceTagsRequestDto,
-  ): Promise<ProductTagsResponseDto> {
+  ): Promise<ProductTagListResponseDto> {
     const { productId } = params;
     const { tagIds } = request;
 
