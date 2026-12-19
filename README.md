@@ -86,7 +86,7 @@ Everything you need to get the project running on your machine: what to install,
 
 **[:arrow_up: Getting started](#getting-started)**
 
-- Node 26.13 or later
+- Node 26.15.1 or later
 - Docker with Compose
 
 If you don't have the right Node version, install it with nvm:
@@ -1003,7 +1003,7 @@ It's worth running the same locally before a push: if CI fails at step three, it
 
 **[:arrow_up: Scripts](#scripts)**
 
-Once a week Dependabot looks for new versions and opens pull requests with them, and [CI](#ci) runs on each one. The settings are in `.github/dependabot.yml`:
+Every day Dependabot looks for new versions at least a day old and opens pull requests with them, and [CI](#ci) runs on each one. The settings are in `.github/dependabot.yml`:
 
 | What it updates | Pull requests |
 | --- | --- |
@@ -1185,7 +1185,7 @@ Some code has no users after that. Leave it for your first feature, its own spec
 
 **[:arrow_up: Getting started](#getting-started)**
 
-From a clone to a health response, with Node 26.13 and Docker ([What you need](#what-you-need)):
+From a clone to a health response, with Node 26.15.1 and Docker ([What you need](#what-you-need)):
 
 ```bash
 nvm install
@@ -1338,7 +1338,7 @@ MySQL and Redis keep their data not in the containers but in the named Docker vo
 services:
   # ...
   redis:
-    image: redis:8.10.3-alpine
+    image: redis:8.12.2-alpine
     command: ['sh', '-c', 'exec redis-server --requirepass "$$REDISCLI_AUTH" --appendonly yes']
     # ...
     volumes:

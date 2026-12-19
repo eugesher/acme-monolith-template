@@ -1,4 +1,4 @@
-FROM node:26.13.1-alpine AS builder
+FROM node:26.15.1-alpine AS builder
 
 ARG APP_NAME
 RUN test -n "$APP_NAME" || (echo "APP_NAME build arg is required" && exit 1)
@@ -22,7 +22,7 @@ RUN yarn build:${APP_NAME}
 
 RUN yarn workspaces focus --all --production
 
-FROM node:26.13.1-alpine AS migrations
+FROM node:26.15.1-alpine AS migrations
 
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 ENV NODE_ENV=production
@@ -43,7 +43,7 @@ USER node
 
 CMD ["node", "./node_modules/typeorm/cli.js", "-d", "./migrations/config/data-source.ts", "migration:run"]
 
-FROM node:26.13.1-alpine
+FROM node:26.15.1-alpine
 
 ARG APP_NAME
 
