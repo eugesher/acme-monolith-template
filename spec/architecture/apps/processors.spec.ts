@@ -375,7 +375,7 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
     it('a processor may NOT import the HTTP platform', async () => {
       await expect({
         file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
-        code: 'import { x } from "@nestjs/platform-express";',
+        code: 'import { x } from "@nestjs/platform-node";',
       }).toBreakRule('boundaries/dependencies');
     });
   });

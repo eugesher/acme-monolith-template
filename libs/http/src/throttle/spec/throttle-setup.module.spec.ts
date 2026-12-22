@@ -1,6 +1,7 @@
 import { Controller, Global, Module, Post, type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_FILTER, NestFactory } from '@nestjs/core';
+import { NodeAdapter } from '@nestjs/platform-node';
 import { getStorageToken, type ThrottlerStorage } from '@nestjs/throttler';
 import { LoggerModule, PinoLogger } from 'nestjs-pino';
 
@@ -32,7 +33,6 @@ describe('ThrottleSetupModule', () => {
                 REDIS_PASSWORD: 'password',
                 REDIS_COMMAND_TIMEOUT_MS: 500,
                 REDIS_TLS_CA: '',
-                HTTP_TRUST_PROXY_HOPS: 1,
                 THROTTLE_TTL_MS: 60000,
                 THROTTLE_LIMIT: 300,
                 THROTTLE_AUTH_TTL_MS: 30000,
@@ -69,19 +69,13 @@ describe('ThrottleSetupModule', () => {
     })
     class TestModule {}
 
-    app = await NestFactory.create(TestModule, { logger: false });
+    app = await NestFactory.create(TestModule, new NodeAdapter(), { logger: false });
     await app.listen(0, '127.0.0.1');
   });
 
   afterEach(async () => {
     await app.close();
     Object.assign(PinoLogger, { root: undefined });
-  });
-
-  it('trusts as many proxy hops as HTTP_TRUST_PROXY_HOPS', () => {
-    const express = app.getHttpAdapter().getInstance() as { get: (setting: string) => unknown };
-
-    expect(express.get('trust proxy')).toBe(1);
   });
 
   it('counts the hits in Redis', () => {

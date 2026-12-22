@@ -71,8 +71,26 @@ export class ConfigSchema {
     AUTH_ARGON2_MAX_CONCURRENCY: Joi.number().integer().positive().required(),
     AUTH_ARGON2_QUEUE_TIMEOUT_MS: Joi.number().integer().positive().required(),
   };
+
+  private static readonly TRUSTED_PROXY = Joi.alternatives(
+    Joi.string().valid('loopback', 'linklocal', 'uniquelocal'),
+    Joi.string().ip({ cidr: 'optional' }),
+  );
+  public static readonly TRUSTED_PROXIES: Joi.StringSchema = Joi.string()
+    .allow('')
+    .custom((value: string, helpers) => {
+      const entries = value.split(',').map((entry) => entry.trim());
+      const invalid = entries.find((entry) => ConfigSchema.TRUSTED_PROXY.validate(entry).error);
+
+      return invalid === undefined ? value : helpers.error('string.trustedProxy', { invalid });
+    })
+    .messages({
+      'string.trustedProxy':
+        '{{#label}} has "{{#invalid}}": list IP addresses, subnets, loopback, linklocal or uniquelocal, comma-separated',
+    })
+    .required();
   public static readonly HTTP: Joi.SchemaMap = {
-    HTTP_TRUST_PROXY_HOPS: Joi.number().integer().min(0).required(),
+    HTTP_TRUSTED_PROXIES: ConfigSchema.TRUSTED_PROXIES,
     HTTP_CORS_ORIGINS: Joi.string()
       .allow('')
       .pattern(/^https?:\/\/[^\s,/]+(,https?:\/\/[^\s,/]+)*$/)

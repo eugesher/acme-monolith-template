@@ -1,6 +1,7 @@
 import { Controller, Get, Global, Module, type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { NodeAdapter } from '@nestjs/platform-node';
 
 import { HttpSecuritySetupModule } from '../http-security-setup.module';
 
@@ -36,7 +37,7 @@ describe('HttpSecuritySetupModule', () => {
     })
     class TestModule {}
 
-    app = await NestFactory.create(TestModule, { logger: false });
+    app = await NestFactory.create(TestModule, new NodeAdapter(), { logger: false });
     await app.listen(0, '127.0.0.1');
 
     return await app.getUrl();

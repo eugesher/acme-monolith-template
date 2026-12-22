@@ -9,7 +9,6 @@ import type { Maybe } from '@acme-libs/toolkit';
 import { ThrottleMetadataKeyEnum } from './throttle-metadata-key.enum';
 import { ThrottleRedisStorage } from './throttle-redis.storage';
 import { ThrottleStorageSetupModule } from './throttle-storage-setup.module';
-import { ThrottleTrustProxySetup } from './throttle-trust-proxy.setup';
 import { ThrottleGuard } from './throttle.guard';
 
 export class ThrottleSetupModule {
@@ -27,7 +26,7 @@ export class ThrottleSetupModule {
           ): ThrottlerModuleOptions => ThrottleSetupModule.options(config, reflector, storage),
         }),
       ],
-      providers: [{ provide: APP_GUARD, useClass: ThrottleGuard }, ThrottleTrustProxySetup],
+      providers: [{ provide: APP_GUARD, useClass: ThrottleGuard }],
     };
   }
 

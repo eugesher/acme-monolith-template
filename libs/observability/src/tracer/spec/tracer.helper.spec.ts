@@ -1,6 +1,7 @@
 import { diag, DiagConsoleLogger } from '@opentelemetry/api';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { NodeSDK } from '@opentelemetry/sdk-node';
+import { register } from 'import-in-the-middle/register-hooks.mjs';
 
 import { RedactingTraceExporter } from '../redacting-trace.exporter';
 import { TracerHelper } from '../tracer.helper';
@@ -14,10 +15,37 @@ jest.mock('@opentelemetry/sdk-node', () => ({
 jest.mock('@opentelemetry/auto-instrumentations-node', () => ({
   getNodeAutoInstrumentations: jest.fn().mockReturnValue(['http-instrumentation']),
 }));
+jest.mock('import-in-the-middle/register-hooks.mjs', () => ({
+  register: jest.fn(),
+}));
 
 describe('TracerHelper', () => {
   let env: NodeJS.ProcessEnv;
   let once: jest.SpyInstance;
+
+  const nameHttpSpan = (request: object): { setAttribute: jest.Mock; updateName: jest.Mock } => {
+    process.env.OTEL_SDK_DISABLED = 'false';
+
+    TracerHelper.start();
+
+    const [[instrumentations]] = (getNodeAutoInstrumentations as jest.Mock).mock.calls as [
+      [
+        {
+          '@opentelemetry/instrumentation-http': {
+            applyCustomAttributesOnSpan: (span: unknown, request: unknown) => void;
+          };
+        },
+      ],
+    ];
+    const span = { setAttribute: jest.fn(), updateName: jest.fn() };
+
+    instrumentations['@opentelemetry/instrumentation-http'].applyCustomAttributesOnSpan(
+      span,
+      request,
+    );
+
+    return span;
+  };
 
   beforeEach(() => {
     env = process.env;
@@ -46,6 +74,7 @@ describe('TracerHelper', () => {
       } | null;
 
       expect(sdk).toBeNull();
+      expect(register).not.toHaveBeenCalled();
       expect(NodeSDK).not.toHaveBeenCalled();
     });
 
@@ -69,6 +98,17 @@ describe('TracerHelper', () => {
         'deployment.environment.name': 'production',
       });
       expect(options.instrumentations).toEqual([['http-instrumentation']]);
+    });
+
+    it('hooks the ESM imports of http and https before the SDK starts', () => {
+      process.env.OTEL_SDK_DISABLED = 'false';
+
+      const sdk = TracerHelper.start() as unknown as { start: jest.Mock } | null;
+
+      expect(register).toHaveBeenCalledWith({ include: ['http', 'https'] });
+      expect((register as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+        sdk?.start.mock.invocationCallOrder[0] ?? 0,
+      );
     });
 
     it('keeps the values of queries and commands out of the spans', () => {
@@ -95,6 +135,20 @@ describe('TracerHelper', () => {
       expect(options.traceExporter).toBeInstanceOf(RedactingTraceExporter);
       expect(mysql).toEqual({ maskStatement: true });
       expect(redis.dbStatementSerializer('evalsha', ['job data'])).toBe('evalsha');
+    });
+
+    it('names the HTTP span of a request by its route', () => {
+      const span = nameHttpSpan({ method: 'GET', route: { path: '/api/products/:productId' } });
+
+      expect(span.setAttribute).toHaveBeenCalledWith('http.route', '/api/products/:productId');
+      expect(span.updateName).toHaveBeenCalledWith('GET /api/products/:productId');
+    });
+
+    it('keeps the name of the HTTP span of a request without a route', () => {
+      const span = nameHttpSpan({ method: 'OPTIONS' });
+
+      expect(span.setAttribute).not.toHaveBeenCalled();
+      expect(span.updateName).not.toHaveBeenCalled();
     });
 
     it('leaves the process signals to the shutdown hooks of Nest', () => {

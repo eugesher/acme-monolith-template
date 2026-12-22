@@ -12,6 +12,7 @@ export const libsObservability = {
     '@opentelemetry/semantic-conventions',
     'crypto',
     'http',
+    'import-in-the-middle',
     'nestjs-cls',
     'nestjs-pino',
     'pino',

@@ -1,5 +1,6 @@
 import { Controller, Get, Global, Module, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NodeAdapter } from '@nestjs/platform-node';
 
 import { PermissionCodeEnum } from '@acme-libs/kernel';
 import { AUTH_USER_VALIDATOR_PORT, type IAuthCurrentUserView } from '@acme-libs/contracts/auth';
@@ -62,7 +63,7 @@ describe('AuthPermissionSetupModule', () => {
     })
     class TestModule {}
 
-    app = await NestFactory.create(TestModule, { logger: false });
+    app = await NestFactory.create(TestModule, new NodeAdapter(), { logger: false });
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpStatus, Module, Param, Post } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NodeAdapter } from '@nestjs/platform-node';
 import {
   ApiConflictResponse,
   ApiExtension,
@@ -86,7 +87,7 @@ describe('ApiDocument', () => {
   let app: INestApplication;
 
   const documentOf = async (appName: AppNameEnum): Promise<OpenAPIObject> => {
-    app = await NestFactory.create(ItemModule, { logger: false });
+    app = await NestFactory.create(ItemModule, new NodeAdapter(), { logger: false });
     app.setGlobalPrefix('api');
 
     return ApiDocument.create(app, appName);

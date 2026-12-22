@@ -3,7 +3,7 @@ import '@acme-libs/observability/tracer/tracer-start';
 import { NestFactory } from '@nestjs/core';
 import type { NestApplicationOptions } from '@nestjs/common';
 
-import { AppBootstrap } from '@acme-libs/app';
+import { AppBootstrap, AppHttpAdapter } from '@acme-libs/app';
 import { AppNameEnum } from '@acme-libs/kernel';
 import { BootstrapLogger } from '@acme-libs/observability';
 import { AppModule } from '@acme-staff/app';
@@ -14,7 +14,8 @@ void (async () => {
   const options: NestApplicationOptions = { bufferLogs: true };
 
   try {
-    const app = await NestFactory.create(AppModule, options);
+    const httpAdapter = AppHttpAdapter.create(appName);
+    const app = await NestFactory.create(AppModule, httpAdapter, options);
     const bootstrap = AppBootstrap.create(app, appName);
 
     await bootstrap.execute();

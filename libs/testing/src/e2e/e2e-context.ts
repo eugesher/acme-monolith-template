@@ -16,7 +16,7 @@ import { DataSource } from 'typeorm';
 import type { Job, Queue } from 'bullmq';
 import type { IncomingMessage } from 'http';
 
-import { AppBootstrap } from '@acme-libs/app';
+import { AppBootstrap, AppHttpAdapter } from '@acme-libs/app';
 import {
   AuthMetadataKeyEnum,
   AuthTokenAlgorithmEnum,
@@ -247,7 +247,8 @@ export class E2EContext {
     moduleFixture: TestingModule,
     appName: AppNameEnum,
   ): Promise<INestApplication> {
-    const app = moduleFixture.createNestApplication({ bufferLogs: true });
+    const httpAdapter = AppHttpAdapter.create(appName);
+    const app = moduleFixture.createNestApplication(httpAdapter, { bufferLogs: true });
 
     app.use((request: IncomingMessage, response: never, next: () => void) => {
       E2EArrayBodyRecorder.record(request, response, next);
