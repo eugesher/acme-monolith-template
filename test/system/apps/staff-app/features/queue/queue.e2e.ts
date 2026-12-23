@@ -13,6 +13,8 @@ export class QueueE2E {
   public retryFailedJob(): void {
     describe('POST /api/queues/:queueName/jobs/failed/:jobId/retry', () => {
       it('should return a failed record to the queue and append it once its cause is gone', async () => {
+        const arrangedState = await this.ctx.readState();
+
         const job = await this.ctx.ledgerAppendQueue.add(
           'ledger-append',
           {
@@ -45,12 +47,17 @@ export class QueueE2E {
             ]),
           (rows) => rows.length >= 1,
         );
+        const changed = await this.ctx.changedOnceProcessed(arrangedState);
         const ledgerAppendQueueFailedCount = await this.ctx.ledgerAppendQueue.getFailedCount();
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { database: { ledger_entry: ledgerEntryData }, ledgerAppendQueueFailedCount },
+          state: {
+            database: { ledger_entry: ledgerEntryData },
+            ledgerAppendQueueFailedCount,
+          },
         }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_SUCCESS);
+        expect(changed).toEqual({ database: ['ledger_entry'] });
       });
     });
   }

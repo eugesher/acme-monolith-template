@@ -18,6 +18,24 @@ export class ProductStockE2EExpected {
       },
     },
   };
+  public static readonly GET_ONE_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'productId',
+              messages: ['productId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
   public static readonly ADD_SUCCESS = {
     response: { status: HttpStatus.OK, body: { productId: '106', onHand: 5 } },
     state: {
@@ -77,6 +95,13 @@ export class ProductStockE2EExpected {
   };
   public static readonly ADD_DRAFT = {
     response: { status: HttpStatus.OK, body: { productId: '101', onHand: 8 } },
+    state: {
+      database: {
+        product_stock: [{ quantity: 5 }, { quantity: 3 }],
+        idempotency_key: [{ scope: 'staff:1', status: 'completed' }],
+      },
+      queues: { ledgerAppend: ['product-restocked'] },
+    },
   };
   public static readonly ADD_REPLAY = {
     arranged: {
@@ -112,6 +137,7 @@ export class ProductStockE2EExpected {
       database: {
         product: [{ id: '105', status: 'archived', version: 2 }],
         product_stock: [{ quantity: 4 }, { quantity: 5 }],
+        idempotency_key: [{ scope: 'staff:2', status: 'completed' }],
       },
       queues: { ledgerAppend: ['product-restocked'] },
     },
@@ -152,6 +178,204 @@ export class ProductStockE2EExpected {
       database: {
         product_stock: [],
         idempotency_key: [{ scope: 'staff:2', status: 'in_flight', response_body: null }],
+      },
+    },
+  };
+  public static readonly ADD_ZERO = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [{ field: 'quantity', messages: ['quantity must be a positive number'] }],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { database: { product_stock: [], idempotency_key: [] }, queues: { ledgerAppend: [] } },
+  };
+  public static readonly ADD_ABOVE_LIMIT = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [{ field: 'quantity', messages: ['quantity must not be greater than 100000'] }],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { database: { product_stock: [], idempotency_key: [] }, queues: { ledgerAppend: [] } },
+  };
+  public static readonly ADD_FRACTION = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [{ field: 'quantity', messages: ['quantity must be an integer number'] }],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { database: { product_stock: [], idempotency_key: [] }, queues: { ledgerAppend: [] } },
+  };
+  public static readonly ADD_KEY_TOO_LONG = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'IDEMPOTENCY_KEY_INVALID',
+        details: null,
+        message: 'The Idempotency-Key header must be at most 128 characters',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly ADD_LARGEST = {
+    response: { status: HttpStatus.OK, body: { productId: '192', onHand: 100000 } },
+    state: {
+      database: {
+        product_stock: [{ quantity: 100000 }],
+        idempotency_key: [
+          {
+            scope: 'staff:2',
+            status: 'completed',
+            response_body: '{"productId":"192","onHand":100000}',
+          },
+        ],
+      },
+      queues: {
+        ledgerAppend: [
+          {
+            action: 'product-restocked',
+            subjectId: '192',
+            payload: { sku: 'SKU-0192', quantity: 100000 },
+          },
+        ],
+      },
+    },
+  };
+  public static readonly ADD_TWIN = {
+    response: { status: HttpStatus.OK, body: { productId: '192', onHand: 5 } },
+    state: {
+      ...{
+        database: {
+          product_stock: [{ quantity: 5 }],
+          idempotency_key: [
+            {
+              scope: 'staff:2',
+              status: 'completed',
+              response_body: '{"productId":"192","onHand":5}',
+            },
+          ],
+        },
+        queues: {
+          ledgerAppend: [
+            {
+              action: 'product-restocked',
+              subjectId: '192',
+              payload: { sku: 'SKU-0192', quantity: 5 },
+            },
+          ],
+        },
+      },
+      responses: {
+        twin: [{ status: HttpStatus.CONFLICT, code: 'IDEMPOTENCY_KEY_IN_FLIGHT', retryAfter: '1' }],
+      },
+    },
+  };
+  public static readonly ADD_KEY_VANISHED = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'IDEMPOTENCY_KEY_IN_FLIGHT',
+        details: null,
+        message: 'The request under this Idempotency-Key is still being processed, retry shortly',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: { database: { product_stock: [], idempotency_key: [] }, queues: { ledgerAppend: [] } },
+  };
+  public static readonly ADD_KEY_PURGED = {
+    response: {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: {
+        code: 'INTERNAL_SERVER_ERROR',
+        details: null,
+        message: 'Internal Server Error',
+        statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      },
+    },
+    state: { database: { product_stock: [], idempotency_key: [] }, queues: { ledgerAppend: [] } },
+  };
+  public static readonly ADD_FAILED_THEN_RETRIED = {
+    response: {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: {
+        code: 'INTERNAL_SERVER_ERROR',
+        details: null,
+        message: 'Internal Server Error',
+        statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      },
+    },
+    state: {
+      failed: {
+        database: { product_stock: [], idempotency_key: [] },
+        queues: { ledgerAppend: [] },
+      },
+      responses: { retry: { status: HttpStatus.OK, body: { productId: '192', onHand: 5 } } },
+      retried: {
+        database: {
+          product_stock: [{ quantity: 5 }],
+          idempotency_key: [
+            {
+              scope: 'staff:2',
+              status: 'completed',
+              response_body: '{"productId":"192","onHand":5}',
+            },
+          ],
+        },
+        queues: {
+          ledgerAppend: [
+            {
+              action: 'product-restocked',
+              subjectId: '192',
+              payload: { sku: 'SKU-0192', quantity: 5 },
+            },
+          ],
+        },
+      },
+    },
+  };
+  public static readonly ADD_WITHOUT_LEDGER_QUEUE = {
+    response: { status: HttpStatus.OK, body: { productId: '192', onHand: 5 } },
+    state: {
+      database: {
+        product_stock: [{ quantity: 5 }],
+        idempotency_key: [
+          {
+            scope: 'staff:2',
+            status: 'completed',
+            response_body: '{"productId":"192","onHand":5}',
+          },
+        ],
+      },
+      queues: { ledgerAppend: [] },
+    },
+  };
+  public static readonly ADD_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [{ field: 'productId', messages: ['productId must be a positive integer'] }],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
       },
     },
   };

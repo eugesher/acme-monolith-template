@@ -75,4 +75,13 @@ export class OrderE2EExpected {
       cache: { keys: [] },
     },
   };
+  public static readonly PLACE_LEAVES_STOCK = {
+    response: { status: 201 },
+    state: {
+      database: {
+        ledger_entry: [{ action: 'order-placed', actor_type: 'customer', actor_id: '101' }],
+        product: [{ status: 'active', version: 1 }],
+      },
+    },
+  };
 }

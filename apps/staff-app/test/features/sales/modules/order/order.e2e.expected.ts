@@ -50,6 +50,26 @@ export class OrderE2EExpected {
       body: { page: 1, limit: 20, count: 0, pageCount: 0, total: 0, data: [] },
     },
   };
+  public static readonly GET_MANY_INVALID_QUERY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'tagId', messages: ['tagId must be a positive integer'] },
+            { field: 'page', messages: ['page must be a positive number'] },
+            {
+              field: 'limit',
+              messages: ['limit must not be greater than 100'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
   public static readonly GET_ONE_SUCCESS = {
     response: {
       status: HttpStatus.OK,
@@ -105,6 +125,24 @@ export class OrderE2EExpected {
       },
     },
   };
+  public static readonly GET_TAGS_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'orderId',
+              messages: ['orderId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
   public static readonly REPLACE_TAGS_SUCCESS = {
     response: {
       status: HttpStatus.OK,
@@ -153,6 +191,82 @@ export class OrderE2EExpected {
         details: null,
         message: 'Order 999 was not found',
         statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly REPLACE_TAGS_UNCHANGED = {
+    arranged: { response: { status: HttpStatus.OK } },
+    response: { status: HttpStatus.OK, body: { data: [{ id: '302', name: 'vip' }] } },
+  };
+  public static readonly REPLACE_TAGS_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'orderId',
+              messages: ['orderId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly REPLACE_TAGS_NOT_A_LIST = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'tagIds',
+              messages: ['tagIds must contain no more than 20 elements', 'tagIds must be an array'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly REPLACE_TAGS_TOO_MANY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'tagIds',
+              messages: ['tagIds must contain no more than 20 elements'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly REPLACE_TAGS_INVALID_TAG_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'tagIds',
+              messages: ['each value in tagIds must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
       },
     },
   };

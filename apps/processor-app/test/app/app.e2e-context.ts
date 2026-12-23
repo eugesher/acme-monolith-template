@@ -1,8 +1,9 @@
 import { getQueueToken } from '@nestjs/bullmq';
 import type { JobSchedulerJson, Queue } from 'bullmq';
+import type { Redis } from 'ioredis';
 
 import { AppNameEnum } from '@acme-libs/kernel';
-import { E2EContext } from '@acme-libs/testing';
+import { CACHE_REDIS_CLIENT_TOKEN, E2EContext } from '@acme-libs/testing';
 import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/queues';
 import { AppModule } from '@acme-processor/app';
 import type { Maybe } from '@acme-libs/toolkit';
@@ -13,11 +14,18 @@ export class AppE2EContext extends E2EContext {
   private static readonly POLL_INTERVAL_MS = 100;
   private static readonly POLL_ATTEMPTS = 100;
 
+  private _redis: Maybe<Redis>;
   private _ledgerAppendQueue: Maybe<Queue<ILedgerAppendQueuePayload>>;
   private _productStockPostSubtractQueue: Maybe<Queue<IProductStockPostSubtractQueuePayload>>;
   private _productSoldOutArchiveQueue: Maybe<Queue>;
   private _productSoldOutArchiveQueueJobSchedulers: Maybe<JobSchedulerJson[]>;
   private _idempotencyPurgeQueue: Maybe<Queue>;
+
+  public get redis(): Redis {
+    this.assertInitialized(this._redis);
+
+    return this._redis;
+  }
 
   public get ledgerAppendQueue(): Queue<ILedgerAppendQueuePayload> {
     this.assertInitialized(this._ledgerAppendQueue);
@@ -56,6 +64,7 @@ export class AppE2EContext extends E2EContext {
   public override async init(): Promise<void> {
     await super.init();
 
+    this._redis = this.moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN);
     this._ledgerAppendQueue = this.moduleFixture.get<Queue<ILedgerAppendQueuePayload>>(
       getQueueToken(LedgerAppendQueue.NAME),
     );
@@ -87,6 +96,18 @@ export class AppE2EContext extends E2EContext {
       const counts = await queue.getJobCounts();
 
       return counts.waiting + counts.active + counts.delayed === 0;
+    });
+  }
+
+  public extractWarnings(): unknown[] {
+    return this.extractRootLoggerWarnCalls().map(([details, message]) => {
+      const { err, attempt, attempts } = details as {
+        err: Error;
+        attempt?: number;
+        attempts?: number;
+      };
+
+      return { message, error: err.message, attempt, attempts };
     });
   }
 

@@ -179,6 +179,11 @@ export class OrderE2EExpected {
     state: {
       database: {
         order: [{ id: expect.stringMatching(/^\d+$/), customer_id: '103' }],
+        order_product: [{ product_id: '100' }, { product_id: '100' }],
+        product_stock: [
+          { product_id: '100', quantity: -1 },
+          { product_id: '100', quantity: -1 },
+        ],
         idempotency_key: [
           { scope: 'customer:101', status: 'completed' },
           { scope: 'customer:103', status: 'completed' },
@@ -202,6 +207,14 @@ export class OrderE2EExpected {
               ],
             },
             occurredAt: expect.any(String),
+          },
+        ],
+        productStockPostSubtract: [
+          {
+            correlationId: expect.any(String),
+            productIds: ['100'],
+            actorType: 'customer',
+            actorId: '103',
           },
         ],
       },
@@ -296,7 +309,19 @@ export class OrderE2EExpected {
         },
       },
     ],
-    state: { database: { product_stock: { quantity: 1 } } },
+    state: {
+      database: {
+        order: [{ customer_id: '103' }],
+        order_product: [{ product_id: '103' }, { product_id: '103' }],
+        product_stock: [
+          { product_id: '103', quantity: -1 },
+          { product_id: '103', quantity: -1 },
+        ],
+        idempotency_key: [{ scope: 'customer:103', status: 'completed' }],
+      },
+      queues: { ledgerAppend: ['order-placed'], productStockPostSubtract: [['103']] },
+      onHand: 1,
+    },
   };
   public static readonly PLACE_KEY_IN_FLIGHT = {
     response: {
@@ -341,7 +366,15 @@ export class OrderE2EExpected {
         },
       }),
     },
-    state: { database: { order: [{ id: expect.stringMatching(/^\d+$/) }] } },
+    state: {
+      database: {
+        order: [{ customer_id: '103' }],
+        order_product: [{ product_id: '100' }],
+        product_stock: [{ product_id: '100', quantity: -1 }],
+        idempotency_key: [{ scope: 'customer:103', status: 'completed' }],
+      },
+      queues: { ledgerAppend: ['order-placed'], productStockPostSubtract: [['100']] },
+    },
   };
   public static readonly GET_LIST_SUCCESS = {
     response: {
@@ -400,6 +433,272 @@ export class OrderE2EExpected {
         code: 'VALIDATION_FAILED',
         details: {
           fields: [{ field: 'orderId', messages: ['orderId must be a positive integer'] }],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly PLACE_NO_PRODUCTS = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'productIds', messages: ['productIds must contain at least 1 elements'] },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: {
+      database: { order: [], orphans: 0, idempotency_key: [] },
+      queues: { ledgerAppend: [], productStockPostSubtract: [] },
+    },
+  };
+  public static readonly PLACE_TOO_MANY_UNITS = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'productIds',
+              messages: ['productIds must contain no more than 100 elements'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: {
+      database: { order: [], orphans: 0, idempotency_key: [] },
+      queues: { ledgerAppend: [], productStockPostSubtract: [] },
+    },
+  };
+  public static readonly PLACE_MALFORMED_PRODUCT_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'productIds',
+              messages: ['each value in productIds must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: {
+      database: { order: [], orphans: 0, idempotency_key: [] },
+      queues: { ledgerAppend: [], productStockPostSubtract: [] },
+    },
+  };
+  public static readonly PLACE_KEY_TOO_LONG = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'IDEMPOTENCY_KEY_INVALID',
+        details: null,
+        message: 'The Idempotency-Key header must be at most 128 characters',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: {
+      database: { order: [], orphans: 0, idempotency_key: [] },
+      queues: { ledgerAppend: [], productStockPostSubtract: [] },
+    },
+  };
+  public static readonly PLACE_LARGEST = {
+    response: { status: HttpStatus.CREATED, body: { orderProducts: { length: 100 } } },
+    state: {
+      database: {
+        order: Array.from({ length: 100 }, () => ({
+          customer_id: '101',
+          product_id: '193',
+          quantity: -1,
+        })),
+        orphans: 0,
+        idempotency_key: [{ scope: 'customer:101', status: 'completed' }],
+      },
+      queues: { ledgerAppend: ['order-placed'], productStockPostSubtract: [['193']] },
+      onHand: 0,
+    },
+  };
+  public static readonly PLACE_WITHOUT_MOVEMENTS = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'ORDER_STOCK_INSUFFICIENT',
+        details: { productId: '193', requested: 1, available: 0 },
+        message: 'Product 193 has 0 in stock, 1 requested',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: {
+      database: { order: [], orphans: 0, idempotency_key: [] },
+      queues: { ledgerAppend: [], productStockPostSubtract: [] },
+    },
+  };
+  public static readonly PLACE_ARCHIVED_MEANWHILE = {
+    response: {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      body: {
+        code: 'ORDER_PRODUCT_NOT_FOUND',
+        details: { missingProductIds: ['193'] },
+        message: 'Some of the products do not exist',
+        statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+      },
+    },
+    state: {
+      database: { order: [], orphans: 0, idempotency_key: [] },
+      queues: { ledgerAppend: [], productStockPostSubtract: [] },
+    },
+  };
+  public static readonly PLACE_KEY_VANISHED = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'IDEMPOTENCY_KEY_IN_FLIGHT',
+        details: null,
+        message: 'The request under this Idempotency-Key is still being processed, retry shortly',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: {
+      database: { order: [], orphans: 0, idempotency_key: [] },
+      queues: { ledgerAppend: [], productStockPostSubtract: [] },
+    },
+  };
+  public static readonly PLACE_KEY_PURGED = {
+    response: {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: {
+        code: 'INTERNAL_SERVER_ERROR',
+        details: null,
+        message: 'Internal Server Error',
+        statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      },
+    },
+    state: {
+      database: { order: [], orphans: 0, idempotency_key: [] },
+      queues: { ledgerAppend: [], productStockPostSubtract: [] },
+    },
+  };
+  public static readonly PLACE_FAILED_THEN_RETRIED = {
+    response: {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: {
+        code: 'INTERNAL_SERVER_ERROR',
+        details: null,
+        message: 'Internal Server Error',
+        statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      },
+    },
+    state: {
+      failed: {
+        database: { order: [], orphans: 0, idempotency_key: [] },
+        queues: { ledgerAppend: [], productStockPostSubtract: [] },
+      },
+      responses: { retry: { status: HttpStatus.CREATED } },
+      retried: {
+        database: {
+          order: [{ customer_id: '101', product_id: '193', quantity: -1 }],
+          orphans: 0,
+          idempotency_key: [{ scope: 'customer:101', status: 'completed' }],
+        },
+        queues: { ledgerAppend: ['order-placed'], productStockPostSubtract: [['193']] },
+      },
+    },
+  };
+  public static readonly PLACE_WITHOUT_QUEUES = {
+    response: { status: HttpStatus.CREATED },
+    state: {
+      database: {
+        order: [{ customer_id: '101', product_id: '193', quantity: -1 }],
+        orphans: 0,
+        idempotency_key: [{ scope: 'customer:101', status: 'completed' }],
+      },
+      queues: { ledgerAppend: [], productStockPostSubtract: [] },
+    },
+  };
+  public static readonly PLACE_HANGING_QUEUES = {
+    response: { status: HttpStatus.CREATED },
+    state: {
+      database: { order: [{ customer_id: '101', product_id: '193', quantity: -1 }] },
+      queues: { ledgerAppend: ['order-placed'] },
+    },
+  };
+  public static readonly PLACE_NOT_A_LIST = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'productIds',
+              messages: [
+                'productIds must contain no more than 100 elements',
+                'productIds must contain at least 1 elements',
+                'productIds must be an array',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly PLACE_WITHOUT_STOCK = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'ORDER_STOCK_INSUFFICIENT',
+        details: { productId: '921', requested: 1, available: 0 },
+        message: 'Product 921 has 0 in stock, 1 requested',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+  };
+  public static readonly PLACE_WITHOUT_STORED_ANSWER = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: OrderE2EExpected.PLACE_KEY_IN_FLIGHT.response.body,
+    },
+  };
+  public static readonly GET_LIST_SECOND_PAGE = {
+    response: {
+      status: HttpStatus.OK,
+      body: {
+        page: 2,
+        limit: 1,
+        count: 1,
+        pageCount: 2,
+        total: 2,
+        data: [{ id: '601', createdAt: '2026-01-01T00:00:00.000Z' }],
+      },
+    },
+  };
+  public static readonly GET_LIST_INVALID_PAGE = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'page', messages: ['page must be a positive number'] },
+            { field: 'limit', messages: ['limit must not be greater than 100'] },
+          ],
         },
         message: 'The request is not valid',
         statusCode: HttpStatus.BAD_REQUEST,

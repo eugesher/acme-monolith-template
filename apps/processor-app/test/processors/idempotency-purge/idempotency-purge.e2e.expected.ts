@@ -19,4 +19,17 @@ export class IdempotencyPurgeE2EExpected {
       },
     },
   };
+  public static readonly PROCESS_FAILED_THEN_PURGED = {
+    state: {
+      failedCount: 0,
+      kept: [{ idempotency_key: 'e2e-faulty-expired' }],
+      purged: [],
+      warnings: [
+        {
+          message: 'Idempotency purge failed, the next tick retries',
+          error: "Table 'acme_db.idempotency_key' doesn't exist",
+        },
+      ],
+    },
+  };
 }

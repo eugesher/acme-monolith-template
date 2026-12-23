@@ -1,22 +1,24 @@
 import { HttpStatus } from '@nestjs/common';
 
 export class CatalogE2EExpected {
+  private static readonly FIRST_PAGE = {
+    page: 1,
+    limit: 20,
+    count: 3,
+    pageCount: 1,
+    total: 3,
+    data: [
+      { id: '106', sku: 'SKU-0007', name: 'Sold out product' },
+      { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
+      { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
+    ],
+  };
   public static readonly GET_PRODUCTS_SUCCESS = {
     response: {
       status: HttpStatus.OK,
-      body: {
-        page: 1,
-        limit: 20,
-        count: 3,
-        pageCount: 1,
-        total: 3,
-        data: [
-          { id: '106', sku: 'SKU-0007', name: 'Sold out product' },
-          { id: '103', sku: 'SKU-0004', name: 'Product to archive' },
-          { id: '100', sku: 'SKU-0001', name: 'Seeded reference product' },
-        ],
-      },
+      body: CatalogE2EExpected.FIRST_PAGE,
     },
+    state: { cache: { value: CatalogE2EExpected.FIRST_PAGE } },
   };
   public static readonly GET_PRODUCTS_PAGE = {
     response: {
@@ -28,6 +30,18 @@ export class CatalogE2EExpected {
         pageCount: 3,
         total: 3,
         data: [{ id: '103', sku: 'SKU-0004', name: 'Product to archive' }],
+      },
+    },
+    state: {
+      cache: {
+        value: {
+          page: 2,
+          limit: 1,
+          count: 1,
+          pageCount: 3,
+          total: 3,
+          data: [{ id: '103', sku: 'SKU-0004', name: 'Product to archive' }],
+        },
       },
     },
   };
@@ -87,5 +101,65 @@ export class CatalogE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
+  };
+  public static readonly GET_PRODUCTS_WITHOUT_CACHE = {
+    ...CatalogE2EExpected.GET_PRODUCTS_SUCCESS,
+    state: { cache: { keys: [] } },
+  };
+  public static readonly GET_PRODUCTS_BROKEN_CACHE = {
+    ...CatalogE2EExpected.GET_PRODUCTS_SUCCESS,
+    state: { cache: { value: '{"page": 1' } },
+  };
+  public static readonly GET_PRODUCTS_NULL_CACHE = {
+    ...CatalogE2EExpected.GET_PRODUCTS_SUCCESS,
+    state: { cache: { value: JSON.stringify(CatalogE2EExpected.FIRST_PAGE) } },
+  };
+  public static readonly GET_PRODUCTS_SIMULTANEOUS = {
+    responses: [
+      { status: HttpStatus.OK, total: 3 },
+      { status: HttpStatus.OK, total: 3 },
+      { status: HttpStatus.OK, total: 3 },
+    ],
+    state: { reads: 1, cache: { value: CatalogE2EExpected.FIRST_PAGE } },
+  };
+  public static readonly GET_PRODUCTS_PAST_THE_LAST_PAGE = {
+    response: {
+      status: HttpStatus.OK,
+      body: { page: 5, limit: 100, count: 0, pageCount: 1, total: 3, data: [] },
+    },
+    state: {
+      cache: { value: { page: 5, limit: 100, count: 0, pageCount: 1, total: 3, data: [] } },
+    },
+  };
+  public static readonly GET_PRODUCTS_INVALID_QUERY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'page', messages: ['page must not be greater than 1000'] },
+            {
+              field: 'limit',
+              messages: ['limit must be an integer number'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly GET_PRODUCTS_TABLE_MISSING = {
+    response: {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: {
+        code: 'INTERNAL_SERVER_ERROR',
+        details: null,
+        message: 'Internal Server Error',
+        statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      },
+    },
+    state: { cache: { keys: [] } },
   };
 }

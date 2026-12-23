@@ -369,7 +369,7 @@ Which specs are required regardless of coverage (library Nest modules, DTOs with
 
 **[:arrow_up: Tests](#tests)**
 
-Each app has one suite, `apps/<app>/test/app/app.e2e-spec.ts`, and all of the app's e2e test cases run from it:
+Each app has one suite. The test cases of its routes, processors and scripts run from `apps/<app>/test/app/app.e2e-spec.ts`:
 
 ```mermaid
 ---
@@ -394,6 +394,7 @@ flowchart TD
 4. Then it calls the group and feature classes: `catalogE2E.execute()` inside `describe('Catalog')`, which calls the methods of `ProductE2E`. One method is one route: `ProductE2E.archive()` declares `describe('POST /api/catalog/products/:productId/archive')` and that route's test cases.
 5. After each test case, the suite checks that the root logger wrote no warnings. It writes them when code asks for a [`correlationId`](#correlation-id) outside a context or a request brings a non-UUID one. A warning means the test case hit something that shouldn't happen.
 6. After each test case of any e2e run, the shared setup checks that no JSON response had an array as its body: [Test helpers](#test-helpers) has the details.
+7. `start.e2e-spec.ts` next to it is the second file of the suite. It starts the app's real `main.ts` with settings of its own, such as those of production, and checks what the running context can't show: the log lines, the refusal of a wrong setting, the exported spans and the stop. The test cases are shared by the three apps, they're in [`StartE2E`](#test-helpers).
 
 The context `apps/<app>/test/app/app.e2e-context.ts` gives the test cases everything they need:
 
@@ -401,7 +402,7 @@ The context `apps/<app>/test/app/app.e2e-context.ts` gives the test cases everyt
 - tokens of seed users, signed directly with `JwtService`, no login: `accessTokenAsAdmin`, `accessTokenAsEditor` and `accessTokenAsViewer` in `staff-app` (staff 1, 2 and 3), `accessTokenAnn`, `accessTokenBob` and `accessTokenCarol` in `customer-app` (customers 101, 102 and 103);
 - the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `extractQueueData()` takes the data of the jobs in the queue it's given and drains it. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
 
-A test case has up to four groups of lines separated by blank lines: preparation, the `supertest` request, collecting the state, and the check. The check is one `toEqual` of an object with everything the request changed: the response status and body, database rows, queue jobs, cache keys. Here's the archiving test case from `ProductE2E.archive()`:
+A test case has up to four groups of lines separated by blank lines: preparation, the `supertest` request, collecting the state, and the check. The check compares an object with what the test case read (the response status and body, database rows, queue jobs, cached values) and then, on its own, the names of everything the request changed. Here's the archiving test case from `ProductE2E.archive()`:
 
 ```ts
 // apps/staff-app/test/features/catalog/modules/product/product.e2e.ts
@@ -419,6 +420,7 @@ export class ProductE2E {
       it('should archive, queue one ledger record under the correlation id and drop the cached customer catalog', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
         await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', '{}');
+        const arrangedState = await this.ctx.readState();
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products/103/archive')
@@ -426,6 +428,7 @@ export class ProductE2E {
           .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000015')
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
 
+        const changed = await this.ctx.changedSince(arrangedState);
         const productData = await this.ctx.dataSource.query('SELECT * FROM product WHERE id = 103');
         const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
           LedgerAppendQueue.NAME,
@@ -440,6 +443,11 @@ export class ProductE2E {
             cache: { keys: catalogCacheKeys },
           },
         }).toEqual(ProductE2EExpected.ARCHIVE_SUCCESS);
+        expect(changed).toEqual({
+          database: ['product'],
+          queues: ['ledger-append'],
+          cache: ['acme:catalog:v2:page:1:limit:20'],
+        });
       });
       /*...*/
     });
@@ -448,7 +456,7 @@ export class ProductE2E {
 }
 ```
 
-The preparation drains the queue the test case reads, so only the job of its own request is there, and puts a catalog page into the cache for the archive to invalidate.
+The preparation drains the queue the test case reads, so only the job of its own request is there, and puts a catalog page into the cache for the archive to invalidate. Its last line, `readState()`, takes a snapshot of all tables, queues and cache keys, and `changedSince()` right after the request names the ones that differ from it.
 
 The expectations live next to the e2e class, in `product.e2e.expected.ts`:
 
@@ -529,6 +537,7 @@ export class ProductE2E {
         const [{ lastId }] = await this.ctx.dataSource.query(
           'SELECT MAX(id) AS lastId FROM product',
         );
+        const arrangedState = await this.ctx.readState();
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/catalog/products')
@@ -536,6 +545,7 @@ export class ProductE2E {
           .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
           .send({ sku: 'E2E-0001', name: 'Created product' });
 
+        const changed = await this.ctx.changedSince(arrangedState);
         const productData = await this.ctx.dataSource.query(
           'SELECT * FROM product WHERE id > ? ORDER BY id',
           [lastId],
@@ -551,6 +561,7 @@ export class ProductE2E {
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(ProductE2EExpected.CREATE_SUCCESS);
+        expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
         expect(productData[0].id).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].operationKey).toEqual(
@@ -564,7 +575,9 @@ export class ProductE2E {
 }
 ```
 
-**What goes into the object.** `response` is the answer to the test case's request: `status` and `body`, and `headers` when the test case checks them. `state` is what the test case read after the request: `database` with rows under table names, `queues` with job data, `cache` with keys (and a key's value and TTL when the test case reads them), `responses` with the answers to the test case's other requests (`me` after a login), and other values under the name of their variable, such as `jwtPayload`. A request the test case sends more than once becomes a function in the preparation. Replaying an order calls `placeOrder()` twice with the same `Idempotency-Key`: the first answer goes into `arranged`, and a separate check compares the response with it, `expect(response.body).toEqual(arrangedOrderResponse.body)`. A race sends the same request several times at once, and since the answers come in any order, they're sorted by status inside `expect`.
+**What goes into the object.** `response` is the answer to the test case's request: `status` and `body`, and `headers` when the test case checks them. `state` is what the test case read after the request, and it's absent when only the answer matters: `database` with rows under table names, `queues` with job data, `cache` with keys (and a key's value and TTL when the test case reads them), `responses` with the answers to the test case's other requests (`me` after a login), and other values under the name of their variable, such as `jwtPayload`. A request the test case sends more than once becomes a function in the preparation. Replaying an order calls `placeOrder()` twice with the same `Idempotency-Key`: the first answer goes into `arranged`, and a separate check compares the response with it, `expect(response.body).toEqual(arrangedOrderResponse.body)`. A race sends the same request several times at once, and since the answers come in any order, they're sorted by status inside `expect`.
+
+**What changed.** `changed` has the same parts as `state`, with names in place of data: `database` with tables, `queues` with queues, `cache` with keys. It's checked in the test case itself, by a separate `expect(changed)`. A part where nothing changed is absent, so a read and a refusal expect `{}`: a write nobody asked for fails the test case, whichever table, queue or cache key it lands in. When something did change, the test case also compares it: the rows, the jobs, the cached value.
 
 When a route's behavior changes, its test case fails with the diff between the object and the constant. If the change is intended, update the constant and review its diff as carefully as code: it is the route's changed behavior.
 
@@ -578,7 +591,7 @@ Before a suite, the database is recreated and filled with the [seed](#test-data)
 
 System suites live in `test/system/apps/<app>/`, for `staff-app` and `customer-app`. They're built the same way, but their contexts extend `SystemE2EContext` from `test/system/support`, which also brings up `processor-app` in the same process, so queue jobs really run. That way a test case checks the whole path: request → commit → queue → processor → ledger rows and product archiving.
 
-The processor's result doesn't show up right away, and a test case waits for it with `pollUntil`: it rereads the database every 500 ms, up to 30 times. There are few test cases, one per path through a queue: creating, publishing and archiving a product, restocking, an order that archives a sold-out product, customer registration and retrying a failed job.
+The processor's result doesn't show up right away, and a test case waits for it with `pollUntil`: it rereads the database every 500 ms, up to 30 times. `changedOnceProcessed()` waits the same way until no queue differs from the snapshot, and then returns the names of what the request and the processor changed together. There are few test cases, one per path through a queue: creating, publishing and archiving a product, restocking, an order that archives a sold-out product, customer registration and retrying a failed job.
 
 ---
 
@@ -590,8 +603,11 @@ What tests of all apps share lives in `libs/testing`. [An app's context](#how-an
 
 | What | What for |
 | --- | --- |
-| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes queue job data and drains queues, watches root logger warnings and responses with an array as the body, reads the running app's routes and their access, lists the responses of its OpenAPI document that are arrays, signs tokens for `staff-app` and `customer-app`, and with `timeZone()` reports the time zone the tests run in |
+| `E2EContext` | the base e2e context: brings up the app and gives access to it, takes snapshots of the tables, queues and cache and names what changed, takes queue job data and drains queues, watches root logger warnings and responses with an array as the body, reads the running app's routes and their access, lists the responses of its OpenAPI document that are arrays, signs tokens for `staff-app` and `customer-app`, and with `timeZone()` reports the time zone the tests run in |
 | `HealthE2E` | `/api/health` and `/api/health/ready` test cases shared by the three apps |
+| `StartE2E` | test cases of the start and the stop of the real `main.ts`, shared by the three apps |
+| `E2EFaultHelper` | runs the work under a fault: Redis refuses the named commands, a table is missing, or another caller acts right before a statement |
+| `E2EPasswordHelper` | a password hash of the given number of argon2 passes, to keep a password check busy for as long as a test case needs |
 | `makePinoLoggerMock` | a `PinoLogger` mock for unit specs: a `jest.fn()` for each logger method |
 | `CACHE_REDIS_CLIENT_TOKEN` | the token the app keeps the cache Redis client under |
 
@@ -695,6 +711,59 @@ export class E2EArrayBodyRecorder {
   /*...*/
 }
 ```
+
+**State snapshot.** `readState()` reads every row of every table, every job of every queue in each of its states and every other Redis key, and `changedSince()` compares that with a second read. The result is sorted lists of names: tables in `database`, queues in `queues`, keys in `cache`, without the parts where nothing changed. A queue that has never had a job equals an empty one. The snapshot leaves out the request counters (`throttle:*`), which every request changes, and the jobs a scheduler repeats.
+
+```ts
+// libs/testing/src/e2e/e2e-context.ts
+import { ConfigService } from '@nestjs/config';
+
+import { CACHE_REDIS_CLIENT_TOKEN } from '../cache/cache-redis-client.token';
+import { E2EStateHelper, type IE2EState, type IE2EStateChanges } from './e2e-state.helper';
+import type { IE2ERedis } from './e2e-redis.interface';
+
+export class E2EContext {
+  /*...*/
+  public async readState(): Promise<IE2EState> {
+    const queuePrefix = this.moduleFixture.get(ConfigService).getOrThrow<string>('QUEUE_PREFIX');
+    const redis = this.moduleFixture.get<IE2ERedis>(CACHE_REDIS_CLIENT_TOKEN);
+
+    return await E2EStateHelper.read({ dataSource: this.dataSource, redis, queuePrefix });
+  }
+
+  public async changedSince(state: IE2EState): Promise<IE2EStateChanges> {
+    const currentState = await this.readState();
+
+    return E2EStateHelper.changes(state, currentState);
+  }
+  /*...*/
+}
+```
+
+**Faults.** What a request does when something breaks is checked with the real MySQL and Redis. `withoutRedisCommands()` takes the commands away from the Redis user with `ACL SETUSER` for the time of the work, `withoutTable()` renames the table, and both put everything back in `finally`. `beforeStatement()` is for races: the first time the app sends SQL that matches the pattern, it does the other caller's action first, so the two meet in the same place on every run.
+
+**Start of the app.** `StartE2E` loads `src/main.ts` in the process of the suite after `jest.resetModules()`, with the given variables on top of `.env.test` and port 3190. It collects what the app prints, keeps the exit code instead of exiting, and stops the app with the handlers the app put on `SIGTERM`. `production()` checks the settings of production, `limit()` the request limit, `tracing()` the spans in Jaeger, `refusal()` the exit code and the reasons of a refused start, and `withoutRedis()` the start while Redis is down. The suite of `processor-app` doesn't call the last one: that app starts listening only when Redis answers.
+
+```ts
+// apps/processor-app/test/app/start.e2e-spec.ts
+import { StartE2E } from '@acme-libs/testing';
+
+import { AppE2EContext } from './app.e2e-context';
+
+describe('Start', () => {
+  /*...*/
+  const ctx = new AppE2EContext();
+
+  const startE2E = StartE2E.of(ctx, () => jest.requireActual('../../src/main'));
+  /*...*/
+  startE2E.production();
+  startE2E.limit();
+  startE2E.tracing();
+  startE2E.refusal();
+});
+```
+
+The OpenTelemetry instrumentations don't work in Jest: it has no [module hooks](#traces), so the spans of HTTP, MySQL and Redis aren't there, and the test cases see only the spans the app opens itself, `cache.*`. The build check, [`yarn test:build`](#build), covers the rest.
 
 **Queue jobs.** `staff-app` and `customer-app` put jobs into queues, but `processor-app` isn't running in their suites, so the jobs stay waiting. `extractQueueData()` gets the queue from `moduleFixture` by the name it's given (`LedgerAppendQueue.NAME`, `ProductStockPostSubtractQueue.NAME`), returns the payloads of the waiting jobs and drains the queue with `drainQueue()`. The payload type is the type argument: `extractQueueData<ILedgerAppendQueuePayload>(LedgerAppendQueue.NAME)`. A test case that reads a queue first calls `drainQueue()`, so it sees only the jobs of its own request: test cases that don't check the jobs leave them in the queue.
 
@@ -866,7 +935,7 @@ export class AppE2EContext extends E2EContext {
 
 1. Write unit specs for the case, the [models](#terms) and DTOs with validation in `spec/` next to each file, up to the coverage threshold.
 2. Put the e2e class at the controller's path. A [feature](#terms) controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a [group](#terms) feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>/<feature>.e2e.ts`.
-3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` test cases. Put the expectations into `<feature>.e2e.expected.ts` next to the class, one constant per test case.
+3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` test cases. In each of them, call `readState()` right before the request and `changedSince()` right after it, and compare its result in a separate `expect(changed)`. Put the expectations into `<feature>.e2e.expected.ts` next to the class, one constant per test case.
 4. Call the method from the group class or from `app.e2e-spec.ts`.
 5. If the test case needs its own data, add rows to the seed SQL.
 6. Update the route tables in `app.e2e-spec.ts` and run the app's suite, for example `yarn test:e2e:staff`.
@@ -1147,9 +1216,9 @@ A new project doesn't need the [shop](#reference-domain). The catalog, orders, s
 
 The order below goes from the code that uses the domain to the shared code under it, so `yarn typecheck` passes after every step. Commit each step separately: about a thousand files are deleted, and about sixty are edited. The [Git hooks](#git-hooks) fix the import order and formatting.
 
-1. `customer-app`. Delete `catalog` and `order` in `src/features` and `test/features`. Remove them from `features/index.ts` in both places, from `AppModule` and from `test/app/app.e2e-spec.ts`: the routes, the DTOs and the `describe` blocks.
+1. `customer-app`. Delete `catalog` and `order` in `src/features` and `test/features`. Remove them from `features/index.ts` in both places, from `AppModule` and from `test/app/app.e2e-spec.ts`: the routes, the DTOs and the `describe` blocks. In `test/app/start.e2e-spec.ts`, delete the calls of `tracingOfLog()` and `tracingOfFailure()`: they request the catalog.
 2. `processor-app`. Delete `product-sold-out-archive` and `product-stock-post-subtract` in `src/processors` and `test/processors`. Remove them from `processors/index.ts` in both places, from `AppModule`, and from `app.e2e-spec.ts` and `app.e2e-context.ts` in `test/app`.
-3. `staff-app`. Delete the groups `catalog`, `sales`, `tools` and `warehouse` in `src/features` and `test/features`, and `tag` in `src/common/modules` and `src/contracts`. Remove them from the same places as in `customer-app` and from `common/modules/index.ts`. In the `queue` feature, remove `ProductStockPostSubtractQueue` from `QueueModule`, `QueueRegistryAdapter`, its spec and the e2e test. In the `ledger` e2e test, delete `enqueue()`, its expected constant and its call in `app.e2e-spec.ts`: nothing in `staff-app` writes to the ledger anymore, so `LEDGER_CORE_PORT` isn't there.
+3. `staff-app`. Delete the groups `catalog`, `sales`, `tools` and `warehouse` in `src/features` and `test/features`, and `tag` in `src/common/modules` and `src/contracts`. Remove them from the same places as in `customer-app` and from `common/modules/index.ts`. In the `queue` feature, remove `ProductStockPostSubtractQueue` from `QueueModule`, `QueueRegistryAdapter`, its spec and the e2e test. In `start.e2e-spec.ts`, delete the failure that archives a product.
 4. System suites. In `test/system/apps`, delete `order` in `customer-app/features`, and `catalog` and `warehouse` in `staff-app/features`. Remove them from `features/index.ts` and `app-system.e2e-spec.ts`.
 5. `core`. Delete `product` and `product-stock` in `core/modules/src` and `core/contracts/src`, and `product-stock-post-subtract.queue.ts` in `core/queues/src/definitions` with its line in `index.ts`. Delete their four projects from `nest-cli.json`.
 6. Tables:

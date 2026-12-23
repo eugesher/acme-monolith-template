@@ -84,4 +84,54 @@ export class HealthE2EExpected {
       },
     },
   };
+  public static readonly LIVENESS_UNKNOWN_ROUTE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'NOT_FOUND',
+        details: null,
+        message: 'Cannot GET /api/health/unknown',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly REFERENCE_SUCCESS = {
+    response: {
+      status: HttpStatus.OK,
+      headers: {
+        'content-type': expect.stringMatching(/^text\/html/),
+        'content-security-policy': expect.stringMatching(
+          /^default-src 'none';script-src 'self' https:\/\/cdn\.jsdelivr\.net 'nonce-[^']+';/,
+        ),
+        'x-frame-options': 'DENY',
+      },
+    },
+  };
+  public static readonly READINESS_WITHOUT_CACHE = {
+    response: {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      body: {
+        status: 'not-ready',
+        app: expect.stringMatching(/^[a-z]+-app$/),
+        dependencies: {
+          database: { status: 'ok', latencyMs: expect.any(Number) },
+          cache: { status: 'error', latencyMs: null },
+        },
+      },
+    },
+    state: { responses: { recovered: { status: HttpStatus.OK } } },
+  };
+  public static readonly READINESS_WITHOUT_DATABASE = {
+    response: {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      body: {
+        status: 'not-ready',
+        app: expect.stringMatching(/^[a-z]+-app$/),
+        dependencies: {
+          database: { status: 'error', latencyMs: null },
+          cache: { status: 'ok', latencyMs: expect.any(Number) },
+        },
+      },
+    },
+  };
 }

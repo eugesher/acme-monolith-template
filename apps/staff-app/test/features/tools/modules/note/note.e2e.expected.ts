@@ -167,6 +167,24 @@ export class NoteE2EExpected {
       },
     },
   };
+  public static readonly GET_DETAILS_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'noteId',
+              messages: ['noteId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
   public static readonly GET_REVISIONS_SUCCESS = {
     response: {
       status: HttpStatus.OK,
@@ -212,6 +230,24 @@ export class NoteE2EExpected {
         details: null,
         message: 'Note 202 was not found',
         statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly GET_REVISIONS_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'noteId',
+              messages: ['noteId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
       },
     },
   };
@@ -861,5 +897,523 @@ export class NoteE2EExpected {
   public static readonly DELETE_MATCHING_IF_MATCH = {
     response: { status: HttpStatus.NO_CONTENT, body: {} },
     state: { database: { note: [{ id: '290', version: 3, deleted_at: expect.any(Date) }] } },
+  };
+  public static readonly GET_LIST_OPEN_SECOND_PAGE = {
+    response: {
+      status: HttpStatus.OK,
+      body: {
+        page: 2,
+        limit: 1,
+        count: 1,
+        pageCount: 2,
+        total: 2,
+        data: [NoteE2EExpected.GET_LIST_BY_SUBJECT.response.body.data[1]],
+      },
+    },
+  };
+  public static readonly GET_LIST_MALFORMED_RESOLUTION = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [{ field: 'resolved', messages: ['resolved must be a boolean value'] }],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly GET_LIST_INVALID_QUERY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'subjectType',
+              messages: [
+                'subjectType must be 2 to 64 lowercase letters and dashes, starting with a letter',
+              ],
+            },
+            {
+              field: 'subjectId',
+              messages: ['subjectId must be shorter than or equal to 64 characters'],
+            },
+            { field: 'resolved', messages: ['resolved must be a boolean value'] },
+            { field: 'page', messages: ['page must be a positive number'] },
+            {
+              field: 'limit',
+              messages: ['limit must not be greater than 100'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly CREATE_MALFORMED_SUBJECT = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'subjectType',
+              messages: [
+                'subjectType must be 2 to 64 lowercase letters and dashes, starting with a letter',
+              ],
+            },
+            {
+              field: 'subjectId',
+              messages: ['subjectId must be longer than or equal to 1 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { database: { note: [] } },
+  };
+  public static readonly CREATE_LONGEST = {
+    response: { status: HttpStatus.CREATED },
+    state: { database: { note: [{ title_length: '100', body_length: '4000' }] } },
+  };
+  public static readonly CREATE_OTHER_TYPES = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'subjectType',
+              messages: [
+                'subjectType must be 2 to 64 lowercase letters and dashes, starting with a letter',
+                'subjectType must be a string',
+              ],
+            },
+            {
+              field: 'subjectId',
+              messages: [
+                'subjectId must be shorter than or equal to 64 characters',
+                'subjectId must be longer than or equal to 1 characters',
+                'subjectId must be a string',
+              ],
+            },
+            {
+              field: 'title',
+              messages: [
+                'title must be shorter than or equal to 100 characters',
+                'title must be a string',
+              ],
+            },
+            {
+              field: 'body',
+              messages: [
+                'body must be shorter than or equal to 4000 characters',
+                'body must be longer than or equal to 1 characters',
+                'body must be a string',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly CREATE_TOO_LONG = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'subjectType',
+              messages: [
+                'subjectType must be 2 to 64 lowercase letters and dashes, starting with a letter',
+              ],
+            },
+            {
+              field: 'subjectId',
+              messages: ['subjectId must be shorter than or equal to 64 characters'],
+            },
+            { field: 'title', messages: ['title must be shorter than or equal to 100 characters'] },
+            {
+              field: 'body',
+              messages: ['body must be shorter than or equal to 4000 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly UPDATE_UNKNOWN_NOTE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'NOTE_NOT_FOUND',
+        details: null,
+        message: 'Note 999 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly UPDATE_AFTER_CONFLICTS = {
+    response: {
+      status: HttpStatus.OK,
+      body: { body: 'Updated on the fifth attempt.', version: 6 },
+    },
+    state: {
+      database: {
+        note: [
+          {
+            title: 'Raced',
+            body: 'Updated on the fifth attempt.',
+            resolved: 0,
+            version: 6,
+            deleted_at: null,
+          },
+        ],
+        note_revision: [
+          {
+            note_version: 6,
+            title_before: 'Raced',
+            title_after: 'Raced',
+            body_before: 'Raced note.',
+            body_after: 'Updated on the fifth attempt.',
+            editor_id: '1',
+          },
+        ],
+      },
+    },
+  };
+  public static readonly UPDATE_CONFLICT = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'VERSION_CONFLICT',
+        details: { currentVersion: 6 },
+        message: 'Note 291 write lost the optimistic race after 5 attempts',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: {
+      database: {
+        note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 6, deleted_at: null }],
+        note_revision: [],
+      },
+    },
+  };
+  public static readonly UPDATE_OUTRUN_IF_MATCH = {
+    response: {
+      status: HttpStatus.PRECONDITION_FAILED,
+      body: {
+        code: 'VERSION_MISMATCH',
+        details: { currentVersion: 2 },
+        message: 'Note 291: the If-Match version does not match the current version 2',
+        statusCode: HttpStatus.PRECONDITION_FAILED,
+      },
+    },
+    state: {
+      database: {
+        note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 2, deleted_at: null }],
+        note_revision: [],
+      },
+    },
+  };
+  public static readonly UPDATE_DELETED_MEANWHILE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'NOTE_NOT_FOUND',
+        details: null,
+        message: 'Note 291 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+    state: {
+      database: {
+        note: [
+          {
+            title: 'Raced',
+            body: 'Raced note.',
+            resolved: 0,
+            version: 2,
+            deleted_at: new Date('2026-01-02T00:00:00.000Z'),
+          },
+        ],
+        note_revision: [],
+      },
+    },
+  };
+  public static readonly UPDATE_STORED_VERSION_INVALID = {
+    response: {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: {
+        code: 'NOTE_VERSION_INVALID',
+        details: null,
+        message: 'Note.version must be a positive integer, got 0',
+        statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      },
+    },
+    state: {
+      database: {
+        note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 0, deleted_at: null }],
+        note_revision: [],
+      },
+    },
+  };
+  public static readonly UPDATE_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'noteId',
+              messages: ['noteId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly UPDATE_MALFORMED_IF_MATCH = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'IF_MATCH_INVALID',
+        details: null,
+        message: 'The If-Match header must be a non-negative integer version',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly UPDATE_OTHER_TYPES = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'title',
+              messages: [
+                'title must be shorter than or equal to 100 characters',
+                'title must be a string',
+              ],
+            },
+            {
+              field: 'body',
+              messages: [
+                'body must be shorter than or equal to 4000 characters',
+                'body must be longer than or equal to 1 characters',
+                'body must be a string',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly UPDATE_TOO_LONG = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'title', messages: ['title must be shorter than or equal to 100 characters'] },
+            {
+              field: 'body',
+              messages: ['body must be shorter than or equal to 4000 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly UPDATE_EMPTY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'body',
+              messages: ['body must be longer than or equal to 1 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly RESOLVE_CONFLICT = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'VERSION_CONFLICT',
+        details: { currentVersion: 6 },
+        message: 'Note 291 write lost the optimistic race after 5 attempts',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: {
+      database: {
+        note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 6, deleted_at: null }],
+        note_revision: [],
+      },
+    },
+  };
+  public static readonly RESOLVE_OUTRUN_IF_MATCH = {
+    response: {
+      status: HttpStatus.PRECONDITION_FAILED,
+      body: {
+        code: 'VERSION_MISMATCH',
+        details: { currentVersion: 2 },
+        message: 'Note 291: the If-Match version does not match the current version 2',
+        statusCode: HttpStatus.PRECONDITION_FAILED,
+      },
+    },
+    state: {
+      database: {
+        note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 2, deleted_at: null }],
+        note_revision: [],
+      },
+    },
+  };
+  public static readonly RESOLVE_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'noteId',
+              messages: ['noteId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly RESOLVE_MALFORMED_IF_MATCH = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'IF_MATCH_INVALID',
+        details: null,
+        message: 'The If-Match header must be a non-negative integer version',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly DELETE_UNKNOWN_NOTE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'NOTE_NOT_FOUND',
+        details: null,
+        message: 'Note 999 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+  };
+  public static readonly DELETE_OUTRUN = {
+    response: { status: HttpStatus.NO_CONTENT, body: {} },
+    state: {
+      database: {
+        note: [
+          {
+            title: 'Raced',
+            body: 'Raced note.',
+            resolved: 0,
+            version: 3,
+            deleted_at: expect.any(Date),
+          },
+        ],
+        note_revision: [],
+      },
+    },
+  };
+  public static readonly DELETE_OUTRUN_IF_MATCH = {
+    response: {
+      status: HttpStatus.PRECONDITION_FAILED,
+      body: {
+        code: 'VERSION_MISMATCH',
+        details: { currentVersion: 2 },
+        message: 'Note 291: the If-Match version does not match the current version 2',
+        statusCode: HttpStatus.PRECONDITION_FAILED,
+      },
+    },
+    state: {
+      database: {
+        note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 2, deleted_at: null }],
+        note_revision: [],
+      },
+    },
+  };
+  public static readonly DELETE_REMOVED_MEANWHILE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'NOTE_NOT_FOUND',
+        details: null,
+        message: 'Note 291 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+    state: { database: { note: [], note_revision: [] } },
+  };
+  public static readonly DELETE_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'noteId',
+              messages: ['noteId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
+  public static readonly DELETE_MALFORMED_IF_MATCH = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'IF_MATCH_INVALID',
+        details: null,
+        message: 'The If-Match header must be a non-negative integer version',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
   };
 }
