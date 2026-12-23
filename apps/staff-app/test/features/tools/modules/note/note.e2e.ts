@@ -26,8 +26,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_LIST_BY_SUBJECT);
+        expect(changed).toEqual({});
       });
 
       it('should filter by resolution', async () => {
@@ -42,8 +42,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_LIST_RESOLVED);
+        expect(changed).toEqual({});
       });
 
       it('should list the notes of one subject type', async () => {
@@ -58,8 +58,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_LIST_BY_SUBJECT_TYPE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a subject id without its type with 400', async () => {
@@ -74,8 +74,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_LIST_SUBJECT_ID_ALONE);
+        expect(changed).toEqual({});
       });
 
       it('should list only the notes of the caller, with no permission needed', async () => {
@@ -89,8 +89,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_LIST_OWN_NOTES);
+        expect(changed).toEqual({});
       });
 
       it('should list the open notes in the asked page window', async () => {
@@ -105,8 +105,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_LIST_OPEN_SECOND_PAGE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a resolution that is neither true nor false with 400 from validation', async () => {
@@ -121,8 +121,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_LIST_MALFORMED_RESOLUTION);
+        expect(changed).toEqual({});
       });
 
       it('should name every broken rule of the query with 400 from validation', async () => {
@@ -138,8 +138,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_LIST_INVALID_QUERY);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -157,8 +157,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_DETAILS_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer 404 for a missing note', async () => {
@@ -172,8 +172,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_DETAILS_UNKNOWN_NOTE);
+        expect(changed).toEqual({});
       });
 
       it('should hide the note of another staff user with 404', async () => {
@@ -187,8 +187,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_DETAILS_OF_ANOTHER_USER);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -202,8 +202,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_DETAILS_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -221,8 +221,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_REVISIONS_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer 404 for the revisions of a missing note', async () => {
@@ -236,8 +236,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_REVISIONS_UNKNOWN_NOTE);
+        expect(changed).toEqual({});
       });
 
       it('should hide the revisions of a note of another staff user with 404', async () => {
@@ -251,8 +251,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_REVISIONS_OF_ANOTHER_USER);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -266,8 +266,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.GET_REVISIONS_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -291,8 +291,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.CREATE_SUCCESS);
+        expect(changed).toEqual({ database: ['note'] });
         expect(noteData[0].id).toEqual(response.body.id);
       });
 
@@ -319,8 +320,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(expected);
+        expect(changed).toEqual({ database: ['note'] });
       });
 
       it('should refuse a title longer than 100 with 400 and write nothing', async () => {
@@ -344,8 +346,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.CREATE_TITLE_TOO_LONG);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a blank body with 400 from validation and write nothing', async () => {
@@ -364,8 +367,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.CREATE_BLANK_BODY);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a malformed subject with 400 from validation and write nothing', async () => {
@@ -384,8 +388,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.CREATE_MALFORMED_SUBJECT);
+        expect(changed).toEqual({});
       });
 
       it('should count the title and the body in characters and keep the longest ones', async () => {
@@ -412,8 +417,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status },
-            state: { changed, database: { note: noteData } },
+            state: { database: { note: noteData } },
           }).toEqual(NoteE2EExpected.CREATE_LONGEST);
+          expect(changed).toEqual({ database: ['note'] });
         } finally {
           await this.ctx.dataSource.query('DELETE FROM note WHERE id > ?', [lastId]);
         }
@@ -449,8 +455,8 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });
@@ -480,8 +486,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData, note_revision: noteRevisionData } },
+          state: { database: { note: noteData, note_revision: noteRevisionData } },
         }).toEqual(NoteE2EExpected.UPDATE_SUCCESS);
+        expect(changed).toEqual({ database: ['note', 'note_revision'] });
       });
 
       it('should write nothing for an update to the current body', async () => {
@@ -500,8 +507,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData, note_revision: noteRevisionData } },
+          state: { database: { note: noteData, note_revision: noteRevisionData } },
         }).toEqual(NoteE2EExpected.UPDATE_SAME_BODY);
+        expect(changed).toEqual({});
       });
 
       it('should roll the note back when the revision insert fails', async () => {
@@ -526,8 +534,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { note: noteData, note_revision: noteRevisionData } },
+            state: { database: { note: noteData, note_revision: noteRevisionData } },
           }).toEqual(NoteE2EExpected.UPDATE_REVISION_TAKEN);
+          expect(changed).toEqual({});
         } finally {
           await this.ctx.dataSource.query('DELETE FROM note_revision WHERE id = 299');
         }
@@ -549,8 +558,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { note: noteData } },
+            state: { database: { note: noteData } },
           }).toEqual(NoteE2EExpected.UPDATE_REVISION_TABLE_MISSING);
+          expect(changed).toEqual({});
         } finally {
           await this.ctx.dataSource.query('RENAME TABLE note_revision_moved TO note_revision');
         }
@@ -573,8 +583,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData, note_revision: noteRevisionData } },
+          state: { database: { note: noteData, note_revision: noteRevisionData } },
         }).toEqual(NoteE2EExpected.UPDATE_STALE_IF_MATCH);
+        expect(changed).toEqual({});
       });
 
       it('should hide the note of another staff user with 404 and write nothing', async () => {
@@ -593,8 +604,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData, note_revision: noteRevisionData } },
+          state: { database: { note: noteData, note_revision: noteRevisionData } },
         }).toEqual(NoteE2EExpected.UPDATE_OF_ANOTHER_USER);
+        expect(changed).toEqual({});
       });
 
       it('should refuse to update a resolved note with 409', async () => {
@@ -613,8 +625,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData, note_revision: noteRevisionData } },
+          state: { database: { note: noteData, note_revision: noteRevisionData } },
         }).toEqual(NoteE2EExpected.UPDATE_RESOLVED_NOTE);
+        expect(changed).toEqual({});
       });
 
       it('should rename the note when only a title is given and record both titles in the revision', async () => {
@@ -634,8 +647,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData, note_revision: noteRevisionData } },
+          state: { database: { note: noteData, note_revision: noteRevisionData } },
         }).toEqual(NoteE2EExpected.UPDATE_TITLE);
+        expect(changed).toEqual({ database: ['note', 'note_revision'] });
       });
 
       it('should keep the title for an empty one and write nothing for the current body', async () => {
@@ -653,8 +667,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.UPDATE_EMPTY_TITLE);
+        expect(changed).toEqual({});
       });
 
       it('should answer 404 for an unknown note', async () => {
@@ -669,8 +684,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.UPDATE_UNKNOWN_NOTE);
+        expect(changed).toEqual({});
       });
 
       it('should read the note again after another write got ahead and update it with one revision', async () => {
@@ -694,8 +709,9 @@ export class NoteE2E {
               status: response.status,
               body: { body: response.body.body, version: response.body.version },
             },
-            state: { changed, ...state },
+            state,
           }).toEqual(NoteE2EExpected.UPDATE_AFTER_CONFLICTS);
+          expect(changed).toEqual({ database: ['note', 'note_revision'] });
         });
       });
 
@@ -717,8 +733,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(NoteE2EExpected.UPDATE_CONFLICT);
+          expect(changed).toEqual({ database: ['note'] });
         });
       });
 
@@ -741,8 +758,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(NoteE2EExpected.UPDATE_OUTRUN_IF_MATCH);
+          expect(changed).toEqual({ database: ['note'] });
         });
       });
 
@@ -771,8 +789,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(NoteE2EExpected.UPDATE_DELETED_MEANWHILE);
+          expect(changed).toEqual({ database: ['note'] });
         });
       });
 
@@ -790,8 +809,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(NoteE2EExpected.UPDATE_STORED_VERSION_INVALID);
+          expect(changed).toEqual({});
         }, 0);
       });
 
@@ -807,8 +827,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.UPDATE_INVALID_ID);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a malformed If-Match with 400', async () => {
@@ -824,8 +844,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.UPDATE_MALFORMED_IF_MATCH);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -850,8 +870,8 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });
@@ -872,8 +892,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.RESOLVE_SUCCESS);
+        expect(changed).toEqual({ database: ['note'] });
       });
 
       it('should refuse a stale If-Match with 412 and resolve nothing', async () => {
@@ -889,8 +910,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.RESOLVE_STALE_IF_MATCH);
+        expect(changed).toEqual({});
       });
 
       it('should hide the note of another staff user with 404 and resolve nothing', async () => {
@@ -905,8 +927,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.RESOLVE_OF_ANOTHER_USER);
+        expect(changed).toEqual({});
       });
 
       it('should keep a resolved note as is', async () => {
@@ -921,8 +944,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.RESOLVE_RESOLVED_NOTE);
+        expect(changed).toEqual({});
       });
 
       it('should answer 409 with the current version when another write gets ahead of every attempt', async () => {
@@ -942,8 +966,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(NoteE2EExpected.RESOLVE_CONFLICT);
+          expect(changed).toEqual({ database: ['note'] });
         });
       });
 
@@ -965,8 +990,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(NoteE2EExpected.RESOLVE_OUTRUN_IF_MATCH);
+          expect(changed).toEqual({ database: ['note'] });
         });
       });
 
@@ -981,8 +1007,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.RESOLVE_INVALID_ID);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a malformed If-Match with 400', async () => {
@@ -997,8 +1023,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.RESOLVE_MALFORMED_IF_MATCH);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -1024,7 +1050,6 @@ export class NoteE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             responses: {
               note: { status: noteResponse.status, body: noteResponse.body },
               revisions: { status: revisionsResponse.status, body: revisionsResponse.body },
@@ -1032,6 +1057,7 @@ export class NoteE2E {
             database: { note: noteData },
           },
         }).toEqual(NoteE2EExpected.DELETE_SUCCESS);
+        expect(changed).toEqual({ database: ['note'] });
       });
 
       it('should hide the note of another staff user with 404 and delete nothing', async () => {
@@ -1046,8 +1072,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.DELETE_OF_ANOTHER_USER);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a stale If-Match with 412 and delete nothing', async () => {
@@ -1065,8 +1092,9 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { note: noteData } },
+          state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.DELETE_STALE_IF_MATCH);
+        expect(changed).toEqual({});
       });
 
       it('should soft-delete a note under a matching If-Match', async () => {
@@ -1088,8 +1116,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { note: noteData } },
+            state: { database: { note: noteData } },
           }).toEqual(NoteE2EExpected.DELETE_MATCHING_IF_MATCH);
+          expect(changed).toEqual({ database: ['note'] });
         } finally {
           await this.ctx.dataSource.query('DELETE FROM note WHERE id = 290');
         }
@@ -1106,8 +1135,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.DELETE_UNKNOWN_NOTE);
+        expect(changed).toEqual({});
       });
 
       it('should delete the note without If-Match when another write gets ahead', async () => {
@@ -1127,8 +1156,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(NoteE2EExpected.DELETE_OUTRUN);
+          expect(changed).toEqual({ database: ['note'] });
         });
       });
 
@@ -1150,8 +1180,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(NoteE2EExpected.DELETE_OUTRUN_IF_MATCH);
+          expect(changed).toEqual({ database: ['note'] });
         });
       });
 
@@ -1176,8 +1207,9 @@ export class NoteE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(NoteE2EExpected.DELETE_REMOVED_MEANWHILE);
+          expect(changed).toEqual({ database: ['note'] });
         });
       });
 
@@ -1192,8 +1224,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.DELETE_INVALID_ID);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a malformed If-Match with 400', async () => {
@@ -1208,8 +1240,8 @@ export class NoteE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(NoteE2EExpected.DELETE_MALFORMED_IF_MATCH);
+        expect(changed).toEqual({});
       });
     });
   }

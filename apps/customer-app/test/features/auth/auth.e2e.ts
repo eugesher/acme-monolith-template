@@ -44,7 +44,6 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             responses: {
               login: { status: loginResponse.status, body: loginResponse.body },
               me: { status: meResponse.status, body: meResponse.body },
@@ -53,6 +52,7 @@ export class AuthE2E {
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(AuthE2EExpected.REGISTER_SUCCESS);
+        expect(changed).toEqual({ database: ['customer'], queues: ['ledger-append'] });
         expect(meResponse.body.id).toEqual(response.body.id);
         expect(customerData[0].id).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
@@ -76,8 +76,9 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { customer: customerData } },
+          state: { database: { customer: customerData } },
         }).toEqual(AuthE2EExpected.REGISTER_EMAIL_TAKEN);
+        expect(changed).toEqual({});
       });
 
       it('should let one of two simultaneous sign-ups with one email through and refuse the other with 409', async () => {
@@ -104,11 +105,11 @@ export class AuthE2E {
             .toSorted((left, right) => left.status - right.status)
             .map(({ status, body }) => ({ status, body })),
           state: {
-            changed,
             database: { customer: customerData },
             queues: { ledgerAppend: ledgerAppendQueueData.map(({ action }) => action) },
           },
         }).toEqual(AuthE2EExpected.REGISTER_RACE);
+        expect(changed).toEqual({ database: ['customer'], queues: ['ledger-append'] });
       });
 
       it('should refuse a malformed email with 400 from validation and store nothing', async () => {
@@ -126,8 +127,9 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { customer: customerData } },
+          state: { database: { customer: customerData } },
         }).toEqual(AuthE2EExpected.REGISTER_MALFORMED_EMAIL);
+        expect(changed).toEqual({});
       });
 
       it('should trim a padded email before it checks it', async () => {
@@ -151,11 +153,11 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { customer: customerData },
             queues: { ledgerAppend: ledgerAppendQueueData.map(({ action }) => action) },
           },
         }).toEqual(AuthE2EExpected.REGISTER_PADDED_EMAIL);
+        expect(changed).toEqual({ database: ['customer'], queues: ['ledger-append'] });
       });
 
       it('should refuse an address the validation lets through but the domain does not with 400 and store nothing', async () => {
@@ -178,11 +180,11 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { customer: customerData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(AuthE2EExpected.REGISTER_QUOTED_EMAIL);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -205,8 +207,9 @@ export class AuthE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { customer: customerData } },
+            state: { database: { customer: customerData } },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
 
@@ -235,11 +238,11 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { customer: customerData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(AuthE2EExpected.REGISTER_WITHOUT_LEDGER_QUEUE);
+        expect(changed).toEqual({ database: ['customer'] });
       });
 
       it('should answer 500 and queue nothing when the customer table is missing', async () => {
@@ -263,8 +266,9 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, queues: { ledgerAppend: ledgerAppendQueueData } },
+          state: { queues: { ledgerAppend: ledgerAppendQueueData } },
         }).toEqual(AuthE2EExpected.REGISTER_TABLE_MISSING);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -288,8 +292,8 @@ export class AuthE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
 
@@ -337,7 +341,6 @@ export class AuthE2E {
               retryAfter: response.headers['retry-after'],
             },
             state: {
-              changed,
               responses: {
                 login: {
                   status: loginResponse.status,
@@ -348,6 +351,7 @@ export class AuthE2E {
               },
             },
           }).toEqual(AuthE2EExpected.REGISTER_OVERLOADED);
+          expect(changed).toEqual({});
         } finally {
           await this.ctx.dataSource.query('DELETE FROM customer WHERE id = 911');
         }
@@ -378,11 +382,11 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             responses: { me: { status: meResponse.status, body: meResponse.body } },
             jwtPayload,
           },
         }).toEqual(AuthE2EExpected.LOGIN_SUCCESS);
+        expect(changed).toEqual({});
         expect(jwtPayload.exp - jwtPayload.iat).toEqual(604_800);
       });
 
@@ -407,8 +411,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.LOGIN_INVALID_CREDENTIALS);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a disabled customer with 403', async () => {
@@ -422,8 +426,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.LOGIN_CUSTOMER_DISABLED);
+        expect(changed).toEqual({});
       });
 
       it('should answer 429 to an address that spends the auth limit and keep serving another address', async () => {
@@ -453,10 +457,10 @@ export class AuthE2E {
             retryAfter: response.headers['retry-after-auth'],
           },
           state: {
-            changed,
             responses: { served: { status: servedResponse.status, body: servedResponse.body } },
           },
         }).toEqual(AuthE2EExpected.LOGIN_THROTTLED);
+        expect(changed).toEqual({});
       });
 
       it('should serve an address past the auth limit while the throttle counter is unavailable', async () => {
@@ -476,8 +480,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.LOGIN_INVALID_CREDENTIALS);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an address only the validation accepts with the same 401', async () => {
@@ -492,8 +496,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.LOGIN_INVALID_CREDENTIALS);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a malformed body with 400 from validation', async () => {
@@ -508,8 +512,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.LOGIN_MALFORMED_BODY);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -533,8 +537,8 @@ export class AuthE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });
@@ -551,8 +555,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
+        expect(changed).toEqual({});
       });
 
       it('should refuse the token of a disabled customer', async () => {
@@ -567,8 +571,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a valid token of an unknown customer', async () => {
@@ -583,8 +587,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
+        expect(changed).toEqual({});
       });
 
       it('should refuse the token of a customer issued for the staff audience', async () => {
@@ -599,8 +603,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -618,8 +622,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
+        expect(changed).toEqual({});
       });
     });
   }

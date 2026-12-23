@@ -23,8 +23,8 @@ export class PermissionE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(PermissionE2EExpected.GET_MANY_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a caller without access:manage', async () => {
@@ -38,8 +38,8 @@ export class PermissionE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(PermissionE2EExpected.GET_MANY_FORBIDDEN);
+        expect(changed).toEqual({});
       });
     });
   }

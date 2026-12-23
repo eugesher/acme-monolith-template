@@ -7,7 +7,6 @@ export class AuthE2EExpected {
       body: { id: expect.stringMatching(/^\d+$/), email: 'eve@example.com' },
     },
     state: {
-      changed: ['queue ledger-append', 'table customer'],
       responses: {
         login: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
         me: {
@@ -53,7 +52,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: { changed: [], database: { customer: [{ id: '101', email: 'ann@example.com' }] } },
+    state: { database: { customer: [{ id: '101', email: 'ann@example.com' }] } },
   };
   public static readonly REGISTER_RACE = {
     responses: [
@@ -72,7 +71,6 @@ export class AuthE2EExpected {
       },
     ],
     state: {
-      changed: ['queue ledger-append', 'table customer'],
       database: { customer: [{ email: 'gina@example.com' }] },
       queues: { ledgerAppend: ['customer-registered'] },
     },
@@ -87,7 +85,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { customer: [] } },
+    state: { database: { customer: [] } },
   };
   public static readonly REGISTER_OVERLOADED = {
     response: {
@@ -101,7 +99,6 @@ export class AuthE2EExpected {
       retryAfter: '1',
     },
     state: {
-      changed: [],
       responses: {
         login: {
           status: HttpStatus.SERVICE_UNAVAILABLE,
@@ -125,7 +122,6 @@ export class AuthE2EExpected {
   public static readonly LOGIN_SUCCESS = {
     response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
     state: {
-      changed: [],
       responses: { me: { status: HttpStatus.OK, body: { id: '101', email: 'ann@example.com' } } },
       jwtPayload: { sub: '101', aud: 'customer', iat: expect.any(Number), exp: expect.any(Number) },
     },
@@ -140,7 +136,6 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.UNAUTHORIZED,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LOGIN_CUSTOMER_DISABLED = {
     response: {
@@ -152,7 +147,6 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.FORBIDDEN,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LOGIN_THROTTLED = {
     response: {
@@ -166,7 +160,6 @@ export class AuthE2EExpected {
       retryAfter: expect.stringMatching(/^[1-9]\d*$/),
     },
     state: {
-      changed: [],
       responses: {
         served: {
           status: HttpStatus.UNAUTHORIZED,
@@ -190,7 +183,6 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.UNAUTHORIZED,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REGISTER_PADDED_EMAIL = {
     response: {
@@ -198,7 +190,6 @@ export class AuthE2EExpected {
       body: { id: expect.stringMatching(/^\d+$/), email: 'hana@example.com' },
     },
     state: {
-      changed: ['queue ledger-append', 'table customer'],
       database: { customer: [{ email: 'hana@example.com' }] },
       queues: { ledgerAppend: ['customer-registered'] },
     },
@@ -213,7 +204,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { customer: [] }, queues: { ledgerAppend: [] } },
+    state: { database: { customer: [] }, queues: { ledgerAppend: [] } },
   };
   public static readonly REGISTER_SHORT_PASSWORD = {
     response: {
@@ -232,7 +223,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { customer: [] } },
+    state: { database: { customer: [] } },
   };
   public static readonly REGISTER_LONG_PASSWORD = {
     response: {
@@ -251,7 +242,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { customer: [] } },
+    state: { database: { customer: [] } },
   };
   public static readonly REGISTER_WITHOUT_LEDGER_QUEUE = {
     response: {
@@ -259,7 +250,6 @@ export class AuthE2EExpected {
       body: { id: expect.stringMatching(/^\d+$/), email: 'kate@example.com' },
     },
     state: {
-      changed: ['table customer'],
       database: { customer: [{ email: 'kate@example.com', status: 'active' }] },
       queues: { ledgerAppend: [] },
     },
@@ -274,7 +264,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       },
     },
-    state: { changed: [], queues: { ledgerAppend: [] } },
+    state: { queues: { ledgerAppend: [] } },
   };
   public static readonly REGISTER_OTHER_TYPES = {
     response: {
@@ -304,7 +294,6 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REGISTER_LONG_EMAIL = {
     response: {
@@ -326,7 +315,6 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LOGIN_MALFORMED_BODY = {
     response: {
@@ -346,7 +334,6 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LOGIN_OTHER_TYPES = {
     response: {
@@ -376,7 +363,6 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LOGIN_TOO_LONG = {
     response: {
@@ -402,6 +388,5 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
 }

@@ -6,7 +6,6 @@ export class StartE2EExpected {
   public static readonly PRODUCTION_REQUEST_LINE = {
     response: { status: HttpStatus.OK },
     state: {
-      changed: [],
       lines: [
         {
           level: 30,
@@ -31,15 +30,12 @@ export class StartE2EExpected {
         details: null,
       },
     },
-    state: { changed: [] },
   };
   public static readonly PRODUCTION_WITHOUT_TRUSTED_PROXY = {
     response: { status: HttpStatus.OK, spent: 1 },
-    state: { changed: [] },
   };
   public static readonly PRODUCTION_WITHOUT_ORIGINS = {
     response: { status: HttpStatus.OK, headers: { 'access-control-allow-origin': undefined } },
-    state: { changed: [] },
   };
   public static readonly LIMIT_SPENT = {
     response: {
@@ -53,7 +49,6 @@ export class StartE2EExpected {
     },
     signals: ['SIGTERM'],
     state: {
-      changed: [],
       responses: { first: { status: HttpStatus.OK }, otherAddress: { status: HttpStatus.OK } },
     },
   };
@@ -61,7 +56,6 @@ export class StartE2EExpected {
     signals: ['SIGTERM'],
     exitCode: undefined,
     answer: 'refused',
-    state: { changed: [] },
   };
   public static readonly REFUSED_SETTINGS = {
     signals: [],
@@ -73,19 +67,16 @@ export class StartE2EExpected {
       '"HTTP_CORS_ORIGINS" fails to match the required pattern: /^https?:\\/\\/[^\\s,/]+(,https?:\\/\\/[^\\s,/]+)*$/',
       '"LOG_LEVEL" must be one of [trace, debug, info]',
     ],
-    state: { changed: [] },
   };
   public static readonly REFUSED_DATABASE_AUTHORITY = {
     signals: [],
     exitCode: 1,
     reasons: ['self-signed certificate in certificate chain'],
-    state: { changed: [] },
   };
   public static readonly WITHOUT_REDIS = {
     response: HealthE2EExpected.READINESS_WITHOUT_CACHE.response,
     signals: ['SIGTERM'],
     state: {
-      changed: [],
       warnings: [
         {
           level: 40,
@@ -105,13 +96,11 @@ export class StartE2EExpected {
   public static readonly REDIS_WITHOUT_TLS = {
     response: HealthE2EExpected.READINESS_WITHOUT_CACHE.response,
     signals: ['SIGTERM'],
-    state: { changed: [] },
   };
   public static readonly TRACING_SPANS = {
     response: { status: HttpStatus.OK },
     signals: ['SIGTERM'],
     state: {
-      changed: [],
       diagnosed: true,
       traces: [
         {
@@ -129,7 +118,6 @@ export class StartE2EExpected {
     response: { status: HttpStatus.OK },
     signals: ['SIGTERM'],
     state: {
-      changed: [],
       traces: [
         {
           service: 'customer-app',
@@ -151,7 +139,6 @@ export class StartE2EExpected {
     response: { status: HttpStatus.INTERNAL_SERVER_ERROR },
     signals: ['SIGTERM'],
     state: {
-      changed: [],
       traces: [
         {
           service: 'customer-app',
@@ -183,7 +170,6 @@ export class StartE2EExpected {
         },
       },
       state: {
-        changed: [],
         lines: [{ level: 50, err: error }],
       },
     };

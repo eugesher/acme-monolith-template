@@ -6,13 +6,11 @@ export class IdempotencyPurgeE2EExpected {
   };
   public static readonly PROCESS_EXPIRED_KEYS = {
     state: {
-      changed: ['table idempotency_key'],
       database: { idempotency_key: [{ idempotency_key: 'e2e-purge-fresh', status: 'completed' }] },
     },
   };
   public static readonly PROCESS_STUCK_IN_FLIGHT_KEYS = {
     state: {
-      changed: ['table idempotency_key'],
       database: {
         idempotency_key: [
           { idempotency_key: 'e2e-stuck-completed', status: 'completed' },
@@ -23,7 +21,6 @@ export class IdempotencyPurgeE2EExpected {
   };
   public static readonly PROCESS_FAILED_THEN_PURGED = {
     state: {
-      changed: ['table idempotency_key'],
       failedCount: 0,
       kept: [{ idempotency_key: 'e2e-faulty-expired' }],
       purged: [],

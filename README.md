@@ -402,7 +402,7 @@ The context `apps/<app>/test/app/app.e2e-context.ts` gives the test cases everyt
 - tokens of seed users, signed directly with `JwtService`, no login: `accessTokenAsAdmin`, `accessTokenAsEditor` and `accessTokenAsViewer` in `staff-app` (staff 1, 2 and 3), `accessTokenAnn`, `accessTokenBob` and `accessTokenCarol` in `customer-app` (customers 101, 102 and 103);
 - the jobs the app put into queues. `processor-app` isn't running in this suite, so jobs pile up, and `extractQueueData()` takes the data of the jobs in the queue it's given and drains it. The suite of `processor-app` itself works the other way around: a test case puts a job in and waits for the processor to run it.
 
-A test case has up to four groups of lines separated by blank lines: preparation, the `supertest` request, collecting the state, and the check. The check is one `toEqual` of an object with everything the request changed: the response status and body, the names of all changed tables, queues and cache keys, database rows, queue jobs, cached values. Here's the archiving test case from `ProductE2E.archive()`:
+A test case has up to four groups of lines separated by blank lines: preparation, the `supertest` request, collecting the state, and the check. The check compares an object with what the test case read (the response status and body, database rows, queue jobs, cached values) and then, on its own, the names of everything the request changed. Here's the archiving test case from `ProductE2E.archive()`:
 
 ```ts
 // apps/staff-app/test/features/catalog/modules/product/product.e2e.ts
@@ -438,12 +438,16 @@ export class ProductE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product: productData },
             queues: { ledgerAppend: ledgerAppendQueueData },
             cache: { keys: catalogCacheKeys },
           },
         }).toEqual(ProductE2EExpected.ARCHIVE_SUCCESS);
+        expect(changed).toEqual({
+          database: ['product'],
+          queues: ['ledger-append'],
+          cache: ['acme:catalog:v2:page:1:limit:20'],
+        });
       });
       /*...*/
     });
@@ -476,7 +480,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['cache acme:catalog:v2:page:1:limit:20', 'queue ledger-append', 'table product'],
       database: {
         product: [
           {
@@ -554,11 +557,11 @@ export class ProductE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product: productData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(ProductE2EExpected.CREATE_SUCCESS);
+        expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
         expect(productData[0].id).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].operationKey).toEqual(
@@ -572,9 +575,9 @@ export class ProductE2E {
 }
 ```
 
-**What goes into the object.** `response` is the answer to the test case's request: `status` and `body`, and `headers` when the test case checks them. `state` is what the test case read after the request: `changed` with the sorted names of everything the request changed, `database` with rows under table names, `queues` with job data, `cache` with keys (and a key's value and TTL when the test case reads them), `responses` with the answers to the test case's other requests (`me` after a login), and other values under the name of their variable, such as `jwtPayload`. A request the test case sends more than once becomes a function in the preparation. Replaying an order calls `placeOrder()` twice with the same `Idempotency-Key`: the first answer goes into `arranged`, and a separate check compares the response with it, `expect(response.body).toEqual(arrangedOrderResponse.body)`. A race sends the same request several times at once, and since the answers come in any order, they're sorted by status inside `expect`.
+**What goes into the object.** `response` is the answer to the test case's request: `status` and `body`, and `headers` when the test case checks them. `state` is what the test case read after the request, and it's absent when only the answer matters: `database` with rows under table names, `queues` with job data, `cache` with keys (and a key's value and TTL when the test case reads them), `responses` with the answers to the test case's other requests (`me` after a login), and other values under the name of their variable, such as `jwtPayload`. A request the test case sends more than once becomes a function in the preparation. Replaying an order calls `placeOrder()` twice with the same `Idempotency-Key`: the first answer goes into `arranged`, and a separate check compares the response with it, `expect(response.body).toEqual(arrangedOrderResponse.body)`. A race sends the same request several times at once, and since the answers come in any order, they're sorted by status inside `expect`.
 
-A read and a refusal expect `changed: []`: a write nobody asked for fails the test case, whichever table, queue or cache key it lands in. When the list isn't empty, the test case also compares what changed: the rows, the jobs, the cached value.
+**What changed.** `changed` has the same parts as `state`, with names in place of data: `database` with tables, `queues` with queues, `cache` with keys. It's checked in the test case itself, by a separate `expect(changed)`. A part where nothing changed is absent, so a read and a refusal expect `{}`: a write nobody asked for fails the test case, whichever table, queue or cache key it lands in. When something did change, the test case also compares it: the rows, the jobs, the cached value.
 
 When a route's behavior changes, its test case fails with the diff between the object and the constant. If the change is intended, update the constant and review its diff as carefully as code: it is the route's changed behavior.
 
@@ -709,26 +712,26 @@ export class E2EArrayBodyRecorder {
 }
 ```
 
-**State snapshot.** `readState()` reads every row of every table, every job of every queue in each of its states and every other Redis key, and `changedSince()` compares that with a second read. The result is a sorted list of names: `table product`, `queue ledger-append`, `cache acme:catalog:v2:page:1:limit:20`. A queue that has never had a job equals an empty one. The snapshot leaves out the request counters (`throttle:*`), which every request changes, and the jobs a scheduler repeats.
+**State snapshot.** `readState()` reads every row of every table, every job of every queue in each of its states and every other Redis key, and `changedSince()` compares that with a second read. The result is sorted lists of names: tables in `database`, queues in `queues`, keys in `cache`, without the parts where nothing changed. A queue that has never had a job equals an empty one. The snapshot leaves out the request counters (`throttle:*`), which every request changes, and the jobs a scheduler repeats.
 
 ```ts
 // libs/testing/src/e2e/e2e-context.ts
 import { ConfigService } from '@nestjs/config';
 
 import { CACHE_REDIS_CLIENT_TOKEN } from '../cache/cache-redis-client.token';
-import { E2EStateHelper, type E2EState } from './e2e-state.helper';
+import { E2EStateHelper, type IE2EState, type IE2EStateChanges } from './e2e-state.helper';
 import type { IE2ERedis } from './e2e-redis.interface';
 
 export class E2EContext {
   /*...*/
-  public async readState(): Promise<E2EState> {
+  public async readState(): Promise<IE2EState> {
     const queuePrefix = this.moduleFixture.get(ConfigService).getOrThrow<string>('QUEUE_PREFIX');
     const redis = this.moduleFixture.get<IE2ERedis>(CACHE_REDIS_CLIENT_TOKEN);
 
     return await E2EStateHelper.read({ dataSource: this.dataSource, redis, queuePrefix });
   }
 
-  public async changedSince(state: E2EState): Promise<string[]> {
+  public async changedSince(state: IE2EState): Promise<IE2EStateChanges> {
     const currentState = await this.readState();
 
     return E2EStateHelper.changes(state, currentState);
@@ -932,7 +935,7 @@ export class AppE2EContext extends E2EContext {
 
 1. Write unit specs for the case, the [models](#terms) and DTOs with validation in `spec/` next to each file, up to the coverage threshold.
 2. Put the e2e class at the controller's path. A [feature](#terms) controller `apps/<app>/src/features/<feature>/shell/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a [group](#terms) feature `features/<group>/modules/<feature>/shell/` → `apps/<app>/test/features/<group>/modules/<feature>/<feature>.e2e.ts`.
-3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` test cases. In each of them, call `readState()` right before the request and `changedSince()` right after it. Put the expectations into `<feature>.e2e.expected.ts` next to the class, one constant per test case.
+3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` test cases. In each of them, call `readState()` right before the request and `changedSince()` right after it, and compare its result in a separate `expect(changed)`. Put the expectations into `<feature>.e2e.expected.ts` next to the class, one constant per test case.
 4. Call the method from the group class or from `app.e2e-spec.ts`.
 5. If the test case needs its own data, add rows to the seed SQL.
 6. Update the route tables in `app.e2e-spec.ts` and run the app's suite, for example `yarn test:e2e:staff`.

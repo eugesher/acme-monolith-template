@@ -53,11 +53,11 @@ export class QueueE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { ledger_entry: ledgerEntryData },
             ledgerAppendQueueFailedCount,
           },
         }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_SUCCESS);
+        expect(changed).toEqual({ database: ['ledger_entry'] });
       });
     });
   }

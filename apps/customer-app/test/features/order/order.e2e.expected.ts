@@ -20,14 +20,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [
-        'queue ledger-append',
-        'queue product-stock-post-subtract',
-        'table idempotency_key',
-        'table order',
-        'table order_product',
-        'table product_stock',
-      ],
       database: {
         order: [
           { id: expect.stringMatching(/^\d+$/), customer_id: '101', created_at: expect.any(Date) },
@@ -133,7 +125,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { order: [{ id: expect.stringMatching(/^\d+$/), customer_id: '103' }] },
       queues: {
         ledgerAppend: [
@@ -165,7 +156,7 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
-    state: { changed: [], database: { order: [] } },
+    state: { database: { order: [] } },
   };
   public static readonly PLACE_KEY_OF_ANOTHER_CUSTOMER = {
     response: {
@@ -186,14 +177,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [
-        'queue ledger-append',
-        'queue product-stock-post-subtract',
-        'table idempotency_key',
-        'table order',
-        'table order_product',
-        'table product_stock',
-      ],
       database: {
         order: [{ id: expect.stringMatching(/^\d+$/), customer_id: '103' }],
         order_product: [{ product_id: '100' }, { product_id: '100' }],
@@ -247,7 +230,7 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { order: [] } },
+    state: { database: { order: [] } },
   };
   public static readonly PLACE_STOCK_INSUFFICIENT = {
     response: {
@@ -259,7 +242,7 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: { changed: [], database: { order: [], idempotency_key: [] } },
+    state: { database: { order: [], idempotency_key: [] } },
   };
   public static readonly PLACE_DRAFT_PRODUCT = {
     response: {
@@ -271,7 +254,7 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
-    state: { changed: [], database: { order: [] } },
+    state: { database: { order: [] } },
   };
   public static readonly PLACE_ARCHIVED_PRODUCT = {
     response: {
@@ -283,7 +266,7 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
-    state: { changed: [], database: { order: [] } },
+    state: { database: { order: [] } },
   };
   public static readonly PLACE_UNKNOWN_PRODUCT = {
     response: {
@@ -295,7 +278,7 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
-    state: { changed: [], database: { order: [] } },
+    state: { database: { order: [] } },
   };
   public static readonly PLACE_LAST_UNITS_RACE = {
     responses: [
@@ -327,14 +310,6 @@ export class OrderE2EExpected {
       },
     ],
     state: {
-      changed: [
-        'queue ledger-append',
-        'queue product-stock-post-subtract',
-        'table idempotency_key',
-        'table order',
-        'table order_product',
-        'table product_stock',
-      ],
       database: {
         order: [{ customer_id: '103' }],
         order_product: [{ product_id: '103' }, { product_id: '103' }],
@@ -360,7 +335,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         order: [],
         idempotency_key: [{ scope: 'customer:101', status: 'in_flight', response_body: null }],
@@ -393,14 +367,6 @@ export class OrderE2EExpected {
       }),
     },
     state: {
-      changed: [
-        'queue ledger-append',
-        'queue product-stock-post-subtract',
-        'table idempotency_key',
-        'table order',
-        'table order_product',
-        'table product_stock',
-      ],
       database: {
         order: [{ customer_id: '103' }],
         order_product: [{ product_id: '100' }],
@@ -425,7 +391,6 @@ export class OrderE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_DETAILS_SUCCESS = {
     response: {
@@ -438,7 +403,6 @@ export class OrderE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_DETAILS_OF_ANOTHER_CUSTOMER = {
     response: {
@@ -450,7 +414,6 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_DETAILS_UNKNOWN_ORDER = {
     response: {
@@ -462,7 +425,6 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_DETAILS_MALFORMED_ID = {
     response: {
@@ -476,7 +438,6 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly PLACE_NO_PRODUCTS = {
     response: {
@@ -493,7 +454,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { order: [], orphans: 0, idempotency_key: [] },
       queues: { ledgerAppend: [], productStockPostSubtract: [] },
     },
@@ -516,7 +476,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { order: [], orphans: 0, idempotency_key: [] },
       queues: { ledgerAppend: [], productStockPostSubtract: [] },
     },
@@ -539,7 +498,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { order: [], orphans: 0, idempotency_key: [] },
       queues: { ledgerAppend: [], productStockPostSubtract: [] },
     },
@@ -555,7 +513,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { order: [], orphans: 0, idempotency_key: [] },
       queues: { ledgerAppend: [], productStockPostSubtract: [] },
     },
@@ -563,14 +520,6 @@ export class OrderE2EExpected {
   public static readonly PLACE_LARGEST = {
     response: { status: HttpStatus.CREATED, body: { orderProducts: { length: 100 } } },
     state: {
-      changed: [
-        'queue ledger-append',
-        'queue product-stock-post-subtract',
-        'table idempotency_key',
-        'table order',
-        'table order_product',
-        'table product_stock',
-      ],
       database: {
         order: Array.from({ length: 100 }, () => ({
           customer_id: '101',
@@ -595,7 +544,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { order: [], orphans: 0, idempotency_key: [] },
       queues: { ledgerAppend: [], productStockPostSubtract: [] },
     },
@@ -611,7 +559,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: ['table product'],
       database: { order: [], orphans: 0, idempotency_key: [] },
       queues: { ledgerAppend: [], productStockPostSubtract: [] },
     },
@@ -627,7 +574,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: ['table idempotency_key'],
       database: { order: [], orphans: 0, idempotency_key: [] },
       queues: { ledgerAppend: [], productStockPostSubtract: [] },
     },
@@ -643,7 +589,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { order: [], orphans: 0, idempotency_key: [] },
       queues: { ledgerAppend: [], productStockPostSubtract: [] },
     },
@@ -659,7 +604,6 @@ export class OrderE2EExpected {
       },
     },
     state: {
-      changed: [],
       failed: {
         database: { order: [], orphans: 0, idempotency_key: [] },
         queues: { ledgerAppend: [], productStockPostSubtract: [] },
@@ -678,12 +622,6 @@ export class OrderE2EExpected {
   public static readonly PLACE_WITHOUT_QUEUES = {
     response: { status: HttpStatus.CREATED },
     state: {
-      changed: [
-        'table idempotency_key',
-        'table order',
-        'table order_product',
-        'table product_stock',
-      ],
       database: {
         order: [{ customer_id: '101', product_id: '193', quantity: -1 }],
         orphans: 0,
@@ -695,7 +633,6 @@ export class OrderE2EExpected {
   public static readonly PLACE_HANGING_QUEUES = {
     response: { status: HttpStatus.CREATED },
     state: {
-      changed: [],
       database: { order: [{ customer_id: '101', product_id: '193', quantity: -1 }] },
       queues: { ledgerAppend: ['order-placed'] },
     },
@@ -721,7 +658,6 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly PLACE_WITHOUT_STOCK = {
     response: {
@@ -733,14 +669,12 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: { changed: [] },
   };
   public static readonly PLACE_WITHOUT_STORED_ANSWER = {
     response: {
       status: HttpStatus.CONFLICT,
       body: OrderE2EExpected.PLACE_KEY_IN_FLIGHT.response.body,
     },
-    state: { changed: [] },
   };
   public static readonly GET_LIST_SECOND_PAGE = {
     response: {
@@ -754,7 +688,6 @@ export class OrderE2EExpected {
         data: [{ id: '601', createdAt: '2026-01-01T00:00:00.000Z' }],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_LIST_INVALID_PAGE = {
     response: {
@@ -771,6 +704,5 @@ export class OrderE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
 }

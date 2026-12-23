@@ -72,7 +72,6 @@ export class StartE2E {
         expect({
           response: { status: response.status },
           state: {
-            changed,
             lines: lines.map(({ level, app, msg, req }) => ({
               level,
               app,
@@ -85,6 +84,7 @@ export class StartE2E {
             })),
           },
         }).toEqual(StartE2EExpected.PRODUCTION_REQUEST_LINE);
+        expect(changed).toEqual({});
         expect(lines[0].app).toEqual(this.ctx.appName);
         expect(started.output).not.toContain('start-e2e-');
       });
@@ -98,8 +98,8 @@ export class StartE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(StartE2EExpected.PRODUCTION_WITHOUT_REFERENCE);
+        expect(changed).toEqual({});
       });
 
       it('should count two forwarded addresses as one client without a trusted proxy', async () => {
@@ -119,8 +119,8 @@ export class StartE2E {
 
         expect({
           response: { status: response.status, spent: remaining[0] - remaining[1] },
-          state: { changed },
         }).toEqual(StartE2EExpected.PRODUCTION_WITHOUT_TRUSTED_PROXY);
+        expect(changed).toEqual({});
       });
 
       it('should allow no origin without HTTP_CORS_ORIGINS', async () => {
@@ -139,8 +139,8 @@ export class StartE2E {
               'access-control-allow-origin': response.headers['access-control-allow-origin'],
             },
           },
-          state: { changed },
         }).toEqual(StartE2EExpected.PRODUCTION_WITHOUT_ORIGINS);
+        expect(changed).toEqual({});
       });
 
       failures.forEach(({ name, arrange, restore, path, body, credentials, error }) => {
@@ -167,13 +167,13 @@ export class StartE2E {
             expect({
               response: { status: response.status, body: response.body },
               state: {
-                changed,
                 lines: failedLines.map(({ level, err }) => ({
                   level,
                   err: { ...err, stack: undefined },
                 })),
               },
             }).toEqual(StartE2EExpected.productionFailure(error));
+            expect(changed).toEqual({});
             expect([...new Set(messages)]).toEqual([`${error.type}: ${error.message}`]);
           } finally {
             await this.ctx.dataSource.query(restore);
@@ -189,9 +189,10 @@ export class StartE2E {
         const changed = await this.ctx.changedSince(arrangedState);
         const answer = await fetch(`${started.url}/api/health`).catch(() => 'refused');
 
-        expect({ signals, exitCode: started.exitCode, answer, state: { changed } }).toEqual(
+        expect({ signals, exitCode: started.exitCode, answer }).toEqual(
           StartE2EExpected.PRODUCTION_STOP,
         );
+        expect(changed).toEqual({});
       });
     });
   }
@@ -218,13 +219,13 @@ export class StartE2E {
         response: { status: response.status, body: response.body },
         signals,
         state: {
-          changed,
           responses: {
             first: { status: firstResponse.status },
             otherAddress: { status: otherResponse.status },
           },
         },
       }).toEqual(StartE2EExpected.LIMIT_SPENT);
+      expect(changed).toEqual({});
       expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
     });
   }
@@ -248,8 +249,9 @@ export class StartE2E {
       expect({
         response: { status: response.status },
         signals,
-        state: { changed, diagnosed, traces },
+        state: { diagnosed, traces },
       }).toEqual(StartE2EExpected.TRACING_SPANS);
+      expect(changed).toEqual({});
       expect(traces[0].service).toEqual(this.ctx.appName);
     });
   }
@@ -276,8 +278,9 @@ export class StartE2E {
       expect({
         response: { status: response.status },
         signals,
-        state: { changed, traces, lines: lines.map(({ level, msg }) => ({ level, msg })) },
+        state: { traces, lines: lines.map(({ level, msg }) => ({ level, msg })) },
       }).toEqual(StartE2EExpected.TRACING_LOG);
+      expect(changed).toEqual({});
       expect(lines[0].traceId).toEqual(traces[0].traceId);
     });
   }
@@ -302,8 +305,9 @@ export class StartE2E {
       expect({
         response: { status: response.status },
         signals,
-        state: { changed, traces },
+        state: { traces },
       }).toEqual(StartE2EExpected.TRACING_FAILURE);
+      expect(changed).toEqual({});
     });
   }
 
@@ -326,9 +330,10 @@ export class StartE2E {
         ([, reason]) => reason,
       );
 
-      expect({ signals, exitCode: started.exitCode, reasons, state: { changed } }).toEqual(
+      expect({ signals, exitCode: started.exitCode, reasons }).toEqual(
         StartE2EExpected.REFUSED_SETTINGS,
       );
+      expect(changed).toEqual({});
     });
 
     it('should exit with code 1 when the certificate of the database is of another authority', async () => {
@@ -361,8 +366,8 @@ export class StartE2E {
           signals,
           exitCode: started.exitCode,
           reasons: [...new Set(reasons)],
-          state: { changed },
         }).toEqual(StartE2EExpected.REFUSED_DATABASE_AUTHORITY);
+        expect(changed).toEqual({});
       } finally {
         retryDelay.mockRestore();
         rmSync(directory, { recursive: true, force: true });
@@ -390,10 +395,10 @@ export class StartE2E {
         response: { status: response.status, body: response.body },
         signals,
         state: {
-          changed,
           warnings: [...new Map(warnings.map((warning) => [warning.context, warning])).values()],
         },
       }).toEqual(StartE2EExpected.WITHOUT_REDIS);
+      expect(changed).toEqual({});
     });
 
     it('should not fall back to a plain connection when Redis has no TLS', async () => {
@@ -417,8 +422,8 @@ export class StartE2E {
         expect({
           response: { status: response.status, body: response.body },
           signals,
-          state: { changed },
         }).toEqual(StartE2EExpected.REDIS_WITHOUT_TLS);
+        expect(changed).toEqual({});
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }

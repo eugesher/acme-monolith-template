@@ -23,8 +23,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.GET_MANY_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer the page window it was asked for', async () => {
@@ -39,8 +39,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.GET_MANY_PAGE);
+        expect(changed).toEqual({});
       });
 
       it('should name every broken rule of the query with 400 from validation', async () => {
@@ -54,8 +54,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.GET_MANY_INVALID_QUERY);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -73,8 +73,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.GET_ONE_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer an unknown tag with 404', async () => {
@@ -88,8 +88,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.GET_ONE_UNKNOWN_TAG);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -103,8 +103,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.GET_ONE_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -127,8 +127,9 @@ export class TagE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { tag: tagData } },
+            state: { database: { tag: tagData } },
           }).toEqual(TagE2EExpected.CREATE_SUCCESS);
+          expect(changed).toEqual({ database: ['tag'] });
           expect(tagData[0].id).toEqual(response.body.id);
         } finally {
           await this.ctx.dataSource.query("DELETE FROM tag WHERE name = 'heavy'");
@@ -147,8 +148,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.CREATE_NAME_TAKEN);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a name of spaces with 400 from validation', async () => {
@@ -163,8 +164,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.CREATE_BLANK_NAME);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a name of characters of two code units each past the limit in code units with 400 and write nothing', async () => {
@@ -182,8 +183,9 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { tag: tagData } },
+          state: { database: { tag: tagData } },
         }).toEqual(TagE2EExpected.CREATE_NAME_OF_WIDE_CHARACTERS);
+        expect(changed).toEqual({});
       });
 
       it('should let one of two simultaneous creations of one name through and refuse the other with 409', async () => {
@@ -207,8 +209,9 @@ export class TagE2E {
             responses: responses
               .toSorted((left, right) => left.status - right.status)
               .map(({ status, body }) => ({ status, code: body.code })),
-            state: { changed, database: { tag: tagData } },
+            state: { database: { tag: tagData } },
           }).toEqual(TagE2EExpected.CREATE_CONCURRENT);
+          expect(changed).toEqual({ database: ['tag'] });
         } finally {
           await this.ctx.dataSource.query("DELETE FROM tag WHERE name = 'raced'");
         }
@@ -231,8 +234,8 @@ export class TagE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });
@@ -263,8 +266,9 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { tag: tagData } },
+          state: { database: { tag: tagData } },
         }).toEqual(TagE2EExpected.UPDATE_SUCCESS);
+        expect(changed).toEqual({ database: ['tag'] });
       });
 
       it('should answer the tag as it is when the name does not change', async () => {
@@ -279,8 +283,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.UPDATE_SAME_NAME);
+        expect(changed).toEqual({});
       });
 
       it('should keep the tag as is for a body without fields', async () => {
@@ -296,8 +300,9 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { tag: tagData } },
+          state: { database: { tag: tagData } },
         }).toEqual(TagE2EExpected.UPDATE_EMPTY_BODY);
+        expect(changed).toEqual({});
       });
 
       it('should refuse the name of another tag with 409', async () => {
@@ -312,8 +317,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.UPDATE_NAME_TAKEN);
+        expect(changed).toEqual({});
       });
 
       it('should answer an unknown tag with 404', async () => {
@@ -328,8 +333,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.UPDATE_UNKNOWN_TAG);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a name of characters of two code units each past the limit in code units with 400 and write nothing', async () => {
@@ -347,8 +352,9 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { tag: tagData } },
+          state: { database: { tag: tagData } },
         }).toEqual(TagE2EExpected.UPDATE_NAME_OF_WIDE_CHARACTERS);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -363,8 +369,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.UPDATE_INVALID_ID);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -385,8 +391,8 @@ export class TagE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });
@@ -416,8 +422,9 @@ export class TagE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { tag: tagData, tag_subject: tagSubjectData } },
+            state: { database: { tag: tagData, tag_subject: tagSubjectData } },
           }).toEqual(TagE2EExpected.DELETE_SUCCESS);
+          expect(changed).toEqual({ database: ['tag', 'tag_subject'] });
         } finally {
           await this.ctx.dataSource.query('DELETE FROM tag_subject WHERE tag_id = 391');
           await this.ctx.dataSource.query('DELETE FROM tag WHERE id = 391');
@@ -435,8 +442,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.DELETE_UNKNOWN_TAG);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -450,8 +457,8 @@ export class TagE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(TagE2EExpected.DELETE_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }

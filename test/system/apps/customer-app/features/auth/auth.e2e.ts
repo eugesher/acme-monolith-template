@@ -31,8 +31,9 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { ledger_entry: ledgerEntryData } },
+          state: { database: { ledger_entry: ledgerEntryData } },
         }).toEqual(AuthE2EExpected.REGISTER_SUCCESS);
+        expect(changed).toEqual({ database: ['customer', 'ledger_entry'] });
         expect(ledgerEntryData[0].subject_id).toEqual(response.body.id);
         expect(ledgerEntryData[0].actor_id).toEqual(response.body.id);
         expect(ledgerEntryData[0].operation_key).toEqual(`customer-registered:${response.body.id}`);

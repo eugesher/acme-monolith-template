@@ -35,9 +35,10 @@ export class LedgerAppendE2E {
           ['e2e-record:1'],
         );
 
-        expect({ state: { changed, database: { ledger_entry: ledgerEntryData } } }).toEqual(
+        expect({ state: { database: { ledger_entry: ledgerEntryData } } }).toEqual(
           LedgerAppendE2EExpected.PROCESS_SUCCESS,
         );
+        expect(changed).toEqual({ database: ['ledger_entry'] });
       });
 
       it('should append a record replayed under the same operation key only once', async () => {
@@ -65,9 +66,10 @@ export class LedgerAppendE2E {
           ['e2e-record:2'],
         );
 
-        expect({ state: { changed, database: { ledger_entry: ledgerEntryData } } }).toEqual(
+        expect({ state: { database: { ledger_entry: ledgerEntryData } } }).toEqual(
           LedgerAppendE2EExpected.PROCESS_REPLAYED_RECORD,
         );
+        expect(changed).toEqual({ database: ['ledger_entry'] });
       });
 
       it('should keep a record that fails its last attempt among the failed jobs', async () => {
@@ -101,11 +103,11 @@ export class LedgerAppendE2E {
 
           expect({
             state: {
-              changed,
               database: { ledger_entry: ledgerEntryData },
               ledgerAppendQueueFailedJobs: ledgerAppendQueueFailedJobs.map(({ data }) => data),
             },
           }).toEqual(LedgerAppendE2EExpected.PROCESS_FAILED_RECORD);
+          expect(changed).toEqual({ queues: ['ledger-append'] });
         } finally {
           await job.remove();
         }
@@ -143,11 +145,11 @@ export class LedgerAppendE2E {
 
           expect({
             state: {
-              changed,
               database: { ledger_entry: ledgerEntryData },
               job: { failedReason: failedJob?.failedReason, attemptsMade: failedJob?.attemptsMade },
             },
           }).toEqual(expected);
+          expect(changed).toEqual({ queues: ['ledger-append'] });
         } finally {
           await job.remove();
         }
@@ -170,9 +172,10 @@ export class LedgerAppendE2E {
 
         await this.removeEntries();
 
-        expect({ state: { changed, database: { ledger_entry: ledgerEntryData } } }).toEqual(
+        expect({ state: { database: { ledger_entry: ledgerEntryData } } }).toEqual(
           LedgerAppendE2EExpected.PROCESS_TRIMMED,
         );
+        expect(changed).toEqual({ database: ['ledger_entry'] });
       });
 
       it('should append a record of the system without an actor id', async () => {
@@ -188,9 +191,10 @@ export class LedgerAppendE2E {
 
         await this.removeEntries();
 
-        expect({ state: { changed, database: { ledger_entry: ledgerEntryData } } }).toEqual(
+        expect({ state: { database: { ledger_entry: ledgerEntryData } } }).toEqual(
           LedgerAppendE2EExpected.PROCESS_SYSTEM_RECORD,
         );
+        expect(changed).toEqual({ database: ['ledger_entry'] });
       });
 
       it('should append the record on the next attempt after an attempt that failed', async () => {
@@ -223,13 +227,13 @@ export class LedgerAppendE2E {
 
         expect({
           state: {
-            changed,
             attemptsMade: retriedJob?.attemptsMade,
             database: { ledger_entry: ledgerEntryData },
             ledgerAppendQueueFailedCount,
             warnings: this.ctx.extractWarnings(),
           },
         }).toEqual(LedgerAppendE2EExpected.PROCESS_RETRIED);
+        expect(changed).toEqual({ database: ['ledger_entry'] });
       });
     });
   }

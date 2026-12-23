@@ -3,11 +3,9 @@ import { HttpStatus } from '@nestjs/common';
 export class ProductStockE2EExpected {
   public static readonly GET_ONE_SUCCESS = {
     response: { status: HttpStatus.OK, body: { productId: '100', onHand: 8 } },
-    state: { changed: [] },
   };
   public static readonly GET_ONE_WITHOUT_MOVEMENTS = {
     response: { status: HttpStatus.OK, body: { productId: '104', onHand: 0 } },
-    state: { changed: [] },
   };
   public static readonly GET_ONE_UNKNOWN_PRODUCT = {
     response: {
@@ -19,7 +17,6 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_ONE_INVALID_ID = {
     response: {
@@ -38,12 +35,10 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly ADD_SUCCESS = {
     response: { status: HttpStatus.OK, body: { productId: '106', onHand: 5 } },
     state: {
-      changed: ['queue ledger-append', 'table idempotency_key', 'table product_stock'],
       database: {
         product_stock: [
           {
@@ -101,7 +96,6 @@ export class ProductStockE2EExpected {
   public static readonly ADD_DRAFT = {
     response: { status: HttpStatus.OK, body: { productId: '101', onHand: 8 } },
     state: {
-      changed: ['queue ledger-append', 'table idempotency_key', 'table product_stock'],
       database: {
         product_stock: [{ quantity: 5 }, { quantity: 3 }],
         idempotency_key: [{ scope: 'staff:1', status: 'completed' }],
@@ -115,7 +109,6 @@ export class ProductStockE2EExpected {
     },
     response: { status: HttpStatus.OK, body: { productId: '100', onHand: 10 } },
     state: {
-      changed: [],
       database: {
         product_stock: [
           { product_id: '100', quantity: 10, order_product_id: null },
@@ -136,12 +129,11 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
-    state: { changed: [], database: { product_stock: [{ product_id: '102', quantity: 1 }] } },
+    state: { database: { product_stock: [{ product_id: '102', quantity: 1 }] } },
   };
   public static readonly ADD_ARCHIVED_PRODUCT = {
     response: { status: HttpStatus.OK, body: { productId: '105', onHand: 9 } },
     state: {
-      changed: ['queue ledger-append', 'table idempotency_key', 'table product_stock'],
       database: {
         product: [{ id: '105', status: 'archived', version: 2 }],
         product_stock: [{ quantity: 4 }, { quantity: 5 }],
@@ -160,7 +152,6 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly ADD_KEY_MISSING = {
     response: {
@@ -172,7 +163,6 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly ADD_KEY_IN_FLIGHT = {
     response: {
@@ -185,7 +175,6 @@ export class ProductStockE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         product_stock: [],
         idempotency_key: [{ scope: 'staff:2', status: 'in_flight', response_body: null }],
@@ -204,11 +193,7 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: {
-      changed: [],
-      database: { product_stock: [], idempotency_key: [] },
-      queues: { ledgerAppend: [] },
-    },
+    state: { database: { product_stock: [], idempotency_key: [] }, queues: { ledgerAppend: [] } },
   };
   public static readonly ADD_ABOVE_LIMIT = {
     response: {
@@ -222,11 +207,7 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: {
-      changed: [],
-      database: { product_stock: [], idempotency_key: [] },
-      queues: { ledgerAppend: [] },
-    },
+    state: { database: { product_stock: [], idempotency_key: [] }, queues: { ledgerAppend: [] } },
   };
   public static readonly ADD_FRACTION = {
     response: {
@@ -240,11 +221,7 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: {
-      changed: [],
-      database: { product_stock: [], idempotency_key: [] },
-      queues: { ledgerAppend: [] },
-    },
+    state: { database: { product_stock: [], idempotency_key: [] }, queues: { ledgerAppend: [] } },
   };
   public static readonly ADD_KEY_TOO_LONG = {
     response: {
@@ -256,12 +233,10 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly ADD_LARGEST = {
     response: { status: HttpStatus.OK, body: { productId: '192', onHand: 100000 } },
     state: {
-      changed: ['queue ledger-append', 'table idempotency_key', 'table product_stock'],
       database: {
         product_stock: [{ quantity: 100000 }],
         idempotency_key: [
@@ -286,7 +261,6 @@ export class ProductStockE2EExpected {
   public static readonly ADD_TWIN = {
     response: { status: HttpStatus.OK, body: { productId: '192', onHand: 5 } },
     state: {
-      changed: ['queue ledger-append', 'table idempotency_key', 'table product_stock'],
       ...{
         database: {
           product_stock: [{ quantity: 5 }],
@@ -323,11 +297,7 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: {
-      changed: ['table idempotency_key'],
-      database: { product_stock: [], idempotency_key: [] },
-      queues: { ledgerAppend: [] },
-    },
+    state: { database: { product_stock: [], idempotency_key: [] }, queues: { ledgerAppend: [] } },
   };
   public static readonly ADD_KEY_PURGED = {
     response: {
@@ -339,11 +309,7 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       },
     },
-    state: {
-      changed: [],
-      database: { product_stock: [], idempotency_key: [] },
-      queues: { ledgerAppend: [] },
-    },
+    state: { database: { product_stock: [], idempotency_key: [] }, queues: { ledgerAppend: [] } },
   };
   public static readonly ADD_FAILED_THEN_RETRIED = {
     response: {
@@ -356,7 +322,6 @@ export class ProductStockE2EExpected {
       },
     },
     state: {
-      changed: [],
       failed: {
         database: { product_stock: [], idempotency_key: [] },
         queues: { ledgerAppend: [] },
@@ -388,7 +353,6 @@ export class ProductStockE2EExpected {
   public static readonly ADD_WITHOUT_LEDGER_QUEUE = {
     response: { status: HttpStatus.OK, body: { productId: '192', onHand: 5 } },
     state: {
-      changed: ['table idempotency_key', 'table product_stock'],
       database: {
         product_stock: [{ quantity: 5 }],
         idempotency_key: [
@@ -414,6 +378,5 @@ export class ProductStockE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
 }

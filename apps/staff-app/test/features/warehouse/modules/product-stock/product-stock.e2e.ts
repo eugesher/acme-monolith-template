@@ -28,8 +28,8 @@ export class ProductStockE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductStockE2EExpected.GET_ONE_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer zero for a product without movements', async () => {
@@ -43,8 +43,8 @@ export class ProductStockE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductStockE2EExpected.GET_ONE_WITHOUT_MOVEMENTS);
+        expect(changed).toEqual({});
       });
 
       it('should answer an unknown product with 404', async () => {
@@ -58,8 +58,8 @@ export class ProductStockE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductStockE2EExpected.GET_ONE_UNKNOWN_PRODUCT);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -73,8 +73,8 @@ export class ProductStockE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductStockE2EExpected.GET_ONE_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -109,12 +109,15 @@ export class ProductStockE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product_stock: productStockData, idempotency_key: idempotencyKeyData },
             queues: { ledgerAppend: ledgerAppendQueueData },
             cache: { keys: catalogCacheKeys },
           },
         }).toEqual(ProductStockE2EExpected.ADD_SUCCESS);
+        expect(changed).toEqual({
+          database: ['idempotency_key', 'product_stock'],
+          queues: ['ledger-append'],
+        });
         expect(idempotencyKeyData[0].response_body).toEqual(JSON.stringify(response.body));
         expect(ledgerAppendQueueData[0].operationKey).toEqual(
           `product-restocked:${productStockData[2].id}`,
@@ -146,11 +149,14 @@ export class ProductStockE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product_stock: productStockData, idempotency_key: idempotencyKeyData },
             queues: { ledgerAppend: ledgerAppendQueueData.map(({ action }) => action) },
           },
         }).toEqual(ProductStockE2EExpected.ADD_DRAFT);
+        expect(changed).toEqual({
+          database: ['idempotency_key', 'product_stock'],
+          queues: ['ledger-append'],
+        });
       });
 
       it('should replay the same response for the same key and body without a second movement', async () => {
@@ -178,8 +184,9 @@ export class ProductStockE2E {
             },
           },
           response: { status: response.status, body: response.body },
-          state: { changed, database: { product_stock: productStockData } },
+          state: { database: { product_stock: productStockData } },
         }).toEqual(ProductStockE2EExpected.ADD_REPLAY);
+        expect(changed).toEqual({});
         expect(response.body).toEqual(arrangedProductStockResponse.body);
       });
 
@@ -202,8 +209,9 @@ export class ProductStockE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { product_stock: productStockData } },
+          state: { database: { product_stock: productStockData } },
         }).toEqual(ProductStockE2EExpected.ADD_KEY_REUSED);
+        expect(changed).toEqual({});
       });
 
       it('should restock an archived product and leave it archived', async () => {
@@ -234,7 +242,6 @@ export class ProductStockE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: {
               product: productData,
               product_stock: productStockData,
@@ -243,6 +250,10 @@ export class ProductStockE2E {
             queues: { ledgerAppend: ledgerAppendQueueData.map(({ action }) => action) },
           },
         }).toEqual(ProductStockE2EExpected.ADD_ARCHIVED_PRODUCT);
+        expect(changed).toEqual({
+          database: ['idempotency_key', 'product_stock'],
+          queues: ['ledger-append'],
+        });
       });
 
       it('should answer an unknown product with 404', async () => {
@@ -258,8 +269,8 @@ export class ProductStockE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductStockE2EExpected.ADD_UNKNOWN_PRODUCT);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a restock without a key with 400', async () => {
@@ -274,8 +285,8 @@ export class ProductStockE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductStockE2EExpected.ADD_KEY_MISSING);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a key still in flight with 409 and add nothing', async () => {
@@ -310,10 +321,10 @@ export class ProductStockE2E {
           expect({
             response: { status: response.status, body: response.body },
             state: {
-              changed,
               database: { product_stock: productStockData, idempotency_key: idempotencyKeyData },
             },
           }).toEqual(ProductStockE2EExpected.ADD_KEY_IN_FLIGHT);
+          expect(changed).toEqual({});
         } finally {
           await this.ctx.dataSource.query(
             "DELETE FROM idempotency_key WHERE idempotency_key = 'e2e-restock-in-flight-key'",
@@ -345,8 +356,9 @@ export class ProductStockE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
 
@@ -363,8 +375,8 @@ export class ProductStockE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductStockE2EExpected.ADD_KEY_TOO_LONG);
+        expect(changed).toEqual({});
       });
 
       it('should take the largest restock under the longest key', async () => {
@@ -382,8 +394,12 @@ export class ProductStockE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductStockE2EExpected.ADD_LARGEST);
+          expect(changed).toEqual({
+            database: ['idempotency_key', 'product_stock'],
+            queues: ['ledger-append'],
+          });
         });
       });
 
@@ -415,7 +431,6 @@ export class ProductStockE2E {
           expect({
             response: { status: response.status, body: response.body },
             state: {
-              changed,
               ...state,
               responses: {
                 twin: twinResponses.map(({ status, body, headers }) => ({
@@ -426,6 +441,10 @@ export class ProductStockE2E {
               },
             },
           }).toEqual(ProductStockE2EExpected.ADD_TWIN);
+          expect(changed).toEqual({
+            database: ['idempotency_key', 'product_stock'],
+            queues: ['ledger-append'],
+          });
         });
       });
 
@@ -453,8 +472,9 @@ export class ProductStockE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductStockE2EExpected.ADD_KEY_VANISHED);
+          expect(changed).toEqual({ database: ['idempotency_key'] });
         });
       });
 
@@ -481,8 +501,9 @@ export class ProductStockE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductStockE2EExpected.ADD_KEY_PURGED);
+          expect(changed).toEqual({});
         });
       });
 
@@ -510,12 +531,12 @@ export class ProductStockE2E {
           expect({
             response: { status: response.status, body: response.body },
             state: {
-              changed,
               failed: failedState,
               responses: { retry: { status: retryResponse.status, body: retryResponse.body } },
               retried: state,
             },
           }).toEqual(ProductStockE2EExpected.ADD_FAILED_THEN_RETRIED);
+          expect(changed).toEqual({});
         });
       });
 
@@ -539,8 +560,9 @@ export class ProductStockE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductStockE2EExpected.ADD_WITHOUT_LEDGER_QUEUE);
+          expect(changed).toEqual({ database: ['idempotency_key', 'product_stock'] });
         });
       });
 
@@ -557,8 +579,8 @@ export class ProductStockE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductStockE2EExpected.ADD_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }

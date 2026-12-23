@@ -36,8 +36,9 @@ export class CatalogE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, cache: { value: catalogCacheValue } },
+          state: { cache: { value: catalogCacheValue } },
         }).toEqual(CatalogE2EExpected.GET_PRODUCTS_SUCCESS);
+        expect(changed).toEqual({ cache: ['acme:catalog:v2:page:1:limit:20'] });
       });
 
       it('should answer the page of the window with the total of every page', async () => {
@@ -53,8 +54,9 @@ export class CatalogE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, cache: { value: catalogCacheValue } },
+          state: { cache: { value: catalogCacheValue } },
         }).toEqual(CatalogE2EExpected.GET_PRODUCTS_PAGE);
+        expect(changed).toEqual({ cache: ['acme:catalog:v2:page:2:limit:1'] });
       });
 
       it('should keep the page in the cache under the key of its window for the TTL', async () => {
@@ -74,7 +76,6 @@ export class CatalogE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             cache: {
               keys: catalogCacheKeys,
               value: JSON.parse(catalogCacheValue ?? 'null'),
@@ -82,6 +83,7 @@ export class CatalogE2E {
             },
           },
         }).toEqual(CatalogE2EExpected.GET_PRODUCTS_CACHED);
+        expect(changed).toEqual({ cache: ['acme:catalog:v2:page:1:limit:2'] });
         expect(catalogCacheTtl).toBeGreaterThan(55_000);
         expect(catalogCacheTtl).toBeLessThanOrEqual(60_000);
       });
@@ -106,8 +108,8 @@ export class CatalogE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(CatalogE2EExpected.GET_PRODUCTS_FROM_CACHE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a limit of zero with 400 from validation', async () => {
@@ -122,8 +124,8 @@ export class CatalogE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(CatalogE2EExpected.GET_PRODUCTS_ZERO_LIMIT);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -145,17 +147,23 @@ export class CatalogE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, cache: { keys: catalogCacheKeys } },
+            state: { cache: { keys: catalogCacheKeys } },
           }).toEqual(CatalogE2EExpected.GET_PRODUCTS_WITHOUT_CACHE);
+          expect(changed).toEqual({});
         },
       );
 
       it.each([
-        ['is not JSON', '{"page": 1', CatalogE2EExpected.GET_PRODUCTS_BROKEN_CACHE],
-        ['is null', 'null', CatalogE2EExpected.GET_PRODUCTS_NULL_CACHE],
+        ['is not JSON', '{"page": 1', {}, CatalogE2EExpected.GET_PRODUCTS_BROKEN_CACHE],
+        [
+          'is null',
+          'null',
+          { cache: ['acme:catalog:v2:page:1:limit:20'] },
+          CatalogE2EExpected.GET_PRODUCTS_NULL_CACHE,
+        ],
       ])(
         'should answer from the database when the cached page %s',
-        async (_case, value, expected) => {
+        async (_case, value, expectedChanged, expected) => {
           await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', value);
           const arrangedState = await this.ctx.readState();
 
@@ -166,8 +174,9 @@ export class CatalogE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, cache: { value: catalogCacheValue } },
+            state: { cache: { value: catalogCacheValue } },
           }).toEqual(expected);
+          expect(changed).toEqual(expectedChanged);
         },
       );
 
@@ -194,8 +203,9 @@ export class CatalogE2E {
 
         expect({
           responses: responses.map(({ status, body }) => ({ status, total: body.total })),
-          state: { changed, reads, cache: { value: catalogCacheValue } },
+          state: { reads, cache: { value: catalogCacheValue } },
         }).toEqual(CatalogE2EExpected.GET_PRODUCTS_SIMULTANEOUS);
+        expect(changed).toEqual({ cache: ['acme:catalog:v2:page:1:limit:20'] });
       });
 
       it('should answer 500 and cache nothing when the product table is missing', async () => {
@@ -212,8 +222,9 @@ export class CatalogE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, cache: { keys: catalogCacheKeys } },
+          state: { cache: { keys: catalogCacheKeys } },
         }).toEqual(CatalogE2EExpected.GET_PRODUCTS_TABLE_MISSING);
+        expect(changed).toEqual({});
       });
 
       it('should answer an empty page past the last one', async () => {
@@ -229,8 +240,9 @@ export class CatalogE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, cache: { value: catalogCacheValue } },
+          state: { cache: { value: catalogCacheValue } },
         }).toEqual(CatalogE2EExpected.GET_PRODUCTS_PAST_THE_LAST_PAGE);
+        expect(changed).toEqual({ cache: ['acme:catalog:v2:page:5:limit:100'] });
       });
 
       it('should name every broken rule of the query with 400 from validation', async () => {
@@ -244,8 +256,8 @@ export class CatalogE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(CatalogE2EExpected.GET_PRODUCTS_INVALID_QUERY);
+        expect(changed).toEqual({});
       });
     });
   }

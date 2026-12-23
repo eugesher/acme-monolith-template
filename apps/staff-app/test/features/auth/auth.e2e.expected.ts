@@ -4,7 +4,6 @@ export class AuthE2EExpected {
   public static readonly LOGIN_SUCCESS = {
     response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
     state: {
-      changed: [],
       responses: {
         me: {
           status: HttpStatus.OK,
@@ -24,7 +23,6 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.UNAUTHORIZED,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LOGIN_USER_DISABLED = {
     response: {
@@ -36,7 +34,6 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.FORBIDDEN,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LOGIN_EMPTY_BODY = {
     response: {
@@ -66,7 +63,6 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LOGIN_THROTTLED = {
     response: {
@@ -80,7 +76,6 @@ export class AuthE2EExpected {
       retryAfter: expect.stringMatching(/^[1-9]\d*$/),
     },
     state: {
-      changed: [],
       responses: {
         served: {
           status: HttpStatus.UNAUTHORIZED,
@@ -100,7 +95,6 @@ export class AuthE2EExpected {
       body: { id: '3', email: 'viewer@example.com', roles: [{ id: '3', name: 'viewer' }] },
     },
     state: {
-      changed: [],
       responses: {
         roles: {
           status: HttpStatus.FORBIDDEN,
@@ -124,11 +118,9 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.UNAUTHORIZED,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LOGIN_PADDED_EMAIL = {
     response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
-    state: { changed: [] },
   };
   public static readonly LOGIN_MALFORMED_JSON = {
     response: {
@@ -141,7 +133,6 @@ export class AuthE2EExpected {
       },
     },
     state: {
-      changed: [],
       rootLoggerWarnCalls: [
         [
           expect.objectContaining({
@@ -165,7 +156,6 @@ export class AuthE2EExpected {
       },
     },
     state: {
-      changed: [],
       rootLoggerWarnCalls: [
         [
           expect.objectContaining({
@@ -188,11 +178,9 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LOGIN_SIMULTANEOUS = {
     statuses: Array.from({ length: 12 }, () => HttpStatus.OK),
-    state: { changed: [] },
   };
   public static readonly LOGIN_OVERLOADED = {
     response: {
@@ -206,7 +194,6 @@ export class AuthE2EExpected {
       retryAfter: '1',
     },
     state: {
-      changed: [],
       responses: {
         createUser: {
           status: HttpStatus.SERVICE_UNAVAILABLE,
@@ -238,6 +225,5 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: ['table staff_user'] },
   };
 }

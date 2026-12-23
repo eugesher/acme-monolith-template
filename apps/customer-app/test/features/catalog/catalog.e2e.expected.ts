@@ -18,10 +18,7 @@ export class CatalogE2EExpected {
       status: HttpStatus.OK,
       body: CatalogE2EExpected.FIRST_PAGE,
     },
-    state: {
-      changed: ['cache acme:catalog:v2:page:1:limit:20'],
-      cache: { value: CatalogE2EExpected.FIRST_PAGE },
-    },
+    state: { cache: { value: CatalogE2EExpected.FIRST_PAGE } },
   };
   public static readonly GET_PRODUCTS_PAGE = {
     response: {
@@ -36,7 +33,6 @@ export class CatalogE2EExpected {
       },
     },
     state: {
-      changed: ['cache acme:catalog:v2:page:2:limit:1'],
       cache: {
         value: {
           page: 2,
@@ -65,7 +61,6 @@ export class CatalogE2EExpected {
       },
     },
     state: {
-      changed: ['cache acme:catalog:v2:page:1:limit:2'],
       cache: {
         keys: ['acme:catalog:v2:page:1:limit:2'],
         value: {
@@ -95,7 +90,6 @@ export class CatalogE2EExpected {
         data: [{ id: '999', sku: 'SKU-CACHED', name: 'Cached product' }],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_PRODUCTS_ZERO_LIMIT = {
     response: {
@@ -107,22 +101,18 @@ export class CatalogE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_PRODUCTS_WITHOUT_CACHE = {
     ...CatalogE2EExpected.GET_PRODUCTS_SUCCESS,
-    state: { changed: [], cache: { keys: [] } },
+    state: { cache: { keys: [] } },
   };
   public static readonly GET_PRODUCTS_BROKEN_CACHE = {
     ...CatalogE2EExpected.GET_PRODUCTS_SUCCESS,
-    state: { changed: [], cache: { value: '{"page": 1' } },
+    state: { cache: { value: '{"page": 1' } },
   };
   public static readonly GET_PRODUCTS_NULL_CACHE = {
     ...CatalogE2EExpected.GET_PRODUCTS_SUCCESS,
-    state: {
-      changed: ['cache acme:catalog:v2:page:1:limit:20'],
-      cache: { value: JSON.stringify(CatalogE2EExpected.FIRST_PAGE) },
-    },
+    state: { cache: { value: JSON.stringify(CatalogE2EExpected.FIRST_PAGE) } },
   };
   public static readonly GET_PRODUCTS_SIMULTANEOUS = {
     responses: [
@@ -130,11 +120,7 @@ export class CatalogE2EExpected {
       { status: HttpStatus.OK, total: 3 },
       { status: HttpStatus.OK, total: 3 },
     ],
-    state: {
-      changed: ['cache acme:catalog:v2:page:1:limit:20'],
-      reads: 1,
-      cache: { value: CatalogE2EExpected.FIRST_PAGE },
-    },
+    state: { reads: 1, cache: { value: CatalogE2EExpected.FIRST_PAGE } },
   };
   public static readonly GET_PRODUCTS_PAST_THE_LAST_PAGE = {
     response: {
@@ -142,7 +128,6 @@ export class CatalogE2EExpected {
       body: { page: 5, limit: 100, count: 0, pageCount: 1, total: 3, data: [] },
     },
     state: {
-      changed: ['cache acme:catalog:v2:page:5:limit:100'],
       cache: { value: { page: 5, limit: 100, count: 0, pageCount: 1, total: 3, data: [] } },
     },
   };
@@ -164,7 +149,6 @@ export class CatalogE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_PRODUCTS_TABLE_MISSING = {
     response: {
@@ -176,6 +160,6 @@ export class CatalogE2EExpected {
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       },
     },
-    state: { changed: [], cache: { keys: [] } },
+    state: { cache: { keys: [] } },
   };
 }

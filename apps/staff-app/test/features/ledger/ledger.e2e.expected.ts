@@ -27,7 +27,6 @@ export class LedgerE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_MALFORMED_PAGE = {
     response: {
@@ -50,7 +49,6 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_LIMIT_ABOVE_CAP = {
     response: {
@@ -62,7 +60,6 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_UNKNOWN_SUBJECT_TYPE = {
     response: {
@@ -83,7 +80,6 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_MALFORMED_CORRELATION_ID = {
     response: {
@@ -102,7 +98,6 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_BY_CORRELATION_ID = {
     response: {
@@ -130,21 +125,18 @@ export class LedgerE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_SECOND_PAGE = {
     response: {
       status: HttpStatus.OK,
       body: { page: 2, limit: 1, count: 1, pageCount: 2, total: 2, ids: ['400'] },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_EMPTY = {
     response: {
       status: HttpStatus.OK,
       body: { page: 1, limit: 20, count: 0, pageCount: 0, total: 0, data: [] },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_SUBJECT_ID_ALONE = {
     response: {
@@ -158,7 +150,6 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_LONG_SUBJECT_ID = {
     response: {
@@ -177,7 +168,6 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_EMPTY_SUBJECT_ID = {
     response: {
@@ -196,7 +186,6 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_LIST_OF_SUBJECT_IDS = {
     response: {
@@ -219,6 +208,5 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
 }

@@ -28,8 +28,8 @@ export class HealthE2E {
             headers: { 'x-correlation-id': response.headers['x-correlation-id'] },
             body: response.body,
           },
-          state: { changed },
         }).toEqual(HealthE2EExpected.LIVENESS_SUCCESS);
+        expect(changed).toEqual({});
         expect(response.body.app).toEqual(this.ctx.appName);
       });
 
@@ -47,8 +47,8 @@ export class HealthE2E {
             status: response.status,
             headers: { 'x-correlation-id': response.headers['x-correlation-id'] },
           },
-          state: { changed },
         }).toEqual(HealthE2EExpected.LIVENESS_INBOUND_CORRELATION_ID);
+        expect(changed).toEqual({});
       });
 
       it('should replace an inbound correlation id that is not a UUID and warn on the root logger', async () => {
@@ -66,8 +66,9 @@ export class HealthE2E {
             status: response.status,
             headers: { 'x-correlation-id': response.headers['x-correlation-id'] },
           },
-          state: { changed, rootLoggerWarnCalls },
+          state: { rootLoggerWarnCalls },
         }).toEqual(HealthE2EExpected.LIVENESS_MALFORMED_CORRELATION_ID);
+        expect(changed).toEqual({});
         expect(rootLoggerWarnCalls[0][0]).toHaveProperty(
           'correlationId',
           response.headers['x-correlation-id'],
@@ -92,8 +93,8 @@ export class HealthE2E {
               'x-powered-by': response.headers['x-powered-by'],
             },
           },
-          state: { changed },
         }).toEqual(HealthE2EExpected.LIVENESS_SECURITY_HEADERS);
+        expect(changed).toEqual({});
       });
 
       it('should answer the preflight of an origin of HTTP_CORS_ORIGINS', async () => {
@@ -115,8 +116,8 @@ export class HealthE2E {
               'access-control-expose-headers': response.headers['access-control-expose-headers'],
             },
           },
-          state: { changed },
         }).toEqual(HealthE2EExpected.LIVENESS_CORS_PREFLIGHT);
+        expect(changed).toEqual({});
       });
 
       it('should not allow an origin outside HTTP_CORS_ORIGINS', async () => {
@@ -135,8 +136,8 @@ export class HealthE2E {
               'access-control-allow-origin': response.headers['access-control-allow-origin'],
             },
           },
-          state: { changed },
         }).toEqual(HealthE2EExpected.LIVENESS_FOREIGN_ORIGIN);
+        expect(changed).toEqual({});
       });
 
       it('should answer an unknown route with 404', async () => {
@@ -148,8 +149,8 @@ export class HealthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(HealthE2EExpected.LIVENESS_UNKNOWN_ROUTE);
+        expect(changed).toEqual({});
       });
 
       it('should serve the reference of the API under a policy that allows its script by nonce', async () => {
@@ -170,8 +171,8 @@ export class HealthE2E {
               'x-frame-options': response.headers['x-frame-options'],
             },
           },
-          state: { changed },
         }).toEqual(HealthE2EExpected.REFERENCE_SUCCESS);
+        expect(changed).toEqual({});
         expect(response.text).toContain(`nonce="${nonce}"`);
       });
     });
@@ -188,8 +189,8 @@ export class HealthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(HealthE2EExpected.READINESS_SUCCESS);
+        expect(changed).toEqual({});
         expect(response.body.app).toEqual(this.ctx.appName);
       });
 
@@ -210,8 +211,9 @@ export class HealthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, responses: { recovered: { status: recoveredResponse.status } } },
+          state: { responses: { recovered: { status: recoveredResponse.status } } },
         }).toEqual(HealthE2EExpected.READINESS_WITHOUT_CACHE);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -232,8 +234,8 @@ export class HealthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(HealthE2EExpected.READINESS_WITHOUT_DATABASE);
+        expect(changed).toEqual({});
       });
     });
   }

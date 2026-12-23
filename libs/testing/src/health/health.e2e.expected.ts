@@ -15,14 +15,12 @@ export class HealthE2EExpected {
         uptimeMs: expect.any(Number),
       },
     },
-    state: { changed: [] },
   };
   public static readonly LIVENESS_INBOUND_CORRELATION_ID = {
     response: {
       status: HttpStatus.OK,
       headers: { 'x-correlation-id': 'e2e00000-0000-4000-8000-000000000001' },
     },
-    state: { changed: [] },
   };
   public static readonly LIVENESS_MALFORMED_CORRELATION_ID = {
     response: {
@@ -34,7 +32,6 @@ export class HealthE2EExpected {
       },
     },
     state: {
-      changed: [],
       rootLoggerWarnCalls: [
         [
           {
@@ -59,7 +56,6 @@ export class HealthE2EExpected {
         'x-powered-by': undefined,
       },
     },
-    state: { changed: [] },
   };
   public static readonly LIVENESS_CORS_PREFLIGHT = {
     response: {
@@ -71,11 +67,9 @@ export class HealthE2EExpected {
           'x-correlation-id,Retry-After,Retry-After-auth,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset,X-RateLimit-Limit-auth,X-RateLimit-Remaining-auth,X-RateLimit-Reset-auth',
       },
     },
-    state: { changed: [] },
   };
   public static readonly LIVENESS_FOREIGN_ORIGIN = {
     response: { status: HttpStatus.OK, headers: { 'access-control-allow-origin': undefined } },
-    state: { changed: [] },
   };
   public static readonly READINESS_SUCCESS = {
     response: {
@@ -89,7 +83,6 @@ export class HealthE2EExpected {
         },
       },
     },
-    state: { changed: [] },
   };
   public static readonly LIVENESS_UNKNOWN_ROUTE = {
     response: {
@@ -101,7 +94,6 @@ export class HealthE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REFERENCE_SUCCESS = {
     response: {
@@ -114,7 +106,6 @@ export class HealthE2EExpected {
         'x-frame-options': 'DENY',
       },
     },
-    state: { changed: [] },
   };
   public static readonly READINESS_WITHOUT_CACHE = {
     response: {
@@ -128,7 +119,7 @@ export class HealthE2EExpected {
         },
       },
     },
-    state: { changed: [], responses: { recovered: { status: HttpStatus.OK } } },
+    state: { responses: { recovered: { status: HttpStatus.OK } } },
   };
   public static readonly READINESS_WITHOUT_DATABASE = {
     response: {
@@ -142,6 +133,5 @@ export class HealthE2EExpected {
         },
       },
     },
-    state: { changed: [] },
   };
 }

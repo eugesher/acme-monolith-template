@@ -57,7 +57,6 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: {
               order: orderData,
               order_product: orderProductData,
@@ -70,6 +69,10 @@ export class OrderE2E {
             },
           },
         }).toEqual(OrderE2EExpected.PLACE_SUCCESS);
+        expect(changed).toEqual({
+          database: ['idempotency_key', 'order', 'order_product', 'product_stock'],
+          queues: ['ledger-append', 'product-stock-post-subtract'],
+        });
         expect(orderData[0].id).toEqual(response.body.id);
         expect(orderProductData[0].id).toEqual(response.body.orderProducts[0].id);
         expect(orderProductData[1].id).toEqual(response.body.orderProducts[1].id);
@@ -121,11 +124,11 @@ export class OrderE2E {
           },
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { order: orderData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(OrderE2EExpected.PLACE_REPLAY);
+        expect(changed).toEqual({});
         expect(response.body).toEqual(arrangedOrderResponse.body);
         expect(orderData[0].id).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
@@ -158,8 +161,9 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { order: orderData } },
+          state: { database: { order: orderData } },
         }).toEqual(OrderE2EExpected.PLACE_KEY_REUSED);
+        expect(changed).toEqual({});
       });
 
       it('should place an order of another customer under the same key instead of refusing or replaying it', async () => {
@@ -201,7 +205,6 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: {
               order: orderData,
               order_product: orderProductData,
@@ -214,6 +217,10 @@ export class OrderE2E {
             },
           },
         }).toEqual(OrderE2EExpected.PLACE_KEY_OF_ANOTHER_CUSTOMER);
+        expect(changed).toEqual({
+          database: ['idempotency_key', 'order', 'order_product', 'product_stock'],
+          queues: ['ledger-append', 'product-stock-post-subtract'],
+        });
         expect(orderData[0].id).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].operationKey).toEqual(`order-placed:${response.body.id}`);
@@ -245,8 +252,9 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { order: orderData } },
+          state: { database: { order: orderData } },
         }).toEqual(OrderE2EExpected.PLACE_KEY_MISSING);
+        expect(changed).toEqual({});
       });
 
       it('should refuse more units than in stock with 409 and the details, write nothing and release the key', async () => {
@@ -272,8 +280,9 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { order: orderData, idempotency_key: idempotencyKeyData } },
+          state: { database: { order: orderData, idempotency_key: idempotencyKeyData } },
         }).toEqual(OrderE2EExpected.PLACE_STOCK_INSUFFICIENT);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -299,8 +308,9 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { order: orderData } },
+          state: { database: { order: orderData } },
         }).toEqual(expected);
+        expect(changed).toEqual({});
       });
 
       it('should let one of two simultaneous orders for the last units through and refuse the other with 409', async () => {
@@ -333,8 +343,12 @@ export class OrderE2E {
           responses: responses
             .toSorted((left, right) => left.status - right.status)
             .map(({ status, body }) => ({ status, body })),
-          state: { changed, ...state, onHand: Number(quantity) },
+          state: { ...state, onHand: Number(quantity) },
         }).toEqual(OrderE2EExpected.PLACE_LAST_UNITS_RACE);
+        expect(changed).toEqual({
+          database: ['idempotency_key', 'order', 'order_product', 'product_stock'],
+          queues: ['ledger-append', 'product-stock-post-subtract'],
+        });
       });
 
       it('should refuse a key still in flight with 409 and write nothing', async () => {
@@ -371,8 +385,9 @@ export class OrderE2E {
               retryAfter: response.headers['retry-after'],
               body: response.body,
             },
-            state: { changed, database: { order: orderData, idempotency_key: idempotencyKeyData } },
+            state: { database: { order: orderData, idempotency_key: idempotencyKeyData } },
           }).toEqual(OrderE2EExpected.PLACE_KEY_IN_FLIGHT);
+          expect(changed).toEqual({});
         } finally {
           await this.ctx.dataSource.query(
             "DELETE FROM idempotency_key WHERE idempotency_key = 'e2e-order-in-flight-key'",
@@ -409,8 +424,12 @@ export class OrderE2E {
             created: createdResponses.map(({ status, body }) => ({ status, body })),
             refused: refusedResponses.map(({ status, body }) => ({ status, body })),
           },
-          state: { changed, ...state },
+          state,
         }).toEqual(OrderE2EExpected.PLACE_SAME_KEY_RACE);
+        expect(changed).toEqual({
+          database: ['idempotency_key', 'order', 'order_product', 'product_stock'],
+          queues: ['ledger-append', 'product-stock-post-subtract'],
+        });
         expect(createdResponses.map((response): unknown => response.body)).toEqual(
           expect.arrayOf(createdResponses[0].body),
         );
@@ -438,8 +457,9 @@ export class OrderE2E {
 
             expect({
               response: { status: response.status, body: response.body },
-              state: { changed, ...state },
+              state,
             }).toEqual(expected);
+            expect(changed).toEqual({});
           });
         },
       );
@@ -455,8 +475,9 @@ export class OrderE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(OrderE2EExpected.PLACE_KEY_TOO_LONG);
+          expect(changed).toEqual({});
         });
       });
 
@@ -480,8 +501,12 @@ export class OrderE2E {
               status: response.status,
               body: { orderProducts: { length: response.body.orderProducts.length } },
             },
-            state: { changed, ...state, onHand: Number(quantity) },
+            state: { ...state, onHand: Number(quantity) },
           }).toEqual(OrderE2EExpected.PLACE_LARGEST);
+          expect(changed).toEqual({
+            database: ['idempotency_key', 'order', 'order_product', 'product_stock'],
+            queues: ['ledger-append', 'product-stock-post-subtract'],
+          });
         });
       });
 
@@ -496,8 +521,9 @@ export class OrderE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(OrderE2EExpected.PLACE_WITHOUT_MOVEMENTS);
+          expect(changed).toEqual({});
         });
       });
 
@@ -522,8 +548,9 @@ export class OrderE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(OrderE2EExpected.PLACE_ARCHIVED_MEANWHILE);
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -549,8 +576,9 @@ export class OrderE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(OrderE2EExpected.PLACE_KEY_VANISHED);
+          expect(changed).toEqual({ database: ['idempotency_key'] });
         });
       });
 
@@ -572,8 +600,9 @@ export class OrderE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(OrderE2EExpected.PLACE_KEY_PURGED);
+          expect(changed).toEqual({});
         });
       });
 
@@ -595,12 +624,12 @@ export class OrderE2E {
           expect({
             response: { status: response.status, body: response.body },
             state: {
-              changed,
               failed: failedState,
               responses: { retry: { status: retryResponse.status } },
               retried: state,
             },
           }).toEqual(OrderE2EExpected.PLACE_FAILED_THEN_RETRIED);
+          expect(changed).toEqual({});
         });
       });
 
@@ -617,9 +646,12 @@ export class OrderE2E {
           const changed = await this.ctx.changedSince(arrangedState);
           const state = await this.stateOf('no-queue');
 
-          expect({ response: { status: response.status }, state: { changed, ...state } }).toEqual(
+          expect({ response: { status: response.status }, state }).toEqual(
             OrderE2EExpected.PLACE_WITHOUT_QUEUES,
           );
+          expect(changed).toEqual({
+            database: ['idempotency_key', 'order', 'order_product', 'product_stock'],
+          });
         });
       });
 
@@ -646,11 +678,11 @@ export class OrderE2E {
           expect({
             response: { status: response.status },
             state: {
-              changed,
               database: { order: orderData },
               queues: { ledgerAppend: ledgerAppendQueueData.map(({ action }) => action) },
             },
           }).toEqual(OrderE2EExpected.PLACE_HANGING_QUEUES);
+          expect(changed).toEqual({});
           expect(durationMs).toBeLessThan(10_000);
         });
       });
@@ -672,8 +704,8 @@ export class OrderE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
 
@@ -695,8 +727,8 @@ export class OrderE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(OrderE2EExpected.PLACE_WITHOUT_STOCK);
+          expect(changed).toEqual({});
         } finally {
           await this.ctx.dataSource.query('DELETE FROM product WHERE id = 921');
         }
@@ -722,8 +754,8 @@ export class OrderE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(OrderE2EExpected.PLACE_WITHOUT_STORED_ANSWER);
+          expect(changed).toEqual({});
         } finally {
           await this.ctx.dataSource.query(
             "DELETE FROM idempotency_key WHERE idempotency_key = 'e2e-order-no-answer'",
@@ -746,8 +778,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_LIST_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer the asked page of the asked size', async () => {
@@ -762,8 +794,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_LIST_SECOND_PAGE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a page of zero and a limit above 100 with 400 from validation', async () => {
@@ -778,8 +810,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_LIST_INVALID_PAGE);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -797,8 +829,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_DETAILS_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -815,8 +847,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(expected);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an order id that is not a number with 400 from validation', async () => {
@@ -830,8 +862,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_DETAILS_MALFORMED_ID);
+        expect(changed).toEqual({});
       });
     });
   }

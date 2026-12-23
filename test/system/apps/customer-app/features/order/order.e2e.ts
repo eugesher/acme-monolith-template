@@ -38,11 +38,21 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { ledger_entry: ledgerEntryData, product: productData },
             cache: { keys: catalogCacheKeys },
           },
         }).toEqual(OrderE2EExpected.PLACE_SUCCESS);
+        expect(changed).toEqual({
+          database: [
+            'idempotency_key',
+            'ledger_entry',
+            'order',
+            'order_product',
+            'product',
+            'product_stock',
+          ],
+          cache: ['acme:catalog:v2:page:1:limit:20'],
+        });
         expect(ledgerEntryData[0].subject_id).toEqual(response.body.id);
         expect(ledgerEntryData[0].operation_key).toEqual(`order-placed:${response.body.id}`);
         expect(ledgerEntryData[0].payload).toHaveProperty(
@@ -87,8 +97,11 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status },
-          state: { changed, database: { ledger_entry: ledgerEntryData, product: productData } },
+          state: { database: { ledger_entry: ledgerEntryData, product: productData } },
         }).toEqual(OrderE2EExpected.PLACE_LEAVES_STOCK);
+        expect(changed).toEqual({
+          database: ['idempotency_key', 'ledger_entry', 'order', 'order_product', 'product_stock'],
+        });
       });
     });
   }

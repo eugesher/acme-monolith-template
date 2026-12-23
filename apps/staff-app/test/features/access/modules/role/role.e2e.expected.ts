@@ -60,7 +60,6 @@ export class RoleE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_SUCCESS = {
     response: {
@@ -74,7 +73,6 @@ export class RoleE2EExpected {
       },
     },
     state: {
-      changed: ['table staff_role', 'table staff_role_permissions'],
       database: {
         staff_role: [{ name: 'auditor', description: 'Reads the ledger' }],
         staff_role_permissions: [{ code: 'ledger:read' }, { code: 'order:read' }],
@@ -93,7 +91,6 @@ export class RoleE2EExpected {
       },
     },
     state: {
-      changed: ['table staff_role'],
       database: {
         staff_role: [{ name: 'auditor', description: null }],
         staff_role_permissions: [],
@@ -110,7 +107,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REASSIGN_PERMISSIONS_SUCCESS = {
     arranged: { ledgerResponse: { status: HttpStatus.OK } },
@@ -119,7 +115,6 @@ export class RoleE2EExpected {
       body: { data: ['product:write'] },
     },
     state: {
-      changed: ['table staff_role_permissions'],
       responses: {
         ledger: {
           status: HttpStatus.FORBIDDEN,
@@ -144,7 +139,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REASSIGN_PERMISSIONS_OWN_ACCESS_LOST = {
     response: {
@@ -156,12 +150,10 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REASSIGN_PERMISSIONS_CONCURRENT = {
     responses: Array.from({ length: 6 }, () => ({ status: HttpStatus.OK })),
     state: {
-      changed: ['table staff_role_permissions'],
       database: {
         staff_role_permissions: [
           { role_id: '3', code: expect.stringMatching(/^(product|tag):write$/) },
@@ -172,7 +164,6 @@ export class RoleE2EExpected {
   public static readonly REASSIGN_PERMISSIONS_LAST_ADMINS_CONCURRENT = {
     responses: { ok: 1 },
     state: {
-      changed: ['table staff_role_permissions'],
       database: { staff_role_permissions: [{ role_id: expect.stringMatching(/^[12]$/) }] },
     },
   };
@@ -181,7 +172,7 @@ export class RoleE2EExpected {
       status: HttpStatus.OK,
       body: { data: [] },
     },
-    state: { changed: ['table staff_role_permissions'], database: { staff_role_permissions: [] } },
+    state: { database: { staff_role_permissions: [] } },
   };
   public static readonly CREATE_BLANK_NAME = {
     response: {
@@ -197,7 +188,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_BLANK_DESCRIPTION = {
     response: {
@@ -216,7 +206,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_ONE_SUCCESS = {
     response: {
@@ -229,7 +218,6 @@ export class RoleE2EExpected {
         createdAt: '2026-01-01T00:00:00.000Z',
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_ONE_UNKNOWN_ROLE = {
     response: {
@@ -241,7 +229,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_ONE_INVALID_ID = {
     response: {
@@ -260,14 +247,12 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_PERMISSIONS_SUCCESS = {
     response: {
       status: HttpStatus.OK,
       body: { data: ['ledger:read', 'order:read', 'product:read', 'queue:read', 'tag:read'] },
     },
-    state: { changed: [] },
   };
   public static readonly GET_PERMISSIONS_UNKNOWN_ROLE = {
     response: {
@@ -279,7 +264,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_PERMISSIONS_INVALID_ID = {
     response: {
@@ -298,7 +282,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_NAME_OF_WIDE_CHARACTERS = {
     response: {
@@ -310,7 +293,7 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { staff_role: [] } },
+    state: { database: { staff_role: [] } },
   };
   public static readonly CREATE_UNKNOWN_PERMISSION = {
     response: {
@@ -326,7 +309,7 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { staff_role: [] } },
+    state: { database: { staff_role: [] } },
   };
   public static readonly CREATE_OTHER_TYPES = {
     response: {
@@ -364,7 +347,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_TOO_LONG = {
     response: {
@@ -388,7 +370,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REASSIGN_PERMISSIONS_UNCHANGED = {
     response: {
@@ -396,7 +377,6 @@ export class RoleE2EExpected {
       body: { data: ['ledger:read', 'order:read', 'product:read', 'queue:read', 'tag:read'] },
     },
     state: {
-      changed: [],
       database: {
         staff_role_permissions: [
           { code: 'ledger:read' },
@@ -424,7 +404,6 @@ export class RoleE2EExpected {
       },
     },
     state: {
-      changed: ['table staff_role_permissions'],
       database: {
         staff_role_permissions: [
           { code: 'ledger:read' },
@@ -448,7 +427,6 @@ export class RoleE2EExpected {
       },
     },
     state: {
-      changed: ['table staff_user'],
       database: {
         staff_role_permissions: [
           { code: 'ledger:read' },
@@ -470,7 +448,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REASSIGN_PERMISSIONS_NOT_A_LIST = {
     response: {
@@ -492,7 +469,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REASSIGN_PERMISSIONS_TOO_MANY = {
     response: {
@@ -511,7 +487,6 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REASSIGN_PERMISSIONS_UNKNOWN = {
     response: {
@@ -532,6 +507,5 @@ export class RoleE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
 }

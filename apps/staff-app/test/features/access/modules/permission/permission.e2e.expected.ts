@@ -22,7 +22,6 @@ export class PermissionE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_FORBIDDEN = {
     response: {
@@ -34,6 +33,5 @@ export class PermissionE2EExpected {
         statusCode: HttpStatus.FORBIDDEN,
       },
     },
-    state: { changed: [] },
   };
 }

@@ -31,7 +31,7 @@ import type { Maybe } from '@acme-libs/toolkit';
 import { CACHE_REDIS_CLIENT_TOKEN } from '../cache/cache-redis-client.token';
 import { OpenApiArrayHelper } from '../openapi/open-api-array.helper';
 import { E2EArrayBodyRecorder } from './e2e-array-body.recorder';
-import { E2EStateHelper, type E2EState } from './e2e-state.helper';
+import { E2EStateHelper, type IE2EState, type IE2EStateChanges } from './e2e-state.helper';
 import type { IE2ERedis } from './e2e-redis.interface';
 
 interface IE2EContextState {
@@ -122,14 +122,14 @@ export class E2EContext {
     return warnings;
   }
 
-  public async readState(): Promise<E2EState> {
+  public async readState(): Promise<IE2EState> {
     const queuePrefix = this.moduleFixture.get(ConfigService).getOrThrow<string>('QUEUE_PREFIX');
     const redis = this.moduleFixture.get<IE2ERedis>(CACHE_REDIS_CLIENT_TOKEN);
 
     return await E2EStateHelper.read({ dataSource: this.dataSource, redis, queuePrefix });
   }
 
-  public async changedSince(state: E2EState): Promise<string[]> {
+  public async changedSince(state: IE2EState): Promise<IE2EStateChanges> {
     const currentState = await this.readState();
 
     return E2EStateHelper.changes(state, currentState);

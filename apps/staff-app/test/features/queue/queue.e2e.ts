@@ -28,8 +28,8 @@ export class QueueE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(QueueE2EExpected.GET_MANY_SUCCESS);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -61,8 +61,8 @@ export class QueueE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(QueueE2EExpected.GET_FAILED_JOBS_SUCCESS);
+          expect(changed).toEqual({});
           expect(response.body.data[0].id).toEqual(job.id);
         } finally {
           await job.remove();
@@ -99,8 +99,8 @@ export class QueueE2E {
 
           expect({
             response: { status: response.status, times: [{ processedAt, failedAt }] },
-            state: { changed },
           }).toEqual(QueueE2EExpected.GET_FAILED_JOBS_WITHOUT_TIMES);
+          expect(changed).toEqual({});
         } finally {
           await job.remove();
         }
@@ -138,8 +138,8 @@ export class QueueE2E {
 
           expect({
             response: { status: response.status, body: { total: response.body.total } },
-            state: { changed },
           }).toEqual(QueueE2EExpected.GET_FAILED_JOBS_LATEST_FIRST);
+          expect(changed).toEqual({});
           const { data } = response.body as { data: { id: string }[] };
 
           expect(data.map(({ id }) => id)).toEqual([laterJob.id, earlierJob.id]);
@@ -160,8 +160,8 @@ export class QueueE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(QueueE2EExpected.GET_FAILED_JOBS_UNKNOWN_QUEUE);
+        expect(changed).toEqual({});
       });
 
       it('should answer an empty page of the default size for a queue without failures', async () => {
@@ -175,8 +175,8 @@ export class QueueE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(QueueE2EExpected.GET_FAILED_JOBS_EMPTY);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -212,12 +212,12 @@ export class QueueE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             jobState,
             ledgerAppendQueueFailedCount,
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_SUCCESS);
+        expect(changed).toEqual({ queues: ['ledger-append'] });
       });
 
       it('should refuse a job that is not failed with 409 QUEUE_JOB_NOT_FAILED', async () => {
@@ -248,8 +248,8 @@ export class QueueE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_NOT_FAILED);
+          expect(changed).toEqual({});
           expect(response.body.message).toEqual(
             `Job ${job.id} of queue ledger-append is delayed, not failed`,
           );
@@ -269,8 +269,8 @@ export class QueueE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_UNKNOWN_JOB);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an unknown queue with 400 from validation', async () => {
@@ -284,8 +284,8 @@ export class QueueE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_UNKNOWN_QUEUE);
+        expect(changed).toEqual({});
       });
 
       it('should answer 414 to a job id longer than the 100 characters of a route parameter', async () => {
@@ -299,8 +299,8 @@ export class QueueE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_LONG_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -331,8 +331,9 @@ export class QueueE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, jobState, ledgerAppendQueueFailedCount },
+          state: { jobState, ledgerAppendQueueFailedCount },
         }).toEqual(QueueE2EExpected.DELETE_FAILED_JOB_SUCCESS);
+        expect(changed).toEqual({ queues: ['ledger-append'] });
       });
 
       it('should refuse an unknown job with 404 QUEUE_JOB_NOT_FOUND', async () => {
@@ -346,8 +347,8 @@ export class QueueE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(QueueE2EExpected.DELETE_FAILED_JOB_UNKNOWN_JOB);
+        expect(changed).toEqual({});
       });
 
       it('should refuse to delete a job that waits with 409 and keep it', async () => {
@@ -376,7 +377,7 @@ export class QueueE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, jobState },
+            state: { jobState },
           }).toEqual({
             response: {
               status: 409,
@@ -387,8 +388,9 @@ export class QueueE2E {
                 statusCode: 409,
               },
             },
-            state: { changed: [], jobState: 'waiting' },
+            state: { jobState: 'waiting' },
           });
+          expect(changed).toEqual({});
         } finally {
           await job.remove();
         }
@@ -405,8 +407,8 @@ export class QueueE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_UNKNOWN_QUEUE);
+        expect(changed).toEqual({});
       });
 
       it('should answer 414 to a job id longer than the 100 characters of a route parameter', async () => {
@@ -420,8 +422,8 @@ export class QueueE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(QueueE2EExpected.DELETE_FAILED_JOB_LONG_ID);
+        expect(changed).toEqual({});
       });
     });
   }

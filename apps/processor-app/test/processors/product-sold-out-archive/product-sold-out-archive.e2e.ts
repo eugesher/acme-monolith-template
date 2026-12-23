@@ -57,8 +57,12 @@ export class ProductSoldOutArchiveE2E {
         );
 
         expect({
-          state: { changed, database: { product: productData, ledger_entry: ledgerEntryData } },
+          state: { database: { product: productData, ledger_entry: ledgerEntryData } },
         }).toEqual(ProductSoldOutArchiveE2EExpected.PROCESS_SOLD_OUT_PRODUCTS);
+        expect(changed).toEqual({
+          database: ['ledger_entry', 'product'],
+          cache: ['acme:catalog:v2:page:1:limit:20'],
+        });
       });
 
       it('should write nothing on the next run', async () => {
@@ -78,11 +82,11 @@ export class ProductSoldOutArchiveE2E {
 
         expect({
           state: {
-            changed,
             database: { product: productData },
             ledgerEntryCount: Number(ledgerEntryCount),
           },
         }).toEqual(ProductSoldOutArchiveE2EExpected.PROCESS_NEXT_RUN);
+        expect(changed).toEqual({});
       });
 
       it('should leave a product restocked between the search and the lock as it is', async () => {
@@ -97,9 +101,8 @@ export class ProductSoldOutArchiveE2E {
           const changed = await this.ctx.changedSince(arrangedState);
           const state = await this.stateOfProduct();
 
-          expect({ state: { changed, ...state } }).toEqual(
-            ProductSoldOutArchiveE2EExpected.PROCESS_RESTOCKED_MEANWHILE,
-          );
+          expect({ state }).toEqual(ProductSoldOutArchiveE2EExpected.PROCESS_RESTOCKED_MEANWHILE);
+          expect(changed).toEqual({ database: ['product_stock'] });
         });
       });
 
@@ -115,9 +118,8 @@ export class ProductSoldOutArchiveE2E {
           const changed = await this.ctx.changedSince(arrangedState);
           const state = await this.stateOfProduct();
 
-          expect({ state: { changed, ...state } }).toEqual(
-            ProductSoldOutArchiveE2EExpected.PROCESS_ARCHIVED_MEANWHILE,
-          );
+          expect({ state }).toEqual(ProductSoldOutArchiveE2EExpected.PROCESS_ARCHIVED_MEANWHILE);
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -142,12 +144,12 @@ export class ProductSoldOutArchiveE2E {
 
           expect({
             state: {
-              changed,
               failed: failedState,
               archived: archivedState,
               warnings: this.ctx.extractWarnings(),
             },
           }).toEqual(ProductSoldOutArchiveE2EExpected.PROCESS_FAILED_THEN_ARCHIVED);
+          expect(changed).toEqual({ database: ['ledger_entry', 'product'] });
         });
       });
     });

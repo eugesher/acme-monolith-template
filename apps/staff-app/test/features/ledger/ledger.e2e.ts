@@ -24,8 +24,8 @@ export class LedgerE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(LedgerE2EExpected.GET_MANY_BY_SUBJECT);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a malformed page with 400 from validation', async () => {
@@ -40,8 +40,8 @@ export class LedgerE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(LedgerE2EExpected.GET_MANY_MALFORMED_PAGE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a limit above 100 with 400 from validation', async () => {
@@ -56,8 +56,8 @@ export class LedgerE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(LedgerE2EExpected.GET_MANY_LIMIT_ABOVE_CAP);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -83,8 +83,8 @@ export class LedgerE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(expected);
+        expect(changed).toEqual({});
       });
 
       it('should list the entries of one correlation id', async () => {
@@ -104,8 +104,8 @@ export class LedgerE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(LedgerE2EExpected.GET_MANY_BY_CORRELATION_ID);
+          expect(changed).toEqual({});
         } finally {
           await this.ctx.dataSource.query('DELETE FROM ledger_entry WHERE id = 490');
         }
@@ -124,8 +124,8 @@ export class LedgerE2E {
 
         expect({
           response: { status: response.status, body: { ...window, ids: data.map(({ id }) => id) } },
-          state: { changed },
         }).toEqual(LedgerE2EExpected.GET_MANY_SECOND_PAGE);
+        expect(changed).toEqual({});
       });
 
       it('should answer an empty page for a subject without entries', async () => {
@@ -140,8 +140,8 @@ export class LedgerE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(LedgerE2EExpected.GET_MANY_EMPTY);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a subject id without its type with 400 from validation', async () => {
@@ -156,8 +156,8 @@ export class LedgerE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(LedgerE2EExpected.GET_MANY_SUBJECT_ID_ALONE);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -187,8 +187,8 @@ export class LedgerE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(expected);
+        expect(changed).toEqual({});
       });
     });
   }

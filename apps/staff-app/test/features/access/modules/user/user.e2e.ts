@@ -25,8 +25,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.GET_MANY_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer the asked page of the asked size', async () => {
@@ -40,8 +40,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.GET_MANY_SECOND_PAGE);
+        expect(changed).toEqual({});
       });
 
       it('should answer an empty page past the last one', async () => {
@@ -57,8 +57,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: { count, data } },
-          state: { changed },
         }).toEqual(UserE2EExpected.GET_MANY_PAST_THE_LAST_PAGE);
+        expect(changed).toEqual({});
       });
 
       it('should name every broken rule of the query with 400 from validation', async () => {
@@ -72,8 +72,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.GET_MANY_INVALID_QUERY);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -91,8 +91,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.GET_ONE_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer 404 for an unknown user', async () => {
@@ -106,8 +106,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.GET_ONE_UNKNOWN_USER);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -121,8 +121,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.GET_ONE_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -140,8 +140,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.GET_ROLES_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer 404 for an unknown user', async () => {
@@ -155,8 +155,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.GET_ROLES_UNKNOWN_USER);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -170,8 +170,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.GET_ROLES_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -206,11 +206,11 @@ export class UserE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             responses: { login: { status: loginResponse.status, body: loginResponse.body } },
             database: { staff_user: staffUserData, staff_user_roles: staffUserRolesData },
           },
         }).toEqual(UserE2EExpected.REGISTER_SUCCESS);
+        expect(changed).toEqual({ database: ['staff_user', 'staff_user_roles'] });
         expect(staffUserData[0].id).toEqual(response.body.id);
         expect(staffUserRolesData[0].user_id).toEqual(response.body.id);
       });
@@ -235,8 +235,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user: staffUserData } },
+          state: { database: { staff_user: staffUserData } },
         }).toEqual(UserE2EExpected.REGISTER_UNKNOWN_ROLE);
+        expect(changed).toEqual({});
       });
 
       it('should let one of two simultaneous registrations with one email through and refuse the other with 409', async () => {
@@ -268,10 +269,10 @@ export class UserE2E {
             .toSorted((left, right) => left.status - right.status)
             .map(({ status, body }) => ({ status, body })),
           state: {
-            changed,
             database: { staff_user: staffUserData, staff_user_roles: staffUserRolesData },
           },
         }).toEqual(UserE2EExpected.REGISTER_RACE);
+        expect(changed).toEqual({ database: ['staff_user', 'staff_user_roles'] });
       });
 
       it('should refuse a taken email in another case with 409', async () => {
@@ -294,8 +295,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user: staffUserData } },
+          state: { database: { staff_user: staffUserData } },
         }).toEqual(UserE2EExpected.REGISTER_EMAIL_TAKEN);
+        expect(changed).toEqual({});
       });
 
       it('should trim a padded email before it checks it', async () => {
@@ -318,8 +320,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user: staffUserData } },
+          state: { database: { staff_user: staffUserData } },
         }).toEqual(UserE2EExpected.REGISTER_PADDED_EMAIL);
+        expect(changed).toEqual({ database: ['staff_user'] });
       });
 
       it('should create a user without roles for an empty list', async () => {
@@ -347,10 +350,10 @@ export class UserE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { staff_user: staffUserData, staff_user_roles: staffUserRolesData },
           },
         }).toEqual(UserE2EExpected.REGISTER_EMPTY_ROLES);
+        expect(changed).toEqual({ database: ['staff_user'] });
         expect(staffUserData[0].id).toEqual(response.body.id);
       });
 
@@ -373,8 +376,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user: staffUserData } },
+          state: { database: { staff_user: staffUserData } },
         }).toEqual(UserE2EExpected.REGISTER_QUOTED_EMAIL);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -397,8 +401,9 @@ export class UserE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { staff_user: staffUserData } },
+            state: { database: { staff_user: staffUserData } },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
 
@@ -436,8 +441,8 @@ export class UserE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });
@@ -465,8 +470,9 @@ export class UserE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { staff_user_roles: staffUserRolesData } },
+            state: { database: { staff_user_roles: staffUserRolesData } },
           }).toEqual(UserE2EExpected.REASSIGN_ROLES_EMPTY);
+          expect(changed).toEqual({ database: ['staff_user_roles'] });
         } finally {
           await this.ctx.dataSource.query(
             'INSERT INTO staff_user_roles (user_id, role_id) VALUES (4, 3)',
@@ -492,8 +498,9 @@ export class UserE2E {
 
           expect({
             responses: responses.map(({ status }) => ({ status })),
-            state: { changed, database: { staff_user_roles: staffUserRolesData } },
+            state: { database: { staff_user_roles: staffUserRolesData } },
           }).toEqual(UserE2EExpected.REASSIGN_ROLES_CONCURRENT);
+          expect(changed).toEqual({ database: ['staff_user_roles'] });
         } finally {
           await this.ctx.dataSource.query('DELETE FROM staff_user_roles WHERE user_id = 4');
           await this.ctx.dataSource.query(
@@ -515,8 +522,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user_roles: staffUserRolesData } },
+          state: { database: { staff_user_roles: staffUserRolesData } },
         }).toEqual(UserE2EExpected.REASSIGN_ROLES_SUCCESS);
+        expect(changed).toEqual({ database: ['staff_user_roles'] });
       });
 
       it('should answer 422 for a role that is not stored and change nothing', async () => {
@@ -532,8 +540,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user_roles: staffUserRolesData } },
+          state: { database: { staff_user_roles: staffUserRolesData } },
         }).toEqual(UserE2EExpected.REASSIGN_ROLES_UNKNOWN_ROLE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an admin who would take access:manage from themselves with 409 and change nothing', async () => {
@@ -549,8 +558,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user_roles: staffUserRolesData } },
+          state: { database: { staff_user_roles: staffUserRolesData } },
         }).toEqual(UserE2EExpected.REASSIGN_ROLES_OWN_ACCESS_LOST);
+        expect(changed).toEqual({});
       });
 
       it('should let an admin change their own roles while access:manage stays', async () => {
@@ -567,8 +577,9 @@ export class UserE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { staff_user_roles: staffUserRolesData } },
+            state: { database: { staff_user_roles: staffUserRolesData } },
           }).toEqual(UserE2EExpected.REASSIGN_ROLES_OWN_ACCESS_KEPT);
+          expect(changed).toEqual({ database: ['staff_user_roles'] });
         } finally {
           await this.ctx.dataSource.query(
             'DELETE FROM staff_user_roles WHERE user_id = 1 AND role_id = 2',
@@ -597,8 +608,9 @@ export class UserE2E {
 
           expect({
             responses: { ok: responses.filter(({ ok }) => ok).length },
-            state: { changed, database: { active_managers: activeManagersData } },
-          }).toEqual(UserE2EExpected.REASSIGN_ROLES_LAST_ADMINS_CONCURRENT);
+            state: { database: { active_managers: activeManagersData } },
+          }).toEqual(UserE2EExpected.LAST_ADMINS_CONCURRENT);
+          expect(changed).toEqual({ database: ['staff_user_roles'] });
         } finally {
           await this.restoreAdmins();
         }
@@ -616,8 +628,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.REASSIGN_ROLES_UNKNOWN_USER);
+        expect(changed).toEqual({});
       });
 
       it('should answer 200 for the roles the user has and keep them', async () => {
@@ -633,8 +645,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user_roles: staffUserRolesData } },
+          state: { database: { staff_user_roles: staffUserRolesData } },
         }).toEqual(UserE2EExpected.REASSIGN_ROLES_UNCHANGED);
+        expect(changed).toEqual({});
       });
 
       it('should answer 409 and change nothing when the admin is disabled during the change', async () => {
@@ -659,8 +672,9 @@ export class UserE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { staff_user_roles: staffUserRolesData } },
+            state: { database: { staff_user_roles: staffUserRolesData } },
           }).toEqual(UserE2EExpected.REASSIGN_ROLES_DISABLED_MEANWHILE);
+          expect(changed).toEqual({ database: ['staff_user'] });
         } finally {
           await this.restoreAdmins();
         }
@@ -678,8 +692,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.REASSIGN_ROLES_INVALID_ID);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -708,8 +722,8 @@ export class UserE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });
@@ -736,7 +750,6 @@ export class UserE2E {
           expect({
             response: { status: response.status, body: response.body },
             state: {
-              changed,
               responses: {
                 meBefore: { status: meBeforeResponse.status },
                 meAfter: { status: meAfterResponse.status },
@@ -744,6 +757,7 @@ export class UserE2E {
               database: { staff_user: staffUserData },
             },
           }).toEqual(UserE2EExpected.DISABLE_SUCCESS);
+          expect(changed).toEqual({ database: ['staff_user'] });
         } finally {
           await this.ctx.dataSource.query("UPDATE staff_user SET status = 'active' WHERE id = 3");
         }
@@ -758,8 +772,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user: staffUserData } },
+          state: { database: { staff_user: staffUserData } },
         }).toEqual(UserE2EExpected.DISABLE_DISABLED);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an admin who disables themselves with 409 and change nothing', async () => {
@@ -771,8 +786,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user: staffUserData } },
+          state: { database: { staff_user: staffUserData } },
         }).toEqual(UserE2EExpected.DISABLE_SELF);
+        expect(changed).toEqual({});
       });
 
       it('should keep one of the last two admins who disable each other at once', async () => {
@@ -792,8 +808,9 @@ export class UserE2E {
 
           expect({
             responses: { ok: responses.filter(({ ok }) => ok).length },
-            state: { changed, database: { active_managers: activeManagersData } },
-          }).toEqual(UserE2EExpected.DISABLE_LAST_ADMINS_CONCURRENT);
+            state: { database: { active_managers: activeManagersData } },
+          }).toEqual(UserE2EExpected.LAST_ADMINS_CONCURRENT);
+          expect(changed).toEqual({ database: ['staff_user'] });
         } finally {
           await this.restoreAdmins();
         }
@@ -808,8 +825,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.DISABLE_UNKNOWN_USER);
+        expect(changed).toEqual({});
       });
 
       it('should answer 409 and keep the user active when the admin is disabled during the change', async () => {
@@ -830,8 +847,9 @@ export class UserE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { staff_user: staffUserData } },
+            state: { database: { staff_user: staffUserData } },
           }).toEqual(UserE2EExpected.DISABLE_DISABLED_MEANWHILE);
+          expect(changed).toEqual({ database: ['staff_user'] });
         } finally {
           await this.restoreAdmins();
         }
@@ -848,8 +866,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.DISABLE_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -877,7 +895,6 @@ export class UserE2E {
           expect({
             response: { status: response.status, body: response.body },
             state: {
-              changed,
               responses: {
                 meBefore: { status: meBeforeResponse.status },
                 meAfter: { status: meAfterResponse.status },
@@ -885,6 +902,7 @@ export class UserE2E {
               database: { staff_user: staffUserData },
             },
           }).toEqual(UserE2EExpected.ENABLE_SUCCESS);
+          expect(changed).toEqual({ database: ['staff_user'] });
         } finally {
           await this.ctx.dataSource.query("UPDATE staff_user SET status = 'active' WHERE id = 3");
         }
@@ -899,8 +917,9 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_user: staffUserData } },
+          state: { database: { staff_user: staffUserData } },
         }).toEqual(UserE2EExpected.ENABLE_ACTIVE);
+        expect(changed).toEqual({});
       });
 
       it('should answer 404 for an unknown user', async () => {
@@ -912,8 +931,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.ENABLE_UNKNOWN_USER);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -927,8 +946,8 @@ export class UserE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(UserE2EExpected.ENABLE_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }

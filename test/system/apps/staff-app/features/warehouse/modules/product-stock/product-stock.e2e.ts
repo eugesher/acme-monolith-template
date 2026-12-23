@@ -41,10 +41,10 @@ export class ProductStockE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product_stock: productStockData, ledger_entry: ledgerEntryData },
           },
         }).toEqual(ProductStockE2EExpected.ADD_SUCCESS);
+        expect(changed).toEqual({ database: ['idempotency_key', 'ledger_entry', 'product_stock'] });
         expect(ledgerEntryData[0].operation_key).toEqual(
           `product-restocked:${productStockData[0].id}`,
         );

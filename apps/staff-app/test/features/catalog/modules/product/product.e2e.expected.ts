@@ -77,7 +77,6 @@ export class ProductE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_BY_TAG = {
     response: {
@@ -110,14 +109,12 @@ export class ProductE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_UNUSED_TAG = {
     response: {
       status: HttpStatus.OK,
       body: { page: 1, limit: 20, count: 0, pageCount: 0, total: 0, data: [] },
     },
-    state: { changed: [] },
   };
   public static readonly GET_ONE_SUCCESS = {
     response: {
@@ -132,7 +129,6 @@ export class ProductE2EExpected {
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_ONE_UNKNOWN_PRODUCT = {
     response: {
@@ -144,7 +140,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_ONE_UNKNOWN_QUERY = {
     response: {
@@ -156,7 +151,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_INVALID_JSON = {
     response: {
@@ -169,7 +163,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       rootLoggerWarnCalls: [
         [
           {
@@ -201,7 +194,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_SUCCESS = {
     response: {
@@ -217,7 +209,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['queue ledger-append', 'table product'],
       database: {
         product: [
           {
@@ -262,7 +253,7 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { product: [] } },
+    state: { database: { product: [] } },
   };
   public static readonly CREATE_SKU_TAKEN = {
     response: {
@@ -274,10 +265,7 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: {
-      changed: [],
-      database: { product: [{ id: '100', name: 'Seeded reference product' }] },
-    },
+    state: { database: { product: [{ id: '100', name: 'Seeded reference product' }] } },
   };
   public static readonly UPDATE_SUCCESS = {
     response: {
@@ -293,7 +281,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['cache acme:catalog:v2:page:1:limit:20', 'table product'],
       database: {
         product: [
           {
@@ -324,7 +311,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         product: [
           {
@@ -361,7 +347,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly UPDATE_STALE_IF_MATCH = {
     response: {
@@ -374,7 +359,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         product: [
           {
@@ -400,7 +384,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly UPDATE_CONCURRENT = {
     responses: [
@@ -410,7 +393,7 @@ export class ProductE2EExpected {
       { status: HttpStatus.OK },
       { status: HttpStatus.OK },
     ],
-    state: { changed: ['table product'], database: { product: [{ id: '104', version: 6 }] } },
+    state: { database: { product: [{ id: '104', version: 6 }] } },
   };
   public static readonly ARCHIVE_SUCCESS = {
     response: {
@@ -426,7 +409,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['cache acme:catalog:v2:page:1:limit:20', 'queue ledger-append', 'table product'],
       database: {
         product: [
           {
@@ -472,7 +454,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         product: [
           {
@@ -503,7 +484,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['cache acme:catalog:v2:page:1:limit:20', 'queue ledger-append', 'table product'],
       database: {
         product: [
           {
@@ -549,7 +529,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         product: [
           {
@@ -580,7 +559,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['queue ledger-append', 'table product'],
       database: {
         product: [
           {
@@ -622,7 +600,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { product: [{ status: 'draft', version: 1 }] },
       queues: { ledgerAppend: [] },
       cache: { keys: ['acme:catalog:v2:page:1:limit:20'] },
@@ -645,7 +622,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { product: [{ status: 'archived', version: 1 }] },
       queues: { ledgerAppend: [] },
       cache: { keys: ['acme:catalog:v2:page:1:limit:20'] },
@@ -667,7 +643,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_TAGS_SUCCESS = {
     response: {
@@ -679,11 +654,9 @@ export class ProductE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_TAGS_EMPTY = {
     response: { status: HttpStatus.OK, body: { data: [] } },
-    state: { changed: [] },
   };
   public static readonly GET_TAGS_UNKNOWN_PRODUCT = {
     response: {
@@ -695,7 +668,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_TAGS_INVALID_ID = {
     response: {
@@ -714,7 +686,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REPLACE_TAGS_SUCCESS = {
     response: {
@@ -727,7 +698,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['table tag_subject'],
       database: {
         tag_subject: [
           { tag_id: '300', subject_type: 'product', subject_id: '103' },
@@ -739,7 +709,6 @@ export class ProductE2EExpected {
   public static readonly REPLACE_TAGS_REPLACE_AND_CLEAR = {
     response: { status: HttpStatus.OK, body: { data: [{ id: '301', name: 'promo' }] } },
     state: {
-      changed: ['table tag_subject'],
       responses: { cleared: { status: HttpStatus.OK, body: { data: [] } } },
       database: { tag_subject: [] },
     },
@@ -755,7 +724,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       responses: {
         tags: {
           status: HttpStatus.OK,
@@ -779,14 +747,12 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_SECOND_PAGE = {
     response: {
       status: HttpStatus.OK,
       body: { page: 2, limit: 3, count: 3, pageCount: 3, total: 7, ids: ['103', '102', '101'] },
     },
-    state: { changed: [] },
   };
   public static readonly GET_MANY_INVALID_QUERY = {
     response: {
@@ -804,7 +770,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_ONE_MALFORMED_ID = {
     response: {
@@ -818,7 +783,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_LOWER_CASE_SKU = {
     response: {
@@ -839,7 +803,7 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { product: [] } },
+    state: { database: { product: [] } },
   };
   public static readonly CREATE_NAME_OF_WIDE_CHARACTERS = {
     response: {
@@ -851,7 +815,7 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { product: [] } },
+    state: { database: { product: [] } },
   };
   public static readonly CREATE_CONCURRENT = {
     responses: [
@@ -859,7 +823,6 @@ export class ProductE2EExpected {
       { status: HttpStatus.CONFLICT, code: 'PRODUCT_SKU_TAKEN' },
     ],
     state: {
-      changed: ['queue ledger-append', 'table product'],
       database: {
         product: [{ sku: 'E2E-0005', name: 'Raced sku', status: 'draft', version: 1 }],
       },
@@ -880,7 +843,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['table product'],
       database: {
         product: [
           { sku: 'E2E-0006', name: 'Product without a ledger record', status: 'draft', version: 1 },
@@ -899,7 +861,7 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       },
     },
-    state: { changed: [], queues: { ledgerAppend: [] } },
+    state: { queues: { ledgerAppend: [] } },
   };
   public static readonly CREATE_OTHER_TYPES = {
     response: {
@@ -929,7 +891,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_TOO_LONG = {
     response: {
@@ -954,7 +915,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly UPDATE_UNKNOWN_PRODUCT = {
     response: {
@@ -966,12 +926,10 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly UPDATE_EMPTY_IF_MATCH = {
     response: { status: HttpStatus.OK },
     state: {
-      changed: ['table product'],
       database: { product: [{ name: 'Renamed without a version', status: 'draft', version: 2 }] },
       queues: { ledgerAppend: [] },
     },
@@ -987,7 +945,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { product: [{ name: 'Product of one case', status: 'draft', version: 1 }] },
       queues: { ledgerAppend: [] },
     },
@@ -995,7 +952,6 @@ export class ProductE2EExpected {
   public static readonly UPDATE_AFTER_CONFLICTS = {
     response: { status: HttpStatus.OK, body: { name: 'Renamed on the fifth attempt', version: 6 } },
     state: {
-      changed: ['table product'],
       database: {
         product: [{ name: 'Renamed on the fifth attempt', status: 'draft', version: 6 }],
       },
@@ -1013,7 +969,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['table product'],
       database: { product: [{ name: 'Product of one case', status: 'draft', version: 6 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1029,7 +984,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['table product'],
       database: { product: [{ name: 'Product of one case', status: 'draft', version: 2 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1045,7 +999,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { product: [{ name: 'Product of one case', status: 'draft', version: 0 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1053,7 +1006,6 @@ export class ProductE2EExpected {
   public static readonly UPDATE_WITHOUT_CACHE = {
     response: { status: HttpStatus.OK },
     state: {
-      changed: ['table product'],
       database: { product: [{ name: 'Renamed without the cache', status: 'draft', version: 2 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1069,7 +1021,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly ARCHIVE_STALE_IF_MATCH_ACTIVE = {
     response: {
@@ -1082,7 +1033,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { product: [{ name: 'Product of one case', status: 'active', version: 3 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1098,7 +1048,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { product: [{ name: 'Product of one case', status: 'archived', version: 3 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1106,7 +1055,6 @@ export class ProductE2EExpected {
   public static readonly ARCHIVE_DRAFT = {
     response: { status: HttpStatus.OK },
     state: {
-      changed: ['queue ledger-append', 'table product'],
       database: { product: [{ name: 'Product of one case', status: 'archived', version: 2 }] },
       queues: {
         ledgerAppend: [
@@ -1125,7 +1073,6 @@ export class ProductE2EExpected {
       { status: HttpStatus.OK, version: 2 },
     ],
     state: {
-      changed: ['queue ledger-append', 'table product'],
       database: { product: [{ name: 'Product of one case', status: 'archived', version: 2 }] },
       queues: {
         ledgerAppend: [
@@ -1140,7 +1087,6 @@ export class ProductE2EExpected {
   public static readonly ARCHIVE_WITHOUT_REDIS = {
     response: { status: HttpStatus.OK },
     state: {
-      changed: ['table product'],
       database: { product: [{ name: 'Product of one case', status: 'archived', version: 2 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1148,7 +1094,6 @@ export class ProductE2EExpected {
   public static readonly ARCHIVE_STORED_VERSION_ZERO = {
     response: { status: HttpStatus.OK, body: { version: 1 } },
     state: {
-      changed: ['queue ledger-append', 'table product'],
       database: { product: [{ name: 'Product of one case', status: 'archived', version: 1 }] },
       queues: {
         ledgerAppend: [
@@ -1170,7 +1115,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly PUBLISH_STALE_IF_MATCH_DRAFT = {
     response: {
@@ -1183,7 +1127,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { product: [{ name: 'Product of one case', status: 'draft', version: 3 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1199,7 +1142,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { product: [{ name: 'Product of one case', status: 'active', version: 3 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1215,7 +1157,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { product: [{ name: 'Product of one case', status: 'draft', version: 1 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1227,7 +1168,6 @@ export class ProductE2EExpected {
       { status: HttpStatus.OK, version: 2 },
     ],
     state: {
-      changed: ['queue ledger-append', 'table product'],
       database: { product: [{ name: 'Product of one case', status: 'active', version: 2 }] },
       queues: {
         ledgerAppend: [
@@ -1250,7 +1190,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['table product'],
       database: { product: [{ name: 'Product of one case', status: 'draft', version: 6 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1266,7 +1205,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['table product'],
       database: { product: [{ name: 'Product of one case', status: 'draft', version: 2 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1282,7 +1220,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: { product: [{ name: 'Product of one case', status: 'draft', version: 0 }] },
       queues: { ledgerAppend: [] },
     },
@@ -1304,7 +1241,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly PUBLISH_MALFORMED_IF_MATCH = {
     response: {
@@ -1316,7 +1252,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REPLACE_TAGS_UNCHANGED = {
     response: {
@@ -1329,7 +1264,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         tag_subject: [
           { tag_id: '300', created_at: new Date('2026-01-01T00:00:00.000Z') },
@@ -1352,7 +1286,7 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { tag_subject: [] } },
+    state: { database: { tag_subject: [] } },
   };
   public static readonly REPLACE_TAGS_INVALID_ID = {
     response: {
@@ -1371,7 +1305,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REPLACE_TAGS_NOT_A_LIST = {
     response: {
@@ -1390,7 +1323,6 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly REPLACE_TAGS_TOO_MANY = {
     response: {
@@ -1409,6 +1341,5 @@ export class ProductE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
 }

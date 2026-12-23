@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 
 import { AppHttpAdapter } from '@acme-libs/app';
 import { AppNameEnum } from '@acme-libs/kernel';
-import { E2EContext, type E2EState } from '@acme-libs/testing';
+import { E2EContext, type IE2EState, type IE2EStateChanges } from '@acme-libs/testing';
 import { AppModule as ProcessorAppModule } from '@acme-processor/app';
 import type { Maybe } from '@acme-libs/toolkit';
 
@@ -46,10 +46,10 @@ export abstract class SystemE2EContext extends E2EContext {
     return value;
   }
 
-  public async changedOnceProcessed(state: E2EState): Promise<string[]> {
+  public async changedOnceProcessed(state: IE2EState): Promise<IE2EStateChanges> {
     return await this.pollUntil(
       () => this.changedSince(state),
-      (changed) => !changed.some((name) => name.startsWith('queue ')),
+      ({ queues }) => !queues,
     );
   }
 

@@ -36,7 +36,6 @@ export class NoteE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_LIST_RESOLVED = {
     response: {
@@ -62,7 +61,6 @@ export class NoteE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_LIST_BY_SUBJECT_TYPE = {
     response: {
@@ -110,7 +108,6 @@ export class NoteE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_LIST_SUBJECT_ID_ALONE = {
     response: {
@@ -124,14 +121,12 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_LIST_OWN_NOTES = {
     response: {
       status: HttpStatus.OK,
       body: { page: 1, limit: 20, count: 0, pageCount: 0, total: 0, data: [] },
     },
-    state: { changed: [] },
   };
   public static readonly GET_DETAILS_SUCCESS = {
     response: {
@@ -149,7 +144,6 @@ export class NoteE2EExpected {
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_DETAILS_UNKNOWN_NOTE = {
     response: {
@@ -161,7 +155,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_DETAILS_OF_ANOTHER_USER = {
     response: {
@@ -173,7 +166,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_DETAILS_INVALID_ID = {
     response: {
@@ -192,7 +184,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_REVISIONS_SUCCESS = {
     response: {
@@ -219,7 +210,6 @@ export class NoteE2EExpected {
         ],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_REVISIONS_UNKNOWN_NOTE = {
     response: {
@@ -231,7 +221,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_REVISIONS_OF_ANOTHER_USER = {
     response: {
@@ -243,7 +232,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_REVISIONS_INVALID_ID = {
     response: {
@@ -262,7 +250,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_SUCCESS = {
     response: {
@@ -281,7 +268,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: ['table note'],
       database: {
         note: [
           {
@@ -317,10 +303,7 @@ export class NoteE2EExpected {
         updatedAt: expect.any(String),
       },
     },
-    state: {
-      changed: ['table note'],
-      database: { note: [{ title: 'Refund call', body: 'Refunded.' }] },
-    },
+    state: { database: { note: [{ title: 'Refund call', body: 'Refunded.' }] } },
   };
   public static readonly CREATE_TITLE_FROM_BODY = {
     response: {
@@ -338,10 +321,7 @@ export class NoteE2EExpected {
         updatedAt: expect.any(String),
       },
     },
-    state: {
-      changed: ['table note'],
-      database: { note: [{ title: 'Refunded.', body: 'Refunded.' }] },
-    },
+    state: { database: { note: [{ title: 'Refunded.', body: 'Refunded.' }] } },
   };
   public static readonly CREATE_BLANK_BODY = {
     response: {
@@ -357,7 +337,7 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { note: [] } },
+    state: { database: { note: [] } },
   };
   public static readonly CREATE_TITLE_TOO_LONG = {
     response: {
@@ -373,7 +353,7 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { note: [] } },
+    state: { database: { note: [] } },
   };
   public static readonly UPDATE_SUCCESS = {
     response: {
@@ -392,7 +372,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: ['table note', 'table note_revision'],
       database: {
         note: [
           {
@@ -443,7 +422,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           {
@@ -475,7 +453,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           {
@@ -507,7 +484,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           {
@@ -538,7 +514,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           {
@@ -570,7 +545,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           {
@@ -602,7 +576,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           {
@@ -653,7 +626,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: ['table note', 'table note_revision'],
       database: {
         note: [
           {
@@ -699,7 +671,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           { title: 'Updated with the same body.', body: 'Updated with the same body.', version: 1 },
@@ -724,7 +695,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: ['table note'],
       database: {
         note: [
           {
@@ -755,7 +725,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           {
@@ -786,7 +755,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           {
@@ -823,7 +791,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           {
@@ -846,7 +813,6 @@ export class NoteE2EExpected {
   public static readonly DELETE_SUCCESS = {
     response: { status: HttpStatus.NO_CONTENT, body: {} },
     state: {
-      changed: ['table note'],
       responses: {
         note: {
           status: HttpStatus.NOT_FOUND,
@@ -897,7 +863,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [
           {
@@ -927,14 +892,11 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.PRECONDITION_FAILED,
       },
     },
-    state: { changed: [], database: { note: [{ id: '204', version: 1, deleted_at: null }] } },
+    state: { database: { note: [{ id: '204', version: 1, deleted_at: null }] } },
   };
   public static readonly DELETE_MATCHING_IF_MATCH = {
     response: { status: HttpStatus.NO_CONTENT, body: {} },
-    state: {
-      changed: ['table note'],
-      database: { note: [{ id: '290', version: 3, deleted_at: expect.any(Date) }] },
-    },
+    state: { database: { note: [{ id: '290', version: 3, deleted_at: expect.any(Date) }] } },
   };
   public static readonly GET_LIST_OPEN_SECOND_PAGE = {
     response: {
@@ -948,7 +910,6 @@ export class NoteE2EExpected {
         data: [NoteE2EExpected.GET_LIST_BY_SUBJECT.response.body.data[1]],
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_LIST_MALFORMED_RESOLUTION = {
     response: {
@@ -962,7 +923,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly GET_LIST_INVALID_QUERY = {
     response: {
@@ -993,7 +953,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_MALFORMED_SUBJECT = {
     response: {
@@ -1018,14 +977,11 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [], database: { note: [] } },
+    state: { database: { note: [] } },
   };
   public static readonly CREATE_LONGEST = {
     response: { status: HttpStatus.CREATED },
-    state: {
-      changed: ['table note'],
-      database: { note: [{ title_length: '100', body_length: '4000' }] },
-    },
+    state: { database: { note: [{ title_length: '100', body_length: '4000' }] } },
   };
   public static readonly CREATE_OTHER_TYPES = {
     response: {
@@ -1070,7 +1026,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly CREATE_TOO_LONG = {
     response: {
@@ -1100,7 +1055,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly UPDATE_UNKNOWN_NOTE = {
     response: {
@@ -1112,7 +1066,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly UPDATE_AFTER_CONFLICTS = {
     response: {
@@ -1120,7 +1073,6 @@ export class NoteE2EExpected {
       body: { body: 'Updated on the fifth attempt.', version: 6 },
     },
     state: {
-      changed: ['table note', 'table note_revision'],
       database: {
         note: [
           {
@@ -1155,7 +1107,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: ['table note'],
       database: {
         note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 6, deleted_at: null }],
         note_revision: [],
@@ -1173,7 +1124,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: ['table note'],
       database: {
         note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 2, deleted_at: null }],
         note_revision: [],
@@ -1191,7 +1141,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: ['table note'],
       database: {
         note: [
           {
@@ -1217,7 +1166,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: [],
       database: {
         note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 0, deleted_at: null }],
         note_revision: [],
@@ -1241,7 +1189,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly UPDATE_MALFORMED_IF_MATCH = {
     response: {
@@ -1253,7 +1200,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly UPDATE_OTHER_TYPES = {
     response: {
@@ -1283,7 +1229,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly UPDATE_TOO_LONG = {
     response: {
@@ -1303,7 +1248,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly UPDATE_EMPTY = {
     response: {
@@ -1322,7 +1266,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly RESOLVE_CONFLICT = {
     response: {
@@ -1335,7 +1278,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: ['table note'],
       database: {
         note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 6, deleted_at: null }],
         note_revision: [],
@@ -1353,7 +1295,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: ['table note'],
       database: {
         note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 2, deleted_at: null }],
         note_revision: [],
@@ -1377,7 +1318,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly RESOLVE_MALFORMED_IF_MATCH = {
     response: {
@@ -1389,7 +1329,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly DELETE_UNKNOWN_NOTE = {
     response: {
@@ -1401,12 +1340,10 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: [] },
   };
   public static readonly DELETE_OUTRUN = {
     response: { status: HttpStatus.NO_CONTENT, body: {} },
     state: {
-      changed: ['table note'],
       database: {
         note: [
           {
@@ -1432,7 +1369,6 @@ export class NoteE2EExpected {
       },
     },
     state: {
-      changed: ['table note'],
       database: {
         note: [{ title: 'Raced', body: 'Raced note.', resolved: 0, version: 2, deleted_at: null }],
         note_revision: [],
@@ -1449,7 +1385,7 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
-    state: { changed: ['table note'], database: { note: [], note_revision: [] } },
+    state: { database: { note: [], note_revision: [] } },
   };
   public static readonly DELETE_INVALID_ID = {
     response: {
@@ -1468,7 +1404,6 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
   public static readonly DELETE_MALFORMED_IF_MATCH = {
     response: {
@@ -1480,6 +1415,5 @@ export class NoteE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { changed: [] },
   };
 }

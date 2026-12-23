@@ -23,8 +23,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_MANY_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer the page window it was asked for', async () => {
@@ -39,8 +39,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_MANY_PAGE);
+        expect(changed).toEqual({});
       });
 
       it('should list only the orders that carry the tag', async () => {
@@ -55,8 +55,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_MANY_BY_TAG);
+        expect(changed).toEqual({});
       });
 
       it('should answer an empty page for a tag no order carries', async () => {
@@ -71,8 +71,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_MANY_UNUSED_TAG);
+        expect(changed).toEqual({});
       });
 
       it('should name every broken rule of the query with 400 from validation', async () => {
@@ -86,8 +86,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_MANY_INVALID_QUERY);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -105,8 +105,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_ONE_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer an unknown order with 404', async () => {
@@ -120,8 +120,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_ONE_UNKNOWN_ORDER);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a malformed order id with 400 from validation', async () => {
@@ -135,8 +135,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_ONE_MALFORMED_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -154,8 +154,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_TAGS_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer an empty list for an order without tags', async () => {
@@ -169,8 +169,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_TAGS_EMPTY);
+        expect(changed).toEqual({});
       });
 
       it('should answer an unknown order with 404', async () => {
@@ -184,8 +184,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_TAGS_UNKNOWN_ORDER);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -199,8 +199,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.GET_TAGS_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -228,8 +228,9 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { tag_subject: tagSubjectData } },
+          state: { database: { tag_subject: tagSubjectData } },
         }).toEqual(OrderE2EExpected.REPLACE_TAGS_SUCCESS);
+        expect(changed).toEqual({ database: ['tag_subject'] });
       });
 
       it('should replace the tags the order had and clear them with an empty list', async () => {
@@ -252,11 +253,11 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             responses: { cleared: { status: clearedResponse.status, body: clearedResponse.body } },
             database: { tag_subject: tagSubjectData },
           },
         }).toEqual(OrderE2EExpected.REPLACE_TAGS_REPLACE_AND_CLEAR);
+        expect(changed).toEqual({ database: ['tag_subject'] });
       });
 
       it('should refuse an unknown tag with 422 and keep the tags the order had', async () => {
@@ -275,10 +276,10 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             responses: { tags: { status: tagsResponse.status, body: tagsResponse.body } },
           },
         }).toEqual(OrderE2EExpected.REPLACE_TAGS_UNKNOWN_TAG);
+        expect(changed).toEqual({});
       });
 
       it('should answer an unknown order with 404', async () => {
@@ -293,8 +294,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.REPLACE_TAGS_UNKNOWN_ORDER);
+        expect(changed).toEqual({});
       });
 
       it('should keep the tags as they are for the tags the order has', async () => {
@@ -321,8 +322,8 @@ export class OrderE2E {
           expect({
             arranged: { response: { status: arrangedResponse.status } },
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(OrderE2EExpected.REPLACE_TAGS_UNCHANGED);
+          expect(changed).toEqual({});
           expect(tagSubjectData).toEqual(arrangedTagSubjectData);
         } finally {
           await this.ctx.dataSource.query(
@@ -343,8 +344,8 @@ export class OrderE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(OrderE2EExpected.REPLACE_TAGS_INVALID_ID);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -373,8 +374,8 @@ export class OrderE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });

@@ -2,7 +2,19 @@ import type { DataSource } from 'typeorm';
 
 import type { IE2ERedis } from './e2e-redis.interface';
 
-export type E2EState = ReadonlyMap<string, string>;
+type StateValues = ReadonlyMap<string, string>;
+
+export interface IE2EState {
+  database: StateValues;
+  queues: StateValues;
+  cache: StateValues;
+}
+
+export interface IE2EStateChanges {
+  database?: string[];
+  queues?: string[];
+  cache?: string[];
+}
 
 interface IE2EStateSource {
   dataSource: DataSource;
@@ -11,28 +23,37 @@ interface IE2EStateSource {
 }
 
 export class E2EStateHelper {
+  private static readonly PARTS = ['database', 'queues', 'cache'] as const;
   private static readonly THROTTLE_PREFIX = 'throttle:';
   private static readonly SCHEDULED_JOB_PREFIX = 'repeat:';
   private static readonly JOB_LISTS = ['wait', 'paused', 'active'];
   private static readonly JOB_SETS = ['prioritized', 'delayed', 'failed', 'completed'];
 
-  public static async read(source: IE2EStateSource): Promise<E2EState> {
+  public static async read(source: IE2EStateSource): Promise<IE2EState> {
     const { dataSource, redis, queuePrefix } = source;
     const keys = (await redis.call('KEYS', '*')) as string[];
     const queueKeys = keys.filter((key) => key.startsWith(`${queuePrefix}:`));
     const cacheKeys = keys.filter(
       (key) => !queueKeys.includes(key) && !key.startsWith(E2EStateHelper.THROTTLE_PREFIX),
     );
-    const parts = await Promise.all([
+    const [database, queues, cache] = await Promise.all([
       E2EStateHelper.readTables(dataSource),
       E2EStateHelper.readQueues(redis, queuePrefix, queueKeys),
       E2EStateHelper.readCache(redis, cacheKeys),
     ]);
 
-    return new Map(parts.flat());
+    return { database: new Map(database), queues: new Map(queues), cache: new Map(cache) };
   }
 
-  public static changes(before: E2EState, after: E2EState): string[] {
+  public static changes(before: IE2EState, after: IE2EState): IE2EStateChanges {
+    const changes = E2EStateHelper.PARTS.map(
+      (part) => [part, E2EStateHelper.changedNames(before[part], after[part])] as const,
+    );
+
+    return Object.fromEntries(changes.filter(([, names]) => names.length > 0));
+  }
+
+  private static changedNames(before: StateValues, after: StateValues): string[] {
     const names = [...new Set([...before.keys(), ...after.keys()])];
 
     return names.filter((name) => (before.get(name) ?? '') !== (after.get(name) ?? '')).sort();
@@ -48,7 +69,7 @@ export class E2EStateHelper {
       tables.map(async ({ name }): Promise<[string, string]> => {
         const rows: unknown[] = await dataSource.query(`SELECT * FROM \`${name}\``);
 
-        return [`table ${name}`, E2EStateHelper.join(rows.map((row) => JSON.stringify(row)))];
+        return [name, E2EStateHelper.join(rows.map((row) => JSON.stringify(row)))];
       }),
     );
   }
@@ -64,7 +85,7 @@ export class E2EStateHelper {
       names.map(async (name): Promise<[string, string]> => {
         const jobs = await E2EStateHelper.readJobs(redis, `${prefix}:${name}`);
 
-        return [`queue ${name}`, E2EStateHelper.join(jobs)];
+        return [name, E2EStateHelper.join(jobs)];
       }),
     );
   }
@@ -97,7 +118,7 @@ export class E2EStateHelper {
       keys.map(async (key): Promise<[string, string]> => {
         const value = await redis.call('GET', key);
 
-        return [`cache ${key}`, String(value)];
+        return [key, String(value)];
       }),
     );
   }

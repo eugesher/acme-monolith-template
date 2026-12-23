@@ -1,7 +1,6 @@
 export class LedgerAppendE2EExpected {
   public static readonly PROCESS_SUCCESS = {
     state: {
-      changed: ['table ledger_entry'],
       database: {
         ledger_entry: [
           {
@@ -23,13 +22,11 @@ export class LedgerAppendE2EExpected {
   };
   public static readonly PROCESS_REPLAYED_RECORD = {
     state: {
-      changed: ['table ledger_entry'],
       database: { ledger_entry: [{ operation_key: 'e2e-record:2', action: 'product-archived' }] },
     },
   };
   public static readonly PROCESS_FAILED_RECORD = {
     state: {
-      changed: ['queue ledger-append'],
       database: { ledger_entry: [] },
       ledgerAppendQueueFailedJobs: [
         {
@@ -48,21 +45,18 @@ export class LedgerAppendE2EExpected {
   };
   public static readonly PROCESS_BLANK_OPERATION_KEY = {
     state: {
-      changed: ['queue ledger-append'],
       database: { ledger_entry: [] },
       job: { failedReason: 'LedgerEntry.operationKey is required', attemptsMade: 1 },
     },
   };
   public static readonly PROCESS_BLANK_ACTION = {
     state: {
-      changed: ['queue ledger-append'],
       database: { ledger_entry: [] },
       job: { failedReason: 'LedgerEntry.action is required', attemptsMade: 1 },
     },
   };
   public static readonly PROCESS_INSTANT_WITHOUT_ZONE = {
     state: {
-      changed: ['queue ledger-append'],
       database: { ledger_entry: [] },
       job: {
         failedReason:
@@ -73,7 +67,6 @@ export class LedgerAppendE2EExpected {
   };
   public static readonly PROCESS_INVALID_INSTANT = {
     state: {
-      changed: ['queue ledger-append'],
       database: { ledger_entry: [] },
       job: {
         failedReason: 'occurredAt is not a valid instant: 2026-13-45T10:00:00.000Z',
@@ -83,7 +76,6 @@ export class LedgerAppendE2EExpected {
   };
   public static readonly PROCESS_TRIMMED = {
     state: {
-      changed: ['table ledger_entry'],
       database: {
         ledger_entry: [
           {
@@ -98,7 +90,6 @@ export class LedgerAppendE2EExpected {
   };
   public static readonly PROCESS_SYSTEM_RECORD = {
     state: {
-      changed: ['table ledger_entry'],
       database: {
         ledger_entry: [
           {
@@ -113,7 +104,6 @@ export class LedgerAppendE2EExpected {
   };
   public static readonly PROCESS_RETRIED = {
     state: {
-      changed: ['table ledger_entry'],
       attemptsMade: 1,
       database: {
         ledger_entry: [

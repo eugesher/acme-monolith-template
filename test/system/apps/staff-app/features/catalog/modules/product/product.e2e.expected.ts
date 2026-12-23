@@ -15,7 +15,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['table ledger_entry', 'table product'],
       database: {
         ledger_entry: [
           {
@@ -49,7 +48,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['table ledger_entry', 'table product'],
       database: {
         ledger_entry: [
           {
@@ -83,7 +81,6 @@ export class ProductE2EExpected {
       },
     },
     state: {
-      changed: ['table ledger_entry', 'table product'],
       database: {
         ledger_entry: [
           {
@@ -106,12 +103,6 @@ export class ProductE2EExpected {
   public static readonly WHOLE_LIFE = {
     responses: [201, 409, 200, 200, 200, 200, 200],
     state: {
-      changed: [
-        'table idempotency_key',
-        'table ledger_entry',
-        'table product',
-        'table product_stock',
-      ],
       database: {
         product: [{ status: 'active', version: 4 }],
         ledger_entry: [

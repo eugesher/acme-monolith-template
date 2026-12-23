@@ -36,11 +36,11 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             responses: { me: { status: meResponse.status, body: meResponse.body } },
             jwtPayload,
           },
         }).toEqual(AuthE2EExpected.LOGIN_SUCCESS);
+        expect(changed).toEqual({});
         expect(jwtPayload.exp - jwtPayload.iat).toEqual(43_200);
       });
 
@@ -56,8 +56,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.LOGIN_PADDED_EMAIL);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -77,8 +77,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.LOGIN_INVALID_CREDENTIALS);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a disabled user with 403', async () => {
@@ -92,8 +92,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.LOGIN_USER_DISABLED);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an empty body with 400 from validation', async () => {
@@ -107,8 +107,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.LOGIN_EMPTY_BODY);
+        expect(changed).toEqual({});
       });
 
       it('should answer 429 to an address that spends the auth limit and keep serving another address', async () => {
@@ -138,10 +138,10 @@ export class AuthE2E {
             retryAfter: response.headers['retry-after-auth'],
           },
           state: {
-            changed,
             responses: { served: { status: servedResponse.status, body: servedResponse.body } },
           },
         }).toEqual(AuthE2EExpected.LOGIN_THROTTLED);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a body that is not JSON with 400 from validation', async () => {
@@ -158,8 +158,9 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, rootLoggerWarnCalls },
+          state: { rootLoggerWarnCalls },
         }).toEqual(AuthE2EExpected.LOGIN_MALFORMED_JSON);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a body above the size limit with 413', async () => {
@@ -175,8 +176,9 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, rootLoggerWarnCalls },
+          state: { rootLoggerWarnCalls },
         }).toEqual(AuthE2EExpected.LOGIN_BODY_TOO_LARGE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a field the request does not know with 400 from validation', async () => {
@@ -191,8 +193,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.LOGIN_UNKNOWN_FIELD);
+        expect(changed).toEqual({});
       });
 
       it('should refuse with 401 a user whose stored hash cannot be read', async () => {
@@ -212,8 +214,8 @@ export class AuthE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(AuthE2EExpected.LOGIN_INVALID_CREDENTIALS);
+          expect(changed).toEqual({});
         } finally {
           await this.ctx.dataSource.query('DELETE FROM staff_user WHERE id = 910');
         }
@@ -232,9 +234,10 @@ export class AuthE2E {
 
         const changed = await this.ctx.changedSince(arrangedState);
 
-        expect({ statuses: responses.map(({ status }) => status), state: { changed } }).toEqual(
+        expect({ statuses: responses.map(({ status }) => status) }).toEqual(
           AuthE2EExpected.LOGIN_SIMULTANEOUS,
         );
+        expect(changed).toEqual({});
       });
 
       it('should answer 503 with Retry-After to a password check that waits too long for a free slot', async () => {
@@ -292,7 +295,6 @@ export class AuthE2E {
               retryAfter: response.headers['retry-after'],
             },
             state: {
-              changed,
               responses: {
                 createUser: {
                   status: createUserResponse.status,
@@ -304,6 +306,7 @@ export class AuthE2E {
               },
             },
           }).toEqual(AuthE2EExpected.LOGIN_OVERLOADED);
+          expect(changed).toEqual({});
         } finally {
           await this.ctx.dataSource.query('DELETE FROM staff_user WHERE id = 911');
         }
@@ -333,10 +336,10 @@ export class AuthE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             responses: { roles: { status: rolesResponse.status, body: rolesResponse.body } },
           },
         }).toEqual(AuthE2EExpected.ME_ROLES_FROM_DATABASE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a caller without a token', async () => {
@@ -348,8 +351,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
+        expect(changed).toEqual({});
       });
 
       it('should refuse the token of a disabled user', async () => {
@@ -364,8 +367,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
+        expect(changed).toEqual({});
       });
 
       it('should refuse the token of a customer signed with the secret of this app', async () => {
@@ -380,8 +383,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
+        expect(changed).toEqual({});
       });
 
       it('should refuse the token of a staff user issued for the customer audience', async () => {
@@ -396,8 +399,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
+        expect(changed).toEqual({});
       });
 
       it('should answer 404 when the user is disabled between the token check and the read', async () => {
@@ -430,8 +433,8 @@ export class AuthE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(AuthE2EExpected.ME_DISABLED_MEANWHILE);
+          expect(changed).toEqual({ database: ['staff_user'] });
         } finally {
           await this.ctx.dataSource.query(
             "UPDATE staff_user SET status = 'active', updated_at = '2026-01-01 00:00:00' WHERE id = 3",
@@ -454,8 +457,8 @@ export class AuthE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
+        expect(changed).toEqual({});
       });
     });
   }

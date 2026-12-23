@@ -55,9 +55,10 @@ export class IdempotencyPurgeE2E {
           ['e2e-purge-%'],
         );
 
-        expect({ state: { changed, database: { idempotency_key: idempotencyKeyData } } }).toEqual(
+        expect({ state: { database: { idempotency_key: idempotencyKeyData } } }).toEqual(
           IdempotencyPurgeE2EExpected.PROCESS_EXPIRED_KEYS,
         );
+        expect(changed).toEqual({ database: ['idempotency_key'] });
       });
 
       it('should purge the in-flight keys older than the in-flight TTL and keep the rest', async () => {
@@ -87,9 +88,10 @@ export class IdempotencyPurgeE2E {
           ['e2e-stuck-%'],
         );
 
-        expect({ state: { changed, database: { idempotency_key: idempotencyKeyData } } }).toEqual(
+        expect({ state: { database: { idempotency_key: idempotencyKeyData } } }).toEqual(
           IdempotencyPurgeE2EExpected.PROCESS_STUCK_IN_FLIGHT_KEYS,
         );
+        expect(changed).toEqual({ database: ['idempotency_key'] });
       });
 
       it('should complete a run that fails and purge on the next one', async () => {
@@ -124,13 +126,13 @@ export class IdempotencyPurgeE2E {
 
         expect({
           state: {
-            changed,
             failedCount,
             kept: keptData,
             purged: purgedData,
             warnings: this.ctx.extractWarnings(),
           },
         }).toEqual(IdempotencyPurgeE2EExpected.PROCESS_FAILED_THEN_PURGED);
+        expect(changed).toEqual({ database: ['idempotency_key'] });
       });
     });
   }

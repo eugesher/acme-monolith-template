@@ -34,8 +34,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_MANY_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should list only the products that carry the tag', async () => {
@@ -50,8 +50,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_MANY_BY_TAG);
+        expect(changed).toEqual({});
       });
 
       it('should answer an empty page for a tag no product carries', async () => {
@@ -66,8 +66,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_MANY_UNUSED_TAG);
+        expect(changed).toEqual({});
       });
 
       it('should answer the page window it was asked for', async () => {
@@ -83,8 +83,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: { ...window, ids: data.map(({ id }) => id) } },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_MANY_SECOND_PAGE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a page of zero, a limit above 100 and a malformed tag with 400 from validation', async () => {
@@ -99,8 +99,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_MANY_INVALID_QUERY);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -118,8 +118,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_ONE_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer an unknown product with 404', async () => {
@@ -133,8 +133,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_ONE_UNKNOWN_PRODUCT);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a query parameter the route does not take with 400 from validation', async () => {
@@ -149,8 +149,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_ONE_UNKNOWN_QUERY);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a product id that is not a number with 400 from validation', async () => {
@@ -164,8 +164,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_ONE_MALFORMED_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -197,11 +197,11 @@ export class ProductE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product: productData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(ProductE2EExpected.CREATE_SUCCESS);
+        expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
         expect(productData[0].id).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].subjectId).toEqual(response.body.id);
         expect(ledgerAppendQueueData[0].operationKey).toEqual(
@@ -225,8 +225,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { product: productData } },
+          state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.CREATE_SKU_TAKEN);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a name of spaces with 400 from validation and write nothing', async () => {
@@ -245,8 +246,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { product: productData } },
+          state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.CREATE_BLANK_NAME);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a body that is not valid JSON with 400 from validation', async () => {
@@ -263,8 +265,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, rootLoggerWarnCalls },
+          state: { rootLoggerWarnCalls },
         }).toEqual(ProductE2EExpected.CREATE_INVALID_JSON);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a sku in lower case with 400 from validation and write nothing', async () => {
@@ -283,8 +286,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { product: productData } },
+          state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.CREATE_LOWER_CASE_SKU);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a name of 200 characters of two code units each with 400 and write nothing', async () => {
@@ -303,8 +307,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { product: productData } },
+          state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.CREATE_NAME_OF_WIDE_CHARACTERS);
+        expect(changed).toEqual({});
       });
 
       it('should let one of two simultaneous creations of one sku through and refuse the other with 409', async () => {
@@ -334,11 +339,11 @@ export class ProductE2E {
               .toSorted((left, right) => left.status - right.status)
               .map(({ status, body }) => ({ status, code: body.code })),
             state: {
-              changed,
               database: { product: productData },
               queues: { ledgerAppend: ledgerAppendQueueData.map(({ payload }) => payload) },
             },
           }).toEqual(ProductE2EExpected.CREATE_CONCURRENT);
+          expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
         } finally {
           await this.ctx.dataSource.query('DELETE FROM product WHERE sku = ?', ['E2E-0005']);
         }
@@ -372,11 +377,11 @@ export class ProductE2E {
           expect({
             response: { status: response.status, body: response.body },
             state: {
-              changed,
               database: { product: productData },
               queues: { ledgerAppend: ledgerAppendQueueData },
             },
           }).toEqual(ProductE2EExpected.CREATE_WITHOUT_LEDGER_QUEUE);
+          expect(changed).toEqual({ database: ['product'] });
         } finally {
           await this.ctx.dataSource.query('DELETE FROM product WHERE sku = ?', ['E2E-0006']);
         }
@@ -403,8 +408,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, queues: { ledgerAppend: ledgerAppendQueueData } },
+          state: { queues: { ledgerAppend: ledgerAppendQueueData } },
         }).toEqual(ProductE2EExpected.CREATE_TABLE_MISSING);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -428,8 +434,8 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });
@@ -453,8 +459,12 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { product: productData }, cache: { keys: catalogCacheKeys } },
+          state: { database: { product: productData }, cache: { keys: catalogCacheKeys } },
         }).toEqual(ProductE2EExpected.UPDATE_SUCCESS);
+        expect(changed).toEqual({
+          database: ['product'],
+          cache: ['acme:catalog:v2:page:1:limit:20'],
+        });
       });
 
       it('should keep the product as is for a body without fields', async () => {
@@ -470,8 +480,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { product: productData } },
+          state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.UPDATE_EMPTY_BODY);
+        expect(changed).toEqual({});
       });
 
       it('should refuse null as the name with 400', async () => {
@@ -486,8 +497,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.UPDATE_NULL_NAME);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a stale If-Match with 412 and the current version', async () => {
@@ -504,8 +515,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { product: productData } },
+          state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.UPDATE_STALE_IF_MATCH);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a malformed If-Match with 400', async () => {
@@ -521,8 +533,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.UPDATE_MALFORMED_IF_MATCH);
+        expect(changed).toEqual({});
       });
 
       it('should apply every one of concurrent updates without If-Match', async () => {
@@ -546,8 +558,9 @@ export class ProductE2E {
           responses: responses
             .toSorted((left, right) => left.status - right.status)
             .map(({ status }) => ({ status })),
-          state: { changed, database: { product: productData } },
+          state: { database: { product: productData } },
         }).toEqual(ProductE2EExpected.UPDATE_CONCURRENT);
+        expect(changed).toEqual({ database: ['product'] });
       });
 
       it('should answer 404 for an unknown product', async () => {
@@ -562,8 +575,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.UPDATE_UNKNOWN_PRODUCT);
+        expect(changed).toEqual({});
       });
 
       it('should take an empty If-Match as an absent one', async () => {
@@ -579,9 +592,10 @@ export class ProductE2E {
           const changed = await this.ctx.changedSince(arrangedState);
           const state = await this.stateOf('191');
 
-          expect({ response: { status: response.status }, state: { changed, ...state } }).toEqual(
+          expect({ response: { status: response.status }, state }).toEqual(
             ProductE2EExpected.UPDATE_EMPTY_IF_MATCH,
           );
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -599,8 +613,9 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.UPDATE_NAME_OF_WIDE_CHARACTERS);
+          expect(changed).toEqual({});
         });
       });
 
@@ -626,8 +641,9 @@ export class ProductE2E {
               status: response.status,
               body: { name: response.body.name, version: response.body.version },
             },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.UPDATE_AFTER_CONFLICTS);
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -650,8 +666,9 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.UPDATE_CONFLICT);
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -675,8 +692,9 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.UPDATE_OUTRUN_IF_MATCH);
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -694,8 +712,9 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.UPDATE_STORED_VERSION_INVALID);
+          expect(changed).toEqual({});
         });
       });
 
@@ -720,9 +739,10 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status },
-            state: { changed, ...state },
+            state,
             cache: { keys: catalogCacheKeys },
           }).toEqual(ProductE2EExpected.UPDATE_WITHOUT_CACHE);
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
     });
@@ -751,12 +771,16 @@ export class ProductE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product: productData },
             queues: { ledgerAppend: ledgerAppendQueueData },
             cache: { keys: catalogCacheKeys },
           },
         }).toEqual(ProductE2EExpected.ARCHIVE_SUCCESS);
+        expect(changed).toEqual({
+          database: ['product'],
+          queues: ['ledger-append'],
+          cache: ['acme:catalog:v2:page:1:limit:20'],
+        });
       });
 
       it('should keep an archived product as is and queue nothing', async () => {
@@ -776,11 +800,11 @@ export class ProductE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product: productData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(ProductE2EExpected.ARCHIVE_ARCHIVED_PRODUCT);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a body the action does not take with 400 from validation', async () => {
@@ -795,8 +819,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.ARCHIVE_UNKNOWN_BODY);
+        expect(changed).toEqual({});
       });
 
       it('should answer 404 for an unknown product', async () => {
@@ -810,8 +834,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.ARCHIVE_UNKNOWN_PRODUCT);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -833,8 +857,9 @@ export class ProductE2E {
 
             expect({
               response: { status: response.status, body: response.body },
-              state: { changed, ...state },
+              state,
             }).toEqual(expected);
+            expect(changed).toEqual({});
           });
         },
       );
@@ -850,9 +875,10 @@ export class ProductE2E {
           const changed = await this.ctx.changedSince(arrangedState);
           const state = await this.stateOf('191');
 
-          expect({ response: { status: response.status }, state: { changed, ...state } }).toEqual(
+          expect({ response: { status: response.status }, state }).toEqual(
             ProductE2EExpected.ARCHIVE_DRAFT,
           );
+          expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
         });
       });
 
@@ -875,8 +901,9 @@ export class ProductE2E {
 
           expect({
             responses: responses.map(({ status, body }) => ({ status, version: body.version })),
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.ARCHIVE_CONCURRENT);
+          expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
         });
       });
 
@@ -896,9 +923,10 @@ export class ProductE2E {
           const changed = await this.ctx.changedSince(arrangedState);
           const state = await this.stateOf('191');
 
-          expect({ response: { status: response.status }, state: { changed, ...state } }).toEqual(
+          expect({ response: { status: response.status }, state }).toEqual(
             ProductE2EExpected.ARCHIVE_WITHOUT_REDIS,
           );
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -915,8 +943,9 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status, body: { version: response.body.version } },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.ARCHIVE_STORED_VERSION_ZERO);
+          expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
         });
       });
 
@@ -932,8 +961,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.ARCHIVE_MALFORMED_IF_MATCH);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -961,12 +990,16 @@ export class ProductE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product: productData },
             queues: { ledgerAppend: ledgerAppendQueueData },
             cache: { keys: catalogCacheKeys },
           },
         }).toEqual(ProductE2EExpected.PUBLISH_SUCCESS);
+        expect(changed).toEqual({
+          database: ['product'],
+          queues: ['ledger-append'],
+          cache: ['acme:catalog:v2:page:1:limit:20'],
+        });
       });
 
       it('should keep a published product as is and queue nothing', async () => {
@@ -986,11 +1019,11 @@ export class ProductE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product: productData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(ProductE2EExpected.PUBLISH_PUBLISHED_PRODUCT);
+        expect(changed).toEqual({});
       });
 
       it('should publish an archived product again under a ledger record of its new version', async () => {
@@ -1011,11 +1044,11 @@ export class ProductE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { product: productData },
             queues: { ledgerAppend: ledgerAppendQueueData },
           },
         }).toEqual(ProductE2EExpected.PUBLISH_ARCHIVED_PRODUCT);
+        expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
       });
 
       it.each([
@@ -1059,7 +1092,6 @@ export class ProductE2E {
             expect({
               response: { status: response.status, body: response.body },
               state: {
-                changed,
                 database: { product: productData },
                 queues: { ledgerAppend: ledgerAppendQueueData },
                 cache: { keys: catalogCacheKeys },
@@ -1071,6 +1103,7 @@ export class ProductE2E {
                 },
               },
             }).toEqual(expected);
+            expect(changed).toEqual({});
           } finally {
             await this.ctx.dataSource.query('DELETE FROM product_stock WHERE product_id = 190');
             await this.ctx.dataSource.query('DELETE FROM product WHERE id = 190');
@@ -1090,8 +1123,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.PUBLISH_UNKNOWN_PRODUCT);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -1113,8 +1146,9 @@ export class ProductE2E {
 
             expect({
               response: { status: response.status, body: response.body },
-              state: { changed, ...state },
+              state,
             }).toEqual(expected);
+            expect(changed).toEqual({});
           });
         },
       );
@@ -1132,8 +1166,9 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.PUBLISH_NEGATIVE_STOCK);
+          expect(changed).toEqual({});
         });
       });
 
@@ -1156,8 +1191,9 @@ export class ProductE2E {
 
           expect({
             responses: responses.map(({ status, body }) => ({ status, version: body.version })),
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.PUBLISH_CONCURRENT);
+          expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
         });
       });
 
@@ -1179,8 +1215,9 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.PUBLISH_CONFLICT);
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -1203,8 +1240,9 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, ...state },
+            state,
           }).toEqual(ProductE2EExpected.PUBLISH_OUTRUN_IF_MATCH);
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -1223,8 +1261,9 @@ export class ProductE2E {
 
             expect({
               response: { status: response.status, body: response.body },
-              state: { changed, ...state },
+              state,
             }).toEqual(ProductE2EExpected.PUBLISH_STORED_VERSION_INVALID);
+            expect(changed).toEqual({});
           },
         );
       });
@@ -1240,8 +1279,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.PUBLISH_INVALID_ID);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a malformed If-Match with 400', async () => {
@@ -1256,8 +1295,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.PUBLISH_MALFORMED_IF_MATCH);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -1275,8 +1314,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_TAGS_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer an empty list for a product without tags', async () => {
@@ -1290,8 +1329,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_TAGS_EMPTY);
+        expect(changed).toEqual({});
       });
 
       it('should answer an unknown product with 404', async () => {
@@ -1305,8 +1344,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_TAGS_UNKNOWN_PRODUCT);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -1320,8 +1359,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.GET_TAGS_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -1349,8 +1388,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { tag_subject: tagSubjectData } },
+          state: { database: { tag_subject: tagSubjectData } },
         }).toEqual(ProductE2EExpected.REPLACE_TAGS_SUCCESS);
+        expect(changed).toEqual({ database: ['tag_subject'] });
       });
 
       it('should replace the tags the product had and clear them with an empty list', async () => {
@@ -1373,11 +1413,11 @@ export class ProductE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             responses: { cleared: { status: clearedResponse.status, body: clearedResponse.body } },
             database: { tag_subject: tagSubjectData },
           },
         }).toEqual(ProductE2EExpected.REPLACE_TAGS_REPLACE_AND_CLEAR);
+        expect(changed).toEqual({ database: ['tag_subject'] });
       });
 
       it('should refuse an unknown tag with 422 and keep the tags the product had', async () => {
@@ -1396,10 +1436,10 @@ export class ProductE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             responses: { tags: { status: tagsResponse.status, body: tagsResponse.body } },
           },
         }).toEqual(ProductE2EExpected.REPLACE_TAGS_UNKNOWN_TAG);
+        expect(changed).toEqual({});
       });
 
       it('should answer an unknown product with 404', async () => {
@@ -1414,8 +1454,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.REPLACE_TAGS_UNKNOWN_PRODUCT);
+        expect(changed).toEqual({});
       });
 
       it('should keep the tags as they are for the tags the product has', async () => {
@@ -1435,8 +1475,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { tag_subject: tagSubjectData } },
+          state: { database: { tag_subject: tagSubjectData } },
         }).toEqual(ProductE2EExpected.REPLACE_TAGS_UNCHANGED);
+        expect(changed).toEqual({});
       });
 
       it('should refuse tags that are not a list of ids with 400 from validation', async () => {
@@ -1454,8 +1495,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { tag_subject: tagSubjectData } },
+          state: { database: { tag_subject: tagSubjectData } },
         }).toEqual(ProductE2EExpected.REPLACE_TAGS_MALFORMED_ID);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -1470,8 +1512,8 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(ProductE2EExpected.REPLACE_TAGS_INVALID_ID);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -1495,8 +1537,8 @@ export class ProductE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });

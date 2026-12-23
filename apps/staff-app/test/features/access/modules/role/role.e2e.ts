@@ -25,8 +25,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.GET_MANY_SUCCESS);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -68,8 +68,9 @@ export class RoleE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: storedRoleData },
+            state: { database: storedRoleData },
           }).toEqual(RoleE2EExpected.CREATE_SUCCESS);
+          expect(changed).toEqual({ database: ['staff_role', 'staff_role_permissions'] });
         } finally {
           await removeRole();
         }
@@ -89,8 +90,9 @@ export class RoleE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: storedRoleData },
+            state: { database: storedRoleData },
           }).toEqual(RoleE2EExpected.CREATE_EMPTY_PERMISSIONS);
+          expect(changed).toEqual({ database: ['staff_role'] });
         } finally {
           await removeRole();
         }
@@ -115,8 +117,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(expected);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a taken name with 409', async () => {
@@ -131,8 +133,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.CREATE_NAME_TAKEN);
+        expect(changed).toEqual({});
       });
 
       it('should refuse a name of 64 characters of two code units each with 400 and write nothing', async () => {
@@ -150,8 +152,9 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_role: staffRoleData } },
+          state: { database: { staff_role: staffRoleData } },
         }).toEqual(RoleE2EExpected.CREATE_NAME_OF_WIDE_CHARACTERS);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an unknown permission with 400 from validation and write nothing', async () => {
@@ -169,8 +172,9 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { staff_role: staffRoleData } },
+          state: { database: { staff_role: staffRoleData } },
         }).toEqual(RoleE2EExpected.CREATE_UNKNOWN_PERMISSION);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -202,8 +206,8 @@ export class RoleE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });
@@ -222,8 +226,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.GET_ONE_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer 404 for an unknown role', async () => {
@@ -237,8 +241,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.GET_ONE_UNKNOWN_ROLE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -252,8 +256,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.GET_ONE_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -271,8 +275,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.GET_PERMISSIONS_SUCCESS);
+        expect(changed).toEqual({});
       });
 
       it('should answer 404 for an unknown role', async () => {
@@ -286,8 +290,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.GET_PERMISSIONS_UNKNOWN_ROLE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {
@@ -301,8 +305,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.GET_PERMISSIONS_INVALID_ID);
+        expect(changed).toEqual({});
       });
     });
   }
@@ -334,11 +338,11 @@ export class RoleE2E {
             arranged: { ledgerResponse: { status: arrangedLedgerResponse.status } },
             response: { status: response.status, body: response.body },
             state: {
-              changed,
               responses: { ledger: { status: ledgerResponse.status, body: ledgerResponse.body } },
               database: { staff_role_permissions: staffRolePermissionsData },
             },
           }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_SUCCESS);
+          expect(changed).toEqual({ database: ['staff_role_permissions'] });
         } finally {
           await this.ctx.dataSource.query('DELETE FROM staff_role_permissions WHERE role_id = 3');
           await this.ctx.dataSource.query(
@@ -374,8 +378,9 @@ export class RoleE2E {
 
           expect({
             responses: responses.map(({ status }) => ({ status })),
-            state: { changed, database: { staff_role_permissions: staffRolePermissionsData } },
+            state: { database: { staff_role_permissions: staffRolePermissionsData } },
           }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_CONCURRENT);
+          expect(changed).toEqual({ database: ['staff_role_permissions'] });
         } finally {
           await this.ctx.dataSource.query('DELETE FROM staff_role_permissions WHERE role_id = 3');
           await this.ctx.dataSource.query(
@@ -396,8 +401,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_UNKNOWN_ROLE);
+        expect(changed).toEqual({});
       });
 
       it('should refuse an admin who would take access:manage from themselves with 409 and change nothing', async () => {
@@ -418,8 +423,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_OWN_ACCESS_LOST);
+        expect(changed).toEqual({});
         expect(staffRolePermissionsData).toEqual(arrangedStaffRolePermissionsData);
       });
 
@@ -454,8 +459,9 @@ export class RoleE2E {
 
           expect({
             responses: { ok: responses.filter(({ ok }) => ok).length },
-            state: { changed, database: { staff_role_permissions: managerRolesData } },
+            state: { database: { staff_role_permissions: managerRolesData } },
           }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_LAST_ADMINS_CONCURRENT);
+          expect(changed).toEqual({ database: ['staff_role_permissions'] });
         } finally {
           await this.ctx.dataSource.query(
             "DELETE FROM staff_role_permissions WHERE code = 'access:manage'",
@@ -482,8 +488,9 @@ export class RoleE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { staff_role_permissions: staffRolePermissionsData } },
+            state: { database: { staff_role_permissions: staffRolePermissionsData } },
           }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_EMPTY);
+          expect(changed).toEqual({ database: ['staff_role_permissions'] });
         } finally {
           await this.ctx.dataSource.query(
             "INSERT INTO staff_role_permissions (role_id, code) VALUES (3, 'ledger:read'), (3, 'product:read'), (3, 'order:read'), (3, 'queue:read'), (3, 'tag:read')",
@@ -523,11 +530,11 @@ export class RoleE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: {
-            changed,
             database: { staff_role_permissions: staffRolePermissionsData },
             writes: deleteRolePermissions.mock.calls.length,
           },
         }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_UNCHANGED);
+        expect(changed).toEqual({});
       });
 
       it('should only add a permission when nothing is taken away', async () => {
@@ -555,8 +562,9 @@ export class RoleE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { staff_role_permissions: staffRolePermissionsData } },
+            state: { database: { staff_role_permissions: staffRolePermissionsData } },
           }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_ADDED);
+          expect(changed).toEqual({ database: ['staff_role_permissions'] });
         } finally {
           await this.ctx.dataSource.query(
             "DELETE FROM staff_role_permissions WHERE role_id = 3 AND code = 'order:write'",
@@ -589,8 +597,9 @@ export class RoleE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed, database: { staff_role_permissions: staffRolePermissionsData } },
+            state: { database: { staff_role_permissions: staffRolePermissionsData } },
           }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_DISABLED_MEANWHILE);
+          expect(changed).toEqual({ database: ['staff_user'] });
         } finally {
           await this.ctx.dataSource.query(
             "UPDATE staff_user SET status = 'active', updated_at = '2026-01-01 00:00:00' WHERE id = 1",
@@ -610,8 +619,8 @@ export class RoleE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed },
         }).toEqual(RoleE2EExpected.REASSIGN_PERMISSIONS_INVALID_ID);
+        expect(changed).toEqual({});
       });
 
       it.each([
@@ -644,8 +653,8 @@ export class RoleE2E {
 
           expect({
             response: { status: response.status, body: response.body },
-            state: { changed },
           }).toEqual(expected);
+          expect(changed).toEqual({});
         },
       );
     });

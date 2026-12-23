@@ -32,8 +32,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { ledger_entry: ledgerEntryData } },
+          state: { database: { ledger_entry: ledgerEntryData } },
         }).toEqual(ProductE2EExpected.CREATE_SUCCESS);
+        expect(changed).toEqual({ database: ['ledger_entry', 'product'] });
         expect(ledgerEntryData[0].subject_id).toEqual(response.body.id);
         expect(ledgerEntryData[0].operation_key).toEqual(`product-created:${response.body.id}`);
       });
@@ -62,8 +63,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { ledger_entry: ledgerEntryData } },
+          state: { database: { ledger_entry: ledgerEntryData } },
         }).toEqual(ProductE2EExpected.ARCHIVE_SUCCESS);
+        expect(changed).toEqual({ database: ['ledger_entry', 'product'] });
       });
     });
   }
@@ -90,8 +92,9 @@ export class ProductE2E {
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { changed, database: { ledger_entry: ledgerEntryData } },
+          state: { database: { ledger_entry: ledgerEntryData } },
         }).toEqual(ProductE2EExpected.PUBLISH_SUCCESS);
+        expect(changed).toEqual({ database: ['ledger_entry', 'product'] });
       });
 
       it('should append one entry for every step of the life of a product under the version of the step', async () => {
@@ -144,7 +147,6 @@ export class ProductE2E {
             secondPublishResponse,
           ].map(({ status }) => status),
           state: {
-            changed,
             database: {
               product: productData,
               ledger_entry: ledgerEntryData.map(({ operation_key: key, action, payload }) => ({
@@ -155,6 +157,9 @@ export class ProductE2E {
             },
           },
         }).toEqual(ProductE2EExpected.WHOLE_LIFE);
+        expect(changed).toEqual({
+          database: ['idempotency_key', 'ledger_entry', 'product', 'product_stock'],
+        });
       });
     });
   }

@@ -37,8 +37,12 @@ export class ProductStockPostSubtractE2E {
         );
 
         expect({
-          state: { changed, database: { product: productData, ledger_entry: ledgerEntryData } },
+          state: { database: { product: productData, ledger_entry: ledgerEntryData } },
         }).toEqual(ProductStockPostSubtractE2EExpected.PROCESS_SOLD_OUT_PRODUCT);
+        expect(changed).toEqual({
+          database: ['ledger_entry', 'product'],
+          cache: ['acme:catalog:v2:page:1:limit:20'],
+        });
       });
 
       it('should leave a published product with stock and a draft without stock as they are', async () => {
@@ -63,8 +67,9 @@ export class ProductStockPostSubtractE2E {
         );
 
         expect({
-          state: { changed, database: { product: productData, ledger_entry: ledgerEntryData } },
+          state: { database: { product: productData, ledger_entry: ledgerEntryData } },
         }).toEqual(ProductStockPostSubtractE2EExpected.PROCESS_PRODUCTS_KEPT);
+        expect(changed).toEqual({});
       });
 
       it('should complete without a write when every product keeps stock, as after most orders', async () => {
@@ -92,11 +97,11 @@ export class ProductStockPostSubtractE2E {
 
         expect({
           state: {
-            changed,
             database: { product: productData, ledger_entry: ledgerEntryData },
             productStockPostSubtractQueueFailedCount,
           },
         }).toEqual(ProductStockPostSubtractE2EExpected.PROCESS_STOCK_KEPT);
+        expect(changed).toEqual({});
       });
 
       it('should leave a product restocked between the search and the lock as it is', async () => {
@@ -111,9 +116,10 @@ export class ProductStockPostSubtractE2E {
           const changed = await this.ctx.changedSince(arrangedState);
           const state = await this.stateOfProduct();
 
-          expect({ state: { changed, ...state } }).toEqual(
+          expect({ state }).toEqual(
             ProductStockPostSubtractE2EExpected.PROCESS_RESTOCKED_MEANWHILE,
           );
+          expect(changed).toEqual({ database: ['product_stock'] });
         });
       });
 
@@ -129,9 +135,8 @@ export class ProductStockPostSubtractE2E {
           const changed = await this.ctx.changedSince(arrangedState);
           const state = await this.stateOfProduct();
 
-          expect({ state: { changed, ...state } }).toEqual(
-            ProductStockPostSubtractE2EExpected.PROCESS_ARCHIVED_MEANWHILE,
-          );
+          expect({ state }).toEqual(ProductStockPostSubtractE2EExpected.PROCESS_ARCHIVED_MEANWHILE);
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -163,12 +168,12 @@ export class ProductStockPostSubtractE2E {
 
           expect({
             state: {
-              changed,
               failed: failedState,
               archived: archivedState,
               warnings: this.ctx.extractWarnings(),
             },
           }).toEqual(ProductStockPostSubtractE2EExpected.PROCESS_FAILED_THEN_ARCHIVED);
+          expect(changed).toEqual({ database: ['ledger_entry', 'product'] });
         });
       });
 
@@ -202,9 +207,10 @@ export class ProductStockPostSubtractE2E {
           await job.remove();
 
           expect({
-            state: { changed, ...state },
+            state,
             job: { failedReason: failedJob?.failedReason },
           }).toEqual(ProductStockPostSubtractE2EExpected.PROCESS_FAILED_LAST_ATTEMPT);
+          expect(changed).toEqual({ queues: ['product-stock-post-subtract'] });
         });
       });
 
@@ -220,9 +226,10 @@ export class ProductStockPostSubtractE2E {
         const changed = await this.ctx.changedSince(arrangedState);
         const failedCount = await this.ctx.productStockPostSubtractQueue.getFailedCount();
 
-        expect({ state: { changed, failedCount } }).toEqual(
+        expect({ state: { failedCount } }).toEqual(
           ProductStockPostSubtractE2EExpected.PROCESS_WITHOUT_PRODUCTS,
         );
+        expect(changed).toEqual({});
       });
 
       it('should complete for products that do not exist', async () => {
@@ -237,9 +244,10 @@ export class ProductStockPostSubtractE2E {
         const changed = await this.ctx.changedSince(arrangedState);
         const failedCount = await this.ctx.productStockPostSubtractQueue.getFailedCount();
 
-        expect({ state: { changed, failedCount } }).toEqual(
+        expect({ state: { failedCount } }).toEqual(
           ProductStockPostSubtractE2EExpected.PROCESS_UNKNOWN_PRODUCTS,
         );
+        expect(changed).toEqual({});
       });
     });
   }

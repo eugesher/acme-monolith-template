@@ -60,7 +60,6 @@ export class AdminCreateE2E {
         expect({
           result,
           state: {
-            changed,
             responses: {
               login: { status: loginResponse.status, body: loginResponse.body },
               me: { status: meResponse.status, body: meResponse.body },
@@ -73,6 +72,7 @@ export class AdminCreateE2E {
             },
           },
         }).toEqual(AdminCreateE2EExpected.RUN_SUCCESS);
+        expect(changed).toEqual({ database: ['staff_user', 'staff_user_roles'] });
         expect(meResponse.body.id).toEqual(staffUserData[0].id);
       });
 
@@ -94,10 +94,10 @@ export class AdminCreateE2E {
         expect({
           result,
           state: {
-            changed,
             database: { staff_user: staffUserData, staff_user_roles: staffUserRolesData },
           },
         }).toEqual(AdminCreateE2EExpected.RUN_EMAIL_TAKEN);
+        expect(changed).toEqual({});
       });
 
       it('should give another email the same admin role and create no second one', async () => {
@@ -125,10 +125,10 @@ export class AdminCreateE2E {
         expect({
           result,
           state: {
-            changed,
             database: { staff_role: staffRoleData, staff_user_roles: staffUserRolesData },
           },
         }).toEqual(AdminCreateE2EExpected.RUN_ROLE_REUSED);
+        expect(changed).toEqual({ database: ['staff_user', 'staff_user_roles'] });
       });
 
       it('should refuse a password shorter than 12 characters and write nothing', async () => {
@@ -142,9 +142,10 @@ export class AdminCreateE2E {
           ['short-password@example.com'],
         );
 
-        expect({ result, state: { changed, database: { staff_user: staffUserData } } }).toEqual(
+        expect({ result, state: { database: { staff_user: staffUserData } } }).toEqual(
           AdminCreateE2EExpected.RUN_PASSWORD_TOO_SHORT,
         );
+        expect(changed).toEqual({});
       });
 
       it('should create the admin role with access:manage when there is none', async () => {
@@ -181,7 +182,6 @@ export class AdminCreateE2E {
           expect({
             result,
             state: {
-              changed,
               database: {
                 staff_role: staffRoleData,
                 staff_role_permissions: staffRolePermissionsData,
@@ -189,6 +189,9 @@ export class AdminCreateE2E {
               },
             },
           }).toEqual(AdminCreateE2EExpected.RUN_ROLE_CREATED);
+          expect(changed).toEqual({
+            database: ['staff_role', 'staff_role_permissions', 'staff_user', 'staff_user_roles'],
+          });
         } finally {
           await this.ctx.dataSource.query(
             `DELETE staff_user_roles FROM staff_user_roles
