@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 
 export class ProductResponseDto {
   @ApiProperty({ readOnly: true, example: '12' })

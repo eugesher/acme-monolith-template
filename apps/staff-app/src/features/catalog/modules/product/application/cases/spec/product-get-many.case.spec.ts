@@ -1,4 +1,4 @@
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 
 import { ProductGetManyCase } from '../product-get-many.case';
 import type { IProductGetManyRepositoryPort, IProductTagPort } from '../../../outbound';

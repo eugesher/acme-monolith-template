@@ -3,7 +3,7 @@ import { Inject } from '@nestjs/common';
 import { ORM_PORT, type IHostedRepository, type IOrmPort } from '@acme-libs/contracts/database';
 import { IdempotencyKey } from '@acme-core/entities';
 
-import { IdempotencyCorePersistenceIdempotencyKeyBuilder } from '../builders/idempotency-core-persistence-idempotency-key.builder';
+import { IdempotencyCorePersistenceBuilder } from '../builders/idempotency-core-persistence.builder';
 
 export abstract class IdempotencyCorePersistenceHost {
   protected get idempotencyKeyRepository(): IHostedRepository<IdempotencyKey> {
@@ -15,8 +15,8 @@ export abstract class IdempotencyCorePersistenceHost {
     protected readonly orm: IOrmPort,
   ) {}
 
-  protected createIdempotencyKeyBuilder(): IdempotencyCorePersistenceIdempotencyKeyBuilder {
-    return new IdempotencyCorePersistenceIdempotencyKeyBuilder(
+  protected createIdempotencyKeyBuilder(): IdempotencyCorePersistenceBuilder {
+    return new IdempotencyCorePersistenceBuilder(
       this.idempotencyKeyRepository.createQueryBuilder(IdempotencyKey.name),
     );
   }

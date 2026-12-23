@@ -1,7 +1,7 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
 import type { QueryDeepPartialEntity } from 'typeorm';
 
-import { MysqlErrorHelper } from '@acme-libs/toolkit';
+import { MysqlErrorHelper } from '@acme-libs/database';
 import type { LedgerEntry } from '@acme-core/entities';
 
 import {

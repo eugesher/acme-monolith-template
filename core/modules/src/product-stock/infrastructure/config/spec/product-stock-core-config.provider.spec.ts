@@ -1,11 +1,9 @@
 import {
-  PRODUCT_STOCK_CORE_ENQUEUE_RETRY_ATTEMPTS_TOKEN,
-  PRODUCT_STOCK_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN,
-} from '../../../outbound';
-import {
   ProductStockCoreConfigEnqueueRetryAttemptsProvider,
   ProductStockCoreConfigRedisCommandTimeoutMsProvider,
 } from '../product-stock-core-config.provider';
+import { PRODUCT_STOCK_CORE_ENQUEUE_RETRY_ATTEMPTS_TOKEN } from '../tokens/product-stock-core-enqueue-retry-attempts.token';
+import { PRODUCT_STOCK_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN } from '../tokens/product-stock-core-redis-command-timeout-ms.token';
 
 describe('product stock core config providers', () => {
   let getOrThrow: jest.Mock;

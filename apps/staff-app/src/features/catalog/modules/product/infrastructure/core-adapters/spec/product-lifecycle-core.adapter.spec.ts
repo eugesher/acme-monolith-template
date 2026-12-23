@@ -7,7 +7,7 @@ describe('ProductLifecycleCoreAdapter', () => {
   let adapter: ProductLifecycleCoreAdapter;
 
   beforeEach(() => {
-    product = { archive: jest.fn() };
+    product = { archive: jest.fn(), lockOnSale: jest.fn() };
     adapter = new ProductLifecycleCoreAdapter(product);
   });
 

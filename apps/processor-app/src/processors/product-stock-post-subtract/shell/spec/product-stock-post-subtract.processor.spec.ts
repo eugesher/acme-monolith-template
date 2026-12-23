@@ -1,7 +1,7 @@
 import type { Job } from 'bullmq';
 
-import { LedgerActorTypeEnum } from '@acme-libs/kernel';
 import { CorrelationContextHelper } from '@acme-libs/observability';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
 import type { IProductStockPostSubtractQueuePayload } from '@acme-core/contracts/product-stock';
 
 import { ProductStockPostSubtractProcessor } from '../product-stock-post-subtract.processor';
@@ -43,7 +43,7 @@ describe('ProductStockPostSubtractProcessor', () => {
       await processor.process({
         data: {
           productIds: ['100', '106'],
-          actorType: LedgerActorTypeEnum.CUSTOMER,
+          actorType: ActorTypeEnum.CUSTOMER,
           actorId: '101',
           correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         },
@@ -63,7 +63,7 @@ describe('ProductStockPostSubtractProcessor', () => {
       const handling = processor.process({
         data: {
           productIds: ['100'],
-          actorType: LedgerActorTypeEnum.CUSTOMER,
+          actorType: ActorTypeEnum.CUSTOMER,
           actorId: '101',
           correlationId: 'c0ffee00-0000-4000-8000-000000000001',
         },

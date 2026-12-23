@@ -1,14 +1,13 @@
-import type {
-  IIdempotencyCoreClaimCommand,
-  IIdempotencyCoreClaimView,
-  IIdempotencyCoreCompleteCommand,
-  IIdempotencyCoreReleaseCommand,
-} from '../types';
+import type { PortToken } from '@acme-libs/toolkit';
+
+import type { IIdempotencyCoreRunCommand, IIdempotencyCoreRunView } from '../types';
 
 export interface IIdempotencyCorePort {
-  claim(command: IIdempotencyCoreClaimCommand): Promise<IIdempotencyCoreClaimView>;
-  complete(command: IIdempotencyCoreCompleteCommand): Promise<void>;
-  release(command: IIdempotencyCoreReleaseCommand): Promise<void>;
+  run<TResponse extends object>(
+    command: IIdempotencyCoreRunCommand,
+    work: () => Promise<TResponse>,
+  ): Promise<IIdempotencyCoreRunView<TResponse>>;
 }
 
-export const IDEMPOTENCY_CORE_PORT = Symbol('IDEMPOTENCY_CORE_PORT');
+export const IDEMPOTENCY_CORE_PORT: PortToken<IIdempotencyCorePort> =
+  Symbol('IDEMPOTENCY_CORE_PORT');

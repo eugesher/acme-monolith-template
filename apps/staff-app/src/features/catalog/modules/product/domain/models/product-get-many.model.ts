@@ -1,4 +1,4 @@
-import type { ProductStatusEnum } from '@acme-libs/kernel';
+import type { ProductStatusEnum } from '@acme-core/domain/product';
 
 import type { IProductGetManyReconstitute, IProductGetManySnapshot } from '../types';
 

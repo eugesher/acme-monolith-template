@@ -53,8 +53,7 @@ export class ProductSoldOutArchiveProcessCase {
   }
 
   private async archiveOne(productId: string): Promise<boolean> {
-    const stockOnHand = await this.inventory.lock({ productIds: [productId] });
-    const isInStock = stockOnHand.some((row) => row.quantity > 0);
+    const isInStock = await this.inventory.lockIsInStock({ productId });
 
     if (isInStock) {
       return false;

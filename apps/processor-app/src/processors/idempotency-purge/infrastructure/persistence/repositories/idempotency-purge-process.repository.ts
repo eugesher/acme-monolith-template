@@ -1,7 +1,7 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
 import { LessThan } from 'typeorm';
 
-import { IdempotencyStatusEnum } from '@acme-libs/kernel';
+import { IdempotencyStatusEnum } from '@acme-core/domain/idempotency';
 
 import {
   IDEMPOTENCY_PURGE_PROCESS_REPOSITORY_PORT,

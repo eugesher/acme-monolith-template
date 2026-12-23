@@ -1,3 +1,3 @@
-export interface IProductInventoryLockCommand {
-  productIds: string[];
+export interface IProductInventoryLockIsInStockCommand {
+  productId: string;
 }

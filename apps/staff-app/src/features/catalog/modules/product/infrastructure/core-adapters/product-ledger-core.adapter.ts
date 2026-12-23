@@ -1,6 +1,7 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
-import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
+import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-core/domain/ledger';
 import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import {
@@ -30,7 +31,7 @@ export class ProductLedgerCoreAdapter implements IProductLedgerPort {
       subjectType: LedgerSubjectTypeEnum.PRODUCT,
       subjectId,
       action: LedgerActionEnum.PRODUCT_CREATED,
-      actorType: LedgerActorTypeEnum.STAFF_USER,
+      actorType: ActorTypeEnum.STAFF_USER,
       actorId,
       payload,
       occurredAt,
@@ -45,7 +46,7 @@ export class ProductLedgerCoreAdapter implements IProductLedgerPort {
       subjectType: LedgerSubjectTypeEnum.PRODUCT,
       subjectId,
       action: LedgerActionEnum.PRODUCT_PUBLISHED,
-      actorType: LedgerActorTypeEnum.STAFF_USER,
+      actorType: ActorTypeEnum.STAFF_USER,
       actorId,
       payload,
       occurredAt,

@@ -6,16 +6,20 @@ export const coreModulesUnitInfrastructureQueue = {
     '@nestjs/bullmq',
     '@nestjs/common',
     'bullmq',
+    'nestjs-pino',
 
     '@acme-libs/domain',
     '@acme-libs/kernel',
+    '@acme-libs/observability',
     '@acme-libs/toolkit',
 
+    '@acme-core/domain',
     '@acme-core/queues',
     '@acme-core/contracts/<unit>',
 
     '@acme-core/modules/<unit>/outbound/**',
 
+    '@acme-core/modules/<unit>/infrastructure/config',
     '@acme-core/modules/<unit>/infrastructure/queue',
   ],
 };

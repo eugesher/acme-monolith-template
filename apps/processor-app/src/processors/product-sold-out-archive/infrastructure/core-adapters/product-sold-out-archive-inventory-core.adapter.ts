@@ -7,8 +7,7 @@ import {
 
 import {
   PRODUCT_SOLD_OUT_ARCHIVE_INVENTORY_PORT,
-  type IProductSoldOutArchiveInventoryLockCommand,
-  type IProductSoldOutArchiveInventoryLockView,
+  type IProductSoldOutArchiveInventoryLockIsInStockCommand,
   type IProductSoldOutArchiveInventoryPort,
 } from '../../outbound';
 
@@ -24,11 +23,11 @@ export class ProductSoldOutArchiveInventoryCoreAdapter implements IProductSoldOu
     private readonly productStock: IProductStockCorePort,
   ) {}
 
-  public async lock(
-    command: IProductSoldOutArchiveInventoryLockCommand,
-  ): Promise<IProductSoldOutArchiveInventoryLockView[]> {
-    const { productIds } = command;
+  public async lockIsInStock(
+    command: IProductSoldOutArchiveInventoryLockIsInStockCommand,
+  ): Promise<boolean> {
+    const { productId } = command;
 
-    return await this.productStock.lock({ productIds });
+    return await this.productStock.lockIsInStock({ productId });
   }
 }

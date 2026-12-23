@@ -1,32 +1,28 @@
 import { Module } from '@nestjs/common';
 
+import { ApplicationProviderHelper } from '@acme-libs/observability';
+import { LOGGER_PORT } from '@acme-libs/contracts/observability';
 import { IdempotencyCoreModule } from '@acme-core/modules/idempotency';
-import { LedgerCoreModule } from '@acme-core/modules/ledger';
 import { ProductStockCoreModule } from '@acme-core/modules/product-stock';
+import { IDEMPOTENCY_CORE_PORT } from '@acme-core/contracts/idempotency';
+import { PRODUCT_STOCK_CORE_PORT } from '@acme-core/contracts/product-stock';
 
 import { ProductStockAddCase, ProductStockGetOneCase } from '../application';
-import {
-  ProductStockAddRepository,
-  ProductStockGetOneRepository,
-  ProductStockIdempotencyCoreAdapter,
-  ProductStockInventoryCoreAdapter,
-  ProductStockLedgerCoreAdapter,
-  ProductStockTransactionAdapter,
-} from '../infrastructure';
-import { ProductStockController } from './product-stock.controller';
+import { ProductStockReadRepository } from '../infrastructure';
+import { PRODUCT_STOCK_READ_REPOSITORY_PORT } from '../outbound';
+import { ProductStockController } from '../presentation';
 
 @Module({
-  imports: [LedgerCoreModule, IdempotencyCoreModule, ProductStockCoreModule],
+  imports: [IdempotencyCoreModule, ProductStockCoreModule],
   controllers: [ProductStockController],
   providers: [
-    ProductStockAddCase,
-    ProductStockGetOneCase,
-    ProductStockAddRepository.PROVIDER,
-    ProductStockGetOneRepository.PROVIDER,
-    ProductStockIdempotencyCoreAdapter.PROVIDER,
-    ProductStockInventoryCoreAdapter.PROVIDER,
-    ProductStockLedgerCoreAdapter.PROVIDER,
-    ProductStockTransactionAdapter.PROVIDER,
+    ApplicationProviderHelper.create(ProductStockAddCase, [
+      IDEMPOTENCY_CORE_PORT,
+      PRODUCT_STOCK_CORE_PORT,
+      LOGGER_PORT,
+    ]),
+    ApplicationProviderHelper.create(ProductStockGetOneCase, [PRODUCT_STOCK_READ_REPOSITORY_PORT]),
+    ProductStockReadRepository.PROVIDER,
   ],
 })
 export class ProductStockModule {}

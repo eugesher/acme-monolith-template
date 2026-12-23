@@ -9,8 +9,10 @@ export const appsFeaturesUnitInfrastructureCoreAdapters = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
+    '@acme-core/domain',
     '@acme-core/contracts',
 
+    '@acme-<app>/features/<unit>/domain',
     '@acme-<app>/features/<unit>/outbound/**',
   ],
 };

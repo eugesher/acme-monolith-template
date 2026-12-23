@@ -18,4 +18,13 @@ export class ProductCorePersistenceBuilder extends SelectQueryBuilder<Product> {
   public forLockOne(productId: string): this {
     return this.forOne(productId).setLock('pessimistic_write');
   }
+
+  public forLockMany(productIds: readonly string[]): this {
+    this.select([`${this.alias}.id`, `${this.alias}.status`])
+      .where(`${this.alias}.id IN (:...productIds)`, { productIds })
+      .orderBy(`${this.alias}.id`, 'ASC')
+      .setLock('pessimistic_write');
+
+    return this;
+  }
 }

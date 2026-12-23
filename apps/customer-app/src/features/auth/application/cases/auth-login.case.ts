@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
-import { EmailValue } from '@acme-core/domain';
+import { EmailValue } from '@acme-core/domain/email';
 
 import { AuthInvalidCredentialsException, AuthLoginModel } from '../../domain';
 import {

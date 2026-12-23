@@ -25,11 +25,11 @@ describe('ProductStockPersistenceProductBuilder', () => {
   });
 
   describe('forOne', () => {
-    it('selects the id and sku of the product', () => {
+    it('selects the id of the product', () => {
       const builder = new ProductStockPersistenceProductBuilder(baseBuilder).forOne('100');
 
       expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `Product`.`id` AS `Product_id`, `Product`.`sku` AS `Product_sku` FROM `product` `Product` WHERE `Product`.`id` = ?',
+        'SELECT `Product`.`id` AS `Product_id` FROM `product` `Product` WHERE `Product`.`id` = ?',
         ['100'],
       ]);
     });

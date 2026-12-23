@@ -12,7 +12,6 @@ export const libsCache = {
     '@acme-libs/config',
     '@acme-libs/domain',
     '@acme-libs/kernel',
-    '@acme-libs/observability',
     '@acme-libs/toolkit',
   ],
 };

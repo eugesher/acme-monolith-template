@@ -18,6 +18,7 @@ export const appsTest = {
     '@acme-libs/testing',
     '@acme-libs/toolkit',
 
+    '@acme-core/domain',
     '@acme-core/entities',
     '@acme-core/queues',
     '@acme-core/contracts',

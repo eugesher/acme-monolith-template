@@ -1,4 +1,4 @@
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 
 import { ProductGetOneModel } from '../../../domain';
 import { ProductGetOneCase } from '../product-get-one.case';

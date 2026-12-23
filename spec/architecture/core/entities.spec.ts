@@ -59,10 +59,10 @@ describe('core entities (@acme-core/entities)', () => {
     },
   );
 
-  it('an entity MAY import typeorm and the kernel lib', async () => {
+  it('an entity MAY import typeorm and the words of the core domain', async () => {
     await expect({
       file: 'core/entities/src/product/__fixture__.ts',
-      code: 'import { Entity } from "typeorm";\nimport { ProductStatusEnum } from "@acme-libs/kernel";',
+      code: 'import { Entity } from "typeorm";\nimport { ProductStatusEnum } from "@acme-core/domain/product";',
     }).toPassArchitectureLint();
   });
 

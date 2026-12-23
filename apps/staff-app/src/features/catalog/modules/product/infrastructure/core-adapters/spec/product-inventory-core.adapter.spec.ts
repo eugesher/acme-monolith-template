@@ -7,18 +7,18 @@ describe('ProductInventoryCoreAdapter', () => {
   let adapter: ProductInventoryCoreAdapter;
 
   beforeEach(() => {
-    productStock = { lock: jest.fn(), move: jest.fn() };
+    productStock = { add: jest.fn(), lockIsInStock: jest.fn(), subtract: jest.fn() };
     adapter = new ProductInventoryCoreAdapter(productStock);
   });
 
-  describe('lock', () => {
-    it('locks the products through the core module and answers their stock', async () => {
-      productStock.lock.mockResolvedValue([{ productId: '106', quantity: 0 }]);
+  describe('lockIsInStock', () => {
+    it('locks the product through the core module and answers whether it is in stock', async () => {
+      productStock.lockIsInStock.mockResolvedValue(true);
 
-      const stock = await adapter.lock({ productIds: ['106'] });
+      const isInStock = await adapter.lockIsInStock({ productId: '106' });
 
-      expect(productStock.lock).toHaveBeenCalledWith({ productIds: ['106'] });
-      expect(stock).toEqual([{ productId: '106', quantity: 0 }]);
+      expect(productStock.lockIsInStock).toHaveBeenCalledWith({ productId: '106' });
+      expect(isInStock).toBe(true);
     });
   });
 });

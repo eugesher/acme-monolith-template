@@ -1,17 +1,17 @@
 import { OrderGetListCase } from '../order-get-list.case';
-import type { IOrderGetListRepositoryPort } from '../../../outbound';
+import type { IOrderReadRepositoryPort } from '../../../outbound';
 
 describe('OrderGetListCase', () => {
-  let repository: jest.Mocked<IOrderGetListRepositoryPort>;
+  let readRepository: jest.Mocked<IOrderReadRepositoryPort>;
   let getListCase: OrderGetListCase;
 
   beforeEach(() => {
-    repository = { list: jest.fn() };
-    repository.list.mockResolvedValue([
-      [{ id: '600', createdAt: new Date('2026-01-03T00:00:00.000Z') }],
+    readRepository = { list: jest.fn(), findOne: jest.fn() };
+    readRepository.list.mockResolvedValue([
+      [{ id: '600', createdAt: '2026-01-03T00:00:00.000Z' }],
       1,
     ]);
-    getListCase = new OrderGetListCase(repository);
+    getListCase = new OrderGetListCase(readRepository);
   });
 
   describe('execute', () => {
@@ -22,7 +22,7 @@ describe('OrderGetListCase', () => {
         limit: undefined,
       });
 
-      expect(repository.list).toHaveBeenCalledWith({
+      expect(readRepository.list).toHaveBeenCalledWith({
         limit: 20,
         offset: 0,
         customerId: 'customer-1',
@@ -40,7 +40,7 @@ describe('OrderGetListCase', () => {
     it('clamps the page limit to 100', async () => {
       await getListCase.execute({ customerId: 'customer-1', page: 3, limit: 500 });
 
-      expect(repository.list).toHaveBeenCalledWith({
+      expect(readRepository.list).toHaveBeenCalledWith({
         limit: 100,
         offset: 200,
         customerId: 'customer-1',

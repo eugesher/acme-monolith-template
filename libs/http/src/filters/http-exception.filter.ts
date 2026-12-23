@@ -11,7 +11,7 @@ import {
 import { HttpAdapterHost } from '@nestjs/core';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 
-import { MysqlErrorHelper } from '@acme-libs/toolkit';
+import { MysqlErrorHelper } from '@acme-libs/database';
 
 import { IdempotencyKeyHelper } from '../idempotency/idempotency-key.helper';
 import { StrictValidationPipe } from '../validation/strict-validation.pipe';

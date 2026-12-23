@@ -18,6 +18,7 @@ export const libsHttp = {
     'typeorm',
 
     '@acme-libs/config',
+    '@acme-libs/database',
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/observability',

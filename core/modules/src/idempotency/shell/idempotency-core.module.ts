@@ -1,18 +1,14 @@
 import { Module, type ClassProvider } from '@nestjs/common';
 
+import { ApplicationProviderHelper } from '@acme-libs/observability';
+import { TRANSACTION_PORT } from '@acme-libs/contracts/local-storage';
+import { LOGGER_PORT } from '@acme-libs/contracts/observability';
 import { IDEMPOTENCY_CORE_PORT, type IIdempotencyCorePort } from '@acme-core/contracts/idempotency';
 
-import {
-  IdempotencyCoreClaimCase,
-  IdempotencyCoreCompleteCase,
-  IdempotencyCoreReleaseCase,
-} from '../application';
-import {
-  IdempotencyCoreClaimRepository,
-  IdempotencyCoreCompleteRepository,
-  IdempotencyCoreReleaseRepository,
-} from '../infrastructure';
-import { IdempotencyCoreFacade } from './idempotency-core.facade';
+import { IdempotencyCoreRunCase } from '../application';
+import { IdempotencyCoreRepository } from '../infrastructure';
+import { IDEMPOTENCY_CORE_REPOSITORY_PORT } from '../outbound';
+import { IdempotencyCoreFacade } from '../presentation';
 
 @Module({
   exports: [IDEMPOTENCY_CORE_PORT],
@@ -21,12 +17,12 @@ import { IdempotencyCoreFacade } from './idempotency-core.facade';
       provide: IDEMPOTENCY_CORE_PORT,
       useClass: IdempotencyCoreFacade,
     } satisfies ClassProvider<IIdempotencyCorePort>,
-    IdempotencyCoreClaimCase,
-    IdempotencyCoreCompleteCase,
-    IdempotencyCoreReleaseCase,
-    IdempotencyCoreClaimRepository.PROVIDER,
-    IdempotencyCoreCompleteRepository.PROVIDER,
-    IdempotencyCoreReleaseRepository.PROVIDER,
+    ApplicationProviderHelper.create(IdempotencyCoreRunCase, [
+      IDEMPOTENCY_CORE_REPOSITORY_PORT,
+      TRANSACTION_PORT,
+      LOGGER_PORT,
+    ]),
+    IdempotencyCoreRepository.PROVIDER,
   ],
 })
 export class IdempotencyCoreModule {}

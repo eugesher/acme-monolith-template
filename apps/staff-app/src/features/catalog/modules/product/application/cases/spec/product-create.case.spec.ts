@@ -1,5 +1,5 @@
-import { ProductStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 
 import {
   ProductCreateInsertOutcomeEnum,

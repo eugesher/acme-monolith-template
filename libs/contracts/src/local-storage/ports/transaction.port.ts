@@ -1,6 +1,8 @@
+import type { PortToken } from '@acme-libs/toolkit';
+
 export interface ITransactionPort {
   run<T>(work: () => Promise<T>): Promise<T>;
   afterCommit(hook: () => Promise<void>): void;
 }
 
-export const TRANSACTION_PORT = Symbol('TRANSACTION_PORT');
+export const TRANSACTION_PORT: PortToken<ITransactionPort> = Symbol('TRANSACTION_PORT');

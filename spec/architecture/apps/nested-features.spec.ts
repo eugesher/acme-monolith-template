@@ -97,28 +97,28 @@ describe('nested features (<module>/modules/<submodule>)', () => {
 
   it('isolated: a submodule may NOT reach its parent', async () => {
     await expect({
-      file: 'apps/__nested-fixture__/src/features/ledger/modules/ledger-export/presentation/__fixture__.ts',
+      file: 'apps/__nested-fixture__/src/features/ledger/modules/ledger-export/presentation/__fixture__.controller.ts',
       code: 'import { x } from "../../../shell/ledger.module";',
     }).toBreakRule('boundaries/dependencies');
   });
 
   it('isolated: a submodule may NOT reach a sibling', async () => {
     await expect({
-      file: 'apps/__nested-fixture__/src/features/ledger/modules/other/presentation/__fixture__.ts',
+      file: 'apps/__nested-fixture__/src/features/ledger/modules/other/presentation/__fixture__.controller.ts',
       code: 'import { x } from "../../ledger-export/presentation";',
     }).toBreakRule('boundaries/dependencies');
   });
 
   it('isolated: a submodule may NOT reach a top-level module', async () => {
     await expect({
-      file: 'apps/__nested-fixture__/src/features/ledger/modules/ledger-export/presentation/__fixture__.ts',
+      file: 'apps/__nested-fixture__/src/features/ledger/modules/ledger-export/presentation/__fixture__.controller.ts',
       code: 'import { x } from "../../../../note/application";',
     }).toBreakRule('boundaries/dependencies');
   });
 
   it('isolated: a top-level module may NOT reach a submodule', async () => {
     await expect({
-      file: 'apps/__nested-fixture__/src/features/note/presentation/__fixture__.ts',
+      file: 'apps/__nested-fixture__/src/features/note/presentation/__fixture__.controller.ts',
       code: 'import { x } from "../../ledger/modules/ledger-export/presentation";',
     }).toBreakRule('boundaries/dependencies');
   });

@@ -1,9 +1,7 @@
-import type { LedgerActorTypeEnum } from '@acme-libs/kernel';
+import type { ActorTypeEnum } from '@acme-core/domain/actor';
 
-export interface IProductStockCorePostSubtractEnqueueCommand {
-  productIds: string[];
-  actorType: LedgerActorTypeEnum;
+export interface IProductStockCorePostSubtractAnnounceCommand {
+  productIds: readonly string[];
+  actorType: ActorTypeEnum;
   actorId: string;
-  correlationId: string;
-  timeoutMs: number;
 }

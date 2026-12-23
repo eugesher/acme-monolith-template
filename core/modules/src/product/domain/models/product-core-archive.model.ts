@@ -1,5 +1,5 @@
 import { VersionedEntity } from '@acme-libs/domain';
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 
 import type {
   IProductCoreArchiveLedgerPayload,

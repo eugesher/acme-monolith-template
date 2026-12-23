@@ -1,5 +1,5 @@
 import { UserStatusEnum } from '@acme-libs/kernel';
-import { EmailValue } from '@acme-core/domain';
+import { EmailValue } from '@acme-core/domain/email';
 
 import { UserEmailInvalidException, UserPasswordTooWeakException } from '../errors';
 import { UserRolesHelper } from '../helpers/user-roles.helper';

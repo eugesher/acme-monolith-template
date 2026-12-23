@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
+import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-core/domain/ledger';
 
 export class LedgerEntryResponseDto {
   @ApiProperty({ readOnly: true, example: '4210' })
@@ -28,9 +29,9 @@ export class LedgerEntryResponseDto {
 
   @ApiProperty({
     readOnly: true,
-    enum: LedgerActorTypeEnum,
+    enum: ActorTypeEnum,
     nullable: true,
-    example: LedgerActorTypeEnum.STAFF_USER,
+    example: ActorTypeEnum.STAFF_USER,
     description: 'null for an entry of an action no user did',
   })
   public actorType: string | null;

@@ -15,14 +15,13 @@ describe('OrderLedgerCoreAdapter', () => {
   describe('appendPlaced', () => {
     it('enqueues the placed order under its operation key with the payload of the order', async () => {
       await adapter.appendPlaced({
-        subjectId: '610',
-        actorId: 'customer-1',
-        occurredAt: '2026-01-05T08:00:00.000Z',
-        payload: {
+        order: {
+          id: '610',
           customerId: 'customer-1',
-          orderProducts: [
-            { id: '620', product: { id: '100' } },
-            { id: '621', product: { id: '100' } },
+          createdAt: '2026-01-05T08:00:00.000Z',
+          lines: [
+            { id: '620', productId: '100', quantity: 1 },
+            { id: '621', productId: '100', quantity: 1 },
           ],
         },
       });

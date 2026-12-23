@@ -18,7 +18,7 @@ describe('e2e endpoints', () => {
           handler: 'update',
         },
         {
-          controller: 'apps/customer-app/src/features/order/shell/order.controller.ts',
+          controller: 'apps/customer-app/src/features/order/presentation/order.controller.ts',
           handler: 'place',
         },
         {

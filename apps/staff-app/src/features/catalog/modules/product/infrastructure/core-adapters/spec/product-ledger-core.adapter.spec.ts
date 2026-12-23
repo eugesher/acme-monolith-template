@@ -1,4 +1,4 @@
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 import type { ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import { ProductLedgerCoreAdapter } from '../product-ledger-core.adapter';

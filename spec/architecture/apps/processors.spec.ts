@@ -193,11 +193,7 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
       }).toPassArchitectureLint();
     });
 
-    it.each([
-      '@acme-libs/database',
-      '@nestjs-cls/transactional',
-      '@nestjs-cls/transactional-adapter-typeorm',
-    ])(
+    it.each(['@nestjs-cls/transactional', '@nestjs-cls/transactional-adapter-typeorm'])(
       'infrastructure may NOT import %s — a repository reads tables through ORM_PORT',
       async (source) => {
         await expect({
@@ -285,7 +281,7 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
     it.each([
       'apps/__processors-fixture__/src/processors/ledger-append/application/__fixture__.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/infrastructure/persistence/__fixture__.ts',
-      'apps/__processors-fixture__/src/features/product/presentation/__fixture__.ts',
+      'apps/__processors-fixture__/src/features/product/presentation/__fixture__.controller.ts',
       'apps/__processors-fixture__/src/features/product/infrastructure/persistence/__fixture__.ts',
       'apps/__processors-fixture__/src/app/setup/config/__fixture__.ts',
     ])('%s may NOT process a queue — only processors do', async (file) => {

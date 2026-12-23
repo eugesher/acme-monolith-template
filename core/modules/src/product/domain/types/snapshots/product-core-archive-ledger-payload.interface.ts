@@ -1,10 +1,11 @@
-import type { LedgerActorTypeEnum, ProductStatusEnum } from '@acme-libs/kernel';
 import type { Nullable } from '@acme-libs/toolkit';
+import type { ActorTypeEnum } from '@acme-core/domain/actor';
+import type { ProductStatusEnum } from '@acme-core/domain/product';
 
 export interface IProductCoreArchiveLedgerPayload {
   readonly subjectId: string;
   readonly version: number;
-  readonly actorType: LedgerActorTypeEnum;
+  readonly actorType: ActorTypeEnum;
   readonly actorId: Nullable<string>;
   readonly occurredAt: string;
   readonly payload: {

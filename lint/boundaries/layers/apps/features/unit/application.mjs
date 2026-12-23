@@ -10,8 +10,11 @@ export const appsFeaturesUnitApplication = {
     '@acme-libs/kernel',
     '@acme-libs/observability',
     '@acme-libs/toolkit',
+    '@acme-libs/contracts/local-storage',
+    '@acme-libs/contracts/observability',
 
     '@acme-core/domain',
+    '@acme-core/contracts',
 
     '@acme-<app>/features/<unit>/domain',
     '@acme-<app>/features/<unit>/outbound/**',

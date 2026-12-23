@@ -1,12 +1,7 @@
-import type {
-  IProductSoldOutArchiveInventoryLockCommand,
-  IProductSoldOutArchiveInventoryLockView,
-} from '../types';
+import type { IProductSoldOutArchiveInventoryLockIsInStockCommand } from '../types';
 
 export interface IProductSoldOutArchiveInventoryPort {
-  lock(
-    command: IProductSoldOutArchiveInventoryLockCommand,
-  ): Promise<IProductSoldOutArchiveInventoryLockView[]>;
+  lockIsInStock(command: IProductSoldOutArchiveInventoryLockIsInStockCommand): Promise<boolean>;
 }
 
 export const PRODUCT_SOLD_OUT_ARCHIVE_INVENTORY_PORT = Symbol(

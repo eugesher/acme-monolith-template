@@ -93,7 +93,6 @@ describe('unit specs', () => {
       'core/modules/src/__specs-fixture__/infrastructure/core-adapters',
       'product-core-ledger-core.adapter',
     ],
-    ['core/modules/src/__specs-fixture__/infrastructure/config', 'product-core-config.provider'],
   ])(
     'another adapter in %s may NOT import %s — adapters do not share code',
     async (folder, adapter) => {

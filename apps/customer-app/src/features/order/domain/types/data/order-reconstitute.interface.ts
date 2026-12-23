@@ -1,12 +1,9 @@
 export interface IOrderReconstitute {
   id: string;
+  customerId: string;
   createdAt: Date;
-  orderProducts: {
+  lines: {
     id: string;
-    product: {
-      id: string;
-      sku: string;
-      name: string;
-    };
+    productId: string;
   }[];
 }

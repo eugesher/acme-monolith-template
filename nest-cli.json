@@ -118,6 +118,15 @@
         "tsConfigPath": "libs/contracts/tsconfig.lib.json"
       }
     },
+    "contracts-observability": {
+      "type": "library",
+      "root": "libs/contracts/src/observability",
+      "entryFile": "index",
+      "sourceRoot": "libs/contracts/src/observability",
+      "compilerOptions": {
+        "tsConfigPath": "libs/contracts/tsconfig.lib.json"
+      }
+    },
     "core-contracts-idempotency": {
       "type": "library",
       "root": "core/contracts/src/idempotency",
@@ -154,11 +163,56 @@
         "tsConfigPath": "core/contracts/tsconfig.lib.json"
       }
     },
-    "core-domain": {
+    "core-domain-actor": {
       "type": "library",
-      "root": "core/domain",
+      "root": "core/domain/src/actor",
       "entryFile": "index",
-      "sourceRoot": "core/domain/src",
+      "sourceRoot": "core/domain/src/actor",
+      "compilerOptions": {
+        "tsConfigPath": "core/domain/tsconfig.lib.json"
+      }
+    },
+    "core-domain-email": {
+      "type": "library",
+      "root": "core/domain/src/email",
+      "entryFile": "index",
+      "sourceRoot": "core/domain/src/email",
+      "compilerOptions": {
+        "tsConfigPath": "core/domain/tsconfig.lib.json"
+      }
+    },
+    "core-domain-idempotency": {
+      "type": "library",
+      "root": "core/domain/src/idempotency",
+      "entryFile": "index",
+      "sourceRoot": "core/domain/src/idempotency",
+      "compilerOptions": {
+        "tsConfigPath": "core/domain/tsconfig.lib.json"
+      }
+    },
+    "core-domain-ledger": {
+      "type": "library",
+      "root": "core/domain/src/ledger",
+      "entryFile": "index",
+      "sourceRoot": "core/domain/src/ledger",
+      "compilerOptions": {
+        "tsConfigPath": "core/domain/tsconfig.lib.json"
+      }
+    },
+    "core-domain-product": {
+      "type": "library",
+      "root": "core/domain/src/product",
+      "entryFile": "index",
+      "sourceRoot": "core/domain/src/product",
+      "compilerOptions": {
+        "tsConfigPath": "core/domain/tsconfig.lib.json"
+      }
+    },
+    "core-domain-product-stock": {
+      "type": "library",
+      "root": "core/domain/src/product-stock",
+      "entryFile": "index",
+      "sourceRoot": "core/domain/src/product-stock",
       "compilerOptions": {
         "tsConfigPath": "core/domain/tsconfig.lib.json"
       }

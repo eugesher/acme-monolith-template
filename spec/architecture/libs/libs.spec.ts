@@ -62,12 +62,12 @@ describe('libs', () => {
     ['toolkit', []],
     ['domain', []],
     ['auth', ['kernel', 'toolkit', 'domain']],
-    ['cache', ['kernel', 'toolkit', 'domain', 'config', 'observability']],
+    ['cache', ['kernel', 'toolkit', 'domain', 'config']],
     ['config', ['kernel', 'toolkit', 'domain']],
     ['credentials', ['kernel', 'toolkit', 'domain']],
     ['database', ['kernel', 'toolkit', 'domain', 'config', 'local-storage']],
     ['health', ['kernel', 'toolkit', 'domain']],
-    ['http', ['kernel', 'toolkit', 'domain', 'config', 'observability']],
+    ['http', ['kernel', 'toolkit', 'domain', 'config', 'database', 'observability']],
     ['local-storage', ['kernel', 'toolkit', 'domain', 'observability']],
     ['observability', ['kernel', 'toolkit', 'domain', 'config']],
     ['openapi', ['kernel', 'toolkit', 'domain', 'http']],
@@ -186,8 +186,8 @@ describe('libs', () => {
     }).toBreakRule('boundaries/dependencies');
   });
 
-  it.each(['http', 'health', 'observability'])(
-    'the %s lib may NOT import @nestjs/jwt — auth verifies tokens and credentials signs them',
+  it.each(['auth', 'http', 'health', 'observability'])(
+    'the %s lib may NOT import @nestjs/jwt — credentials signs and verifies tokens',
     async (lib) => {
       await expect({
         file: `libs/${lib}/src/__fixture__.ts`,

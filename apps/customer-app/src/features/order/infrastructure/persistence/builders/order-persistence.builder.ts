@@ -2,13 +2,13 @@ import { SelectQueryBuilder } from 'typeorm';
 
 import { OrderProduct, Product, type Order } from '@acme-core/entities';
 
-import type { IOrderGetDetailsFindOwnedQuery, IOrderGetListQuery } from '../../../outbound';
+import type { IOrderFindOneQuery, IOrderListQuery } from '../../../outbound';
 
 export class OrderPersistenceBuilder extends SelectQueryBuilder<Order> {
   private readonly orderProductAlias = OrderProduct.name;
   private readonly productAlias = Product.name;
 
-  public forList(query: IOrderGetListQuery): this {
+  public forList(query: IOrderListQuery): this {
     const { limit, offset, customerId } = query;
 
     this.selectOrder()
@@ -20,7 +20,7 @@ export class OrderPersistenceBuilder extends SelectQueryBuilder<Order> {
     return this;
   }
 
-  public forOwned(query: IOrderGetDetailsFindOwnedQuery): this {
+  public forOne(query: IOrderFindOneQuery): this {
     const { orderId, customerId } = query;
 
     this.selectOrder()
@@ -28,16 +28,6 @@ export class OrderPersistenceBuilder extends SelectQueryBuilder<Order> {
       .joinProducts()
       .whereId(orderId)
       .whereCustomer(customerId);
-
-    return this;
-  }
-
-  public forInserted(orderId: string): this {
-    this.selectOrder()
-      .addSelect(`${this.alias}.customerId`)
-      .joinOrderProducts()
-      .joinProducts()
-      .whereId(orderId);
 
     return this;
   }

@@ -16,6 +16,5 @@ export * from './records/product-create.record';
 export * from './records/product-get-many.record';
 export * from './records/product-replace-tags.record';
 
-export * from './views/product-inventory.view';
 export * from './views/product-lifecycle.view';
 export * from './views/product-tag.view';

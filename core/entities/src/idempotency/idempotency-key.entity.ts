@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-import { IdempotencyStatusEnum } from '@acme-libs/kernel';
+import { IdempotencyStatusEnum } from '@acme-core/domain/idempotency';
 
 @Entity({ name: 'idempotency_key' })
 @Index('uq_idempotency_scope_key', ['scope', 'idempotencyKey'], { unique: true })

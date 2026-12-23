@@ -1,29 +1,18 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { OrderNotFoundException } from '../../domain';
+import type { IOrderReadRepositoryPort, IOrderView } from '../../outbound';
+import type { IOrderGetDetailsCommand } from '../types';
 
-import { OrderGetDetailsModel, OrderNotFoundException } from '../../domain';
-import {
-  ORDER_GET_DETAILS_REPOSITORY_PORT,
-  type IOrderGetDetailsRepositoryPort,
-} from '../../outbound';
-import type { IOrderGetDetailsCommand, IOrderView } from '../types';
-
-@Injectable()
 export class OrderGetDetailsCase {
-  constructor(
-    @Inject(ORDER_GET_DETAILS_REPOSITORY_PORT)
-    private readonly repository: IOrderGetDetailsRepositoryPort,
-  ) {}
+  constructor(private readonly readRepository: IOrderReadRepositoryPort) {}
 
   public async execute(command: IOrderGetDetailsCommand): Promise<IOrderView> {
     const { customerId, orderId } = command;
-    const orderRecord = await this.repository.findOwned({ orderId, customerId });
+    const order = await this.readRepository.findOne({ orderId, customerId });
 
-    if (!orderRecord) {
+    if (!order) {
       throw new OrderNotFoundException(orderId);
     }
 
-    const order = OrderGetDetailsModel.reconstitute(orderRecord);
-
-    return order.toSnapshot();
+    return order;
   }
 }

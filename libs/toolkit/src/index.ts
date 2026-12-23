@@ -1,8 +1,6 @@
 export * from './concurrency/occ-retry.helper';
 export * from './concurrency/occ-retry.options';
 
-export * from './database/mysql-error.helper';
-
 export * from './deadline/deadline.helper';
 export * from './deadline/deadline.options';
 
@@ -22,4 +20,5 @@ export * from './semaphore/semaphore';
 export * from './semaphore/semaphore.options';
 
 export * from './types/helper-logger.interface';
+export * from './types/port-token.type';
 export * from './types/utility.type';

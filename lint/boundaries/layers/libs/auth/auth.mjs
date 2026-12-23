@@ -3,9 +3,7 @@ export const libsAuth = {
   lib: 'auth',
   allow: [
     '@nestjs/common',
-    '@nestjs/config',
     '@nestjs/core',
-    '@nestjs/jwt',
     '@nestjs/swagger',
 
     '@acme-libs/domain',
