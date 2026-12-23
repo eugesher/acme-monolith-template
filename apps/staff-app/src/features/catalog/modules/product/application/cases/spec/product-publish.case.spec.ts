@@ -1,5 +1,5 @@
-import { ProductStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 
 import { ProductPublishModel } from '../../../domain';
 import { ProductPublishCase } from '../product-publish.case';
@@ -34,7 +34,7 @@ describe('ProductPublishCase', () => {
     });
     catalogCache = { invalidate: jest.fn() };
     catalogCache.invalidate.mockResolvedValue(undefined);
-    inventory = { lock: jest.fn() };
+    inventory = { lockIsInStock: jest.fn() };
     ledger = { appendCreated: jest.fn(), appendPublished: jest.fn() };
     ledger.appendPublished.mockResolvedValue(undefined);
     logger = makePinoLoggerMock();
@@ -157,7 +157,7 @@ describe('ProductPublishCase', () => {
     });
 
     it('hands the write service a step after the update that passes a product in stock', async () => {
-      inventory.lock.mockResolvedValue([{ productId: '12', quantity: 1 }]);
+      inventory.lockIsInStock.mockResolvedValue(true);
       await publishCase.execute({ productId: '12', expectedVersion: 1, actorId: '2' });
 
       const [, , , afterUpdate] = writeService.write.mock.calls[0] as unknown as [
@@ -168,27 +168,24 @@ describe('ProductPublishCase', () => {
       ];
 
       await expect(afterUpdate()).resolves.toBeUndefined();
-      expect(inventory.lock).toHaveBeenCalledWith({ productIds: ['12'] });
+      expect(inventory.lockIsInStock).toHaveBeenCalledWith({ productId: '12' });
     });
 
-    it.each([0, -1])(
-      'hands the write service a step after the update that refuses a product with %i units',
-      async (quantity) => {
-        inventory.lock.mockResolvedValue([{ productId: '12', quantity }]);
-        await publishCase.execute({ productId: '12', expectedVersion: 1, actorId: '2' });
+    it('hands the write service a step after the update that refuses a product out of stock', async () => {
+      inventory.lockIsInStock.mockResolvedValue(false);
+      await publishCase.execute({ productId: '12', expectedVersion: 1, actorId: '2' });
 
-        const [, , , afterUpdate] = writeService.write.mock.calls[0] as unknown as [
-          unknown,
-          unknown,
-          unknown,
-          () => Promise<void>,
-        ];
+      const [, , , afterUpdate] = writeService.write.mock.calls[0] as unknown as [
+        unknown,
+        unknown,
+        unknown,
+        () => Promise<void>,
+      ];
 
-        await expect(afterUpdate()).rejects.toMatchObject({
-          code: 'PRODUCT_OUT_OF_STOCK',
-          message: 'Product 12 has no stock, restock it before publishing',
-        });
-      },
-    );
+      await expect(afterUpdate()).rejects.toMatchObject({
+        code: 'PRODUCT_OUT_OF_STOCK',
+        message: 'Product 12 has no stock, restock it before publishing',
+      });
+    });
   });
 });

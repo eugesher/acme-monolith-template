@@ -1,4 +1,5 @@
-import { LedgerActorTypeEnum, ProductStatusEnum } from '@acme-libs/kernel';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 import type { ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import { ProductCoreLedgerCoreAdapter } from '../product-core-ledger-core.adapter';
@@ -18,7 +19,7 @@ describe('ProductCoreLedgerCoreAdapter', () => {
       await adapter.appendArchived({
         subjectId: '12',
         version: 4,
-        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorType: ActorTypeEnum.STAFF_USER,
         actorId: '2',
         occurredAt: '2026-01-05T08:00:00.000Z',
         payload: { sku: 'SKU-0001', previousStatus: ProductStatusEnum.ACTIVE },

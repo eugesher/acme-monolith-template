@@ -23,7 +23,7 @@ const aliases: Record<string, string[]> = (
 export const existsInRepo = (relPath: string): boolean => existsSync(path.join(ROOT, relPath));
 
 const projectOfAlias = (alias: string): string | null => {
-  const core = /^@acme-core\/(modules|contracts)\/([^/]+)$/.exec(alias);
+  const core = /^@acme-core\/(modules|contracts|domain)\/([^/]+)$/.exec(alias);
   const libContracts = /^@acme-libs\/contracts\/([^/]+)$/.exec(alias);
   const lib = /^@acme-libs\/([^/]+)$/.exec(alias);
 
@@ -31,7 +31,7 @@ const projectOfAlias = (alias: string): string | null => {
     return `core-${core[1]}-${core[2]}`;
   }
 
-  if (['@acme-core/domain', '@acme-core/entities', '@acme-core/queues'].includes(alias)) {
+  if (['@acme-core/entities', '@acme-core/queues'].includes(alias)) {
     return alias.replace('@acme-core/', 'core-');
   }
 

@@ -9,6 +9,8 @@ describe('core modules', () => {
       'core/modules/src/__ledger-fixture__/index.ts',
       'core/modules/src/__ledger-fixture__/shell/ledger.module.ts',
       'core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts',
+      'core/modules/src/__ledger-fixture__/presentation/index.ts',
+      'core/modules/src/__ledger-fixture__/presentation/ledger-core.facade.ts',
       'core/modules/src/__ledger-fixture__/domain/index.ts',
       'core/modules/src/__ledger-fixture__/outbound/index.ts',
       'core/modules/src/__ledger-fixture__/application/index.ts',
@@ -117,10 +119,27 @@ describe('core modules', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('core outbound may NOT reach domain — a port speaks its own types', async () => {
+    it.each(['outbound/ports', 'infrastructure/persistence'])(
+      'core %s MAY reach its own domain — a port takes and gives the roots',
+      async (layer) => {
+        await expect({
+          file: `core/modules/src/__ledger-fixture__/${layer}/__fixture__.ts`,
+          code: 'import { x } from "../../domain";',
+        }).toPassArchitectureLint();
+      },
+    );
+
+    it('core domain MAY throw the refusals of its own contract', async () => {
       await expect({
-        file: 'core/modules/src/__ledger-fixture__/outbound/ports/__fixture__.ts',
-        code: 'import { x } from "../../domain";',
+        file: 'core/modules/src/__ledger-fixture__/domain/aggregates/__fixture__.ts',
+        code: 'import { x } from "@acme-core/contracts/__ledger-fixture__";',
+      }).toPassArchitectureLint();
+    });
+
+    it('core domain may NOT reach the contracts of another module', async () => {
+      await expect({
+        file: 'core/modules/src/__ledger-fixture__/domain/aggregates/__fixture__.ts',
+        code: 'import { x } from "@acme-core/contracts/__identity-fixture__";',
       }).toBreakRule('boundaries/dependencies');
     });
 
@@ -182,30 +201,50 @@ describe('core modules', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('a facade MAY reach the application layer and its own contracts', async () => {
-      await expect({
-        file: 'core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts',
-        code: 'import { x } from "../application";\nimport { y } from "../../../../contracts/src/__ledger-fixture__";',
-      }).toPassArchitectureLint();
-    });
+    it.each(['presentation', 'shell'])(
+      'a facade in %s MAY reach the application layer and its own contracts',
+      async (folder) => {
+        await expect({
+          file: `core/modules/src/__ledger-fixture__/${folder}/ledger-core.facade.ts`,
+          code: 'import { x } from "../application";\nimport { y } from "../../../../contracts/src/__ledger-fixture__";',
+        }).toPassArchitectureLint();
+      },
+    );
 
-    it.each([
-      '../infrastructure',
-      '../../../../entities/src',
-      '../../../../../libs/cache/src',
-      '../../../../contracts/src/__identity-fixture__',
-    ])('a facade may NOT reach %s', async (source) => {
+    it.each(
+      [
+        '../infrastructure',
+        '../../../../entities/src',
+        '../../../../../libs/cache/src',
+        '../../../../contracts/src/__identity-fixture__',
+        '@nestjs/platform-node',
+      ].flatMap((source) => [
+        ['presentation', source],
+        ['shell', source],
+      ]),
+    )('a facade in %s may NOT reach %s', async (folder, source) => {
       await expect({
-        file: 'core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts',
+        file: `core/modules/src/__ledger-fixture__/${folder}/ledger-core.facade.ts`,
         code: `import { x } from "${source}";`,
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('a facade may NOT import the HTTP platform', async () => {
+    it('the presentation barrel of a core module MAY export the facade and nothing else', async () => {
       await expect({
-        file: 'core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts',
-        code: 'import { x } from "@nestjs/platform-node";',
+        file: 'core/modules/src/__ledger-fixture__/presentation/index.ts',
+        code: 'export * from "./ledger-core.facade";',
+      }).toPassArchitectureLint();
+      await expect({
+        file: 'core/modules/src/__ledger-fixture__/presentation/index.ts',
+        code: 'export * from "../application";',
       }).toBreakRule('boundaries/dependencies');
+    });
+
+    it('the core module root MAY take its facade from presentation and the ports from outbound', async () => {
+      await expect({
+        file: 'core/modules/src/__ledger-fixture__/shell/__fixture__.module.ts',
+        code: 'import { x } from "../presentation";\nimport { y } from "../outbound";',
+      }).toPassArchitectureLint();
     });
   });
 
@@ -230,11 +269,7 @@ describe('core modules', () => {
       }).toPassArchitectureLint();
     });
 
-    it.each([
-      '@acme-libs/database',
-      '@nestjs-cls/transactional',
-      '@nestjs-cls/transactional-adapter-typeorm',
-    ])(
+    it.each(['@nestjs-cls/transactional', '@nestjs-cls/transactional-adapter-typeorm'])(
       'infrastructure may NOT import %s — a repository reads tables through ORM_PORT',
       async (source) => {
         await expect({
@@ -306,11 +341,11 @@ describe('core modules', () => {
       }).toPassArchitectureLint();
     });
 
-    it('application may NOT take the transaction port, the transaction adapter of the module wraps it', async () => {
+    it('application MAY take the shared transaction port and the shared logger port', async () => {
       await expect({
         file: 'core/modules/src/__ledger-fixture__/application/cases/__fixture__.ts',
-        code: 'import { TRANSACTION_PORT } from "@acme-libs/contracts/local-storage";',
-      }).toBreakRule('boundaries/dependencies');
+        code: 'import type { ITransactionPort } from "@acme-libs/contracts/local-storage";\nimport type { ILoggerPort } from "@acme-libs/contracts/observability";',
+      }).toPassArchitectureLint();
     });
 
     it('infrastructure/persistence/transaction MAY take the transaction port', async () => {

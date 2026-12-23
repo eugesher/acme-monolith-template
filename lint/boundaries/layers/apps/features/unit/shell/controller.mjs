@@ -15,6 +15,6 @@ export const appsFeaturesUnitShellController = {
 
     '@acme-<app>/features/<unit>/application',
     '@acme-<app>/features/<unit>/domain',
-    '@acme-<app>/features/<unit>/presentation',
+    '@acme-<app>/features/<unit>/presentation/index',
   ],
 };

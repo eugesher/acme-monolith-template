@@ -1,4 +1,5 @@
-import { LedgerActorTypeEnum, ProductStatusEnum } from '@acme-libs/kernel';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 
 import { ProductCoreArchiveModel } from '../product-core-archive.model';
 
@@ -65,7 +66,7 @@ describe('ProductCoreArchiveModel', () => {
       expect(
         product.toLedgerPayload({
           previousStatus: ProductStatusEnum.ACTIVE,
-          actorType: LedgerActorTypeEnum.STAFF_USER,
+          actorType: ActorTypeEnum.STAFF_USER,
           actorId: '2',
         }),
       ).toEqual({

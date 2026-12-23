@@ -11,6 +11,8 @@ export const appsProcessorsUnitApplication = {
     '@acme-libs/observability',
     '@acme-libs/toolkit',
 
+    '@acme-core/domain',
+
     '@acme-<app>/processors/<unit>/domain',
     '@acme-<app>/processors/<unit>/outbound/**',
 

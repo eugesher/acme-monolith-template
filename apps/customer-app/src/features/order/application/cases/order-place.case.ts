@@ -1,127 +1,77 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
+import type { IIdempotencyCorePort } from '@acme-core/contracts/idempotency';
+import type { IProductCorePort } from '@acme-core/contracts/product';
 
-import {
-  OrderCandidateModel,
-  OrderIdempotencyKeyInFlightException,
-  OrderIdempotencyKeyReusedException,
-  OrderPlaceModel,
-} from '../../domain';
-import {
-  ORDER_IDEMPOTENCY_PORT,
-  ORDER_INVENTORY_PORT,
-  ORDER_LEDGER_PORT,
-  ORDER_PLACE_REPOSITORY_PORT,
-  ORDER_TRANSACTION_PORT,
-  OrderIdempotencyOutcomeEnum,
-  type IOrderIdempotencyPort,
-  type IOrderInventoryPort,
-  type IOrderLedgerPort,
-  type IOrderPlaceRepositoryPort,
-  type IOrderTransactionPort,
+import { OrderAggregate, type IOrderSnapshot } from '../../domain';
+import type {
+  IOrderLedgerPort,
+  IOrderReadRepositoryPort,
+  IOrderRepositoryPort,
+  IOrderStockPort,
+  IOrderView,
 } from '../../outbound';
-import type { IOrderPlaceCommand, IOrderView } from '../types';
+import type { IOrderPlaceCommand } from '../types';
 
-@Injectable()
 export class OrderPlaceCase {
   constructor(
-    @Inject(ORDER_PLACE_REPOSITORY_PORT)
-    private readonly repository: IOrderPlaceRepositoryPort,
-    @Inject(ORDER_IDEMPOTENCY_PORT)
-    private readonly idempotency: IOrderIdempotencyPort,
-    @Inject(ORDER_INVENTORY_PORT)
-    private readonly inventory: IOrderInventoryPort,
-    @Inject(ORDER_LEDGER_PORT)
+    private readonly repository: IOrderRepositoryPort,
+    private readonly readRepository: IOrderReadRepositoryPort,
+    private readonly idempotency: IIdempotencyCorePort,
     private readonly ledger: IOrderLedgerPort,
-    @Inject(ORDER_TRANSACTION_PORT)
-    private readonly transaction: IOrderTransactionPort,
-    @InjectPinoLogger(OrderPlaceCase.name)
-    private readonly logger: PinoLogger,
+    private readonly product: IProductCorePort,
+    private readonly stock: IOrderStockPort,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: IOrderPlaceCommand): Promise<IOrderView> {
     const { customerId, productIds, idempotencyKey } = command;
-    const idempotencyClaim = await this.idempotency.claim<IOrderView>({
-      customerId,
-      key: idempotencyKey,
-      body: { productIds },
-    });
-
-    if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.REPLAY) {
-      this.logger.info({ idempotencyKey }, 'Order placement replayed from the idempotency store');
-
-      return idempotencyClaim.storedResponse;
-    }
-
-    if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.IN_FLIGHT) {
-      throw new OrderIdempotencyKeyInFlightException();
-    }
-
-    if (idempotencyClaim.outcome === OrderIdempotencyOutcomeEnum.MISMATCH) {
-      throw new OrderIdempotencyKeyReusedException();
-    }
-
-    const { claimId } = idempotencyClaim;
-    const order = await this.write(command, claimId);
-    const orderLedgerPayload = order.toLedgerPayload();
-    const orderLoggerPayload = order.toLoggerPayload();
-
-    await this.ledger.appendPlaced(orderLedgerPayload);
-
-    this.logger.info(orderLoggerPayload, 'Order placed');
-
-    return order.toSnapshot();
-  }
-
-  private async write(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
-    const { customerId, idempotencyKey } = command;
-
-    try {
-      return await this.transaction.run(() => this.place(command, claimId));
-    } catch (error) {
-      await this.idempotency.release({ customerId, key: idempotencyKey, claimId });
-
-      throw error;
-    }
-  }
-
-  private async place(command: IOrderPlaceCommand, claimId: string): Promise<OrderPlaceModel> {
-    const { customerId, productIds, idempotencyKey } = command;
-    const orderCandidate = OrderCandidateModel.create({ customerId, productIds });
-
-    orderCandidate.validate();
-
-    const stockQuantities = await this.inventory.lock({
-      productIds: orderCandidate.distinctProductIds,
-    });
-    const activeProducts = await this.repository.findActiveProducts(
-      orderCandidate.distinctProductIds,
+    const { response, isReplayed } = await this.idempotency.run(
+      {
+        actorType: ActorTypeEnum.CUSTOMER,
+        actorId: customerId,
+        key: idempotencyKey,
+        body: { productIds },
+      },
+      () => this.place(command),
     );
 
-    orderCandidate.assertProducts(activeProducts);
-    orderCandidate.assertStockQuantities(stockQuantities);
+    if (isReplayed) {
+      this.logger.info({ idempotencyKey }, 'Order placement replayed from the idempotency store');
+    }
 
-    const orderInsertPayload = orderCandidate.toInsertPayload();
-    const orderId = await this.repository.insert(orderInsertPayload);
-    const orderProducts = orderCandidate.createOrderProducts(orderId);
+    return response;
+  }
 
-    await this.repository.insertOrderProducts(orderProducts);
+  private async place(command: IOrderPlaceCommand): Promise<IOrderView> {
+    const { customerId, productIds } = command;
+    const onSaleProductIds = await this.product.lockOnSale({ productIds });
+    const candidate = OrderAggregate.initCandidate({ customerId, productIds, onSaleProductIds });
+    const placedOrder = await this.repository.insert(candidate);
+    const order = placedOrder.toSnapshot();
+    const { id: orderId, lines } = order;
 
-    const orderRecord = await this.repository.findInserted(orderId);
-    const order = OrderPlaceModel.reconstitute(orderRecord);
-    const movements = order.getProductStockMovements();
+    await this.stock.subtract({ customerId, lines });
 
-    await this.inventory.withdraw({ movements, customerId });
+    const orderView = await this.readRepository.findOne({ orderId, customerId });
 
-    const orderView = order.toSnapshot();
+    if (!orderView) {
+      throw new Error(`Order ${orderId} is not readable in its own transaction`);
+    }
 
-    await this.idempotency.complete({
-      customerId,
-      key: idempotencyKey,
-      claimId,
-      response: orderView,
-    });
+    this.transaction.afterCommit(() => this.announce(order));
 
-    return order;
+    return orderView;
+  }
+
+  private async announce(order: IOrderSnapshot): Promise<void> {
+    const { id, createdAt, customerId, lines } = order;
+    const orderProducts = lines.map((line) => ({ id: line.id, product: { id: line.productId } }));
+
+    await this.ledger.appendPlaced({ order });
+
+    this.logger.info({ id, createdAt, customerId, orderProducts }, 'Order placed');
   }
 }

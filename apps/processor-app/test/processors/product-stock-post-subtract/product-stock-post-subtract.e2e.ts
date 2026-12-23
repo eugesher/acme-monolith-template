@@ -1,5 +1,5 @@
-import { LedgerActorTypeEnum } from '@acme-libs/kernel';
 import { E2EFaultHelper } from '@acme-libs/testing';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
 import type { IProductStockPostSubtractQueuePayload } from '@acme-core/contracts/product-stock';
 
 import { ProductStockPostSubtractE2EExpected } from './product-stock-post-subtract.e2e.expected';
@@ -20,7 +20,7 @@ export class ProductStockPostSubtractE2E {
 
         await this.ctx.productStockPostSubtractQueue.add('product-stock-post-subtract', {
           productIds: ['106'],
-          actorType: LedgerActorTypeEnum.CUSTOMER,
+          actorType: ActorTypeEnum.CUSTOMER,
           actorId: '101',
           correlationId: 'e2e00000-0000-4000-8000-000000000004',
         });
@@ -50,7 +50,7 @@ export class ProductStockPostSubtractE2E {
 
         await this.ctx.productStockPostSubtractQueue.add('product-stock-post-subtract', {
           productIds: ['100', '102'],
-          actorType: LedgerActorTypeEnum.CUSTOMER,
+          actorType: ActorTypeEnum.CUSTOMER,
           actorId: '101',
           correlationId: 'e2e00000-0000-4000-8000-000000000005',
         });
@@ -77,7 +77,7 @@ export class ProductStockPostSubtractE2E {
 
         await this.ctx.productStockPostSubtractQueue.add('product-stock-post-subtract', {
           productIds: ['100'],
-          actorType: LedgerActorTypeEnum.CUSTOMER,
+          actorType: ActorTypeEnum.CUSTOMER,
           actorId: '101',
           correlationId: 'e2e00000-0000-4000-8000-000000000027',
         });
@@ -308,7 +308,7 @@ export class ProductStockPostSubtractE2E {
   private payload(): IProductStockPostSubtractQueuePayload {
     return {
       productIds: ['194'],
-      actorType: LedgerActorTypeEnum.CUSTOMER,
+      actorType: ActorTypeEnum.CUSTOMER,
       actorId: '101',
       correlationId: 'e2e00000-0000-4000-8000-000000000031',
     };

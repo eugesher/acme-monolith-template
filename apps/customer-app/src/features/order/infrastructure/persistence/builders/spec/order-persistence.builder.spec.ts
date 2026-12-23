@@ -39,9 +39,9 @@ describe('OrderPersistenceBuilder', () => {
     });
   });
 
-  describe('forOwned', () => {
+  describe('forOne', () => {
     it('selects the order of the customer with its products in insertion order', () => {
-      const builder = new OrderPersistenceBuilder(baseBuilder).forOwned({
+      const builder = new OrderPersistenceBuilder(baseBuilder).forOne({
         orderId: '600',
         customerId: '7',
       });
@@ -49,17 +49,6 @@ describe('OrderPersistenceBuilder', () => {
       expect(builder.getQueryAndParameters()).toEqual([
         'SELECT `Order`.`id` AS `Order_id`, `Order`.`createdAt` AS `Order_createdAt`, `OrderProduct`.`id` AS `OrderProduct_id`, `Product`.`id` AS `Product_id`, `Product`.`sku` AS `Product_sku`, `Product`.`name` AS `Product_name` FROM `order` `Order` LEFT JOIN `order_product` `OrderProduct` ON `OrderProduct`.`order_id`=`Order`.`id` LEFT JOIN `product` `Product` ON `Product`.`id`=`OrderProduct`.`product_id` WHERE `Order`.`id` = ? AND `Order`.`customerId` = ? ORDER BY `OrderProduct_id` ASC',
         ['600', '7'],
-      ]);
-    });
-  });
-
-  describe('forInserted', () => {
-    it('selects the order by id with its products in insertion order', () => {
-      const builder = new OrderPersistenceBuilder(baseBuilder).forInserted('600');
-
-      expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `Order`.`id` AS `Order_id`, `Order`.`createdAt` AS `Order_createdAt`, `Order`.`customerId` AS `Order_customerId`, `OrderProduct`.`id` AS `OrderProduct_id`, `Product`.`id` AS `Product_id`, `Product`.`sku` AS `Product_sku`, `Product`.`name` AS `Product_name` FROM `order` `Order` LEFT JOIN `order_product` `OrderProduct` ON `OrderProduct`.`order_id`=`Order`.`id` LEFT JOIN `product` `Product` ON `Product`.`id`=`OrderProduct`.`product_id` WHERE `Order`.`id` = ? ORDER BY `OrderProduct_id` ASC',
-        ['600'],
       ]);
     });
   });

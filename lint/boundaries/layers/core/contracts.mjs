@@ -7,6 +7,7 @@ export const coreContracts = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
+    '@acme-core/domain',
     '@acme-core/contracts/<unit>',
   ],
 };

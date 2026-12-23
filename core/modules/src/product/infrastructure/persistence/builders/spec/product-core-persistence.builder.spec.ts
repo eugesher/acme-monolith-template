@@ -45,4 +45,15 @@ describe('ProductCorePersistenceBuilder', () => {
       ]);
     });
   });
+
+  describe('forLockMany', () => {
+    it('selects the id and status of the given products in id order under an exclusive lock', () => {
+      const builder = new ProductCorePersistenceBuilder(baseBuilder).forLockMany(['100', '101']);
+
+      expect(builder.getQueryAndParameters()).toEqual([
+        'SELECT `Product`.`id` AS `Product_id`, `Product`.`status` AS `Product_status` FROM `product` `Product` WHERE `Product`.`id` IN (?, ?) ORDER BY `Product_id` ASC FOR UPDATE',
+        ['100', '101'],
+      ]);
+    });
+  });
 });

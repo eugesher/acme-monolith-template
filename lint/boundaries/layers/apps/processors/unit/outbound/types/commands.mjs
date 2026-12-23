@@ -7,6 +7,8 @@ export const appsProcessorsUnitOutboundTypesCommands = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
+    '@acme-core/domain',
+
     '@acme-<app>/processors/<unit>/outbound/**',
   ],
 };

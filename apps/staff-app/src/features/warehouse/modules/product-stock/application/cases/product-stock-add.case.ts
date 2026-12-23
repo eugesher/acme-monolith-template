@@ -1,136 +1,30 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
+import type { IIdempotencyCorePort } from '@acme-core/contracts/idempotency';
+import type { IProductStockCorePort } from '@acme-core/contracts/product-stock';
 
-import {
-  ProductStockAddModel,
-  ProductStockIdempotencyKeyInFlightException,
-  ProductStockIdempotencyKeyReusedException,
-  ProductStockProductNotFoundException,
-} from '../../domain';
-import {
-  PRODUCT_STOCK_ADD_REPOSITORY_PORT,
-  PRODUCT_STOCK_IDEMPOTENCY_PORT,
-  PRODUCT_STOCK_INVENTORY_PORT,
-  PRODUCT_STOCK_LEDGER_PORT,
-  PRODUCT_STOCK_TRANSACTION_PORT,
-  ProductStockIdempotencyOutcomeEnum,
-  type IProductStockAddRepositoryPort,
-  type IProductStockIdempotencyPort,
-  type IProductStockInventoryPort,
-  type IProductStockLedgerPort,
-  type IProductStockTransactionPort,
-} from '../../outbound';
-import type {
-  IProductStockAddCommand,
-  IProductStockAddWriteView,
-  IProductStockView,
-} from '../types';
+import type { IProductStockView } from '../../outbound';
+import type { IProductStockAddCommand } from '../types';
 
-@Injectable()
 export class ProductStockAddCase {
   constructor(
-    @Inject(PRODUCT_STOCK_ADD_REPOSITORY_PORT)
-    private readonly repository: IProductStockAddRepositoryPort,
-    @Inject(PRODUCT_STOCK_IDEMPOTENCY_PORT)
-    private readonly idempotency: IProductStockIdempotencyPort,
-    @Inject(PRODUCT_STOCK_INVENTORY_PORT)
-    private readonly inventory: IProductStockInventoryPort,
-    @Inject(PRODUCT_STOCK_LEDGER_PORT)
-    private readonly ledger: IProductStockLedgerPort,
-    @Inject(PRODUCT_STOCK_TRANSACTION_PORT)
-    private readonly transaction: IProductStockTransactionPort,
-    @InjectPinoLogger(ProductStockAddCase.name)
-    private readonly logger: PinoLogger,
+    private readonly idempotency: IIdempotencyCorePort,
+    private readonly productStock: IProductStockCorePort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: IProductStockAddCommand): Promise<IProductStockView> {
     const { productId, quantity, actorId, idempotencyKey } = command;
-    const idempotencyClaim = await this.idempotency.claim<IProductStockView>({
-      actorId,
-      key: idempotencyKey,
-      body: { productId, quantity },
-    });
+    const actorType = ActorTypeEnum.STAFF_USER;
+    const { response, isReplayed } = await this.idempotency.run(
+      { actorType, actorId, key: idempotencyKey, body: { productId, quantity } },
+      () => this.productStock.add({ productId, quantity, actorType, actorId }),
+    );
 
-    if (idempotencyClaim.outcome === ProductStockIdempotencyOutcomeEnum.REPLAY) {
+    if (isReplayed) {
       this.logger.info({ idempotencyKey }, 'Product restock replayed from the idempotency store');
-
-      return idempotencyClaim.storedResponse;
     }
 
-    if (idempotencyClaim.outcome === ProductStockIdempotencyOutcomeEnum.IN_FLIGHT) {
-      throw new ProductStockIdempotencyKeyInFlightException();
-    }
-
-    if (idempotencyClaim.outcome === ProductStockIdempotencyOutcomeEnum.MISMATCH) {
-      throw new ProductStockIdempotencyKeyReusedException();
-    }
-
-    const { claimId } = idempotencyClaim;
-    const writeResult = await this.write(command, claimId);
-    const { stockOnHand, productStockId, productStockLedgerPayload } = writeResult;
-
-    await this.ledger.appendAdded(productStockLedgerPayload);
-
-    const addLoggerPayload = ProductStockAddModel.toLoggerPayload({
-      productStockId,
-      productId,
-      quantity,
-    });
-
-    this.logger.info(addLoggerPayload, 'Product restocked');
-
-    return stockOnHand;
-  }
-
-  private async write(
-    command: IProductStockAddCommand,
-    claimId: string,
-  ): Promise<IProductStockAddWriteView> {
-    const { actorId, idempotencyKey } = command;
-
-    try {
-      return await this.transaction.run(() => this.add(command, claimId));
-    } catch (error) {
-      await this.idempotency.release({ actorId, key: idempotencyKey, claimId });
-
-      throw error;
-    }
-  }
-
-  private async add(
-    command: IProductStockAddCommand,
-    claimId: string,
-  ): Promise<IProductStockAddWriteView> {
-    const { productId, quantity, actorId, idempotencyKey } = command;
-
-    await this.inventory.lock({ productId });
-
-    const productRecord = await this.repository.findOne(productId);
-
-    if (!productRecord) {
-      throw new ProductStockProductNotFoundException(productId);
-    }
-
-    const productStock = ProductStockAddModel.reconstitute(productRecord);
-
-    productStock.add(quantity);
-
-    const added = await this.inventory.add({ productId, quantity });
-    const { productStockId, createdAt } = added;
-    const stockOnHand = productStock.toOnHandSnapshot(added.onHand);
-    const productStockLedgerPayload = productStock.toLedgerPayload({
-      productStockId,
-      createdAt,
-      actorId,
-    });
-
-    await this.idempotency.complete({
-      actorId,
-      key: idempotencyKey,
-      claimId,
-      response: stockOnHand,
-    });
-
-    return { stockOnHand, productStockId, productStockLedgerPayload };
+    return response;
   }
 }

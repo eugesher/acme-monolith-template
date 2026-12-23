@@ -8,7 +8,7 @@ import {
   VersionColumn,
 } from 'typeorm';
 
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 
 @Entity({ name: 'product' })
 export class Product {

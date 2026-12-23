@@ -7,8 +7,7 @@ import {
 
 import {
   PRODUCT_STOCK_POST_SUBTRACT_INVENTORY_PORT,
-  type IProductStockPostSubtractInventoryLockCommand,
-  type IProductStockPostSubtractInventoryLockView,
+  type IProductStockPostSubtractInventoryLockIsInStockCommand,
   type IProductStockPostSubtractInventoryPort,
 } from '../../outbound';
 
@@ -24,11 +23,11 @@ export class ProductStockPostSubtractInventoryCoreAdapter implements IProductSto
     private readonly productStock: IProductStockCorePort,
   ) {}
 
-  public async lock(
-    command: IProductStockPostSubtractInventoryLockCommand,
-  ): Promise<IProductStockPostSubtractInventoryLockView[]> {
-    const { productIds } = command;
+  public async lockIsInStock(
+    command: IProductStockPostSubtractInventoryLockIsInStockCommand,
+  ): Promise<boolean> {
+    const { productId } = command;
 
-    return await this.productStock.lock({ productIds });
+    return await this.productStock.lockIsInStock({ productId });
   }
 }

@@ -1,5 +1,5 @@
-import { LedgerActorTypeEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
 
 import { ProductStockPostSubtractProcessCase } from '../product-stock-post-subtract-process.case';
 import type {
@@ -24,7 +24,7 @@ describe('ProductStockPostSubtractProcessCase', () => {
     calls = [];
     command = {
       productIds: ['106', '107'],
-      actorType: LedgerActorTypeEnum.CUSTOMER,
+      actorType: ActorTypeEnum.CUSTOMER,
       actorId: '101',
     };
     repository = { findActiveMany: jest.fn() };
@@ -33,11 +33,11 @@ describe('ProductStockPostSubtractProcessCase', () => {
 
       return Promise.resolve(productIds.map((id) => ({ id })));
     });
-    inventory = { lock: jest.fn() };
-    inventory.lock.mockImplementation(({ productIds }) => {
-      calls.push(`lock ${productIds.join()}`);
+    inventory = { lockIsInStock: jest.fn() };
+    inventory.lockIsInStock.mockImplementation(({ productId }) => {
+      calls.push(`lock ${productId}`);
 
-      return Promise.resolve(productIds.map((productId) => ({ productId, quantity: 0 })));
+      return Promise.resolve(false);
     });
     lifecycle = { archive: jest.fn() };
     lifecycle.archive.mockImplementation(({ productId }) => {
@@ -90,7 +90,7 @@ describe('ProductStockPostSubtractProcessCase', () => {
     });
 
     it('keeps a product that still has stock', async () => {
-      inventory.lock.mockResolvedValueOnce([{ productId: '106', quantity: 6 }]);
+      inventory.lockIsInStock.mockResolvedValueOnce(true);
 
       await processCase.execute(command);
 

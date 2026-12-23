@@ -1,5 +1,5 @@
 import { UserStatusEnum } from '@acme-libs/kernel';
-import { EmailValue } from '@acme-core/domain';
+import { EmailValue } from '@acme-core/domain/email';
 
 import { AuthEmailInvalidException, AuthPasswordTooWeakException } from '../errors';
 import type { IAuthCandidateCreate, IAuthCandidateInsertPayload } from '../types';

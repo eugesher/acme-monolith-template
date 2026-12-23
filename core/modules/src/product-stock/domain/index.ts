@@ -1,4 +1,3 @@
-export * from './models/product-stock-core-move.model';
-export * from './models/product-stock-core-on-hand.model';
+export * from './aggregates/product-stock.aggregate';
 
 export * from './types';

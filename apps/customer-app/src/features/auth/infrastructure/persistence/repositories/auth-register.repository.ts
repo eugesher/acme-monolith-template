@@ -1,6 +1,6 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
 
-import { MysqlErrorHelper } from '@acme-libs/toolkit';
+import { MysqlErrorHelper } from '@acme-libs/database';
 
 import {
   AUTH_REGISTER_REPOSITORY_PORT,

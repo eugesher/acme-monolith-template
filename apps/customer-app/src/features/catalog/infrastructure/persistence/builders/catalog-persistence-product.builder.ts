@@ -1,6 +1,6 @@
 import { SelectQueryBuilder } from 'typeorm';
 
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 import type { Product } from '@acme-core/entities';
 
 import type { ICatalogGetProductsQuery } from '../../../outbound';

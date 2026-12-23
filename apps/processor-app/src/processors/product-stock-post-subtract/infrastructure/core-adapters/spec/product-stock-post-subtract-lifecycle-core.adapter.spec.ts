@@ -1,4 +1,4 @@
-import { LedgerActorTypeEnum } from '@acme-libs/kernel';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
 import { ProductCoreArchiveOutcomeEnum, type IProductCorePort } from '@acme-core/contracts/product';
 
 import { ProductStockPostSubtractLifecycleCoreAdapter } from '../product-stock-post-subtract-lifecycle-core.adapter';
@@ -8,7 +8,7 @@ describe('ProductStockPostSubtractLifecycleCoreAdapter', () => {
   let adapter: ProductStockPostSubtractLifecycleCoreAdapter;
 
   beforeEach(() => {
-    product = { archive: jest.fn() };
+    product = { archive: jest.fn(), lockOnSale: jest.fn() };
     adapter = new ProductStockPostSubtractLifecycleCoreAdapter(product);
   });
 
@@ -21,7 +21,7 @@ describe('ProductStockPostSubtractLifecycleCoreAdapter', () => {
 
       const view = await adapter.archive({
         productId: '106',
-        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorType: ActorTypeEnum.CUSTOMER,
         actorId: '101',
       });
 
@@ -43,7 +43,7 @@ describe('ProductStockPostSubtractLifecycleCoreAdapter', () => {
 
       const view = await adapter.archive({
         productId: '106',
-        actorType: LedgerActorTypeEnum.CUSTOMER,
+        actorType: ActorTypeEnum.CUSTOMER,
         actorId: '101',
       });
 

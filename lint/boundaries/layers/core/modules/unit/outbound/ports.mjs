@@ -7,6 +7,7 @@ export const coreModulesUnitOutboundPorts = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
+    '@acme-core/modules/<unit>/domain',
     '@acme-core/modules/<unit>/outbound/**',
   ],
 };

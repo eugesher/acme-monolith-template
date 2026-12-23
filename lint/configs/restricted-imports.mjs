@@ -33,8 +33,9 @@ export const restrictedImports = {
             message,
           },
           {
-            group: ['@acme-core/domain/**'],
-            message: 'outside specs the core domain is imported by its root, @acme-core/domain',
+            group: ['@acme-core/domain/*/**'],
+            message:
+              'outside specs the core domain is imported by its topic, @acme-core/domain/<topic>',
           },
           {
             group: ['@acme-core/entities/**'],

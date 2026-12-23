@@ -1,23 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { PaginationHelper, type IPage } from '@acme-libs/toolkit';
 
-import { PaginationHelper } from '@acme-libs/toolkit';
+import type { IOrderReadRepositoryPort, IOrderSummaryView } from '../../outbound';
+import type { IOrderGetListCommand } from '../types';
 
-import { OrderGetListModel } from '../../domain';
-import { ORDER_GET_LIST_REPOSITORY_PORT, type IOrderGetListRepositoryPort } from '../../outbound';
-import type { IOrderGetListCommand, IOrderGetListView } from '../types';
-
-@Injectable()
 export class OrderGetListCase {
-  constructor(
-    @Inject(ORDER_GET_LIST_REPOSITORY_PORT)
-    private readonly repository: IOrderGetListRepositoryPort,
-  ) {}
+  constructor(private readonly readRepository: IOrderReadRepositoryPort) {}
 
-  public async execute(command: IOrderGetListCommand): Promise<IOrderGetListView> {
+  public async execute(command: IOrderGetListCommand): Promise<IPage<IOrderSummaryView>> {
     const { customerId } = command;
     const { limit, offset, page } = PaginationHelper.clampPageWindow({ query: command });
-    const [records, total] = await this.repository.list({ limit, offset, customerId });
-    const data = OrderGetListModel.toViewData(records);
+    const [data, total] = await this.readRepository.list({ limit, offset, customerId });
 
     return PaginationHelper.toPage({ data, page, limit, total });
   }

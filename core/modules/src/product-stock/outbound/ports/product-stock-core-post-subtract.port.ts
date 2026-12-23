@@ -1,9 +1,10 @@
-import type { IProductStockCorePostSubtractEnqueueCommand } from '../types';
+import type { PortToken } from '@acme-libs/toolkit';
+
+import type { IProductStockCorePostSubtractAnnounceCommand } from '../types';
 
 export interface IProductStockCorePostSubtractPort {
-  enqueue(command: IProductStockCorePostSubtractEnqueueCommand): Promise<void>;
+  announce(command: IProductStockCorePostSubtractAnnounceCommand): Promise<void>;
 }
 
-export const PRODUCT_STOCK_CORE_POST_SUBTRACT_PORT = Symbol(
-  'PRODUCT_STOCK_CORE_POST_SUBTRACT_PORT',
-);
+export const PRODUCT_STOCK_CORE_POST_SUBTRACT_PORT: PortToken<IProductStockCorePostSubtractPort> =
+  Symbol('PRODUCT_STOCK_CORE_POST_SUBTRACT_PORT');

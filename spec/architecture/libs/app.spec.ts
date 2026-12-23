@@ -3,7 +3,7 @@ import '../../support/lint';
 describe('the app lib', () => {
   it.each([
     ['setup', ['cache', 'database', 'http', 'local-storage', 'observability', 'queue']],
-    ['bootstrap', ['observability', 'openapi']],
+    ['bootstrap', ['openapi']],
   ])('the %s of the app lib may import only %j of the other libs', async (part, allowed) => {
     const libs = [
       'auth',

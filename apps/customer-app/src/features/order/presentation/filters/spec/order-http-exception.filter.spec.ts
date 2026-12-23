@@ -2,11 +2,13 @@ import { HttpException, type ArgumentsHost } from '@nestjs/common';
 
 import { HttpExceptionFilter } from '@acme-libs/http';
 import { makePinoLoggerMock } from '@acme-libs/testing';
+import {
+  IdempotencyCoreKeyInFlightException,
+  IdempotencyCoreKeyReusedException,
+} from '@acme-core/contracts/idempotency';
 
 import {
   OrderEmptyException,
-  OrderIdempotencyKeyInFlightException,
-  OrderIdempotencyKeyReusedException,
   OrderNotFoundException,
   OrderProductNotFoundException,
   OrderStockInsufficientException,
@@ -47,8 +49,8 @@ describe('OrderHttpExceptionFilter', () => {
       409,
       new OrderStockInsufficientException('100', 9, 8, 'domain message'),
     ],
-    ['IDEMPOTENCY_KEY_IN_FLIGHT', 409, new OrderIdempotencyKeyInFlightException('domain message')],
-    ['IDEMPOTENCY_KEY_REUSED', 422, new OrderIdempotencyKeyReusedException('domain message')],
+    ['IDEMPOTENCY_KEY_IN_FLIGHT', 409, new IdempotencyCoreKeyInFlightException('domain message')],
+    ['IDEMPOTENCY_KEY_REUSED', 422, new IdempotencyCoreKeyReusedException('domain message')],
     ['ORDER_PRODUCT_NOT_FOUND', 422, new OrderProductNotFoundException(['100'], 'domain message')],
   ])(
     'maps %s to %i with the code and the domain message in the body',

@@ -1,4 +1,4 @@
 export interface IProductStockCoreOnHandView {
   productId: string;
-  quantity: number;
+  onHand: number;
 }

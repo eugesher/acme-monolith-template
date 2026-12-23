@@ -30,22 +30,50 @@ describe('app → core', () => {
 
     it.each([
       [
+        'apps/__core-link-fixture__/src/features/product/application/cases/__fixture__.ts',
+        '../../../../../../../core/contracts/src/__ledger-fixture__',
+      ],
+      [
+        'apps/__core-link-fixture__/src/features/product/presentation/filters/__fixture__.ts',
+        '../../../../../../../core/contracts/src/__ledger-fixture__',
+      ],
+      [
+        'apps/__core-link-fixture__/src/features/product/presentation/__fixture__.controller.ts',
+        '../../../../../../core/contracts/src/__ledger-fixture__',
+      ],
+      [
+        'apps/__core-link-fixture__/src/features/product/shell/__fixture__.module.ts',
+        '../../../../../../core/contracts/src/__ledger-fixture__',
+      ],
+    ])('%s MAY call a core module by its contract', async (file, source) => {
+      await expect({ file, code: `import { x } from "${source}";` }).toPassArchitectureLint();
+    });
+
+    it.each([
+      [
         'apps/__core-link-fixture__/src/features/product/infrastructure/persistence/__fixture__.ts',
         '../../../../../../../core/contracts/src/__ledger-fixture__',
       ],
       [
-        'apps/__core-link-fixture__/src/features/product/application/cases/__fixture__.ts',
+        'apps/__core-link-fixture__/src/features/product/outbound/ports/__fixture__.ts',
+        '../../../../../../../core/contracts/src/__ledger-fixture__',
+      ],
+      [
+        'apps/__core-link-fixture__/src/features/product/presentation/dto/__fixture__.ts',
         '../../../../../../../core/contracts/src/__ledger-fixture__',
       ],
       [
         'apps/__core-link-fixture__/src/features/product/shell/__fixture__.controller.ts',
         '../../../../../../core/contracts/src/__ledger-fixture__',
       ],
-    ])('%s may NOT reach core contracts — only core-adapters do', async (file, source) => {
-      await expect({ file, code: `import { x } from "${source}";` }).toBreakRule(
-        'boundaries/dependencies',
-      );
-    });
+    ])(
+      '%s may NOT reach core contracts — a feature speaks its own types there',
+      async (file, source) => {
+        await expect({ file, code: `import { x } from "${source}";` }).toBreakRule(
+          'boundaries/dependencies',
+        );
+      },
+    );
 
     it('infrastructure/core-adapters may NOT reach entities — it talks to the core module, not its tables', async () => {
       await expect({

@@ -1,6 +1,6 @@
 import { VersionedEntity } from '@acme-libs/domain';
-import type { ProductStatusEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
+import type { ProductStatusEnum } from '@acme-core/domain/product';
 
 import {
   ProductNameInvalidException,

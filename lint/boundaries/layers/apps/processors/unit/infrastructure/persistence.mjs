@@ -6,12 +6,14 @@ export const appsProcessorsUnitInfrastructurePersistence = {
     '@nestjs/common',
     'typeorm',
 
+    '@acme-libs/database',
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
     '@acme-libs/contracts/database',
     '@acme-libs/contracts/local-storage',
 
+    '@acme-core/domain',
     '@acme-core/entities',
 
     '@acme-<app>/processors/<unit>/outbound/**',

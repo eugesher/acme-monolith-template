@@ -9,6 +9,7 @@ export const coreModulesUnitInfrastructureCoreAdapters = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
+    '@acme-core/domain',
     '@acme-core/contracts',
 
     '@acme-core/modules/<unit>/outbound/**',

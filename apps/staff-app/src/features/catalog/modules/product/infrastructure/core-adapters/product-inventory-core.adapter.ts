@@ -7,8 +7,7 @@ import {
 
 import {
   PRODUCT_INVENTORY_PORT,
-  type IProductInventoryLockCommand,
-  type IProductInventoryLockView,
+  type IProductInventoryLockIsInStockCommand,
   type IProductInventoryPort,
 } from '../../outbound';
 
@@ -24,9 +23,9 @@ export class ProductInventoryCoreAdapter implements IProductInventoryPort {
     private readonly productStock: IProductStockCorePort,
   ) {}
 
-  public async lock(command: IProductInventoryLockCommand): Promise<IProductInventoryLockView[]> {
-    const { productIds } = command;
+  public async lockIsInStock(command: IProductInventoryLockIsInStockCommand): Promise<boolean> {
+    const { productId } = command;
 
-    return await this.productStock.lock({ productIds });
+    return await this.productStock.lockIsInStock({ productId });
   }
 }

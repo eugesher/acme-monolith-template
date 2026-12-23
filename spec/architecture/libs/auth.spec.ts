@@ -1,10 +1,10 @@
 import '../../support/lint';
 
 describe('the auth lib', () => {
-  it('the auth lib MAY import the Nest packages its guards and token check need', async () => {
+  it('the auth lib MAY import the Nest packages its guards need', async () => {
     await expect({
       file: 'libs/auth/src/jwt/__fixture__.ts',
-      code: 'import { Injectable } from "@nestjs/common";\nimport { ConfigService } from "@nestjs/config";\nimport { Reflector } from "@nestjs/core";\nimport { JwtService } from "@nestjs/jwt";',
+      code: 'import { Injectable } from "@nestjs/common";\nimport { Reflector } from "@nestjs/core";',
     }).toPassArchitectureLint();
   });
 
@@ -15,7 +15,7 @@ describe('the auth lib', () => {
     }).toPassArchitectureLint();
   });
 
-  it.each(['typeorm', 'nestjs-pino', 'argon2'])(
+  it.each(['@nestjs/config', 'typeorm', 'nestjs-pino', 'argon2'])(
     'the auth lib may NOT import %s',
     async (source) => {
       await expect({

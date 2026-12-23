@@ -1,6 +1,6 @@
 import { SelectQueryBuilder } from 'typeorm';
 
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 import { ProductStock, type Product } from '@acme-core/entities';
 
 export class ProductSoldOutArchivePersistenceProductBuilder extends SelectQueryBuilder<Product> {

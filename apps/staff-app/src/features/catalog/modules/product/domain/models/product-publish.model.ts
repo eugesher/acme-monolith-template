@@ -1,4 +1,4 @@
-import { ProductStatusEnum } from '@acme-libs/kernel';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 import type { Maybe } from '@acme-libs/toolkit';
 
 import { ProductAggregate } from '../aggregates/product.aggregate';

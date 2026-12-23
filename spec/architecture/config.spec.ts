@@ -61,7 +61,7 @@ describe('the config itself (eslint.config.mjs, as ESLint resolves it)', () => {
     },
   );
 
-  it('gives core modules the app layers, with facades in shell/ instead of presentation/', () => {
+  it('gives core modules the app layers, with a facade where a feature has a controller', () => {
     expect(categories).toEqual(
       expect.arrayContaining([
         'apps:features:unit:domain',
@@ -72,10 +72,10 @@ describe('the config itself (eslint.config.mjs, as ESLint resolves it)', () => {
         'core:modules:unit:application',
         'apps:features:unit:infrastructure:index',
         'core:modules:unit:infrastructure:index',
-        'apps:features:unit:presentation',
-        'core:modules:unit:shell:facade',
+        'apps:features:unit:presentation:controller',
+        'core:modules:unit:presentation:facade',
       ]),
     );
-    expect(categories).not.toContain('core:modules:unit:presentation');
+    expect(categories).not.toContain('core:modules:unit:presentation:controller');
   });
 });

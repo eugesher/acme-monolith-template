@@ -25,14 +25,14 @@ describe('ProductStockCorePersistenceProductBuilder', () => {
   });
 
   describe('forLockMany', () => {
-    it('selects the given products in id order under an exclusive lock', () => {
+    it('selects the id and sku of the given products in id order under an exclusive lock', () => {
       const builder = new ProductStockCorePersistenceProductBuilder(baseBuilder).forLockMany([
         '100',
         '101',
       ]);
 
       expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `Product`.`id` AS `Product_id` FROM `product` `Product` WHERE `Product`.`id` IN (?, ?) ORDER BY `Product_id` ASC FOR UPDATE',
+        'SELECT `Product`.`id` AS `Product_id`, `Product`.`sku` AS `Product_sku` FROM `product` `Product` WHERE `Product`.`id` IN (?, ?) ORDER BY `Product_id` ASC FOR UPDATE',
         ['100', '101'],
       ]);
     });

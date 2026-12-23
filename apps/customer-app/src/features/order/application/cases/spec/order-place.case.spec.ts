@@ -1,195 +1,169 @@
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { IIdempotencyCorePort } from '@acme-core/contracts/idempotency';
+import type { IProductCorePort } from '@acme-core/contracts/product';
 
-import {
-  OrderIdempotencyOutcomeEnum,
-  type IOrderIdempotencyInFlightView,
-  type IOrderIdempotencyMismatchView,
-  type IOrderIdempotencyPort,
-  type IOrderInventoryPort,
-  type IOrderLedgerPort,
-  type IOrderPlaceRepositoryPort,
-  type IOrderTransactionPort,
-} from '../../../outbound';
+import { OrderAggregate } from '../../../domain';
 import { OrderPlaceCase } from '../order-place.case';
+import type {
+  IOrderLedgerPort,
+  IOrderReadRepositoryPort,
+  IOrderRepositoryPort,
+  IOrderStockPort,
+  IOrderView,
+} from '../../../outbound';
+import type { IOrderPlaceCommand } from '../../types';
 
 describe('OrderPlaceCase', () => {
   let calls: string[];
-  let repository: jest.Mocked<IOrderPlaceRepositoryPort>;
-  let idempotency: jest.Mocked<IOrderIdempotencyPort>;
-  let inventory: jest.Mocked<IOrderInventoryPort>;
+  let command: IOrderPlaceCommand;
+  let orderView: IOrderView;
+  let repository: jest.Mocked<IOrderRepositoryPort>;
+  let readRepository: jest.Mocked<IOrderReadRepositoryPort>;
+  let idempotency: jest.Mocked<IIdempotencyCorePort>;
   let ledger: jest.Mocked<IOrderLedgerPort>;
-  let transaction: jest.Mocked<IOrderTransactionPort>;
+  let product: jest.Mocked<IProductCorePort>;
+  let stock: jest.Mocked<IOrderStockPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
   let placeCase: OrderPlaceCase;
 
   beforeEach(() => {
     calls = [];
-    repository = {
-      findActiveProducts: jest.fn(),
-      insert: jest.fn(),
-      insertOrderProducts: jest.fn(),
-      findInserted: jest.fn(),
+    command = {
+      customerId: 'customer-1',
+      productIds: ['100', '103', '100'],
+      idempotencyKey: 'key-1',
     };
-    repository.findActiveProducts.mockImplementation(() => {
-      calls.push('findActiveProducts');
-
-      return Promise.resolve([{ id: '100' }, { id: '103' }]);
-    });
+    orderView = {
+      id: '610',
+      createdAt: '2026-01-05T08:00:00.000Z',
+      orderProducts: [
+        { id: '620', product: { id: '100', sku: 'SKU-0001', name: 'Lamp' } },
+        { id: '621', product: { id: '103', sku: 'SKU-0004', name: 'Chair' } },
+        { id: '622', product: { id: '100', sku: 'SKU-0001', name: 'Lamp' } },
+      ],
+    };
+    repository = { insert: jest.fn() };
     repository.insert.mockImplementation(() => {
       calls.push('insert');
 
-      return Promise.resolve('610');
+      return Promise.resolve(
+        OrderAggregate.reconstitute({
+          id: '610',
+          customerId: 'customer-1',
+          createdAt: new Date('2026-01-05T08:00:00.000Z'),
+          lines: [
+            { id: '620', productId: '100' },
+            { id: '621', productId: '103' },
+            { id: '622', productId: '100' },
+          ],
+        }),
+      );
     });
-    repository.insertOrderProducts.mockImplementation(() => {
-      calls.push('insertOrderProducts');
+    readRepository = { list: jest.fn(), findOne: jest.fn() };
+    readRepository.findOne.mockImplementation(() => {
+      calls.push('findOne');
 
-      return Promise.resolve();
+      return Promise.resolve(orderView);
     });
-    repository.findInserted.mockImplementation(() => {
-      calls.push('findInserted');
-
-      return Promise.resolve({
-        id: '610',
-        customerId: 'customer-1',
-        createdAt: new Date('2026-01-05T08:00:00.000Z'),
-        orderProducts: [
-          { id: '620', product: { id: '100', sku: 'SKU-0001', name: 'Lamp' } },
-          { id: '621', product: { id: '103', sku: 'SKU-0004', name: 'Chair' } },
-          { id: '622', product: { id: '100', sku: 'SKU-0001', name: 'Lamp' } },
-        ],
-      });
-    });
-    idempotency = { claim: jest.fn(), complete: jest.fn(), release: jest.fn() };
-    idempotency.claim.mockImplementation(() => {
+    idempotency = { run: jest.fn() };
+    idempotency.run.mockImplementation(async (_command, work) => {
       calls.push('claim');
 
-      return Promise.resolve({ outcome: OrderIdempotencyOutcomeEnum.CLAIMED, claimId: '7' });
-    });
-    idempotency.complete.mockImplementation(() => {
+      const response = await work();
+
       calls.push('complete');
 
-      return Promise.resolve();
-    });
-    idempotency.release.mockImplementation(() => {
-      calls.push('release');
-
-      return Promise.resolve();
-    });
-    inventory = { lock: jest.fn(), withdraw: jest.fn() };
-    inventory.lock.mockImplementation(() => {
-      calls.push('lock');
-
-      return Promise.resolve([
-        { productId: '100', quantity: 8 },
-        { productId: '103', quantity: 3 },
-      ]);
-    });
-    inventory.withdraw.mockImplementation(() => {
-      calls.push('withdraw');
-
-      return Promise.resolve();
+      return { response, isReplayed: false };
     });
     ledger = { appendPlaced: jest.fn() };
-    ledger.appendPlaced.mockImplementation(() => {
-      calls.push('appendPlaced');
+    product = { archive: jest.fn(), lockOnSale: jest.fn() };
+    product.lockOnSale.mockImplementation(() => {
+      calls.push('lockOnSale');
+
+      return Promise.resolve(['100', '103']);
+    });
+    stock = { subtract: jest.fn() };
+    stock.subtract.mockImplementation(() => {
+      calls.push('subtract');
 
       return Promise.resolve();
     });
-    transaction = { run: jest.fn() };
-    transaction.run.mockImplementation(async (work) => {
-      calls.push('begin');
-
-      const result = await work();
-
-      calls.push('commit');
-
-      return result;
-    });
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
     logger = makePinoLoggerMock();
-    placeCase = new OrderPlaceCase(repository, idempotency, inventory, ledger, transaction, logger);
+    placeCase = new OrderPlaceCase(
+      repository,
+      readRepository,
+      idempotency,
+      ledger,
+      product,
+      stock,
+      transaction,
+      logger,
+    );
   });
 
   describe('execute', () => {
-    it('claims the key, locks the distinct products, places the order, withdraws the stock and completes the key in one transaction', async () => {
-      const view = await placeCase.execute({
-        customerId: 'customer-1',
-        productIds: ['100', '103', '100'],
-        idempotencyKey: 'key-1',
-      });
+    it('under the idempotency key locks the products on sale, writes the order, subtracts the stock and answers the stored order', async () => {
+      const view = await placeCase.execute(command);
 
-      expect(idempotency.claim).toHaveBeenCalledWith({
+      expect(view).toEqual(orderView);
+      expect(idempotency.run).toHaveBeenCalledWith(
+        {
+          actorType: 'customer',
+          actorId: 'customer-1',
+          key: 'key-1',
+          body: { productIds: ['100', '103', '100'] },
+        },
+        expect.any(Function),
+      );
+      expect(product.lockOnSale).toHaveBeenCalledWith({ productIds: ['100', '103', '100'] });
+      expect(repository.insert).toHaveBeenCalledWith({
         customerId: 'customer-1',
-        key: 'key-1',
-        body: { productIds: ['100', '103', '100'] },
-      });
-      expect(inventory.lock).toHaveBeenCalledWith({ productIds: ['100', '103'] });
-      expect(repository.findActiveProducts).toHaveBeenCalledWith(['100', '103']);
-      expect(repository.insert).toHaveBeenCalledWith({ customerId: 'customer-1' });
-      expect(repository.insertOrderProducts).toHaveBeenCalledWith([
-        { orderId: '610', productId: '100' },
-        { orderId: '610', productId: '103' },
-        { orderId: '610', productId: '100' },
-      ]);
-      expect(repository.findInserted).toHaveBeenCalledWith('610');
-      expect(view).toEqual({
-        id: '610',
-        createdAt: '2026-01-05T08:00:00.000Z',
-        orderProducts: [
-          { id: '620', product: { id: '100', sku: 'SKU-0001', name: 'Lamp' } },
-          { id: '621', product: { id: '103', sku: 'SKU-0004', name: 'Chair' } },
-          { id: '622', product: { id: '100', sku: 'SKU-0001', name: 'Lamp' } },
+        lines: [
+          { productId: '100', quantity: 1 },
+          { productId: '103', quantity: 1 },
+          { productId: '100', quantity: 1 },
         ],
       });
-      expect(inventory.withdraw).toHaveBeenCalledWith({
-        movements: [
-          { productId: '100', orderProductId: '620' },
-          { productId: '103', orderProductId: '621' },
-          { productId: '100', orderProductId: '622' },
+      expect(stock.subtract).toHaveBeenCalledWith({
+        customerId: 'customer-1',
+        lines: [
+          { id: '620', productId: '100', quantity: 1 },
+          { id: '621', productId: '103', quantity: 1 },
+          { id: '622', productId: '100', quantity: 1 },
         ],
+      });
+      expect(readRepository.findOne).toHaveBeenCalledWith({
+        orderId: '610',
         customerId: 'customer-1',
       });
-      expect(idempotency.complete).toHaveBeenCalledWith({
-        customerId: 'customer-1',
-        key: 'key-1',
-        claimId: '7',
-        response: view,
-      });
-      expect(calls).toEqual([
-        'claim',
-        'begin',
-        'lock',
-        'findActiveProducts',
-        'insert',
-        'insertOrderProducts',
-        'findInserted',
-        'withdraw',
-        'complete',
-        'commit',
-        'appendPlaced',
-      ]);
+      expect(calls).toEqual(['claim', 'lockOnSale', 'insert', 'subtract', 'findOne', 'complete']);
     });
 
     it('records the placed order in the ledger after the commit and logs it', async () => {
-      await placeCase.execute({
-        customerId: 'customer-1',
-        productIds: ['100', '103', '100'],
-        idempotencyKey: 'key-1',
-      });
+      await placeCase.execute(command);
+
+      const [hook] = transaction.afterCommit.mock.calls[0];
+
+      expect(ledger.appendPlaced).not.toHaveBeenCalled();
+      expect(logger.info).not.toHaveBeenCalled();
+
+      await hook();
 
       expect(ledger.appendPlaced).toHaveBeenCalledWith({
-        subjectId: '610',
-        actorId: 'customer-1',
-        occurredAt: '2026-01-05T08:00:00.000Z',
-        payload: {
+        order: {
+          id: '610',
           customerId: 'customer-1',
-          orderProducts: [
-            { id: '620', product: { id: '100' } },
-            { id: '621', product: { id: '103' } },
-            { id: '622', product: { id: '100' } },
+          createdAt: '2026-01-05T08:00:00.000Z',
+          lines: [
+            { id: '620', productId: '100', quantity: 1 },
+            { id: '621', productId: '103', quantity: 1 },
+            { id: '622', productId: '100', quantity: 1 },
           ],
         },
       });
-      expect(calls.slice(calls.indexOf('commit'))).toEqual(['commit', 'appendPlaced']);
       expect(logger.info).toHaveBeenCalledWith(
         {
           id: '610',
@@ -206,116 +180,45 @@ describe('OrderPlaceCase', () => {
     });
 
     it('answers a replay with the stored response and does nothing else', async () => {
-      idempotency.claim.mockResolvedValue({
-        outcome: OrderIdempotencyOutcomeEnum.REPLAY,
-        storedResponse: { id: '610' },
-      });
+      idempotency.run.mockResolvedValue({ response: { id: '610' }, isReplayed: true });
 
-      const view = await placeCase.execute({
-        customerId: 'customer-1',
-        productIds: ['100'],
-        idempotencyKey: 'key-1',
-      });
+      const view = await placeCase.execute(command);
 
       expect(view).toEqual({ id: '610' });
-      expect(inventory.lock).not.toHaveBeenCalled();
+      expect(product.lockOnSale).not.toHaveBeenCalled();
       expect(repository.insert).not.toHaveBeenCalled();
-      expect(ledger.appendPlaced).not.toHaveBeenCalled();
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
       expect(logger.info).toHaveBeenCalledWith(
         { idempotencyKey: 'key-1' },
         'Order placement replayed from the idempotency store',
       );
     });
 
-    it.each<
-      [(IOrderIdempotencyInFlightView | IOrderIdempotencyMismatchView)['outcome'], string, string]
-    >([
-      [
-        OrderIdempotencyOutcomeEnum.IN_FLIGHT,
-        'IDEMPOTENCY_KEY_IN_FLIGHT',
-        'The request under this Idempotency-Key is still being processed, retry shortly',
-      ],
-      [
-        OrderIdempotencyOutcomeEnum.MISMATCH,
-        'IDEMPOTENCY_KEY_REUSED',
-        'The Idempotency-Key was already used with a different request body',
-      ],
-    ])('refuses an %s key with %s and keeps the key', async (outcome, code, message) => {
-      idempotency.claim.mockResolvedValue({ outcome });
+    it('refuses products that are not on sale before it writes', async () => {
+      product.lockOnSale.mockResolvedValue(['100']);
 
-      await expect(
-        placeCase.execute({
-          customerId: 'customer-1',
-          productIds: ['100'],
-          idempotencyKey: 'key-1',
-        }),
-      ).rejects.toMatchObject({ code, message });
-      expect(inventory.lock).not.toHaveBeenCalled();
-      expect(idempotency.release).not.toHaveBeenCalled();
-    });
-
-    it('refuses more units than in stock inside the transaction, writes nothing and releases the key', async () => {
-      await expect(
-        placeCase.execute({
-          customerId: 'customer-1',
-          productIds: ['103', '103', '103', '103'],
-          idempotencyKey: 'key-1',
-        }),
-      ).rejects.toMatchObject({
-        code: 'ORDER_STOCK_INSUFFICIENT',
-        message: 'Product 103 has 3 in stock, 4 requested',
+      await expect(placeCase.execute(command)).rejects.toMatchObject({
+        code: 'ORDER_PRODUCT_NOT_FOUND',
+        details: { missingProductIds: ['103'] },
       });
-      expect(calls).toEqual(['claim', 'begin', 'lock', 'findActiveProducts', 'release']);
-      expect(idempotency.release).toHaveBeenCalledWith({
-        customerId: 'customer-1',
-        key: 'key-1',
-        claimId: '7',
-      });
+      expect(repository.insert).not.toHaveBeenCalled();
+      expect(stock.subtract).not.toHaveBeenCalled();
     });
 
-    it('releases the key when the transaction fails and rethrows', async () => {
-      idempotency.complete.mockRejectedValue(new Error('lock wait timeout'));
+    it('announces nothing when the stock refuses the order', async () => {
+      stock.subtract.mockRejectedValue(new Error('not enough stock'));
 
-      await expect(
-        placeCase.execute({
-          customerId: 'customer-1',
-          productIds: ['100'],
-          idempotencyKey: 'key-1',
-        }),
-      ).rejects.toThrow('lock wait timeout');
-      expect(idempotency.release).toHaveBeenCalledWith({
-        customerId: 'customer-1',
-        key: 'key-1',
-        claimId: '7',
-      });
-      expect(ledger.appendPlaced).not.toHaveBeenCalled();
+      await expect(placeCase.execute(command)).rejects.toThrow('not enough stock');
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
 
-    it('rejects with the failure of the release when the key cannot be released', async () => {
-      idempotency.complete.mockRejectedValue(new Error('lock wait timeout'));
-      idempotency.release.mockRejectedValue(new Error('connection lost'));
+    it('fails when the order cannot be read back in its transaction', async () => {
+      readRepository.findOne.mockResolvedValue(null);
 
-      await expect(
-        placeCase.execute({
-          customerId: 'customer-1',
-          productIds: ['100'],
-          idempotencyKey: 'key-1',
-        }),
-      ).rejects.toThrow('connection lost');
-    });
-
-    it('keeps the completed key when the ledger fails after the commit and rethrows', async () => {
-      ledger.appendPlaced.mockRejectedValue(new Error('ledger down'));
-
-      await expect(
-        placeCase.execute({
-          customerId: 'customer-1',
-          productIds: ['100'],
-          idempotencyKey: 'key-1',
-        }),
-      ).rejects.toThrow('ledger down');
-      expect(idempotency.complete).toHaveBeenCalledTimes(1);
-      expect(idempotency.release).not.toHaveBeenCalled();
+      await expect(placeCase.execute(command)).rejects.toThrow(
+        'Order 610 is not readable in its own transaction',
+      );
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
   });
 });

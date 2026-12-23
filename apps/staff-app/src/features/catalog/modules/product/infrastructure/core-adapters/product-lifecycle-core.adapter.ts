@@ -1,6 +1,6 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
-import { LedgerActorTypeEnum } from '@acme-libs/kernel';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
 import {
   PRODUCT_CORE_PORT,
   ProductCoreArchiveOutcomeEnum,
@@ -46,7 +46,7 @@ export class ProductLifecycleCoreAdapter implements IProductLifecyclePort {
     const archiveView = await this.product.archive({
       productId,
       expectedVersion,
-      actorType: LedgerActorTypeEnum.STAFF_USER,
+      actorType: ActorTypeEnum.STAFF_USER,
       actorId,
     });
     const { outcome, currentVersion } = archiveView;

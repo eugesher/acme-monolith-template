@@ -1,25 +1,66 @@
 import { Entity } from '@acme-libs/domain';
 
-import type { IOrderProductSnapshot, IOrderReconstitute, IOrderSnapshot } from '../types';
+import { OrderEmptyException, OrderProductNotFoundException } from '../errors';
+import type {
+  IOrderCandidate,
+  IOrderCandidateInit,
+  IOrderLineSnapshot,
+  IOrderReconstitute,
+  IOrderSnapshot,
+} from '../types';
 
-export abstract class OrderAggregate extends Entity {
-  protected readonly orderProducts: readonly IOrderProductSnapshot[];
-  protected readonly createdAt: Date;
+export class OrderAggregate extends Entity {
+  private static readonly UNITS_PER_LINE = 1;
 
-  protected constructor(record: IOrderReconstitute) {
-    const { id, createdAt, orderProducts } = record;
+  private readonly customerId: string;
+  private readonly createdAt: Date;
+  private readonly lines: readonly IOrderLineSnapshot[];
+
+  private constructor(record: IOrderReconstitute) {
+    const { id, customerId, createdAt, lines } = record;
 
     super(id);
 
-    this.orderProducts = orderProducts;
+    this.customerId = customerId;
     this.createdAt = createdAt;
+    this.lines = lines.map((line) => ({
+      id: line.id,
+      productId: line.productId,
+      quantity: OrderAggregate.UNITS_PER_LINE,
+    }));
+  }
+
+  public static initCandidate(proposal: IOrderCandidateInit): IOrderCandidate {
+    const { customerId, productIds, onSaleProductIds } = proposal;
+
+    if (productIds.length === 0) {
+      throw new OrderEmptyException();
+    }
+
+    const missingProductIds = [...new Set(productIds)].filter(
+      (productId) => !onSaleProductIds.includes(productId),
+    );
+
+    if (missingProductIds.length > 0) {
+      throw new OrderProductNotFoundException(missingProductIds);
+    }
+
+    return {
+      customerId,
+      lines: productIds.map((productId) => ({
+        productId,
+        quantity: OrderAggregate.UNITS_PER_LINE,
+      })),
+    };
+  }
+
+  public static reconstitute(record: IOrderReconstitute): OrderAggregate {
+    return new OrderAggregate(record);
   }
 
   public toSnapshot(): IOrderSnapshot {
-    return {
-      id: this.id,
-      createdAt: this.createdAt.toISOString(),
-      orderProducts: this.orderProducts,
-    };
+    const { id, customerId, createdAt, lines } = this;
+
+    return { id, customerId, createdAt: createdAt.toISOString(), lines };
   }
 }

@@ -2,7 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 import { IsOptionalField, PageQueryDto, RequiresField } from '@acme-libs/http';
-import { LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { LedgerSubjectTypeEnum } from '@acme-core/domain/ledger';
 
 export class LedgerGetManyQueryDto extends PageQueryDto {
   @ApiPropertyOptional({

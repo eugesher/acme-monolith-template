@@ -1,7 +1,8 @@
-import type { IOrderProductSnapshot } from './order-product-snapshot.interface';
+import type { IOrderLineSnapshot } from './order-line-snapshot.interface';
 
 export interface IOrderSnapshot {
   readonly id: string;
+  readonly customerId: string;
   readonly createdAt: string;
-  readonly orderProducts: readonly IOrderProductSnapshot[];
+  readonly lines: readonly IOrderLineSnapshot[];
 }

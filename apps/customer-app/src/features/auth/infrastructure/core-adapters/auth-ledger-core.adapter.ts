@@ -1,6 +1,7 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
-import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
+import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-core/domain/ledger';
 import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import {
@@ -29,7 +30,7 @@ export class AuthLedgerCoreAdapter implements IAuthLedgerPort {
       subjectType: LedgerSubjectTypeEnum.CUSTOMER,
       subjectId,
       action: LedgerActionEnum.CUSTOMER_REGISTERED,
-      actorType: LedgerActorTypeEnum.CUSTOMER,
+      actorType: ActorTypeEnum.CUSTOMER,
       actorId,
       payload: {},
       occurredAt,

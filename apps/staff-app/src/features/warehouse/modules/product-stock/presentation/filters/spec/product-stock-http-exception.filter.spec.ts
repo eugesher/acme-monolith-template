@@ -2,13 +2,16 @@ import { HttpException, type ArgumentsHost } from '@nestjs/common';
 
 import { HttpExceptionFilter } from '@acme-libs/http';
 import { makePinoLoggerMock } from '@acme-libs/testing';
-
 import {
-  ProductStockIdempotencyKeyInFlightException,
-  ProductStockIdempotencyKeyReusedException,
-  ProductStockProductNotFoundException,
-  ProductStockQuantityInvalidException,
-} from '../../../domain';
+  IdempotencyCoreKeyInFlightException,
+  IdempotencyCoreKeyReusedException,
+} from '@acme-core/contracts/idempotency';
+import {
+  ProductStockCoreInsufficientException,
+  ProductStockCoreProductNotFoundException,
+  ProductStockCoreQuantityInvalidException,
+} from '@acme-core/contracts/product-stock';
+
 import { ProductStockHttpExceptionFilter } from '../product-stock-http-exception.filter';
 
 describe('ProductStockHttpExceptionFilter', () => {
@@ -31,7 +34,7 @@ describe('ProductStockHttpExceptionFilter', () => {
   it('hands the HttpException over together with the same host', () => {
     const host = {} as ArgumentsHost;
 
-    filter.catch(new ProductStockIdempotencyKeyInFlightException(), host);
+    filter.catch(new IdempotencyCoreKeyInFlightException(), host);
 
     expect(baseCatch).toHaveBeenCalledTimes(1);
     expect(baseCatch).toHaveBeenCalledWith(expect.any(HttpException), host);
@@ -41,23 +44,20 @@ describe('ProductStockHttpExceptionFilter', () => {
     [
       'PRODUCT_STOCK_QUANTITY_INVALID',
       400,
-      new ProductStockQuantityInvalidException(1000, 0, 'domain message'),
+      new ProductStockCoreQuantityInvalidException(1000, 0, 'domain message'),
     ],
     [
       'PRODUCT_STOCK_PRODUCT_NOT_FOUND',
       404,
-      new ProductStockProductNotFoundException('100', 'domain message'),
+      new ProductStockCoreProductNotFoundException('100', 'domain message'),
     ],
+    ['IDEMPOTENCY_KEY_IN_FLIGHT', 409, new IdempotencyCoreKeyInFlightException('domain message')],
     [
-      'IDEMPOTENCY_KEY_IN_FLIGHT',
+      'PRODUCT_STOCK_INSUFFICIENT',
       409,
-      new ProductStockIdempotencyKeyInFlightException('domain message'),
+      new ProductStockCoreInsufficientException('100', 9, 8, 'domain message'),
     ],
-    [
-      'IDEMPOTENCY_KEY_REUSED',
-      422,
-      new ProductStockIdempotencyKeyReusedException('domain message'),
-    ],
+    ['IDEMPOTENCY_KEY_REUSED', 422, new IdempotencyCoreKeyReusedException('domain message')],
   ])(
     'maps %s to %i with the code and the domain message in the body',
     (code, status, exception) => {
@@ -66,7 +66,11 @@ describe('ProductStockHttpExceptionFilter', () => {
       const [error] = baseCatch.mock.calls[0];
 
       expect(error.getStatus()).toBe(status);
-      expect(error.getResponse()).toEqual({ statusCode: status, message: 'domain message', code });
+      expect(error.getResponse()).toMatchObject({
+        statusCode: status,
+        message: 'domain message',
+        code,
+      });
     },
   );
 });

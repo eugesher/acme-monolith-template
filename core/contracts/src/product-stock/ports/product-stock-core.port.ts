@@ -1,13 +1,17 @@
+import type { PortToken } from '@acme-libs/toolkit';
+
 import type {
-  IProductStockCoreLockCommand,
-  IProductStockCoreMoveCommand,
-  IProductStockCoreMoveView,
+  IProductStockCoreAddCommand,
+  IProductStockCoreLockIsInStockCommand,
   IProductStockCoreOnHandView,
+  IProductStockCoreSubtractCommand,
 } from '../types';
 
 export interface IProductStockCorePort {
-  lock(command: IProductStockCoreLockCommand): Promise<IProductStockCoreOnHandView[]>;
-  move(command: IProductStockCoreMoveCommand): Promise<IProductStockCoreMoveView>;
+  add(command: IProductStockCoreAddCommand): Promise<IProductStockCoreOnHandView>;
+  lockIsInStock(command: IProductStockCoreLockIsInStockCommand): Promise<boolean>;
+  subtract(command: IProductStockCoreSubtractCommand): Promise<void>;
 }
 
-export const PRODUCT_STOCK_CORE_PORT = Symbol('PRODUCT_STOCK_CORE_PORT');
+export const PRODUCT_STOCK_CORE_PORT: PortToken<IProductStockCorePort> =
+  Symbol('PRODUCT_STOCK_CORE_PORT');

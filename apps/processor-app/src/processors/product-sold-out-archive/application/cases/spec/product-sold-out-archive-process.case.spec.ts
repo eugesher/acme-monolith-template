@@ -25,11 +25,11 @@ describe('ProductSoldOutArchiveProcessCase', () => {
 
       return Promise.resolve([{ id: '106' }, { id: '107' }]);
     });
-    inventory = { lock: jest.fn() };
-    inventory.lock.mockImplementation(({ productIds }) => {
-      calls.push(`lock ${productIds.join()}`);
+    inventory = { lockIsInStock: jest.fn() };
+    inventory.lockIsInStock.mockImplementation(({ productId }) => {
+      calls.push(`lock ${productId}`);
 
-      return Promise.resolve(productIds.map((productId) => ({ productId, quantity: 0 })));
+      return Promise.resolve(false);
     });
     lifecycle = { archive: jest.fn() };
     lifecycle.archive.mockImplementation(({ productId }) => {
@@ -79,7 +79,7 @@ describe('ProductSoldOutArchiveProcessCase', () => {
     });
 
     it('keeps a product restocked between the search and the lock', async () => {
-      inventory.lock.mockResolvedValueOnce([{ productId: '106', quantity: 5 }]);
+      inventory.lockIsInStock.mockResolvedValueOnce(true);
 
       await processCase.execute();
 

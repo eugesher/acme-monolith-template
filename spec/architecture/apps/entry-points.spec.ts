@@ -349,7 +349,7 @@ describe('app entry points', () => {
 
   it.each([
     [
-      'apps/staff-app/src/features/product/application/__fixture__.ts',
+      'apps/staff-app/src/features/product/outbound/ports/__fixture__.ts',
       '@acme-core/contracts/__idempotency-fixture__',
     ],
     [

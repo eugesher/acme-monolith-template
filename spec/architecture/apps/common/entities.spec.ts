@@ -113,7 +113,7 @@ describe('app entities (@acme-<app>/common/entities)', () => {
   it('an app entity MAY import typeorm, the kernel lib and its siblings', async () => {
     await expect({
       file: 'apps/__entities-fixture__/src/common/entities/note/__fixture__.ts',
-      code: 'import { Entity } from "typeorm";\nimport { ProductStatusEnum } from "@acme-libs/kernel";\nimport { NoteRevision } from "./note-revision.entity";',
+      code: 'import { Entity } from "typeorm";\nimport { AppNameEnum } from "@acme-libs/kernel";\nimport { NoteRevision } from "./note-revision.entity";',
     }).toPassArchitectureLint();
   });
 

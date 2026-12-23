@@ -11,7 +11,7 @@ import {
   ThrottleSetupModule,
 } from '@acme-libs/http';
 import { LocalStorageSetupModule } from '@acme-libs/local-storage';
-import { LoggerSetupModule, TracerSetupModule } from '@acme-libs/observability';
+import { LoggerPortModule, LoggerSetupModule, TracerSetupModule } from '@acme-libs/observability';
 import { BullSetupModule } from '@acme-libs/queue';
 
 import type { IAppSetupBaseOptions } from './app-setup-base.options';
@@ -28,6 +28,7 @@ export class AppSetupBaseModule {
         CacheModule.forRoot(),
         HttpSecuritySetupModule.forRoot(),
         LocalStorageSetupModule.forRoot(),
+        LoggerPortModule,
         LoggerSetupModule.forRoot(appName),
         OrmModule.forRoot(entities),
         ThrottleSetupModule.forRoot(appName),

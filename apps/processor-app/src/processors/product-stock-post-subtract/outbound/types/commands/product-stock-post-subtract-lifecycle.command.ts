@@ -1,7 +1,7 @@
-import type { LedgerActorTypeEnum } from '@acme-libs/kernel';
+import type { ActorTypeEnum } from '@acme-core/domain/actor';
 
 export interface IProductStockPostSubtractLifecycleArchiveCommand {
   productId: string;
-  actorType: LedgerActorTypeEnum;
+  actorType: ActorTypeEnum;
   actorId: string;
 }

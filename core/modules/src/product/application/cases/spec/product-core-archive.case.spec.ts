@@ -1,5 +1,6 @@
-import { LedgerActorTypeEnum, ProductStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
+import { ProductStatusEnum } from '@acme-core/domain/product';
 
 import { ProductCoreArchiveCase } from '../product-core-archive.case';
 import type {
@@ -86,7 +87,7 @@ describe('ProductCoreArchiveCase', () => {
       const view = await archiveCase.execute({
         productId: '12',
         expectedVersion: 3,
-        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorType: ActorTypeEnum.STAFF_USER,
         actorId: '2',
       });
 
@@ -105,7 +106,7 @@ describe('ProductCoreArchiveCase', () => {
       await archiveCase.execute({
         productId: '12',
         expectedVersion: undefined,
-        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorType: ActorTypeEnum.STAFF_USER,
         actorId: '2',
       });
 
@@ -135,7 +136,7 @@ describe('ProductCoreArchiveCase', () => {
       const view = await archiveCase.execute({
         productId: '99',
         expectedVersion: undefined,
-        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorType: ActorTypeEnum.STAFF_USER,
         actorId: '2',
       });
 
@@ -148,7 +149,7 @@ describe('ProductCoreArchiveCase', () => {
       const view = await archiveCase.execute({
         productId: '12',
         expectedVersion: 2,
-        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorType: ActorTypeEnum.STAFF_USER,
         actorId: '2',
       });
 
@@ -169,7 +170,7 @@ describe('ProductCoreArchiveCase', () => {
       const view = await archiveCase.execute({
         productId: '12',
         expectedVersion: undefined,
-        actorType: LedgerActorTypeEnum.STAFF_USER,
+        actorType: ActorTypeEnum.STAFF_USER,
         actorId: '2',
       });
 

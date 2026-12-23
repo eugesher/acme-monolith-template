@@ -1,12 +1,7 @@
-import type {
-  IProductStockPostSubtractInventoryLockCommand,
-  IProductStockPostSubtractInventoryLockView,
-} from '../types';
+import type { IProductStockPostSubtractInventoryLockIsInStockCommand } from '../types';
 
 export interface IProductStockPostSubtractInventoryPort {
-  lock(
-    command: IProductStockPostSubtractInventoryLockCommand,
-  ): Promise<IProductStockPostSubtractInventoryLockView[]>;
+  lockIsInStock(command: IProductStockPostSubtractInventoryLockIsInStockCommand): Promise<boolean>;
 }
 
 export const PRODUCT_STOCK_POST_SUBTRACT_INVENTORY_PORT = Symbol(
