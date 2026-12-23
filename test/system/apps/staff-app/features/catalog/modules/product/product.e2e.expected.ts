@@ -15,6 +15,7 @@ export class ProductE2EExpected {
       },
     },
     state: {
+      changed: ['table ledger_entry', 'table product'],
       database: {
         ledger_entry: [
           {
@@ -48,6 +49,7 @@ export class ProductE2EExpected {
       },
     },
     state: {
+      changed: ['table ledger_entry', 'table product'],
       database: {
         ledger_entry: [
           {
@@ -81,6 +83,7 @@ export class ProductE2EExpected {
       },
     },
     state: {
+      changed: ['table ledger_entry', 'table product'],
       database: {
         ledger_entry: [
           {
@@ -95,6 +98,47 @@ export class ProductE2EExpected {
             correlation_id: 'e2e00000-0000-4000-8000-000000000022',
             occurred_at: expect.any(Date),
             recorded_at: expect.any(Date),
+          },
+        ],
+      },
+    },
+  };
+  public static readonly WHOLE_LIFE = {
+    responses: [201, 409, 200, 200, 200, 200, 200],
+    state: {
+      changed: [
+        'table idempotency_key',
+        'table ledger_entry',
+        'table product',
+        'table product_stock',
+      ],
+      database: {
+        product: [{ status: 'active', version: 4 }],
+        ledger_entry: [
+          {
+            key: 'product-archived:id:3',
+            action: 'product-archived',
+            payload: { sku: 'SYS-0002', previousStatus: 'active' },
+          },
+          {
+            key: 'product-created:id',
+            action: 'product-created',
+            payload: { sku: 'SYS-0002', name: 'Product of a whole life' },
+          },
+          {
+            key: 'product-published:id:2',
+            action: 'product-published',
+            payload: { sku: 'SYS-0002', previousStatus: 'draft' },
+          },
+          {
+            key: 'product-published:id:4',
+            action: 'product-published',
+            payload: { sku: 'SYS-0002', previousStatus: 'archived' },
+          },
+          {
+            key: null,
+            action: 'product-restocked',
+            payload: { sku: 'SYS-0002', quantity: 5 },
           },
         ],
       },

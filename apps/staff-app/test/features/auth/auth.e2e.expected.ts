@@ -4,6 +4,7 @@ export class AuthE2EExpected {
   public static readonly LOGIN_SUCCESS = {
     response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
     state: {
+      changed: [],
       responses: {
         me: {
           status: HttpStatus.OK,
@@ -23,6 +24,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.UNAUTHORIZED,
       },
     },
+    state: { changed: [] },
   };
   public static readonly LOGIN_USER_DISABLED = {
     response: {
@@ -34,6 +36,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.FORBIDDEN,
       },
     },
+    state: { changed: [] },
   };
   public static readonly LOGIN_EMPTY_BODY = {
     response: {
@@ -63,6 +66,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
+    state: { changed: [] },
   };
   public static readonly LOGIN_THROTTLED = {
     response: {
@@ -76,6 +80,7 @@ export class AuthE2EExpected {
       retryAfter: expect.stringMatching(/^[1-9]\d*$/),
     },
     state: {
+      changed: [],
       responses: {
         served: {
           status: HttpStatus.UNAUTHORIZED,
@@ -95,6 +100,7 @@ export class AuthE2EExpected {
       body: { id: '3', email: 'viewer@example.com', roles: [{ id: '3', name: 'viewer' }] },
     },
     state: {
+      changed: [],
       responses: {
         roles: {
           status: HttpStatus.FORBIDDEN,
@@ -118,8 +124,120 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.UNAUTHORIZED,
       },
     },
+    state: { changed: [] },
   };
   public static readonly LOGIN_PADDED_EMAIL = {
     response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
+    state: { changed: [] },
+  };
+  public static readonly LOGIN_MALFORMED_JSON = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: {
+      changed: [],
+      rootLoggerWarnCalls: [
+        [
+          expect.objectContaining({
+            method: 'POST',
+            status: HttpStatus.BAD_REQUEST,
+            url: '/api/auth/login',
+          }),
+          'Response with error',
+        ],
+      ],
+    },
+  };
+  public static readonly LOGIN_BODY_TOO_LARGE = {
+    response: {
+      status: HttpStatus.PAYLOAD_TOO_LARGE,
+      body: {
+        code: 'PAYLOAD_TOO_LARGE',
+        details: null,
+        message: 'request entity too large',
+        statusCode: HttpStatus.PAYLOAD_TOO_LARGE,
+      },
+    },
+    state: {
+      changed: [],
+      rootLoggerWarnCalls: [
+        [
+          expect.objectContaining({
+            method: 'POST',
+            status: HttpStatus.PAYLOAD_TOO_LARGE,
+            url: '/api/auth/login',
+          }),
+          'Response with error',
+        ],
+      ],
+    },
+  };
+  public static readonly LOGIN_UNKNOWN_FIELD = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: { fields: [{ field: 'role', messages: ['property role should not exist'] }] },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly LOGIN_SIMULTANEOUS = {
+    statuses: Array.from({ length: 12 }, () => HttpStatus.OK),
+    state: { changed: [] },
+  };
+  public static readonly LOGIN_OVERLOADED = {
+    response: {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      body: {
+        code: 'SERVICE_UNAVAILABLE',
+        details: null,
+        message: 'Too many password checks at once, retry later',
+        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+      },
+      retryAfter: '1',
+    },
+    state: {
+      changed: [],
+      responses: {
+        createUser: {
+          status: HttpStatus.SERVICE_UNAVAILABLE,
+          body: {
+            code: 'SERVICE_UNAVAILABLE',
+            details: null,
+            message: 'Too many password checks at once, retry later',
+            statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+          },
+          retryAfter: '1',
+        },
+        occupying: [
+          { status: HttpStatus.UNAUTHORIZED },
+          { status: HttpStatus.UNAUTHORIZED },
+          { status: HttpStatus.UNAUTHORIZED },
+          { status: HttpStatus.UNAUTHORIZED },
+        ],
+        served: { status: HttpStatus.UNAUTHORIZED },
+      },
+    },
+  };
+  public static readonly ME_DISABLED_MEANWHILE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'AUTH_USER_NOT_FOUND',
+        details: null,
+        message: 'User 3 was not found',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+    state: { changed: ['table staff_user'] },
   };
 }

@@ -47,6 +47,13 @@ describe('App', () => {
     ]);
   });
 
+  it('should refuse every route that is not public without a token with 401', async () => {
+    const answers = await ctx.answersOf('', (access) => access !== 'public');
+
+    expect(answers.length).toEqual(5);
+    expect(answers.filter(({ status }) => status !== 401)).toEqual([]);
+  });
+
   it('should validate each route with these DTOs of its path, query and body', () => {
     expect(ctx.routeDtos()).toEqual([
       ['POST /api/auth/login', 'AuthLoginRequestDto'],

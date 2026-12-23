@@ -8,6 +8,7 @@ export class ProductSoldOutArchiveE2EExpected {
   };
   public static readonly PROCESS_SOLD_OUT_PRODUCTS = {
     state: {
+      changed: ['cache acme:catalog:v2:page:1:limit:20', 'table ledger_entry', 'table product'],
       database: {
         product: [
           { id: '190', status: 'archived', version: 2 },
@@ -38,6 +39,7 @@ export class ProductSoldOutArchiveE2EExpected {
   };
   public static readonly PROCESS_NEXT_RUN = {
     state: {
+      changed: [],
       database: {
         product: [
           { id: '190', status: 'archived', version: 2 },
@@ -45,6 +47,49 @@ export class ProductSoldOutArchiveE2EExpected {
         ],
       },
       ledgerEntryCount: 2,
+    },
+  };
+  public static readonly PROCESS_RESTOCKED_MEANWHILE = {
+    state: {
+      changed: ['table product_stock'],
+      database: { product: [{ status: 'active', version: 1 }], ledger_entry: [] },
+      failedCount: 0,
+    },
+  };
+  public static readonly PROCESS_ARCHIVED_MEANWHILE = {
+    state: {
+      changed: ['table product'],
+      database: { product: [{ status: 'archived', version: 2 }], ledger_entry: [] },
+      failedCount: 0,
+    },
+  };
+  public static readonly PROCESS_FAILED_THEN_ARCHIVED = {
+    state: {
+      changed: ['table ledger_entry', 'table product'],
+      failed: {
+        database: { product: [{ status: 'active', version: 1 }], ledger_entry: [] },
+        failedCount: 0,
+      },
+      archived: {
+        database: {
+          product: [{ status: 'archived', version: 2 }],
+          ledger_entry: [
+            {
+              operation_key: 'product-archived:194:2',
+              action: 'product-archived',
+              actor_type: 'system',
+              actor_id: null,
+            },
+          ],
+        },
+        failedCount: 0,
+      },
+      warnings: [
+        {
+          message: 'Sold-out archive failed, the next tick retries',
+          error: "Table 'acme_db.product_stock' doesn't exist",
+        },
+      ],
     },
   };
 }

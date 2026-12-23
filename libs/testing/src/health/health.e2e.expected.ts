@@ -15,12 +15,14 @@ export class HealthE2EExpected {
         uptimeMs: expect.any(Number),
       },
     },
+    state: { changed: [] },
   };
   public static readonly LIVENESS_INBOUND_CORRELATION_ID = {
     response: {
       status: HttpStatus.OK,
       headers: { 'x-correlation-id': 'e2e00000-0000-4000-8000-000000000001' },
     },
+    state: { changed: [] },
   };
   public static readonly LIVENESS_MALFORMED_CORRELATION_ID = {
     response: {
@@ -32,6 +34,7 @@ export class HealthE2EExpected {
       },
     },
     state: {
+      changed: [],
       rootLoggerWarnCalls: [
         [
           {
@@ -56,6 +59,7 @@ export class HealthE2EExpected {
         'x-powered-by': undefined,
       },
     },
+    state: { changed: [] },
   };
   public static readonly LIVENESS_CORS_PREFLIGHT = {
     response: {
@@ -67,9 +71,11 @@ export class HealthE2EExpected {
           'x-correlation-id,Retry-After,Retry-After-auth,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset,X-RateLimit-Limit-auth,X-RateLimit-Remaining-auth,X-RateLimit-Reset-auth',
       },
     },
+    state: { changed: [] },
   };
   public static readonly LIVENESS_FOREIGN_ORIGIN = {
     response: { status: HttpStatus.OK, headers: { 'access-control-allow-origin': undefined } },
+    state: { changed: [] },
   };
   public static readonly READINESS_SUCCESS = {
     response: {
@@ -83,5 +89,59 @@ export class HealthE2EExpected {
         },
       },
     },
+    state: { changed: [] },
+  };
+  public static readonly LIVENESS_UNKNOWN_ROUTE = {
+    response: {
+      status: HttpStatus.NOT_FOUND,
+      body: {
+        code: 'NOT_FOUND',
+        details: null,
+        message: 'Cannot GET /api/health/unknown',
+        statusCode: HttpStatus.NOT_FOUND,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly REFERENCE_SUCCESS = {
+    response: {
+      status: HttpStatus.OK,
+      headers: {
+        'content-type': expect.stringMatching(/^text\/html/),
+        'content-security-policy': expect.stringMatching(
+          /^default-src 'none';script-src 'self' https:\/\/cdn\.jsdelivr\.net 'nonce-[^']+';/,
+        ),
+        'x-frame-options': 'DENY',
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly READINESS_WITHOUT_CACHE = {
+    response: {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      body: {
+        status: 'not-ready',
+        app: expect.stringMatching(/^[a-z]+-app$/),
+        dependencies: {
+          database: { status: 'ok', latencyMs: expect.any(Number) },
+          cache: { status: 'error', latencyMs: null },
+        },
+      },
+    },
+    state: { changed: [], responses: { recovered: { status: HttpStatus.OK } } },
+  };
+  public static readonly READINESS_WITHOUT_DATABASE = {
+    response: {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      body: {
+        status: 'not-ready',
+        app: expect.stringMatching(/^[a-z]+-app$/),
+        dependencies: {
+          database: { status: 'error', latencyMs: null },
+          cache: { status: 'ok', latencyMs: expect.any(Number) },
+        },
+      },
+    },
+    state: { changed: [] },
   };
 }

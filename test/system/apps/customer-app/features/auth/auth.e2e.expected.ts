@@ -7,6 +7,7 @@ export class AuthE2EExpected {
       body: { id: expect.stringMatching(/^\d+$/), email: 'eve@example.com' },
     },
     state: {
+      changed: ['table customer', 'table ledger_entry'],
       database: {
         ledger_entry: [
           {

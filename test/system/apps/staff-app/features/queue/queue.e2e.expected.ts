@@ -4,6 +4,7 @@ export class QueueE2EExpected {
   public static readonly RETRY_FAILED_JOB_SUCCESS = {
     response: { status: HttpStatus.NO_CONTENT, body: {} },
     state: {
+      changed: ['table ledger_entry'],
       database: {
         ledger_entry: [
           {

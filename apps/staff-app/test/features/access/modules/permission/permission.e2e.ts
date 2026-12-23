@@ -13,23 +13,33 @@ export class PermissionE2E {
   public getMany(): void {
     describe('GET /api/access/permissions', () => {
       it('should list every permission code', async () => {
+        const arrangedState = await this.ctx.readState();
+
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/access/permissions')
           .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual(
-          PermissionE2EExpected.GET_MANY_SUCCESS,
-        );
+        const changed = await this.ctx.changedSince(arrangedState);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { changed },
+        }).toEqual(PermissionE2EExpected.GET_MANY_SUCCESS);
       });
 
       it('should refuse a caller without access:manage', async () => {
+        const arrangedState = await this.ctx.readState();
+
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/access/permissions')
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual(
-          PermissionE2EExpected.GET_MANY_FORBIDDEN,
-        );
+        const changed = await this.ctx.changedSince(arrangedState);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { changed },
+        }).toEqual(PermissionE2EExpected.GET_MANY_FORBIDDEN);
       });
     });
   }

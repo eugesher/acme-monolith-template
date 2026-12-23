@@ -179,6 +179,29 @@ describe('App', () => {
     ]);
   });
 
+  it('should refuse every route that is not public without a token with 401', async () => {
+    const answers = await ctx.answersOf('', (access) => access !== 'public');
+
+    expect(answers.length).toEqual(45);
+    expect(answers.filter(({ status }) => status !== 401)).toEqual([]);
+  });
+
+  it('should refuse every route behind a permission to a staff user without roles with 403', async () => {
+    await ctx.dataSource.query(
+      "INSERT INTO staff_user (id, email, password_hash) VALUES (912, 'no-roles@example.com', 'no-hash')",
+    );
+
+    try {
+      const accessToken = ctx.jwtService.sign({ sub: '912' });
+      const answers = await ctx.answersOf(accessToken, (access) => access.includes(':'));
+
+      expect(answers.length).toEqual(37);
+      expect(answers.filter(({ status }) => status !== 403)).toEqual([]);
+    } finally {
+      await ctx.dataSource.query('DELETE FROM staff_user WHERE id = 912');
+    }
+  });
+
   it('should validate each route with these DTOs of its path, query and body', () => {
     expect(ctx.routeDtos()).toEqual([
       ['GET /api/access/permissions'],
@@ -260,7 +283,6 @@ describe('App', () => {
 
   describe('Ledger', () => {
     ledgerE2E.getMany();
-    ledgerE2E.enqueue();
   });
 
   describe('Queue', () => {

@@ -19,6 +19,7 @@ export class QueueE2EExpected {
         ],
       },
     },
+    state: { changed: [] },
   };
   public static readonly GET_FAILED_JOBS_SUCCESS = {
     response: {
@@ -54,9 +55,15 @@ export class QueueE2EExpected {
         ],
       },
     },
+    state: { changed: [] },
+  };
+  public static readonly GET_FAILED_JOBS_WITHOUT_TIMES = {
+    response: { status: HttpStatus.OK, times: [{ processedAt: null, failedAt: null }] },
+    state: { changed: [] },
   };
   public static readonly GET_FAILED_JOBS_LATEST_FIRST = {
     response: { status: HttpStatus.OK, body: { total: 2 } },
+    state: { changed: [] },
   };
   public static readonly GET_FAILED_JOBS_UNKNOWN_QUEUE = {
     response: {
@@ -77,10 +84,12 @@ export class QueueE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
+    state: { changed: [] },
   };
   public static readonly RETRY_FAILED_JOB_SUCCESS = {
     response: { status: HttpStatus.NO_CONTENT, body: {} },
     state: {
+      changed: ['queue ledger-append'],
       jobState: 'waiting',
       ledgerAppendQueueFailedCount: 0,
       queues: {
@@ -110,6 +119,7 @@ export class QueueE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
+    state: { changed: [] },
   };
   public static readonly RETRY_FAILED_JOB_UNKNOWN_JOB = {
     response: {
@@ -121,6 +131,7 @@ export class QueueE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
+    state: { changed: [] },
   };
   public static readonly RETRY_FAILED_JOB_UNKNOWN_QUEUE = {
     response: {
@@ -141,10 +152,39 @@ export class QueueE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
+    state: { changed: [] },
+  };
+  public static readonly DELETE_FAILED_JOB_LONG_ID = {
+    response: {
+      status: HttpStatus.URI_TOO_LONG,
+      body: {
+        code: 'URI_TOO_LONG',
+        details: null,
+        message: 'Route parameter too long',
+        statusCode: HttpStatus.URI_TOO_LONG,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly RETRY_FAILED_JOB_LONG_ID = {
+    response: {
+      status: HttpStatus.URI_TOO_LONG,
+      body: {
+        code: 'URI_TOO_LONG',
+        details: null,
+        message: 'Route parameter too long',
+        statusCode: HttpStatus.URI_TOO_LONG,
+      },
+    },
+    state: { changed: [] },
   };
   public static readonly DELETE_FAILED_JOB_SUCCESS = {
     response: { status: HttpStatus.NO_CONTENT, body: {} },
-    state: { jobState: 'unknown', ledgerAppendQueueFailedCount: 0 },
+    state: {
+      changed: ['queue ledger-append'],
+      jobState: 'unknown',
+      ledgerAppendQueueFailedCount: 0,
+    },
   };
   public static readonly DELETE_FAILED_JOB_UNKNOWN_JOB = {
     response: {
@@ -156,5 +196,13 @@ export class QueueE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
+    state: { changed: [] },
+  };
+  public static readonly GET_FAILED_JOBS_EMPTY = {
+    response: {
+      status: HttpStatus.OK,
+      body: { page: 1, limit: 20, count: 0, pageCount: 0, total: 0, data: [] },
+    },
+    state: { changed: [] },
   };
 }

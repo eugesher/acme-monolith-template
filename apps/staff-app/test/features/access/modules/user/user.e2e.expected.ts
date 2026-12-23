@@ -14,6 +14,7 @@ export class UserE2EExpected {
       },
     },
     state: {
+      changed: ['table staff_user', 'table staff_user_roles'],
       responses: {
         login: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
       },
@@ -42,7 +43,7 @@ export class UserE2EExpected {
         statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       },
     },
-    state: { database: { staff_user: [] } },
+    state: { changed: [], database: { staff_user: [] } },
   };
   public static readonly REGISTER_RACE = {
     responses: [
@@ -67,7 +68,13 @@ export class UserE2EExpected {
         },
       },
     ],
-    state: { database: { staff_user: [{ email: 'race-viewer@example.com' }] } },
+    state: {
+      changed: ['table staff_user', 'table staff_user_roles'],
+      database: {
+        staff_user: [{ email: 'race-viewer@example.com' }],
+        staff_user_roles: [{ role_id: '3' }],
+      },
+    },
   };
   public static readonly REGISTER_EMAIL_TAKEN = {
     response: {
@@ -79,7 +86,7 @@ export class UserE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: { database: { staff_user: [{ id: '2', email: 'editor@example.com' }] } },
+    state: { changed: [], database: { staff_user: [{ id: '2', email: 'editor@example.com' }] } },
   };
   public static readonly REGISTER_EMPTY_ROLES = {
     response: {
@@ -94,6 +101,7 @@ export class UserE2EExpected {
       },
     },
     state: {
+      changed: ['table staff_user'],
       database: {
         staff_user: [{ id: expect.stringMatching(/^\d+$/), email: 'no-role@example.com' }],
         staff_user_roles: [],
@@ -105,11 +113,12 @@ export class UserE2EExpected {
       status: HttpStatus.OK,
       body: { data: [] },
     },
-    state: { database: { staff_user_roles: [] } },
+    state: { changed: ['table staff_user_roles'], database: { staff_user_roles: [] } },
   };
   public static readonly REASSIGN_ROLES_CONCURRENT = {
     responses: Array.from({ length: 6 }, () => ({ status: HttpStatus.OK })),
     state: {
+      changed: ['table staff_user_roles'],
       database: {
         staff_user_roles: [{ user_id: '4', role_id: expect.stringMatching(/^[12]$/) }],
       },
@@ -126,6 +135,7 @@ export class UserE2EExpected {
       },
     },
     state: {
+      changed: ['table staff_user_roles'],
       database: {
         staff_user_roles: [
           { user_id: '4', role_id: '2' },
@@ -145,6 +155,7 @@ export class UserE2EExpected {
       },
     },
     state: {
+      changed: [],
       database: {
         staff_user_roles: [
           { user_id: '4', role_id: '2' },
@@ -163,7 +174,7 @@ export class UserE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: { database: { staff_user_roles: [{ user_id: '1', role_id: '1' }] } },
+    state: { changed: [], database: { staff_user_roles: [{ user_id: '1', role_id: '1' }] } },
   };
   public static readonly REASSIGN_ROLES_OWN_ACCESS_KEPT = {
     response: {
@@ -176,6 +187,7 @@ export class UserE2EExpected {
       },
     },
     state: {
+      changed: ['table staff_user_roles'],
       database: {
         staff_user_roles: [
           { user_id: '1', role_id: '1' },
@@ -194,10 +206,21 @@ export class UserE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
+    state: { changed: [] },
   };
-  public static readonly LAST_ADMINS_CONCURRENT = {
+  public static readonly REASSIGN_ROLES_LAST_ADMINS_CONCURRENT = {
     responses: { ok: 1 },
-    state: { database: { active_managers: [{ id: expect.stringMatching(/^[12]$/) }] } },
+    state: {
+      changed: ['table staff_user_roles'],
+      database: { active_managers: [{ id: expect.stringMatching(/^[12]$/) }] },
+    },
+  };
+  public static readonly DISABLE_LAST_ADMINS_CONCURRENT = {
+    responses: { ok: 1 },
+    state: {
+      changed: ['table staff_user'],
+      database: { active_managers: [{ id: expect.stringMatching(/^[12]$/) }] },
+    },
   };
   public static readonly DISABLE_SUCCESS = {
     response: {
@@ -212,6 +235,7 @@ export class UserE2EExpected {
       },
     },
     state: {
+      changed: ['table staff_user'],
       responses: {
         meBefore: { status: HttpStatus.OK },
         meAfter: { status: HttpStatus.UNAUTHORIZED },
@@ -231,7 +255,7 @@ export class UserE2EExpected {
         updatedAt: expect.any(String),
       },
     },
-    state: { database: { staff_user: [{ id: '4', status: 'disabled' }] } },
+    state: { changed: [], database: { staff_user: [{ id: '4', status: 'disabled' }] } },
   };
   public static readonly DISABLE_SELF = {
     response: {
@@ -243,7 +267,7 @@ export class UserE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: { database: { staff_user: [{ id: '1', status: 'active' }] } },
+    state: { changed: [], database: { staff_user: [{ id: '1', status: 'active' }] } },
   };
   public static readonly DISABLE_UNKNOWN_USER = {
     response: {
@@ -255,6 +279,7 @@ export class UserE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
+    state: { changed: [] },
   };
   public static readonly ENABLE_SUCCESS = {
     response: {
@@ -269,6 +294,7 @@ export class UserE2EExpected {
       },
     },
     state: {
+      changed: ['table staff_user'],
       responses: {
         meBefore: { status: HttpStatus.UNAUTHORIZED },
         meAfter: { status: HttpStatus.OK },
@@ -288,7 +314,7 @@ export class UserE2EExpected {
         updatedAt: expect.any(String),
       },
     },
-    state: { database: { staff_user: [{ id: '2', status: 'active' }] } },
+    state: { changed: [], database: { staff_user: [{ id: '2', status: 'active' }] } },
   };
   public static readonly ENABLE_UNKNOWN_USER = {
     response: {
@@ -300,6 +326,26 @@ export class UserE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
+    state: { changed: [] },
+  };
+  public static readonly ENABLE_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'userId',
+              messages: ['userId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
   };
   public static readonly GET_MANY_SUCCESS = {
     response: {
@@ -346,6 +392,7 @@ export class UserE2EExpected {
         ],
       },
     },
+    state: { changed: [] },
   };
   public static readonly GET_MANY_SECOND_PAGE = {
     response: {
@@ -368,6 +415,7 @@ export class UserE2EExpected {
         ],
       },
     },
+    state: { changed: [] },
   };
   public static readonly GET_ONE_SUCCESS = {
     response: {
@@ -381,6 +429,7 @@ export class UserE2EExpected {
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
     },
+    state: { changed: [] },
   };
   public static readonly GET_ONE_UNKNOWN_USER = {
     response: {
@@ -392,12 +441,33 @@ export class UserE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
+    state: { changed: [] },
+  };
+  public static readonly GET_ONE_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'userId',
+              messages: ['userId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
   };
   public static readonly GET_ROLES_SUCCESS = {
     response: {
       status: HttpStatus.OK,
       body: { data: [{ id: '1', name: 'admin' }] },
     },
+    state: { changed: [] },
   };
   public static readonly GET_ROLES_UNKNOWN_USER = {
     response: {
@@ -409,6 +479,26 @@ export class UserE2EExpected {
         statusCode: HttpStatus.NOT_FOUND,
       },
     },
+    state: { changed: [] },
+  };
+  public static readonly GET_ROLES_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'userId',
+              messages: ['userId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
   };
   public static readonly REGISTER_PADDED_EMAIL = {
     response: {
@@ -422,6 +512,301 @@ export class UserE2EExpected {
         updatedAt: expect.any(String),
       },
     },
-    state: { database: { staff_user: [{ email: 'padded@example.com' }] } },
+    state: {
+      changed: ['table staff_user'],
+      database: { staff_user: [{ email: 'padded@example.com' }] },
+    },
+  };
+  public static readonly GET_MANY_PAST_THE_LAST_PAGE = {
+    response: { status: HttpStatus.OK, body: { count: 0, data: [] } },
+    state: { changed: [] },
+  };
+  public static readonly GET_MANY_INVALID_QUERY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'page', messages: ['page must be a positive number'] },
+            {
+              field: 'limit',
+              messages: ['limit must not be greater than 100'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly REGISTER_QUOTED_EMAIL = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'USER_EMAIL_INVALID',
+        details: null,
+        message: 'User email must be a well-formed address',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [], database: { staff_user: [] } },
+  };
+  public static readonly REGISTER_SHORT_PASSWORD = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'password',
+              messages: ['password must be longer than or equal to 12 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [], database: { staff_user: [] } },
+  };
+  public static readonly REGISTER_LONG_PASSWORD = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'password',
+              messages: ['password must be shorter than or equal to 256 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [], database: { staff_user: [] } },
+  };
+  public static readonly REGISTER_OTHER_TYPES = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'email',
+              messages: [
+                'email must be shorter than or equal to 255 characters',
+                'email must be an email',
+              ],
+            },
+            {
+              field: 'password',
+              messages: [
+                'password must be shorter than or equal to 256 characters',
+                'password must be longer than or equal to 12 characters',
+                'password must be a string',
+              ],
+            },
+            {
+              field: 'roleIds',
+              messages: [
+                'roleIds must contain no more than 20 elements',
+                'roleIds must be an array',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly REGISTER_TOO_LONG = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'email',
+              messages: [
+                'email must be shorter than or equal to 255 characters',
+                'email must be an email',
+              ],
+            },
+            {
+              field: 'password',
+              messages: ['password must be shorter than or equal to 256 characters'],
+            },
+            {
+              field: 'roleIds',
+              messages: ['roleIds must contain no more than 20 elements'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly REGISTER_INVALID_ROLE_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'roleIds',
+              messages: ['each value in roleIds must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly REASSIGN_ROLES_UNCHANGED = {
+    response: { status: HttpStatus.OK, body: { data: [{ id: '1', name: 'admin' }] } },
+    state: { changed: [], database: { staff_user_roles: [{ user_id: '1', role_id: '1' }] } },
+  };
+  public static readonly REASSIGN_ROLES_DISABLED_MEANWHILE = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'USER_OWN_ACCESS_LOST',
+        details: null,
+        message: 'This change would leave you without access:manage',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: {
+      changed: ['table staff_user'],
+      database: { staff_user_roles: [{ user_id: '3', role_id: '3' }] },
+    },
+  };
+  public static readonly REASSIGN_ROLES_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'userId',
+              messages: ['userId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly REASSIGN_ROLES_NOT_A_LIST = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'roleIds',
+              messages: [
+                'roleIds must contain no more than 20 elements',
+                'roleIds must be an array',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly REASSIGN_ROLES_TOO_MANY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'roleIds',
+              messages: ['roleIds must contain no more than 20 elements'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly REASSIGN_ROLES_INVALID_ROLE_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'roleIds',
+              messages: ['each value in roleIds must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly DISABLE_DISABLED_MEANWHILE = {
+    response: {
+      status: HttpStatus.CONFLICT,
+      body: {
+        code: 'USER_OWN_ACCESS_LOST',
+        details: null,
+        message: 'This change would leave you without access:manage',
+        statusCode: HttpStatus.CONFLICT,
+      },
+    },
+    state: {
+      changed: ['table staff_user'],
+      database: { staff_user: [{ id: '3', status: 'active' }] },
+    },
+  };
+  public static readonly DISABLE_INVALID_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'userId',
+              messages: ['userId must be a positive integer'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
   };
 }

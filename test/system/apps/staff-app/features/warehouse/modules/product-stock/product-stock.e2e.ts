@@ -16,6 +16,7 @@ export class ProductStockE2E {
         const [{ lastId }] = await this.ctx.dataSource.query(
           'SELECT MAX(id) AS lastId FROM product_stock',
         );
+        const arrangedState = await this.ctx.readState();
 
         const response = await request(this.ctx.app.getHttpServer())
           .post('/api/warehouse/product-stocks/106/add')
@@ -35,10 +36,14 @@ export class ProductStockE2E {
             ]),
           (rows) => rows.length >= 1,
         );
+        const changed = await this.ctx.changedOnceProcessed(arrangedState);
 
         expect({
           response: { status: response.status, body: response.body },
-          state: { database: { product_stock: productStockData, ledger_entry: ledgerEntryData } },
+          state: {
+            changed,
+            database: { product_stock: productStockData, ledger_entry: ledgerEntryData },
+          },
         }).toEqual(ProductStockE2EExpected.ADD_SUCCESS);
         expect(ledgerEntryData[0].operation_key).toEqual(
           `product-restocked:${productStockData[0].id}`,

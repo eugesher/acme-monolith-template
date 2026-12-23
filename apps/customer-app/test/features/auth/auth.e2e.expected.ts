@@ -7,6 +7,7 @@ export class AuthE2EExpected {
       body: { id: expect.stringMatching(/^\d+$/), email: 'eve@example.com' },
     },
     state: {
+      changed: ['queue ledger-append', 'table customer'],
       responses: {
         login: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
         me: {
@@ -52,7 +53,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.CONFLICT,
       },
     },
-    state: { database: { customer: [{ id: '101', email: 'ann@example.com' }] } },
+    state: { changed: [], database: { customer: [{ id: '101', email: 'ann@example.com' }] } },
   };
   public static readonly REGISTER_RACE = {
     responses: [
@@ -70,7 +71,11 @@ export class AuthE2EExpected {
         },
       },
     ],
-    state: { database: { customer: [{ email: 'gina@example.com' }] } },
+    state: {
+      changed: ['queue ledger-append', 'table customer'],
+      database: { customer: [{ email: 'gina@example.com' }] },
+      queues: { ledgerAppend: ['customer-registered'] },
+    },
   };
   public static readonly REGISTER_MALFORMED_EMAIL = {
     response: {
@@ -82,11 +87,45 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
-    state: { database: { customer: [] } },
+    state: { changed: [], database: { customer: [] } },
+  };
+  public static readonly REGISTER_OVERLOADED = {
+    response: {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      body: {
+        code: 'SERVICE_UNAVAILABLE',
+        details: null,
+        message: 'Too many password checks at once, retry later',
+        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+      },
+      retryAfter: '1',
+    },
+    state: {
+      changed: [],
+      responses: {
+        login: {
+          status: HttpStatus.SERVICE_UNAVAILABLE,
+          body: {
+            code: 'SERVICE_UNAVAILABLE',
+            details: null,
+            message: 'Too many password checks at once, retry later',
+            statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+          },
+          retryAfter: '1',
+        },
+        occupying: [
+          { status: HttpStatus.UNAUTHORIZED },
+          { status: HttpStatus.UNAUTHORIZED },
+          { status: HttpStatus.UNAUTHORIZED },
+          { status: HttpStatus.UNAUTHORIZED },
+        ],
+      },
+    },
   };
   public static readonly LOGIN_SUCCESS = {
     response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
     state: {
+      changed: [],
       responses: { me: { status: HttpStatus.OK, body: { id: '101', email: 'ann@example.com' } } },
       jwtPayload: { sub: '101', aud: 'customer', iat: expect.any(Number), exp: expect.any(Number) },
     },
@@ -101,6 +140,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.UNAUTHORIZED,
       },
     },
+    state: { changed: [] },
   };
   public static readonly LOGIN_CUSTOMER_DISABLED = {
     response: {
@@ -112,6 +152,7 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.FORBIDDEN,
       },
     },
+    state: { changed: [] },
   };
   public static readonly LOGIN_THROTTLED = {
     response: {
@@ -125,6 +166,7 @@ export class AuthE2EExpected {
       retryAfter: expect.stringMatching(/^[1-9]\d*$/),
     },
     state: {
+      changed: [],
       responses: {
         served: {
           status: HttpStatus.UNAUTHORIZED,
@@ -148,12 +190,218 @@ export class AuthE2EExpected {
         statusCode: HttpStatus.UNAUTHORIZED,
       },
     },
+    state: { changed: [] },
   };
   public static readonly REGISTER_PADDED_EMAIL = {
     response: {
       status: HttpStatus.CREATED,
       body: { id: expect.stringMatching(/^\d+$/), email: 'hana@example.com' },
     },
-    state: { database: { customer: [{ email: 'hana@example.com' }] } },
+    state: {
+      changed: ['queue ledger-append', 'table customer'],
+      database: { customer: [{ email: 'hana@example.com' }] },
+      queues: { ledgerAppend: ['customer-registered'] },
+    },
+  };
+  public static readonly REGISTER_QUOTED_EMAIL = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'AUTH_EMAIL_INVALID',
+        details: null,
+        message: 'Customer email must be a well-formed address',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [], database: { customer: [] }, queues: { ledgerAppend: [] } },
+  };
+  public static readonly REGISTER_SHORT_PASSWORD = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'password',
+              messages: ['password must be longer than or equal to 12 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [], database: { customer: [] } },
+  };
+  public static readonly REGISTER_LONG_PASSWORD = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'password',
+              messages: ['password must be shorter than or equal to 256 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [], database: { customer: [] } },
+  };
+  public static readonly REGISTER_WITHOUT_LEDGER_QUEUE = {
+    response: {
+      status: HttpStatus.CREATED,
+      body: { id: expect.stringMatching(/^\d+$/), email: 'kate@example.com' },
+    },
+    state: {
+      changed: ['table customer'],
+      database: { customer: [{ email: 'kate@example.com', status: 'active' }] },
+      queues: { ledgerAppend: [] },
+    },
+  };
+  public static readonly REGISTER_TABLE_MISSING = {
+    response: {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: {
+        code: 'INTERNAL_SERVER_ERROR',
+        details: null,
+        message: 'Internal Server Error',
+        statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      },
+    },
+    state: { changed: [], queues: { ledgerAppend: [] } },
+  };
+  public static readonly REGISTER_OTHER_TYPES = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'email',
+              messages: [
+                'email must be shorter than or equal to 255 characters',
+                'email must be an email',
+              ],
+            },
+            {
+              field: 'password',
+              messages: [
+                'password must be shorter than or equal to 256 characters',
+                'password must be longer than or equal to 12 characters',
+                'password must be a string',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly REGISTER_LONG_EMAIL = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'email',
+              messages: [
+                'email must be shorter than or equal to 255 characters',
+                'email must be an email',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly LOGIN_MALFORMED_BODY = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            { field: 'email', messages: ['email must be an email'] },
+            {
+              field: 'password',
+              messages: ['password must be longer than or equal to 1 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly LOGIN_OTHER_TYPES = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'email',
+              messages: [
+                'email must be shorter than or equal to 255 characters',
+                'email must be an email',
+              ],
+            },
+            {
+              field: 'password',
+              messages: [
+                'password must be shorter than or equal to 256 characters',
+                'password must be longer than or equal to 1 characters',
+                'password must be a string',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly LOGIN_TOO_LONG = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'email',
+              messages: [
+                'email must be shorter than or equal to 255 characters',
+                'email must be an email',
+              ],
+            },
+            {
+              field: 'password',
+              messages: ['password must be shorter than or equal to 256 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
   };
 }

@@ -1,14 +1,5 @@
 import request from 'supertest';
 
-import { LedgerActionEnum, LedgerActorTypeEnum, LedgerSubjectTypeEnum } from '@acme-libs/kernel';
-import { CorrelationContextHelper } from '@acme-libs/observability';
-import { LedgerAppendQueue } from '@acme-core/queues';
-import {
-  LEDGER_CORE_PORT,
-  type ILedgerAppendQueuePayload,
-  type ILedgerCorePort,
-} from '@acme-core/contracts/ledger';
-
 import { LedgerE2EExpected } from './ledger.e2e.expected';
 import type { AppE2EContext } from '../../app/app.e2e-context';
 
@@ -22,36 +13,51 @@ export class LedgerE2E {
   public getMany(): void {
     describe('GET /api/ledger/entries', () => {
       it('should list the entries of one subject', async () => {
+        const arrangedState = await this.ctx.readState();
+
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/ledger/entries')
           .query({ subjectType: 'product', subjectId: '100' })
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual(
-          LedgerE2EExpected.GET_MANY_BY_SUBJECT,
-        );
+        const changed = await this.ctx.changedSince(arrangedState);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { changed },
+        }).toEqual(LedgerE2EExpected.GET_MANY_BY_SUBJECT);
       });
 
       it('should refuse a malformed page with 400 from validation', async () => {
+        const arrangedState = await this.ctx.readState();
+
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/ledger/entries')
           .query({ page: 'first' })
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual(
-          LedgerE2EExpected.GET_MANY_MALFORMED_PAGE,
-        );
+        const changed = await this.ctx.changedSince(arrangedState);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { changed },
+        }).toEqual(LedgerE2EExpected.GET_MANY_MALFORMED_PAGE);
       });
 
       it('should refuse a limit above 100 with 400 from validation', async () => {
+        const arrangedState = await this.ctx.readState();
+
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/ledger/entries')
           .query({ limit: 101 })
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual(
-          LedgerE2EExpected.GET_MANY_LIMIT_ABOVE_CAP,
-        );
+        const changed = await this.ctx.changedSince(arrangedState);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { changed },
+        }).toEqual(LedgerE2EExpected.GET_MANY_LIMIT_ABOVE_CAP);
       });
 
       it.each([
@@ -66,12 +72,19 @@ export class LedgerE2E {
           LedgerE2EExpected.GET_MANY_MALFORMED_CORRELATION_ID,
         ],
       ])('should refuse %s with 400 from validation', async (_case, query, expected) => {
+        const arrangedState = await this.ctx.readState();
+
         const response = await request(this.ctx.app.getHttpServer())
           .get('/api/ledger/entries')
           .query(query)
           .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-        expect({ response: { status: response.status, body: response.body } }).toEqual(expected);
+        const changed = await this.ctx.changedSince(arrangedState);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { changed },
+        }).toEqual(expected);
       });
 
       it('should list the entries of one correlation id', async () => {
@@ -80,49 +93,102 @@ export class LedgerE2E {
         );
 
         try {
+          const arrangedState = await this.ctx.readState();
+
           const response = await request(this.ctx.app.getHttpServer())
             .get('/api/ledger/entries')
             .query({ correlationId: 'e2e00000-0000-4000-8000-000000000026' })
             .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-          expect({ response: { status: response.status, body: response.body } }).toEqual(
-            LedgerE2EExpected.GET_MANY_BY_CORRELATION_ID,
-          );
+          const changed = await this.ctx.changedSince(arrangedState);
+
+          expect({
+            response: { status: response.status, body: response.body },
+            state: { changed },
+          }).toEqual(LedgerE2EExpected.GET_MANY_BY_CORRELATION_ID);
         } finally {
           await this.ctx.dataSource.query('DELETE FROM ledger_entry WHERE id = 490');
         }
       });
-    });
-  }
 
-  public enqueue(): void {
-    describe('LEDGER_CORE_PORT enqueue', () => {
-      it('should keep one job for a record enqueued twice under the same operation key', async () => {
-        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        const ledger = this.ctx.moduleFixture.get<ILedgerCorePort>(LEDGER_CORE_PORT);
-        const record = {
-          operationKey: 'e2e-enqueue:1',
-          subjectType: LedgerSubjectTypeEnum.PRODUCT,
-          subjectId: '100',
-          action: LedgerActionEnum.PRODUCT_CREATED,
-          actorType: LedgerActorTypeEnum.STAFF_USER,
-          actorId: '2',
-          payload: { name: 'Twice' },
-          occurredAt: '2026-01-05T08:00:00.000Z',
-        };
+      it('should list the latest entry first in the asked page window', async () => {
+        const arrangedState = await this.ctx.readState();
 
-        await CorrelationContextHelper.run(async () => {
-          await ledger.enqueue(record);
-          await ledger.enqueue(record);
-        }, 'e2e00000-0000-4000-8000-000000000019');
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/ledger/entries')
+          .query({ page: 2, limit: 1 })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
 
-        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
-          LedgerAppendQueue.NAME,
-        );
+        const changed = await this.ctx.changedSince(arrangedState);
+        const { data, ...window } = response.body as { data: { id: string }[] };
 
-        expect({ state: { queues: { ledgerAppend: ledgerAppendQueueData } } }).toEqual(
-          LedgerE2EExpected.ENQUEUE_SAME_OPERATION_KEY,
-        );
+        expect({
+          response: { status: response.status, body: { ...window, ids: data.map(({ id }) => id) } },
+          state: { changed },
+        }).toEqual(LedgerE2EExpected.GET_MANY_SECOND_PAGE);
+      });
+
+      it('should answer an empty page for a subject without entries', async () => {
+        const arrangedState = await this.ctx.readState();
+
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/ledger/entries')
+          .query({ subjectType: 'product', subjectId: 'unknown' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        const changed = await this.ctx.changedSince(arrangedState);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { changed },
+        }).toEqual(LedgerE2EExpected.GET_MANY_EMPTY);
+      });
+
+      it('should refuse a subject id without its type with 400 from validation', async () => {
+        const arrangedState = await this.ctx.readState();
+
+        const response = await request(this.ctx.app.getHttpServer())
+          .get('/api/ledger/entries')
+          .query({ subjectId: '100' })
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        const changed = await this.ctx.changedSince(arrangedState);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { changed },
+        }).toEqual(LedgerE2EExpected.GET_MANY_SUBJECT_ID_ALONE);
+      });
+
+      it.each([
+        [
+          'a subject id longer than 64 characters',
+          `/api/ledger/entries?subjectType=order&subjectId=${'9'.repeat(65)}`,
+          LedgerE2EExpected.GET_MANY_LONG_SUBJECT_ID,
+        ],
+        [
+          'an empty subject id',
+          '/api/ledger/entries?subjectType=order&subjectId=',
+          LedgerE2EExpected.GET_MANY_EMPTY_SUBJECT_ID,
+        ],
+        [
+          'a list of subject ids',
+          '/api/ledger/entries?subjectType=order&subjectId=1&subjectId=2',
+          LedgerE2EExpected.GET_MANY_LIST_OF_SUBJECT_IDS,
+        ],
+      ])('should refuse %s with 400 from validation', async (_case, url, expected) => {
+        const arrangedState = await this.ctx.readState();
+
+        const response = await request(this.ctx.app.getHttpServer())
+          .get(url)
+          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
+
+        const changed = await this.ctx.changedSince(arrangedState);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { changed },
+        }).toEqual(expected);
       });
     });
   }

@@ -27,8 +27,11 @@ export class AdminCreateE2E {
 
     describe('node scripts/node/admin-create.ts', () => {
       it('should create an administrator who logs in and manages access, under the admin role of the seed', async () => {
+        const arrangedState = await this.ctx.readState();
+
         const result = adminCreate('First.Admin@example.com', 'first-admin-password-please-change');
 
+        const changed = await this.ctx.changedSince(arrangedState);
         const loginResponse = await request(this.ctx.app.getHttpServer())
           .post('/api/auth/login')
           .send({
@@ -57,6 +60,7 @@ export class AdminCreateE2E {
         expect({
           result,
           state: {
+            changed,
             responses: {
               login: { status: loginResponse.status, body: loginResponse.body },
               me: { status: meResponse.status, body: meResponse.body },
@@ -73,8 +77,11 @@ export class AdminCreateE2E {
       });
 
       it('should refuse a taken email and write nothing', async () => {
+        const arrangedState = await this.ctx.readState();
+
         const result = adminCreate('first.admin@example.com', 'another-password-please-change');
 
+        const changed = await this.ctx.changedSince(arrangedState);
         const staffUserData = await this.ctx.dataSource.query(
           'SELECT id, email FROM staff_user WHERE email = ? ORDER BY id',
           ['first.admin@example.com'],
@@ -87,17 +94,21 @@ export class AdminCreateE2E {
         expect({
           result,
           state: {
+            changed,
             database: { staff_user: staffUserData, staff_user_roles: staffUserRolesData },
           },
         }).toEqual(AdminCreateE2EExpected.RUN_EMAIL_TAKEN);
       });
 
       it('should give another email the same admin role and create no second one', async () => {
+        const arrangedState = await this.ctx.readState();
+
         const result = adminCreate(
           'another.admin@example.com',
           'another-admin-password-please-change',
         );
 
+        const changed = await this.ctx.changedSince(arrangedState);
         const staffRoleData = await this.ctx.dataSource.query(
           'SELECT id, name FROM staff_role WHERE name = ? ORDER BY id',
           ['admin'],
@@ -113,19 +124,25 @@ export class AdminCreateE2E {
 
         expect({
           result,
-          state: { database: { staff_role: staffRoleData, staff_user_roles: staffUserRolesData } },
+          state: {
+            changed,
+            database: { staff_role: staffRoleData, staff_user_roles: staffUserRolesData },
+          },
         }).toEqual(AdminCreateE2EExpected.RUN_ROLE_REUSED);
       });
 
       it('should refuse a password shorter than 12 characters and write nothing', async () => {
+        const arrangedState = await this.ctx.readState();
+
         const result = adminCreate('short-password@example.com', 'eleven-char');
 
+        const changed = await this.ctx.changedSince(arrangedState);
         const staffUserData = await this.ctx.dataSource.query(
           'SELECT id FROM staff_user WHERE email = ?',
           ['short-password@example.com'],
         );
 
-        expect({ result, state: { database: { staff_user: staffUserData } } }).toEqual(
+        expect({ result, state: { changed, database: { staff_user: staffUserData } } }).toEqual(
           AdminCreateE2EExpected.RUN_PASSWORD_TOO_SHORT,
         );
       });
@@ -136,11 +153,14 @@ export class AdminCreateE2E {
         ]);
 
         try {
+          const arrangedState = await this.ctx.readState();
+
           const result = adminCreate(
             'second.admin@example.com',
             'second-admin-password-please-change',
           );
 
+          const changed = await this.ctx.changedSince(arrangedState);
           const staffRoleData = await this.ctx.dataSource.query(
             'SELECT id, name FROM staff_role WHERE name = ? ORDER BY id',
             ['admin'],
@@ -161,6 +181,7 @@ export class AdminCreateE2E {
           expect({
             result,
             state: {
+              changed,
               database: {
                 staff_role: staffRoleData,
                 staff_role_permissions: staffRolePermissionsData,

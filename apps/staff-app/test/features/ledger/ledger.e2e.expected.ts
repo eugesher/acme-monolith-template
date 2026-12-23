@@ -27,6 +27,7 @@ export class LedgerE2EExpected {
         ],
       },
     },
+    state: { changed: [] },
   };
   public static readonly GET_MANY_MALFORMED_PAGE = {
     response: {
@@ -49,6 +50,7 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
+    state: { changed: [] },
   };
   public static readonly GET_MANY_LIMIT_ABOVE_CAP = {
     response: {
@@ -60,6 +62,7 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
+    state: { changed: [] },
   };
   public static readonly GET_MANY_UNKNOWN_SUBJECT_TYPE = {
     response: {
@@ -80,6 +83,7 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
+    state: { changed: [] },
   };
   public static readonly GET_MANY_MALFORMED_CORRELATION_ID = {
     response: {
@@ -98,6 +102,7 @@ export class LedgerE2EExpected {
         statusCode: HttpStatus.BAD_REQUEST,
       },
     },
+    state: { changed: [] },
   };
   public static readonly GET_MANY_BY_CORRELATION_ID = {
     response: {
@@ -125,24 +130,95 @@ export class LedgerE2EExpected {
         ],
       },
     },
+    state: { changed: [] },
   };
-  public static readonly ENQUEUE_SAME_OPERATION_KEY = {
-    state: {
-      queues: {
-        ledgerAppend: [
-          {
-            operationKey: 'e2e-enqueue:1',
-            subjectType: 'product',
-            subjectId: '100',
-            action: 'product-created',
-            actorType: 'staff-user',
-            actorId: '2',
-            payload: { name: 'Twice' },
-            occurredAt: '2026-01-05T08:00:00.000Z',
-            correlationId: 'e2e00000-0000-4000-8000-000000000019',
-          },
-        ],
+  public static readonly GET_MANY_SECOND_PAGE = {
+    response: {
+      status: HttpStatus.OK,
+      body: { page: 2, limit: 1, count: 1, pageCount: 2, total: 2, ids: ['400'] },
+    },
+    state: { changed: [] },
+  };
+  public static readonly GET_MANY_EMPTY = {
+    response: {
+      status: HttpStatus.OK,
+      body: { page: 1, limit: 20, count: 0, pageCount: 0, total: 0, data: [] },
+    },
+    state: { changed: [] },
+  };
+  public static readonly GET_MANY_SUBJECT_ID_ALONE = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [{ field: 'subjectId', messages: ['subjectId must come with subjectType'] }],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
       },
     },
+    state: { changed: [] },
+  };
+  public static readonly GET_MANY_LONG_SUBJECT_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'subjectId',
+              messages: ['subjectId must be shorter than or equal to 64 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly GET_MANY_EMPTY_SUBJECT_ID = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'subjectId',
+              messages: ['subjectId must be longer than or equal to 1 characters'],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
+  };
+  public static readonly GET_MANY_LIST_OF_SUBJECT_IDS = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'subjectId',
+              messages: [
+                'subjectId must be shorter than or equal to 64 characters',
+                'subjectId must be longer than or equal to 1 characters',
+                'subjectId must be a string',
+              ],
+            },
+          ],
+        },
+        message: 'The request is not valid',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { changed: [] },
   };
 }

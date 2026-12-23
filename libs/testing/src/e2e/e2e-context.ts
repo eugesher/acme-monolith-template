@@ -12,6 +12,7 @@ import { MetadataScanner, ModulesContainer, Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PinoLogger } from 'nestjs-pino';
+import request from 'supertest';
 import { DataSource } from 'typeorm';
 import type { Job, Queue } from 'bullmq';
 import type { IncomingMessage } from 'http';
@@ -27,8 +28,11 @@ import {
 import { ApiDocument } from '@acme-libs/openapi';
 import type { Maybe } from '@acme-libs/toolkit';
 
+import { CACHE_REDIS_CLIENT_TOKEN } from '../cache/cache-redis-client.token';
 import { OpenApiArrayHelper } from '../openapi/open-api-array.helper';
 import { E2EArrayBodyRecorder } from './e2e-array-body.recorder';
+import { E2EStateHelper, type E2EState } from './e2e-state.helper';
+import type { IE2ERedis } from './e2e-redis.interface';
 
 interface IE2EContextState {
   app: INestApplication;
@@ -44,6 +48,11 @@ interface IE2EContextRoute {
   route: string;
   targets: [IE2EContextHandler, Type<unknown>];
   dtos: string[];
+}
+
+interface IE2EContextAnswer {
+  route: string;
+  status: number;
 }
 
 interface IE2EContextTimeZone {
@@ -113,6 +122,19 @@ export class E2EContext {
     return warnings;
   }
 
+  public async readState(): Promise<E2EState> {
+    const queuePrefix = this.moduleFixture.get(ConfigService).getOrThrow<string>('QUEUE_PREFIX');
+    const redis = this.moduleFixture.get<IE2ERedis>(CACHE_REDIS_CLIENT_TOKEN);
+
+    return await E2EStateHelper.read({ dataSource: this.dataSource, redis, queuePrefix });
+  }
+
+  public async changedSince(state: E2EState): Promise<string[]> {
+    const currentState = await this.readState();
+
+    return E2EStateHelper.changes(state, currentState);
+  }
+
   public async extractQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
     const queue = this.moduleFixture.get<Queue<Job<TPayload>>>(getQueueToken(name));
     const jobs = await queue.getWaiting();
@@ -151,6 +173,27 @@ export class E2EContext {
 
       return [route, isPublic ? 'public' : (permission ?? 'authenticated')];
     });
+  }
+
+  public async answersOf(
+    accessToken: string,
+    isAsked: (access: string) => boolean,
+  ): Promise<IE2EContextAnswer[]> {
+    const answers: IE2EContextAnswer[] = [];
+
+    for (const [route, access] of this.routeAccess()) {
+      if (isAsked(access)) {
+        const [method, path] = route.split(' ');
+        const verb = method.toLowerCase() as 'delete' | 'get' | 'patch' | 'post' | 'put';
+        const response = await request(this.app.getHttpServer() as Parameters<typeof request>[0])
+          [verb](path.replaceAll(/:\w+/g, '1'))
+          .auth(accessToken, { type: 'bearer' });
+
+        answers.push({ route, status: response.status });
+      }
+    }
+
+    return answers;
   }
 
   public arrayResponses(): string[] {

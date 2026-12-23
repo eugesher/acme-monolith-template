@@ -4,6 +4,7 @@ export class AdminCreateE2EExpected {
   public static readonly RUN_SUCCESS = {
     result: { status: 0, stdout: 'Created admin first.admin@example.com\n', stderr: '' },
     state: {
+      changed: ['table staff_user', 'table staff_user_roles'],
       responses: {
         login: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
         me: {
@@ -39,6 +40,7 @@ export class AdminCreateE2EExpected {
       stderr: expect.stringMatching(/^Admin creation failed: Duplicate entry .+\n$/),
     },
     state: {
+      changed: [],
       database: {
         staff_user: [{ id: expect.stringMatching(/^\d+$/), email: 'first.admin@example.com' }],
         staff_user_roles: [{ role_id: '1' }],
@@ -48,6 +50,7 @@ export class AdminCreateE2EExpected {
   public static readonly RUN_ROLE_REUSED = {
     result: { status: 0, stdout: 'Created admin another.admin@example.com\n', stderr: '' },
     state: {
+      changed: ['table staff_user', 'table staff_user_roles'],
       database: {
         staff_role: [{ id: '1', name: 'admin' }],
         staff_user_roles: [
@@ -64,11 +67,17 @@ export class AdminCreateE2EExpected {
       stderr:
         'Admin creation failed: Config validation error: "ADMIN_PASSWORD" length must be at least 12 characters long\n',
     },
-    state: { database: { staff_user: [] } },
+    state: { changed: [], database: { staff_user: [] } },
   };
   public static readonly RUN_ROLE_CREATED = {
     result: { status: 0, stdout: 'Created admin second.admin@example.com\n', stderr: '' },
     state: {
+      changed: [
+        'table staff_role',
+        'table staff_role_permissions',
+        'table staff_user',
+        'table staff_user_roles',
+      ],
       database: {
         staff_role: [{ id: expect.stringMatching(/^\d+$/), name: 'admin' }],
         staff_role_permissions: [{ code: 'access:manage' }],

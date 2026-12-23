@@ -24,6 +24,15 @@ export class OrderE2EExpected {
       },
     },
     state: {
+      changed: [
+        'cache acme:catalog:v2:page:1:limit:20',
+        'table idempotency_key',
+        'table ledger_entry',
+        'table order',
+        'table order_product',
+        'table product',
+        'table product_stock',
+      ],
       database: {
         ledger_entry: [
           {
@@ -73,6 +82,22 @@ export class OrderE2EExpected {
         ],
       },
       cache: { keys: [] },
+    },
+  };
+  public static readonly PLACE_LEAVES_STOCK = {
+    response: { status: 201 },
+    state: {
+      changed: [
+        'table idempotency_key',
+        'table ledger_entry',
+        'table order',
+        'table order_product',
+        'table product_stock',
+      ],
+      database: {
+        ledger_entry: [{ action: 'order-placed', actor_type: 'customer', actor_id: '101' }],
+        product: [{ status: 'active', version: 1 }],
+      },
     },
   };
 }
