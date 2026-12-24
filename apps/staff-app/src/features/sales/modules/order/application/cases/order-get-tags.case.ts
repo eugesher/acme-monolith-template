@@ -1,26 +1,16 @@
-import { Inject, Injectable } from '@nestjs/common';
-
 import { OrderNotFoundException } from '../../domain';
-import {
-  ORDER_GET_TAGS_REPOSITORY_PORT,
-  ORDER_TAG_PORT,
-  type IOrderGetTagsRepositoryPort,
-  type IOrderTagPort,
-} from '../../outbound';
+import type { IOrderReadRepositoryPort, IOrderTagPort } from '../../outbound';
 import type { IOrderGetTagsCommand, IOrderTagsView } from '../types';
 
-@Injectable()
 export class OrderGetTagsCase {
   constructor(
-    @Inject(ORDER_GET_TAGS_REPOSITORY_PORT)
-    private readonly repository: IOrderGetTagsRepositoryPort,
-    @Inject(ORDER_TAG_PORT)
+    private readonly readRepository: IOrderReadRepositoryPort,
     private readonly tag: IOrderTagPort,
   ) {}
 
   public async execute(command: IOrderGetTagsCommand): Promise<IOrderTagsView> {
     const { orderId } = command;
-    const order = await this.repository.findExisting(orderId);
+    const order = await this.readRepository.findOne(orderId);
 
     if (!order) {
       throw new OrderNotFoundException(orderId);

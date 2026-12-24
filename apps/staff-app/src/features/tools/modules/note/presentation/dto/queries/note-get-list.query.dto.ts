@@ -4,16 +4,18 @@ import { IsBoolean, IsString, Matches, MaxLength, MinLength } from 'class-valida
 
 import { IsOptionalField, PageQueryDto, RequiresField } from '@acme-libs/http';
 
+import { NoteAggregate } from '../../../domain';
+
 export class NoteGetListQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     example: 'product',
     description:
       'The kind of thing the notes are about: 2 to 64 lowercase letters and dashes, starting with a letter',
-    pattern: '^[a-z][a-z-]{1,63}$',
+    pattern: NoteAggregate.SUBJECT_TYPE_PATTERN.source,
   })
   @IsOptionalField()
   @IsString()
-  @Matches(/^[a-z][a-z-]{1,63}$/, {
+  @Matches(NoteAggregate.SUBJECT_TYPE_PATTERN, {
     message: 'subjectType must be 2 to 64 lowercase letters and dashes, starting with a letter',
   })
   public subjectType?: string;
@@ -21,13 +23,13 @@ export class NoteGetListQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
     example: '42',
     description: 'An id within that kind, only together with subjectType',
-    minLength: 1,
-    maxLength: 64,
+    minLength: NoteAggregate.SUBJECT_ID_MIN_LENGTH,
+    maxLength: NoteAggregate.SUBJECT_ID_MAX_LENGTH,
   })
   @IsOptionalField()
   @IsString()
-  @MinLength(1)
-  @MaxLength(64)
+  @MinLength(NoteAggregate.SUBJECT_ID_MIN_LENGTH)
+  @MaxLength(NoteAggregate.SUBJECT_ID_MAX_LENGTH)
   @RequiresField('subjectType')
   public subjectId?: string;
 

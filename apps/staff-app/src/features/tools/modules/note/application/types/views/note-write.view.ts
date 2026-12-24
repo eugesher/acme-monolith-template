@@ -1,6 +1,7 @@
-import type { NoteAggregate } from '../../../domain';
+import type { INoteSnapshot } from '../../../domain';
 
-export interface INoteWriteView<TNote extends NoteAggregate, TAnswer> {
-  note: TNote;
-  answer: TAnswer;
+export interface INoteWriteView {
+  previous: INoteSnapshot;
+  note: INoteSnapshot;
+  isChanged: boolean;
 }

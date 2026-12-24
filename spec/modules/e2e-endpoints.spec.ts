@@ -14,7 +14,8 @@ describe('e2e endpoints', () => {
     expect(endpoints).toEqual(
       expect.arrayContaining([
         {
-          controller: 'apps/staff-app/src/features/tools/modules/tag/shell/tag.controller.ts',
+          controller:
+            'apps/staff-app/src/features/tools/modules/tag/presentation/tag.controller.ts',
           handler: 'update',
         },
         {

@@ -929,7 +929,7 @@ export class AppE2EContext extends E2EContext {
 
 **[:arrow_up: Tests](#tests)**
 
-1. Write unit specs for the case, the [models](#terms) and DTOs with validation in `spec/` next to each file, up to the coverage threshold.
+1. Write unit specs for the case, the [aggregate](#terms) and the DTOs with validation in `spec/` next to each file, up to the coverage threshold.
 2. Put the e2e class at the controller's path. A [feature](#terms) controller in `apps/<app>/src/features/<feature>/` → `apps/<app>/test/features/<feature>/<feature>.e2e.ts`, a [group](#terms) feature `features/<group>/modules/<feature>/` → `apps/<app>/test/features/<group>/modules/<feature>/<feature>.e2e.ts`.
 3. Add a method named after the controller handler to the class, and inside it `describe('<METHOD> /api/<path>')` and `it` test cases. In each of them, call `readState()` right before the request and `changedSince()` right after it, and compare its result in a separate `expect(changed)`. Put the expectations into `<feature>.e2e.expected.ts` next to the class, one constant per test case.
 4. Call the method from the group class or from `app.e2e-spec.ts`.
@@ -2011,7 +2011,7 @@ The code is split into three areas, a module is split into layers, and the lint 
 | lib | tech with no business logic, `libs` | [Shared libs](#shared-libs) |
 | layer | a module folder with one role: `domain`, `outbound`, `application`, `infrastructure`, `presentation`, `shell` | [Module layers](#module-layers) |
 | case | one scenario, one class with `execute` in `application/cases` | [Module layers](#module-layers) |
-| model, aggregate | a domain class with the rules of one object: one aggregate for all its scenarios, or a model per case over a shared base | [Domain model](#domain-model) |
+| aggregate | a domain class with the rules of one object, one for all its scenarios; modules of the [second form](#two-module-forms) have a model per case instead | [Domain model](#domain-model) |
 | port | an interface for what a module needs from outside, and its token, in `outbound` | [How modules call each other](#how-modules-call-each-other) |
 | adapter | a port implementation in `infrastructure` | [How modules call each other](#how-modules-call-each-other) |
 | helper | a class with static methods only, with no state and no dependencies of its own | [Shared libs](#shared-libs) |
@@ -2276,14 +2276,14 @@ The compiler doesn't see a port nobody provides: an adapter missing from `provid
 
 **[:arrow_up: Architecture](#architecture)**
 
-There are two forms of a module. Login and everything about users in both apps, the order in `customer-app`, the product and the restock in `staff-app`, the sold-out archiving and the stock check in `processor-app` and the core modules `idempotency`, `product`, `product-stock` and `ledger` have the first one, all the others have the second. Write new modules in the first form.
+There are two forms of a module. Five modules have the second one: `catalog` in `customer-app`, `ledger` and `queue` in `staff-app`, `idempotency-purge` and `ledger-append` in `processor-app`. All the others have the first. Write new modules in the first form.
 
 |  | First form | Second form |
 | --- | --- | --- |
 | controller, processor, facade | in `presentation` | in `shell`, next to the Nest module |
 | a case's dependencies | [a list in the module](#how-a-module-is-wired), no decorators in the case | `@Inject()` and `@InjectPinoLogger()` in the case's constructor |
-| transaction and log | the shared `TRANSACTION_PORT` and `LOGGER_PORT` | the module's own port over `TRANSACTION_PORT`, and `PinoLogger` |
-| domain | one [aggregate](#domain-model) with all the object's rules | an abstract aggregate and a model per case |
+| transaction and log | the shared `TRANSACTION_PORT` and `LOGGER_PORT` | `PinoLogger`; these modules open no transactions |
+| domain | one [aggregate](#domain-model) with all the object's rules | a model per case that checks the data or puts together the response |
 | repositories | one for writes, which takes and returns the aggregate, and one for reads, which returns the response | one per case, returns records |
 | a core module's port | the case takes it as is when there's nothing to translate | through the module's own port and an adapter |
 | [setting](#how-code-reads-the-values) tokens | in `infrastructure/config/tokens`, an adapter reads them | in `outbound/tokens`, a case reads them |
@@ -2301,7 +2301,7 @@ A module's rules live in its `domain` layer, in classes built on `libs/domain`:
 | Class | What it gives |
 | --- | --- |
 | `Entity` | `id` |
-| `VersionedEntity` | `id` and `version`: `isExpectedVersion` checks the [version](#row-version) from `If-Match`. In modules of the [second form](#two-module-forms) `bumpVersion` raises it after a change, in the first form the `UPDATE` itself does |
+| `VersionedEntity` | `id` and `version`: `isExpectedVersion` checks the [version](#row-version) from `If-Match`, and the `UPDATE` itself raises it |
 | `ValueObject` | a value with no id, its `props` frozen; `equals` compares two by value |
 | `DomainException` | a domain error with `code`, `message` and `details` |
 
@@ -2360,33 +2360,47 @@ export class ProductStockAggregate extends Entity {
 
 `subtract` only collects movements in `pendingChanges`, and the repository inserts them as new rows.
 
-**A model per case.** In modules of the [second form](#two-module-forms), one object has several classes. What all note scenarios share lives in `NoteAggregate extends VersionedEntity`: the fields and the checks of the title (spaces at the edges are trimmed, 1 to 100 characters remain), the body and the version. Each case gets its own subclass model with methods for its scenario only: `NoteResolveModel` has `resolve()`, `NoteUpdateModel` has `update()`. The model stays small, and a case can't call another scenario.
+**An aggregate with a version.** A product and a note are written [by version](#row-version), so their aggregates extend `VersionedEntity`. `NoteAggregate` holds all the rules of a note: the object it's about, the title, the text, the version, and what can be done with the note. `update` and `resolve` answer whether anything changed, and on `false` the case writes nothing.
 
 ```ts
 // apps/staff-app/src/features/tools/modules/note/domain/aggregates/note.aggregate.ts
 import { VersionedEntity } from '@acme-libs/domain';
+/*...*/
 
-import { NoteTitleInvalidException } from '../errors';
-import type { INoteReconstitute } from '../types';
+export class NoteAggregate extends VersionedEntity {
+  /*...*/
+  public static readonly TITLE_MAX_LENGTH = 100;
+  /*...*/
+  private title: string;
+  private body: string;
+  private resolved: boolean;
+  private revision: Nullable<INoteRevision> = null;
+  /*...*/
+  public get pendingChanges(): Nullable<INoteRevision> {
+    return this.revision;
+  }
 
-export abstract class NoteAggregate extends VersionedEntity {
-  protected title: string;
-  /*...*/
-  private static readonly TITLE_MAX_LENGTH = 100;
-  /*...*/
-  protected constructor(record: INoteReconstitute) {
+  private constructor(record: INoteReconstitute) {
     /*...*/
-    const validVersion = NoteAggregate.validVersion(version);
-
-    super(id, validVersion);
+    super(id, NoteAggregate.validVersion(version));
     /*...*/
     this.title = NoteAggregate.validTitle(title);
     /*...*/
   }
   /*...*/
-  protected static validTitle(title: string): string {
+  public resolve(): boolean {
+    if (this.resolved) {
+      return false;
+    }
+
+    this.resolved = true;
+
+    return true;
+  }
+  /*...*/
+  private static validTitle(title: string): string {
     const trimmedTitle = title.trim();
-    const length = Array.from(trimmedTitle).length;
+    const { length } = Array.from(trimmedTitle);
 
     if (length === 0 || length > NoteAggregate.TITLE_MAX_LENGTH) {
       throw new NoteTitleInvalidException(NoteAggregate.TITLE_MAX_LENGTH);
@@ -2398,33 +2412,11 @@ export abstract class NoteAggregate extends VersionedEntity {
 }
 ```
 
-```ts
-// apps/staff-app/src/features/tools/modules/note/domain/models/note-resolve.model.ts
-import { NoteAggregate } from '../aggregates/note.aggregate';
-import type { INoteReconstitute } from '../types';
+`update` keeps the title and the text before and after in `pendingChanges`, and the repository writes them as a revision row. The aggregate never raises the version: the repository writes `WHERE id = ? AND version = ?`, and TypeORM adds one to it in the same `UPDATE`.
 
-export class NoteResolveModel extends NoteAggregate {
-  public static reconstitute(this: void, record: INoteReconstitute): NoteResolveModel {
-    return new NoteResolveModel(record);
-  }
+**Where an object comes from.** `reconstitute(record)` builds an aggregate from the row a repository read. The checks run in the constructor, so an object with bad data can't exist, even if that data came from the database: a bad version in a product row is `PRODUCT_VERSION_INVALID` and a 500. A new product isn't in the database yet, so `ProductAggregate.initCandidate` returns a candidate (checked fields for the insert), and the product becomes an aggregate after the insert, once it has an id and a creation time.
 
-  public resolve(): boolean {
-    if (this.resolved) {
-      return false;
-    }
-
-    this.resolved = true;
-    this.bumpVersion();
-
-    return true;
-  }
-  /*...*/
-}
-```
-
-**Where an object comes from.** `reconstitute(record)` builds an aggregate or a model from the record a repository read. The checks run in the constructor, so an object with bad data can't exist, even if that data came from the database: a bad version in a product row is `PRODUCT_VERSION_INVALID` and a 500. A new product isn't in the database yet, so `ProductAggregate.initCandidate` returns a candidate (checked fields for the insert), and the product becomes an aggregate after the insert, once it has an id and a creation time.
-
-**What a model gives out.** A model's fields are closed, and only its methods can change them. It gives out plain objects: `toSnapshot()` for the response, `toUpdatePayload()` for the repository, `toLoggerPayload()` for the log. Their types live in `domain/types/snapshots`, and what a model is built from lives in `domain/types/data`. An aggregate of the first form gives out only `toSnapshot()`, and the case and the adapters build the log line and the ledger entry from it.
+**What an aggregate gives out.** An aggregate's fields are closed, and only its methods can change them. It gives out plain objects: `toSnapshot()` with its fields, and `pendingChanges` with the rows to insert or delete, which only the repository reads. The case and the adapters build the response, the log line and the ledger entry from the snapshot. The snapshot's type lives in `domain/types/snapshots`, and what an aggregate is built from lives in `domain/types/data`.
 
 **Value object.** A value several modules need, or one with a rule of its own, lives in `core/domain`. There are five of them. `EmailValue` lowercases the address, trims spaces at the edges and accepts the same addresses as `@IsEmail()` in the DTOs. `PasswordValue` accepts 12 to 256 characters. `SkuValue` accepts a code that matches `^[A-Z0-9][A-Z0-9-]{2,63}$`. `ProductNameValue` trims spaces at the edges and accepts 1 to 255 characters. `RestockQuantityValue` accepts only a whole number of units from 1 to 100,000. The limits are public constants, and the request DTOs take them from there, so a rule is written once.
 
@@ -3199,7 +3191,7 @@ Path params, query and body are described by DTOs with `class-validator` decorat
 - The data becomes a DTO instance, and query strings become numbers where there's `@Type(() => Number)`.
 - Ids in the API are strings of digits, like `"12"`: in the database they're `BIGINT`, which doesn't fit in a JavaScript number. `@IsEntityId()` checks them: a positive integer of up to 19 digits.
 - `@Trim()` trims a string field before the checks, so a value of spaces alone fails `@MinLength(1)`. It's on the names of a role, a product and a tag, on the description of a role, on the subject id, title and body of a note and on emails, never on passwords.
-- `@MaxChars()` limits the length of a string in characters, so an emoji counts as one, while `@MaxLength()` counts UTF-16 code units. It's on the title and body of a note.
+- `@MaxChars()` limits the length of a string in characters, the way the domain counts them, so an emoji counts as one. `@MaxLength()` counts almost the same, but it leaves out the invisible code that turns a symbol into an emoji: a string at the very limit can pass it and still get a 400 from the domain. `@MaxChars()` is on the title and body of a note.
 - `@IsEntityIdList()` and `@IsEnumList()` describe a list of ids or of enum values together with its size limit in one decorator.
 
 ```ts
@@ -3890,7 +3882,7 @@ The database is MySQL, one for all three apps. We talk to it through TypeORM, an
 - Entities. Tables that several apps need (products, stock, orders, customers, the ledger, idempotency keys) live in `core/entities`. Tables of `staff-app` alone (staff users and roles, notes, tags) live in `apps/staff-app/src/common/entities`. Each app lists its entities in `app/setup/entities`, and TypeORM only knows about those.
 - `migrations/` holds the schema. Entities don't create it: `synchronize` is off, and everything changes through [migrations](#migrations).
 
-The transaction port. Cases take it as is, and modules of the [second form](#two-module-forms) reach it through their own ports:
+The transaction port, which cases take as is:
 
 ```ts
 // libs/contracts/src/local-storage/ports/transaction.port.ts
@@ -4050,7 +4042,7 @@ export class OrmHostAdapter implements IOrmHostPort {
 }
 ```
 
-Queries are built by builders (`infrastructure/persistence/builders`), subclasses of `SelectQueryBuilder` with methods like `forLockOne(productId)`. Builders live apart from repositories so they can be covered by unit tests without a database: a builder spec sets up a TypeORM `DataSource` without a connection and checks the SQL and parameters that `getQueryAndParameters()` returns. The repositories that run these queries are left out of coverage; e2e checks them on a real MySQL. A repository hands out aggregates, ready responses or records, never TypeORM entities, so the domain knows nothing about TypeORM. The tables that `<Module>PersistenceHost` gives a repository already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`, and methods several repositories of a module need live in its base repository, like `updateStatus` in `UserBaseRepository`.
+Queries are built by builders (`infrastructure/persistence/builders`), subclasses of `SelectQueryBuilder` with methods like `forLockOne(productId)`. Builders live apart from repositories so they can be covered by unit tests without a database: a builder spec sets up a TypeORM `DataSource` without a connection and checks the SQL and parameters that `getQueryAndParameters()` returns. The repositories that run these queries are left out of coverage; e2e checks them on a real MySQL. A repository hands out aggregates, ready responses or records, never TypeORM entities, so the domain knows nothing about TypeORM. The tables that `<Module>PersistenceHost` gives a repository already have `insertOne` and `insertReturning` from `HostedRepository` in `libs/database`.
 
 Here's a builder of the stock core module and its spec:
 
@@ -4122,7 +4114,7 @@ describe('ProductStockCorePersistenceProductBuilder', () => {
 
 **[:arrow_up: Database and transactions](#database-and-transactions)**
 
-A case opens a transaction with `TRANSACTION_PORT.run`. Modules of the [second form](#two-module-forms) have their own port for it, for example `NOTE_TRANSACTION_PORT`, and its adapter calls `TRANSACTION_PORT.run`. Everything the repositories do inside `run` is one transaction: throw an error and it all rolls back.
+A case opens a transaction with `TRANSACTION_PORT.run`. Everything the repositories do inside `run` is one transaction: throw an error and it all rolls back.
 
 The `POST /api/orders` route in `customer-app` writes the order itself (`order`), its `order_product` rows, the stock movements (`product_stock`) and the response for the idempotency key in one transaction. If anything goes wrong at any step (a product isn't active, there isn't enough stock), it all rolls back and the [idempotency key](#when-the-request-fails) is released. The idempotency core module opens this transaction and runs the case's work inside it:
 
@@ -4362,6 +4354,8 @@ FOR SHARE;
 | archiving a product | the product row | `FOR UPDATE` |
 | replacing the tags of a product or order | the product or order row | `FOR UPDATE` |
 | the same | the chosen tags | `FOR SHARE` |
+| updating or deleting a tag | the tag row | `FOR UPDATE` |
+| deleting a note | the note row | `FOR UPDATE` |
 | replacing a staff user's roles | the staff user row | `FOR UPDATE` |
 | replacing a role's permissions | the role row and its permissions | `FOR UPDATE` |
 | disabling a staff user and both replacements, when checking the author | the author's row, their roles and the permissions of those roles | `FOR SHARE` |
@@ -4416,7 +4410,7 @@ So with any new lock:
 
 **Publishing and archiving.** The product core module takes `FOR UPDATE` on the product row, checks the version and the status and updates the row. Publishing also sums the stock under the same lock. Until the change commits, an order for that product waits on its own `FOR UPDATE`, and then sees the new status: an archived product is no longer on sale.
 
-**Tags.** Replacing a product's tags locks the product itself (`FOR UPDATE`), so two replacements on one product go one after another, and the chosen tags with a shared lock (`FOR SHARE`). Deleting or renaming a tag waits until the replacement commits, while replacements on different products with the same tag don't get in each other's way.
+**Tags.** Replacing a product's tags locks the product itself (`FOR UPDATE`), so two replacements on one product go one after another, and the chosen tags with a shared lock (`FOR SHARE`). Deleting or renaming a tag takes `FOR UPDATE` on it, so it waits until the replacement commits, while replacements on different products with the same tag don't get in each other's way.
 
 **Roles and permissions.** Replacing [a staff user's roles or a role's permissions](#staff-permissions) deletes the rows that are gone from the set and inserts the ones that were added. Without a lock, two replacements for one staff user would each count from the same old set, and what's left would be a mix of the two. So the first query of the transaction takes `FOR UPDATE` on the staff user or the role, and the second replacement waits for the first one to commit. What's left in the database is the whole set of the one that came last.
 
@@ -4437,7 +4431,7 @@ The client app passes the version in the `If-Match` HTTP request header. Where i
 The version lives in the body, not in `ETag`, for three reasons. First, there's one `ETag` per response, and the product list returns many objects, each of which needs its version. The `version` field works the same for one object and for a list. Second, the version is part of the domain: `VersionedEntity` checks it, and the repository writes with a condition on it. A plain number goes along that path without conversions, while an `ETag` would have to be parsed out of a quoted string, with weak and strong tags to keep track of. Third, creation and every update return the object with its new version in the body, so the next update can go out right away without rereading the object. The cost is a departure from the standard: a generic HTTP client won't fill `If-Match` with the version on its own. The client apps here are your own, and the header format is described in the API reference. The header is optional, and in `staff-app` it's accepted by:
 
 - for a product: `PATCH /api/catalog/products/:productId`, `POST .../publish` and `POST .../archive`;
-- for a note: `PATCH /api/tools/notes/:noteId` and `POST .../resolve`.
+- for a note: `PATCH /api/tools/notes/:noteId`, `POST .../resolve` and `DELETE /api/tools/notes/:noteId`.
 
 [In the controller](#product-feature-walkthrough) the `@IfMatch()` decorator of `libs/http` reads the header and passes it to the case as `expectedVersion`: a number if the header came, `undefined` if it didn't.
 
@@ -4584,9 +4578,9 @@ export class ProductCoreRepository
 
 `If-Match` takes the number as is or in quotes (`3` or `"3"`). An empty header counts as missing, and anything else, weak ETags like `W/"3"` included, gets 400 `IF_MATCH_INVALID`.
 
-Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, with the number of attempts from `OCC_RETRY_ATTEMPTS`. A note's update writes its revision row in that transaction too, through the `afterUpdate` function.
+Notes work the same way through `NoteWriteService`, and a note's update writes its revision row in that transaction too.
 
-**OCC and a lock together.** Publishing and archiving a product take `If-Match` too, but they don't catch a conflict by zero rows, they rule it out: `writeLocked` first takes `FOR UPDATE` on the row, then compares the version. While the lock is held the version can't change, so there are no retries and no 409 `VERSION_CONFLICT` there: a request without `If-Match` waits its turn and applies to the fresh version. These actions have to decide by the status and the stock, and those must not change before the commit.
+**OCC and a lock together.** Publishing and archiving a product take `If-Match` too, but they don't catch a conflict by zero rows, they rule it out: `writeLocked` first takes `FOR UPDATE` on the row, then compares the version. While the lock is held the version can't change, so there are no retries and no 409 `VERSION_CONFLICT` there: a request without `If-Match` waits its turn and applies to the fresh version. These actions have to decide by the status and the stock, and those must not change before the commit. Deleting a note locks its row first too: after it there's nothing left to try again on.
 
 ---
 
@@ -4603,7 +4597,6 @@ Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, 
 | `DATABASE_LOGGING` | apps | whether to log SQL, `false` in the examples |
 | `DATABASE_POOL_SIZE` | apps | how many connections the pool has, `10` in the examples |
 | `DATABASE_POOL_QUEUE_LIMIT` | apps | how many queries can wait for a free connection, `100` in the examples |
-| `OCC_RETRY_ATTEMPTS` | `staff-app` | how many times to try a note's update without `If-Match`, `5` in the examples |
 
 When every connection in the pool is busy, new queries wait in a queue. If that's full too (`DATABASE_POOL_QUEUE_LIMIT`), the query fails right away instead of hanging.
 
@@ -6255,7 +6248,6 @@ export class ConfigSetupModule {
         ...ConfigSchema.CREDENTIALS,
         ...ConfigSchema.HTTP,
         ...ConfigSchema.OBSERVABILITY,
-        OCC_RETRY_ATTEMPTS: Joi.number().integer().min(1).required(),
       }),
     };
 
@@ -6316,7 +6308,7 @@ Shared variables are grouped into `ConfigSchema` fragments (`libs/config/src/sch
 | `CREDENTIALS` | `JWT_*`, `AUTH_ARGON2_*` | yes | yes | no |
 | `HTTP` | `HTTP_*`, `THROTTLE_*` | yes | yes | yes |
 | `OBSERVABILITY` | `LOG_LEVEL`, `OTEL_*` | yes | yes | yes |
-| its own |  | `OCC_RETRY_ATTEMPTS` | `CACHE_TTL_MS_DEFAULT` | `IDEMPOTENCY_KEY_TTL_HOURS`, `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` |
+| its own |  | none | `CACHE_TTL_MS_DEFAULT` | `IDEMPOTENCY_KEY_TTL_HOURS`, `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` |
 
 What each variable does is in the settings of its section: [Authorization](#auth-settings), [Database](#database-settings), [Cache](#cache-settings), [Queues](#queue-settings), [Observability](#observability-settings), [HTTP](#http-settings).
 
@@ -6467,7 +6459,6 @@ export interface IConfigValueProperties {
   ENQUEUE_RETRY_ATTEMPTS: number;
   IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES: number;
   IDEMPOTENCY_KEY_TTL_HOURS: number;
-  OCC_RETRY_ATTEMPTS: number;
   REDIS_COMMAND_TIMEOUT_MS: number;
 }
 ```

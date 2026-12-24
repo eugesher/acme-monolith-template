@@ -1,7 +1,7 @@
 import { Entity } from './entity';
 
 export abstract class VersionedEntity<TId = string> extends Entity<TId> {
-  private _version: number;
+  private readonly _version: number;
 
   public get version(): number {
     return this._version;
@@ -18,9 +18,5 @@ export abstract class VersionedEntity<TId = string> extends Entity<TId> {
 
   public isExpectedVersion(expectedVersion: number | undefined): boolean {
     return expectedVersion === undefined || expectedVersion === this._version;
-  }
-
-  protected bumpVersion(): void {
-    this._version += 1;
   }
 }

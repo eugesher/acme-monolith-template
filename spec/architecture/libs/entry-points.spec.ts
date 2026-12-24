@@ -122,8 +122,8 @@ describe('lib entry points', () => {
   it.each([
     'apps/staff-app/src/features/product/application/cases/__fixture__.ts',
     'apps/staff-app/src/features/product/shell/__fixture__.module.ts',
-    'apps/staff-app/src/features/product/infrastructure/persistence/transaction/__fixture__.ts',
-    'apps/staff-app/src/common/modules/idempotency/infrastructure/persistence/transaction/__fixture__.ts',
+    'apps/staff-app/src/common/modules/idempotency/application/__fixture__.ts',
+    'apps/staff-app/src/common/modules/idempotency/shell/__fixture__.module.ts',
     'core/modules/src/__ledger-fixture__/application/__fixture__.ts',
     'core/modules/src/__ledger-fixture__/shell/__fixture__.module.ts',
   ])('%s MAY import the transaction port by its alias', async (file) => {
@@ -136,12 +136,13 @@ describe('lib entry points', () => {
   it.each([
     'apps/staff-app/src/features/product/domain/__fixture__.ts',
     'apps/staff-app/src/features/product/outbound/ports/__fixture__.ts',
+    'apps/staff-app/src/features/product/infrastructure/persistence/__fixture__.ts',
     'apps/processor-app/src/processors/purge/application/services/__fixture__.ts',
-    'apps/staff-app/src/common/modules/idempotency/application/__fixture__.ts',
+    'apps/staff-app/src/common/modules/idempotency/infrastructure/persistence/__fixture__.ts',
     'apps/staff-app/src/features/product/shell/__fixture__.controller.ts',
     'apps/staff-app/src/app/setup/config/__fixture__.ts',
   ])(
-    '%s may NOT import the transaction port by its alias, the transaction adapter of the module wraps it',
+    '%s may NOT import the transaction port by its alias, a case opens the transaction',
     async (file) => {
       await expect({
         file,

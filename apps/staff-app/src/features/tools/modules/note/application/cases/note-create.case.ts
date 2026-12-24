@@ -1,47 +1,37 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { NoteCreateModel, type INoteCreateCandidate } from '../../domain';
-import {
-  NOTE_CREATE_REPOSITORY_PORT,
-  NOTE_TRANSACTION_PORT,
-  type INoteCreateRepositoryPort,
-  type INoteTransactionPort,
-} from '../../outbound';
-import type { INoteCreateCommand, INoteView } from '../types';
+import { NoteAggregate, type INoteCandidate } from '../../domain';
+import type { INoteRepositoryPort, INoteView } from '../../outbound';
+import type { INoteCreateCommand } from '../types';
 
-@Injectable()
 export class NoteCreateCase {
   constructor(
-    @Inject(NOTE_CREATE_REPOSITORY_PORT)
-    private readonly repository: INoteCreateRepositoryPort,
-    @Inject(NOTE_TRANSACTION_PORT)
-    private readonly transaction: INoteTransactionPort,
-    @InjectPinoLogger(NoteCreateCase.name)
-    private readonly logger: PinoLogger,
+    private readonly repository: INoteRepositoryPort,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: INoteCreateCommand): Promise<INoteView> {
-    const { subjectType, subjectId, title, body, authorId } = command;
-    const noteCandidate = NoteCreateModel.initCandidate({
-      subjectType,
-      subjectId,
-      title,
-      body,
-      authorId,
-    });
-    const createdNote = await this.transaction.run(() => this.create(noteCandidate));
-    const noteLoggerPayload = createdNote.toLoggerPayload();
+    const candidate = NoteAggregate.initCandidate(command);
 
-    this.logger.info(noteLoggerPayload, 'Note created');
-
-    return createdNote.toSnapshot();
+    return await this.transaction.run(() => this.create(candidate));
   }
 
-  private async create(candidate: INoteCreateCandidate): Promise<NoteCreateModel> {
-    const noteId = await this.repository.insert(candidate);
-    const noteRecord = await this.repository.findInserted(noteId);
+  private async create(candidate: INoteCandidate): Promise<INoteView> {
+    const createdNote = await this.repository.insert(candidate);
+    const note = createdNote.toSnapshot();
 
-    return NoteCreateModel.reconstitute(noteRecord);
+    this.transaction.afterCommit(() => this.announce(note));
+
+    return note;
+  }
+
+  private async announce(note: INoteView): Promise<void> {
+    const { id, subjectType, subjectId, authorId } = note;
+
+    this.logger.info({ id, subjectType, subjectId, authorId }, 'Note created');
+
+    await Promise.resolve();
   }
 }

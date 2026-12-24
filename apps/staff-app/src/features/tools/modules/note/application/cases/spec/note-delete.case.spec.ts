@@ -1,129 +1,103 @@
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
-import { NoteDeleteModel } from '../../../domain';
+import { NoteAggregate } from '../../../domain';
 import { NoteDeleteCase } from '../note-delete.case';
-import type { INoteDeleteRepositoryPort } from '../../../outbound';
-import type { NoteAccessService } from '../../services/note-access.service';
+import type { INoteRepositoryPort } from '../../../outbound';
 
 describe('NoteDeleteCase', () => {
-  let accessService: jest.Mocked<Pick<NoteAccessService, 'loadOwned'>>;
-  let repository: jest.Mocked<INoteDeleteRepositoryPort>;
+  let calls: string[];
+  let note: NoteAggregate;
+  let repository: jest.Mocked<INoteRepositoryPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
   let deleteCase: NoteDeleteCase;
 
   beforeEach(() => {
-    accessService = { loadOwned: jest.fn() };
-    accessService.loadOwned.mockResolvedValue(
-      NoteDeleteModel.reconstitute({
-        id: '7',
-        subjectType: 'product',
-        subjectId: '42',
-        title: 'Customer call',
-        body: 'Check the supplier',
-        authorId: 'admin-1',
-        resolved: true,
-        version: 3,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-      }),
-    );
-    repository = { delete: jest.fn() };
-    repository.delete.mockResolvedValue(true);
+    calls = [];
+    note = NoteAggregate.reconstitute({
+      id: '1',
+      subjectType: 'order',
+      subjectId: '600',
+      title: 'Delivery',
+      body: 'Call before delivery',
+      authorId: '7',
+      resolved: false,
+      version: 3,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    repository = {
+      findOwned: jest.fn(),
+      lockOwned: jest.fn(),
+      insert: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    };
+    repository.lockOwned.mockImplementation(() => {
+      calls.push('lockOwned');
+
+      return Promise.resolve(note);
+    });
+    repository.delete.mockImplementation(() => {
+      calls.push('delete');
+
+      return Promise.resolve();
+    });
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
+    transaction.run.mockImplementation(async (work) => {
+      calls.push('begin');
+
+      const result = await work();
+
+      calls.push('commit');
+
+      return result;
+    });
     logger = makePinoLoggerMock();
-    deleteCase = new NoteDeleteCase(
-      accessService as unknown as NoteAccessService,
-      repository,
-      logger,
-    );
+    deleteCase = new NoteDeleteCase(repository, transaction, logger);
   });
 
   describe('execute', () => {
-    it('deletes an owned note and logs its id', async () => {
-      await expect(
-        deleteCase.execute({ noteId: '7', authorId: 'admin-1', expectedVersion: undefined }),
-      ).resolves.toBeUndefined();
+    it.each([
+      ['no expected version', undefined],
+      ['the current version', 3],
+    ])('locks the note of the author, then deletes it, for %s', async (_case, expectedVersion) => {
+      await deleteCase.execute({ noteId: '1', authorId: '7', expectedVersion });
 
-      expect(accessService.loadOwned).toHaveBeenCalledWith(
-        { noteId: '7', authorId: 'admin-1' },
-        NoteDeleteModel.reconstitute,
-      );
-      expect(repository.delete).toHaveBeenCalledWith({ id: '7', versionAsRead: undefined });
-      expect(logger.info).toHaveBeenCalledWith({ id: '7' }, 'Note deleted');
+      expect(calls).toEqual(['begin', 'lockOwned', 'delete', 'commit']);
+      expect(repository.lockOwned).toHaveBeenCalledWith({ noteId: '1', authorId: '7' });
+      expect(repository.delete).toHaveBeenCalledWith(note);
     });
 
-    it('deletes nothing when the caller does not own the note', async () => {
-      accessService.loadOwned.mockRejectedValue(new Error('not found'));
+    it('logs the deletion after the commit', async () => {
+      await deleteCase.execute({ noteId: '1', authorId: '7', expectedVersion: undefined });
+
+      const [hook] = transaction.afterCommit.mock.calls[0];
+
+      expect(logger.info).not.toHaveBeenCalled();
+
+      await hook();
+
+      expect(logger.info).toHaveBeenCalledWith({ id: '1' }, 'Note deleted');
+    });
+
+    it('refuses an unknown note with NOTE_NOT_FOUND', async () => {
+      repository.lockOwned.mockResolvedValue(null);
 
       await expect(
-        deleteCase.execute({ noteId: '7', authorId: 'viewer-1', expectedVersion: undefined }),
-      ).rejects.toThrow('not found');
+        deleteCase.execute({ noteId: '999', authorId: '7', expectedVersion: undefined }),
+      ).rejects.toMatchObject({ code: 'NOTE_NOT_FOUND', message: 'Note 999 was not found' });
       expect(repository.delete).not.toHaveBeenCalled();
-      expect(logger.info).not.toHaveBeenCalled();
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
 
-    it('logs nothing when the delete fails', async () => {
-      repository.delete.mockRejectedValue(new Error('connection lost'));
-
+    it('refuses an expected version that is not the current one with VERSION_MISMATCH', async () => {
       await expect(
-        deleteCase.execute({ noteId: '7', authorId: 'admin-1', expectedVersion: undefined }),
-      ).rejects.toThrow('connection lost');
-      expect(logger.info).not.toHaveBeenCalled();
-    });
-
-    it('deletes under the version of If-Match', async () => {
-      await deleteCase.execute({ noteId: '7', authorId: 'admin-1', expectedVersion: 3 });
-
-      expect(repository.delete).toHaveBeenCalledWith({ id: '7', versionAsRead: 3 });
-      expect(logger.info).toHaveBeenCalledWith({ id: '7' }, 'Note deleted');
-    });
-
-    it('refuses a stale If-Match with VERSION_MISMATCH and deletes nothing', async () => {
-      await expect(
-        deleteCase.execute({ noteId: '7', authorId: 'admin-1', expectedVersion: 2 }),
-      ).rejects.toThrow(expect.objectContaining({ code: 'VERSION_MISMATCH' }) as Error);
+        deleteCase.execute({ noteId: '1', authorId: '7', expectedVersion: 2 }),
+      ).rejects.toMatchObject({ code: 'VERSION_MISMATCH', details: { currentVersion: 3 } });
       expect(repository.delete).not.toHaveBeenCalled();
-    });
-
-    it('refuses with VERSION_MISMATCH when the note changed before the delete', async () => {
-      repository.delete.mockResolvedValue(false);
-      accessService.loadOwned.mockResolvedValueOnce(
-        NoteDeleteModel.reconstitute({
-          id: '7',
-          subjectType: 'product',
-          subjectId: '42',
-          title: 'Customer call',
-          body: 'Check the supplier',
-          authorId: 'admin-1',
-          resolved: true,
-          version: 3,
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        }),
-      );
-      accessService.loadOwned.mockResolvedValueOnce(
-        NoteDeleteModel.reconstitute({
-          id: '7',
-          subjectType: 'product',
-          subjectId: '42',
-          title: 'Customer call',
-          body: 'Check the supplier',
-          authorId: 'admin-1',
-          resolved: true,
-          version: 4,
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        }),
-      );
-
-      await expect(
-        deleteCase.execute({ noteId: '7', authorId: 'admin-1', expectedVersion: 3 }),
-      ).rejects.toThrow(
-        expect.objectContaining({
-          code: 'VERSION_MISMATCH',
-          details: { currentVersion: 4 },
-        }) as Error,
-      );
-      expect(logger.info).not.toHaveBeenCalled();
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
   });
 });

@@ -2,10 +2,10 @@ import { SelectQueryBuilder } from 'typeorm';
 
 import type { NoteRevision } from '@acme-staff/common/entities';
 
-import type { INoteGetRevisionsListQuery } from '../../../outbound';
+import type { INoteListRevisionsQuery } from '../../../outbound';
 
 export class NotePersistenceNoteRevisionBuilder extends SelectQueryBuilder<NoteRevision> {
-  public forList(query: INoteGetRevisionsListQuery): this {
+  public forList(query: INoteListRevisionsQuery): this {
     const { limit, offset, noteId } = query;
 
     this.select([

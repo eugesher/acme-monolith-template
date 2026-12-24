@@ -1,49 +1,43 @@
-import { NoteGetDetailsModel } from '../../../domain';
 import { NoteGetDetailsCase } from '../note-get-details.case';
-import type { NoteAccessService } from '../../services/note-access.service';
+import type { INoteReadRepositoryPort, INoteView } from '../../../outbound';
 
 describe('NoteGetDetailsCase', () => {
-  let accessService: jest.Mocked<Pick<NoteAccessService, 'loadOwned'>>;
+  let note: INoteView;
+  let readRepository: jest.Mocked<INoteReadRepositoryPort>;
   let getDetailsCase: NoteGetDetailsCase;
 
   beforeEach(() => {
-    accessService = { loadOwned: jest.fn() };
-    accessService.loadOwned.mockResolvedValue(
-      NoteGetDetailsModel.reconstitute({
-        id: '7',
-        subjectType: 'product',
-        subjectId: '42',
-        title: 'Customer call',
-        body: 'Check the supplier',
-        authorId: 'admin-1',
-        resolved: false,
-        version: 2,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
-      }),
-    );
-    getDetailsCase = new NoteGetDetailsCase(accessService as unknown as NoteAccessService);
+    note = {
+      id: '1',
+      subjectType: 'order',
+      subjectId: '600',
+      title: 'Delivery',
+      body: 'Call before delivery',
+      authorId: '7',
+      resolved: false,
+      version: 3,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
+    readRepository = { list: jest.fn(), listRevisions: jest.fn(), findOwned: jest.fn() };
+    readRepository.findOwned.mockResolvedValue(note);
+    getDetailsCase = new NoteGetDetailsCase(readRepository);
   });
 
   describe('execute', () => {
-    it('answers the note', async () => {
-      const view = await getDetailsCase.execute({ noteId: '7', authorId: 'admin-1' });
+    it('answers the note of the author', async () => {
+      const view = await getDetailsCase.execute({ noteId: '1', authorId: '7' });
 
-      expect(accessService.loadOwned).toHaveBeenCalledWith(
-        { noteId: '7', authorId: 'admin-1' },
-        NoteGetDetailsModel.reconstitute,
-      );
-      expect(view).toEqual({
-        id: '7',
-        subjectType: 'product',
-        subjectId: '42',
-        title: 'Customer call',
-        body: 'Check the supplier',
-        authorId: 'admin-1',
-        resolved: false,
-        version: 2,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-02T00:00:00.000Z',
+      expect(readRepository.findOwned).toHaveBeenCalledWith({ noteId: '1', authorId: '7' });
+      expect(view).toBe(note);
+    });
+
+    it('refuses an unknown note with NOTE_NOT_FOUND', async () => {
+      readRepository.findOwned.mockResolvedValue(null);
+
+      await expect(getDetailsCase.execute({ noteId: '999', authorId: '7' })).rejects.toMatchObject({
+        code: 'NOTE_NOT_FOUND',
+        message: 'Note 999 was not found',
       });
     });
   });

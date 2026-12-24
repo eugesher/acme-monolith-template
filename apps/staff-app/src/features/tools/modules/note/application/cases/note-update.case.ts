@@ -1,49 +1,37 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { CorrelationContextHelper } from '@acme-libs/observability';
+import type { INoteView } from '../../outbound';
+import type { NoteWriteService } from '../services/note-write.service';
+import type { INoteUpdateCommand, INoteWriteView } from '../types';
 
-import { NoteUpdateModel } from '../../domain';
-import { NOTE_UPDATE_REPOSITORY_PORT, type INoteUpdateRepositoryPort } from '../../outbound';
-import { NoteWriteService } from '../services/note-write.service';
-import type { INoteUpdateCommand, INoteView } from '../types';
-
-@Injectable()
 export class NoteUpdateCase {
   constructor(
     private readonly writeService: NoteWriteService,
-    @Inject(NOTE_UPDATE_REPOSITORY_PORT)
-    private readonly repository: INoteUpdateRepositoryPort,
-    @InjectPinoLogger(NoteUpdateCase.name)
-    private readonly logger: PinoLogger,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: INoteUpdateCommand): Promise<INoteView> {
     const { noteId, title, body, authorId, expectedVersion } = command;
-    const writeResult = await this.writeService.write(
+    const { note, isChanged } = await this.writeService.write(
       { noteId, authorId, expectedVersion },
-      NoteUpdateModel.reconstitute,
-      (note) => note.update({ title, body }),
-      (note) => this.insertRevision(note, authorId),
+      (current) => current.update({ title, body, editorId: authorId }),
+      (writeView) => this.announce(writeView),
     );
-    const { note, answer: isUpdated } = writeResult;
-    const noteLoggerPayload = note.toLoggerPayload();
 
-    if (!isUpdated) {
-      this.logger.info(noteLoggerPayload, 'Note update was a no-op');
+    if (!isChanged) {
+      const { id, version } = note;
 
-      return note.toSnapshot();
+      this.logger.info({ id, authorId, version }, 'Note update was a no-op');
     }
 
-    this.logger.info(noteLoggerPayload, 'Note updated');
-
-    return note.toSnapshot();
+    return note;
   }
 
-  private async insertRevision(note: NoteUpdateModel, editorId: string): Promise<void> {
-    const correlationId = CorrelationContextHelper.current(NoteUpdateCase.name);
-    const noteRevisionInsertPayload = note.toRevisionInsertPayload({ editorId, correlationId });
+  private async announce(writeView: INoteWriteView): Promise<void> {
+    const { id, authorId, version } = writeView.note;
 
-    await this.repository.insertRevision(noteRevisionInsertPayload);
+    this.logger.info({ id, authorId, version }, 'Note updated');
+
+    await Promise.resolve();
   }
 }

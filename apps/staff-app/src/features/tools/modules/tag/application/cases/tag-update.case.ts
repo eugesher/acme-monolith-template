@@ -1,58 +1,56 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { TagNameTakenException, TagUpdateModel } from '../../domain';
-import {
-  TAG_TRANSACTION_PORT,
-  TAG_UPDATE_REPOSITORY_PORT,
-  TagUpdateOutcomeEnum,
-  type ITagTransactionPort,
-  type ITagUpdateRepositoryPort,
-} from '../../outbound';
-import { TagAccessService } from '../services/tag-access.service';
-import type { ITagUpdateCommand, ITagView } from '../types';
+import { TagNameTakenException, TagNotFoundException } from '../../domain';
+import type { ITagRepositoryPort, ITagView } from '../../outbound';
+import type { ITagUpdateCommand } from '../types';
 
-@Injectable()
 export class TagUpdateCase {
   constructor(
-    private readonly accessService: TagAccessService,
-    @Inject(TAG_UPDATE_REPOSITORY_PORT)
-    private readonly repository: ITagUpdateRepositoryPort,
-    @Inject(TAG_TRANSACTION_PORT)
-    private readonly transaction: ITagTransactionPort,
-    @InjectPinoLogger(TagUpdateCase.name)
-    private readonly logger: PinoLogger,
+    private readonly repository: ITagRepositoryPort,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: ITagUpdateCommand): Promise<ITagView> {
-    const { tagId, name } = command;
-    const tag = await this.accessService.load({ tagId }, TagUpdateModel.reconstitute);
-    const isUpdated = tag.update({ name });
-
-    if (!isUpdated) {
-      const tagLoggerPayload = tag.toLoggerPayload();
-
-      this.logger.info(tagLoggerPayload, 'Tag update was a no-op');
-
-      return tag.toSnapshot();
-    }
-
-    const updatedTag = await this.transaction.run(() => this.update(tag));
-    const tagLoggerPayload = updatedTag.toLoggerPayload();
-
-    this.logger.info(tagLoggerPayload, 'Tag updated');
-
-    return updatedTag.toSnapshot();
+    return await this.transaction.run(() => this.update(command));
   }
 
-  private async update(tag: TagUpdateModel): Promise<TagUpdateModel> {
-    const tagUpdatePayload = tag.toUpdatePayload();
-    const updateOutcome = await this.repository.update(tagUpdatePayload);
+  private async update(command: ITagUpdateCommand): Promise<ITagView> {
+    const { tagId, name } = command;
+    const tag = await this.repository.lockOne(tagId);
 
-    if (updateOutcome === TagUpdateOutcomeEnum.DUPLICATE) {
-      throw new TagNameTakenException(tagUpdatePayload.name);
+    if (!tag) {
+      throw new TagNotFoundException(tagId);
     }
 
-    return await this.accessService.load({ tagId: tag.id }, TagUpdateModel.reconstitute);
+    const isUpdated = tag.update({ name });
+    const changedTag = tag.toSnapshot();
+
+    if (!isUpdated) {
+      this.logger.info({ id: tagId, name: changedTag.name }, 'Tag update was a no-op');
+
+      return changedTag;
+    }
+
+    const storedTag = await this.repository.update(tag);
+
+    if (!storedTag) {
+      throw new TagNameTakenException(changedTag.name);
+    }
+
+    const updatedTag = storedTag.toSnapshot();
+
+    this.transaction.afterCommit(() => this.announce(updatedTag));
+
+    return updatedTag;
+  }
+
+  private async announce(tag: ITagView): Promise<void> {
+    const { id, name } = tag;
+
+    this.logger.info({ id, name }, 'Tag updated');
+
+    await Promise.resolve();
   }
 }

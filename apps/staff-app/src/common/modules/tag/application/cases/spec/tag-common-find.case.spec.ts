@@ -1,19 +1,16 @@
 import { TagCommonSubjectTypeEnum } from '@acme-staff/contracts/tag';
 
 import { TagCommonFindCase } from '../tag-common-find.case';
-import type { ITagCommonFindRepositoryPort } from '../../../outbound';
+import type { ITagCommonReadRepositoryPort } from '../../../outbound';
 
 describe('TagCommonFindCase', () => {
-  let repository: jest.Mocked<ITagCommonFindRepositoryPort>;
+  let readRepository: jest.Mocked<ITagCommonReadRepositoryPort>;
   let findCase: TagCommonFindCase;
 
   beforeEach(() => {
-    repository = { findBySubject: jest.fn() };
-    repository.findBySubject.mockResolvedValue([
-      { id: '300', name: 'fragile' },
-      { id: '301', name: 'promo' },
-    ]);
-    findCase = new TagCommonFindCase(repository);
+    readRepository = { listTags: jest.fn(), listSubjectIds: jest.fn(), lockTags: jest.fn() };
+    readRepository.listTags.mockResolvedValue([{ id: '300', name: 'fragile' }]);
+    findCase = new TagCommonFindCase(readRepository);
   });
 
   describe('execute', () => {
@@ -23,14 +20,11 @@ describe('TagCommonFindCase', () => {
         subjectId: '100',
       });
 
-      expect(repository.findBySubject).toHaveBeenCalledWith({
+      expect(readRepository.listTags).toHaveBeenCalledWith({
         subjectType: 'product',
         subjectId: '100',
       });
-      expect(tags).toEqual([
-        { id: '300', name: 'fragile' },
-        { id: '301', name: 'promo' },
-      ]);
+      expect(tags).toEqual([{ id: '300', name: 'fragile' }]);
     });
   });
 });

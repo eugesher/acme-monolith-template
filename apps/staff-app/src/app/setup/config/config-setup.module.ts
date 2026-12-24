@@ -19,7 +19,6 @@ export class ConfigSetupModule {
         ...ConfigSchema.CREDENTIALS,
         ...ConfigSchema.HTTP,
         ...ConfigSchema.OBSERVABILITY,
-        OCC_RETRY_ATTEMPTS: Joi.number().integer().min(1).required(),
       }),
     };
 

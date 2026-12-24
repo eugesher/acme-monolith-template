@@ -9,8 +9,6 @@ export const appsFeaturesUnitOutboundTypesRecords = {
 
     '@acme-core/entities',
 
-    '@acme-<app>/common/entities',
-
     '@acme-<app>/features/<unit>/outbound/**',
   ],
 };

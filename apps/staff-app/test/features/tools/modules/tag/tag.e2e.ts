@@ -168,24 +168,30 @@ export class TagE2E {
         expect(changed).toEqual({});
       });
 
-      it('should refuse a name of characters of two code units each past the limit in code units with 400 and write nothing', async () => {
-        const arrangedState = await this.ctx.readState();
+      it('should create a tag with a name of 64 characters of two code units each', async () => {
+        const name = '🏷'.repeat(64);
 
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/tools/tags')
-          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-          .send({ name: '🏷'.repeat(64) });
+        try {
+          const arrangedState = await this.ctx.readState();
 
-        const changed = await this.ctx.changedSince(arrangedState);
-        const tagData = await this.ctx.dataSource.query(
-          'SELECT id, name FROM tag WHERE id > 302 ORDER BY id',
-        );
+          const response = await request(this.ctx.app.getHttpServer())
+            .post('/api/tools/tags')
+            .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+            .send({ name });
 
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { tag: tagData } },
-        }).toEqual(TagE2EExpected.CREATE_NAME_OF_WIDE_CHARACTERS);
-        expect(changed).toEqual({});
+          const changed = await this.ctx.changedSince(arrangedState);
+          const tagData = await this.ctx.dataSource.query('SELECT name FROM tag WHERE name = ?', [
+            name,
+          ]);
+
+          expect({
+            response: { status: response.status, body: { name: response.body.name } },
+            state: { database: { tag: tagData } },
+          }).toEqual(TagE2EExpected.CREATE_NAME_OF_WIDE_CHARACTERS);
+          expect(changed).toEqual({ database: ['tag'] });
+        } finally {
+          await this.ctx.dataSource.query('DELETE FROM tag WHERE name = ?', [name]);
+        }
       });
 
       it('should let one of two simultaneous creations of one name through and refuse the other with 409', async () => {
@@ -337,7 +343,7 @@ export class TagE2E {
         expect(changed).toEqual({});
       });
 
-      it('should refuse a name of characters of two code units each past the limit in code units with 400 and write nothing', async () => {
+      it('should rename a tag to 64 characters of two code units each', async () => {
         const arrangedState = await this.ctx.readState();
 
         const response = await request(this.ctx.app.getHttpServer())
@@ -346,15 +352,13 @@ export class TagE2E {
           .send({ name: '🏷'.repeat(64) });
 
         const changed = await this.ctx.changedSince(arrangedState);
-        const tagData = await this.ctx.dataSource.query(
-          'SELECT id, name FROM tag WHERE id > 302 ORDER BY id',
-        );
+        const tagData = await this.ctx.dataSource.query('SELECT name FROM tag WHERE id = 390');
 
         expect({
-          response: { status: response.status, body: response.body },
+          response: { status: response.status, body: { name: response.body.name } },
           state: { database: { tag: tagData } },
         }).toEqual(TagE2EExpected.UPDATE_NAME_OF_WIDE_CHARACTERS);
-        expect(changed).toEqual({});
+        expect(changed).toEqual({ database: ['tag'] });
       });
 
       it('should refuse an id that is not a positive integer with 400 from validation', async () => {

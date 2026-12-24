@@ -10,12 +10,12 @@ export const appsCommonModulesUnitInfrastructurePersistence = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
     '@acme-libs/contracts/database',
-    '@acme-libs/contracts/local-storage',
 
     '@acme-core/domain',
 
     '@acme-<app>/common/entities',
 
+    '@acme-<app>/common/modules/<unit>/domain',
     '@acme-<app>/common/modules/<unit>/outbound/**',
 
     '@acme-<app>/common/modules/<unit>/infrastructure/persistence',

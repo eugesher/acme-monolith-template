@@ -1,113 +1,118 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-
-import { OccRetryHelper } from '@acme-libs/toolkit';
+import { OccRetryHelper, type Nullable } from '@acme-libs/toolkit';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
 import {
+  NoteNotFoundException,
   NoteVersionConflictException,
   NoteVersionMismatchException,
-  type INoteReconstitute,
-  type INoteUpdatePayload,
   type NoteAggregate,
 } from '../../domain';
-import {
-  NOTE_OCC_RETRY_ATTEMPTS_TOKEN,
-  NOTE_TRANSACTION_PORT,
-  NOTE_WRITE_REPOSITORY_PORT,
-  type INoteTransactionPort,
-  type INoteWriteRepositoryPort,
-} from '../../outbound';
-import { NoteWriteConflictError } from '../errors/note-write-conflict.error';
-import { NoteAccessService } from './note-access.service';
+import type { INoteRepositoryPort } from '../../outbound';
 import type { INoteWriteCommand, INoteWriteView } from '../types';
 
-@Injectable()
+type Mutate = (note: NoteAggregate) => boolean | Promise<boolean>;
+type Announce = (writeView: INoteWriteView) => Promise<void>;
+
+class NoteWriteConflictError extends Error {
+  constructor(public readonly currentVersion: number) {
+    super('The note changed since it was read');
+  }
+}
+
 export class NoteWriteService {
+  private static readonly MAX_ATTEMPTS = 5;
+
   constructor(
-    private readonly accessService: NoteAccessService,
-    @Inject(NOTE_WRITE_REPOSITORY_PORT)
-    private readonly repository: INoteWriteRepositoryPort,
-    @Inject(NOTE_TRANSACTION_PORT)
-    private readonly transaction: INoteTransactionPort,
-    @Inject(NOTE_OCC_RETRY_ATTEMPTS_TOKEN)
-    private readonly occRetryAttempts: number,
-    @InjectPinoLogger(NoteWriteService.name)
-    private readonly logger: PinoLogger,
+    private readonly repository: INoteRepositoryPort,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
-  public async write<TNote extends NoteAggregate, TAnswer>(
+  public async write(
     command: INoteWriteCommand,
-    reconstitute: (record: INoteReconstitute) => TNote,
-    mutate: (note: TNote) => TAnswer,
-    afterUpdate?: (note: TNote) => Promise<void>,
-  ): Promise<INoteWriteView<TNote, TAnswer>> {
+    mutate: Mutate,
+    announce: Announce,
+  ): Promise<INoteWriteView> {
     const { noteId, expectedVersion } = command;
-    const maxAttempts = expectedVersion === undefined ? this.occRetryAttempts : 1;
 
-    return await OccRetryHelper.run(
-      () => this.attempt(command, reconstitute, mutate, afterUpdate),
-      {
-        subject: 'Note',
-        logger: this.logger,
-        maxAttempts,
-        isConflict: (error): error is NoteWriteConflictError =>
-          error instanceof NoteWriteConflictError,
-        retryContext: (conflict) => ({ id: noteId, version: conflict.currentVersion }),
-        exhaustedContext: () => ({ id: noteId }),
-        onExhausted: (conflict, attempts) => {
-          if (expectedVersion !== undefined) {
-            throw new NoteVersionMismatchException(noteId, conflict.currentVersion);
-          }
+    return await OccRetryHelper.run(() => this.attempt(command, mutate, announce), {
+      subject: 'Note',
+      logger: this.logger,
+      maxAttempts: expectedVersion === undefined ? NoteWriteService.MAX_ATTEMPTS : 1,
+      isConflict: (error): error is NoteWriteConflictError =>
+        error instanceof NoteWriteConflictError,
+      retryContext: (conflict) => ({ id: noteId, version: conflict.currentVersion }),
+      exhaustedContext: () => ({ id: noteId }),
+      onExhausted: ({ currentVersion }, attempts) => {
+        if (expectedVersion !== undefined) {
+          throw new NoteVersionMismatchException(noteId, currentVersion);
+        }
 
-          throw new NoteVersionConflictException(noteId, attempts, conflict.currentVersion);
-        },
+        throw new NoteVersionConflictException(noteId, attempts, currentVersion);
       },
-    );
+    });
   }
 
-  private async attempt<TNote extends NoteAggregate, TAnswer>(
+  private async attempt(
     command: INoteWriteCommand,
-    reconstitute: (record: INoteReconstitute) => TNote,
-    mutate: (note: TNote) => TAnswer,
-    afterUpdate?: (note: TNote) => Promise<void>,
-  ): Promise<INoteWriteView<TNote, TAnswer>> {
-    const { noteId, authorId, expectedVersion } = command;
-    const note = await this.accessService.loadOwned({ noteId, authorId }, reconstitute);
-
-    note.assertExpectedVersion(expectedVersion);
-
-    const versionAsRead = note.version;
-    const answer = mutate(note);
-
-    if (note.version === versionAsRead) {
-      return { note, answer };
-    }
-
-    const noteUpdatePayload = note.toUpdatePayload(versionAsRead);
-    const savedNote = await this.transaction.run(() =>
-      this.save(command, noteUpdatePayload, reconstitute, async () => await afterUpdate?.(note)),
-    );
-
-    return { note: savedNote, answer };
-  }
-
-  private async save<TNote extends NoteAggregate>(
-    command: INoteWriteCommand,
-    noteUpdatePayload: INoteUpdatePayload,
-    reconstitute: (record: INoteReconstitute) => TNote,
-    afterUpdate: () => Promise<void>,
-  ): Promise<TNote> {
+    mutate: Mutate,
+    announce: Announce,
+  ): Promise<INoteWriteView> {
     const { noteId, authorId } = command;
-    const isUpdated = await this.repository.update(noteUpdatePayload);
+    const readNote = await this.repository.findOwned({ noteId, authorId });
+    const note = this.ensureExpected(command, readNote);
+    const writeView = await this.transaction.run(() => this.change(note, mutate, announce));
 
-    if (!isUpdated) {
-      const currentNote = await this.accessService.loadOwned({ noteId, authorId }, reconstitute);
-
-      throw new NoteWriteConflictError(noteId, currentNote.version);
+    if (writeView) {
+      return writeView;
     }
 
-    await afterUpdate();
+    const currentNote = await this.repository.findOwned({ noteId, authorId });
 
-    return await this.accessService.loadOwned({ noteId, authorId }, reconstitute);
+    if (!currentNote) {
+      throw new NoteNotFoundException(noteId);
+    }
+
+    throw new NoteWriteConflictError(currentNote.version);
+  }
+
+  private async change(
+    note: NoteAggregate,
+    mutate: Mutate,
+    announce: Announce,
+  ): Promise<Nullable<INoteWriteView>> {
+    const previous = note.toSnapshot();
+    const isChanged = await mutate(note);
+
+    if (!isChanged) {
+      return { previous, note: previous, isChanged };
+    }
+
+    const storedNote = await this.repository.update(note);
+
+    if (!storedNote) {
+      return null;
+    }
+
+    const writeView = { previous, note: storedNote.toSnapshot(), isChanged };
+
+    this.transaction.afterCommit(() => announce(writeView));
+
+    return writeView;
+  }
+
+  private ensureExpected(command: INoteWriteCommand, note: Nullable<NoteAggregate>): NoteAggregate {
+    const { noteId, expectedVersion } = command;
+
+    if (!note) {
+      throw new NoteNotFoundException(noteId);
+    }
+
+    if (!note.isExpectedVersion(expectedVersion)) {
+      throw new NoteVersionMismatchException(noteId, note.version);
+    }
+
+    return note;
   }
 }

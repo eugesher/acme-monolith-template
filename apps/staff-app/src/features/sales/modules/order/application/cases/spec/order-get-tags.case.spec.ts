@@ -1,30 +1,35 @@
 import { OrderGetTagsCase } from '../order-get-tags.case';
-import type { IOrderGetTagsRepositoryPort, IOrderTagPort } from '../../../outbound';
+import type { IOrderReadRepositoryPort, IOrderTagPort } from '../../../outbound';
 
 describe('OrderGetTagsCase', () => {
-  let repository: jest.Mocked<IOrderGetTagsRepositoryPort>;
+  let readRepository: jest.Mocked<IOrderReadRepositoryPort>;
   let tag: jest.Mocked<IOrderTagPort>;
   let getTagsCase: OrderGetTagsCase;
 
   beforeEach(() => {
-    repository = { findExisting: jest.fn() };
-    repository.findExisting.mockResolvedValue({ id: '600' });
+    readRepository = { list: jest.fn(), findOne: jest.fn(), lockOne: jest.fn() };
+    readRepository.findOne.mockResolvedValue({
+      id: '12',
+      customerId: '101',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      orderProducts: [{ id: '900', product: { id: '100', sku: 'SKU-0001', name: 'Lamp' } }],
+    });
     tag = { find: jest.fn(), replace: jest.fn(), findOrderIds: jest.fn() };
-    tag.find.mockResolvedValue([{ id: '302', name: 'vip' }]);
-    getTagsCase = new OrderGetTagsCase(repository, tag);
+    tag.find.mockResolvedValue([{ id: '300', name: 'fragile' }]);
+    getTagsCase = new OrderGetTagsCase(readRepository, tag);
   });
 
   describe('execute', () => {
-    it('answers the tags of an existing order', async () => {
-      const view = await getTagsCase.execute({ orderId: '600' });
+    it('answers the tags of the order', async () => {
+      const view = await getTagsCase.execute({ orderId: '12' });
 
-      expect(repository.findExisting).toHaveBeenCalledWith('600');
-      expect(tag.find).toHaveBeenCalledWith({ orderId: '600' });
-      expect(view).toEqual({ data: [{ id: '302', name: 'vip' }] });
+      expect(readRepository.findOne).toHaveBeenCalledWith('12');
+      expect(tag.find).toHaveBeenCalledWith({ orderId: '12' });
+      expect(view).toEqual({ data: [{ id: '300', name: 'fragile' }] });
     });
 
     it('refuses an unknown order with ORDER_NOT_FOUND and reads no tags', async () => {
-      repository.findExisting.mockResolvedValue(null);
+      readRepository.findOne.mockResolvedValue(null);
 
       await expect(getTagsCase.execute({ orderId: '999' })).rejects.toMatchObject({
         code: 'ORDER_NOT_FOUND',

@@ -2,7 +2,7 @@ import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
 import {
   TAG_COMMON_PORT,
-  TagCommonReplaceOutcomeEnum,
+  TagCommonSubjectTagNotFoundException,
   TagCommonSubjectTypeEnum,
   type ITagCommonPort,
 } from '@acme-staff/contracts/tag';
@@ -40,17 +40,20 @@ export class ProductTagCommonAdapter implements IProductTagPort {
 
   public async replace(command: IProductTagReplaceCommand): Promise<IProductTagView[]> {
     const { productId, tagIds } = command;
-    const { outcome, tags, missingTagIds } = await this.tag.replace({
-      subjectType: TagCommonSubjectTypeEnum.PRODUCT,
-      subjectId: productId,
-      tagIds,
-    });
 
-    if (outcome === TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND) {
-      throw new ProductTagNotFoundException(missingTagIds);
+    try {
+      return await this.tag.replace({
+        subjectType: TagCommonSubjectTypeEnum.PRODUCT,
+        subjectId: productId,
+        tagIds,
+      });
+    } catch (error) {
+      if (error instanceof TagCommonSubjectTagNotFoundException) {
+        throw new ProductTagNotFoundException(error.missingTagIds);
+      }
+
+      throw error;
     }
-
-    return tags;
   }
 
   public async findProductIds(command: IProductTagFindProductIdsCommand): Promise<string[]> {

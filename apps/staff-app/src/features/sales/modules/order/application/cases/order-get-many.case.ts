@@ -1,26 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { PaginationHelper, type IPage, type Maybe } from '@acme-libs/toolkit';
 
-import { PaginationHelper, type Maybe } from '@acme-libs/toolkit';
+import type { IOrderReadRepositoryPort, IOrderSummaryView, IOrderTagPort } from '../../outbound';
+import type { IOrderGetManyCommand } from '../types';
 
-import { OrderGetManyModel } from '../../domain';
-import {
-  ORDER_GET_MANY_REPOSITORY_PORT,
-  ORDER_TAG_PORT,
-  type IOrderGetManyRepositoryPort,
-  type IOrderTagPort,
-} from '../../outbound';
-import type { IOrderGetManyCommand, IOrderGetManyView } from '../types';
-
-@Injectable()
 export class OrderGetManyCase {
   constructor(
-    @Inject(ORDER_GET_MANY_REPOSITORY_PORT)
-    private readonly repository: IOrderGetManyRepositoryPort,
-    @Inject(ORDER_TAG_PORT)
+    private readonly readRepository: IOrderReadRepositoryPort,
     private readonly tag: IOrderTagPort,
   ) {}
 
-  public async execute(command: IOrderGetManyCommand): Promise<IOrderGetManyView> {
+  public async execute(command: IOrderGetManyCommand): Promise<IPage<IOrderSummaryView>> {
     const { tagId } = command;
     const { limit, offset, page } = PaginationHelper.clampPageWindow({ query: command });
     const orderIds = await this.findOrderIds(tagId);
@@ -29,8 +18,7 @@ export class OrderGetManyCase {
       return PaginationHelper.toPage({ data: [], page, limit, total: 0 });
     }
 
-    const [records, total] = await this.repository.list({ limit, offset, orderIds });
-    const data = OrderGetManyModel.toViewData(records);
+    const [data, total] = await this.readRepository.list({ limit, offset, orderIds });
 
     return PaginationHelper.toPage({ data, page, limit, total });
   }

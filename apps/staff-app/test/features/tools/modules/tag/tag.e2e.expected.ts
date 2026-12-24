@@ -274,28 +274,12 @@ export class TagE2EExpected {
     },
   };
   public static readonly CREATE_NAME_OF_WIDE_CHARACTERS = {
-    response: {
-      status: HttpStatus.BAD_REQUEST,
-      body: {
-        code: 'TAG_NAME_INVALID',
-        details: null,
-        message: 'Tag.name must be a non-empty string of at most 64 characters',
-        statusCode: HttpStatus.BAD_REQUEST,
-      },
-    },
-    state: { database: { tag: [] } },
+    response: { status: HttpStatus.CREATED, body: { name: '🏷'.repeat(64) } },
+    state: { database: { tag: [{ name: '🏷'.repeat(64) }] } },
   };
   public static readonly UPDATE_NAME_OF_WIDE_CHARACTERS = {
-    response: {
-      status: HttpStatus.BAD_REQUEST,
-      body: {
-        code: 'TAG_NAME_INVALID',
-        details: null,
-        message: 'Tag.name must be a non-empty string of at most 64 characters',
-        statusCode: HttpStatus.BAD_REQUEST,
-      },
-    },
-    state: { database: { tag: [{ id: '390', name: 'seasonal' }] } },
+    response: { status: HttpStatus.OK, body: { name: '🏷'.repeat(64) } },
+    state: { database: { tag: [{ name: '🏷'.repeat(64) }] } },
   };
   public static readonly UPDATE_INVALID_ID = {
     response: {

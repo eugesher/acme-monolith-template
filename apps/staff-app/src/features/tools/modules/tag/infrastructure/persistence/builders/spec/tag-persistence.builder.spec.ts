@@ -35,6 +35,17 @@ describe('TagPersistenceBuilder', () => {
     });
   });
 
+  describe('forLockOne', () => {
+    it('selects the tag by id under an exclusive lock', () => {
+      const builder = new TagPersistenceBuilder(baseBuilder).forLockOne('300');
+
+      expect(builder.getQueryAndParameters()).toEqual([
+        'SELECT `Tag`.`id` AS `Tag_id`, `Tag`.`name` AS `Tag_name`, `Tag`.`createdAt` AS `Tag_createdAt`, `Tag`.`updatedAt` AS `Tag_updatedAt` FROM `tag` `Tag` WHERE `Tag`.`id` = ? FOR UPDATE',
+        ['300'],
+      ]);
+    });
+  });
+
   describe('forList', () => {
     it('selects every tag by name inside the page window', () => {
       const builder = new TagPersistenceBuilder(baseBuilder).forList({ limit: 20, offset: 40 });

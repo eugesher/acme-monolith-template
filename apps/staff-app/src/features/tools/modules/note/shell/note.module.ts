@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 
+import { ApplicationProviderHelper } from '@acme-libs/observability';
+import { TRANSACTION_PORT } from '@acme-libs/contracts/local-storage';
+import { LOGGER_PORT } from '@acme-libs/contracts/observability';
+
 import {
-  NoteAccessService,
   NoteCreateCase,
   NoteDeleteCase,
   NoteGetDetailsCase,
@@ -11,40 +14,35 @@ import {
   NoteUpdateCase,
   NoteWriteService,
 } from '../application';
-import {
-  NoteAccessRepository,
-  NoteConfigOccRetryAttemptsProvider,
-  NoteCreateRepository,
-  NoteDeleteRepository,
-  NoteGetListRepository,
-  NoteGetRevisionsRepository,
-  NoteTransactionAdapter,
-  NoteUpdateRepository,
-  NoteWriteRepository,
-} from '../infrastructure';
-import { NoteController } from './note.controller';
+import { NoteReadRepository, NoteRepository } from '../infrastructure';
+import { NOTE_READ_REPOSITORY_PORT, NOTE_REPOSITORY_PORT } from '../outbound';
+import { NoteController } from '../presentation';
 
 @Module({
   controllers: [NoteController],
   providers: [
-    NoteCreateCase,
-    NoteDeleteCase,
-    NoteGetDetailsCase,
-    NoteGetListCase,
-    NoteGetRevisionsCase,
-    NoteResolveCase,
-    NoteUpdateCase,
-    NoteAccessService,
-    NoteWriteService,
-    NoteAccessRepository.PROVIDER,
-    NoteCreateRepository.PROVIDER,
-    NoteDeleteRepository.PROVIDER,
-    NoteGetListRepository.PROVIDER,
-    NoteGetRevisionsRepository.PROVIDER,
-    NoteUpdateRepository.PROVIDER,
-    NoteWriteRepository.PROVIDER,
-    NoteTransactionAdapter.PROVIDER,
-    NoteConfigOccRetryAttemptsProvider,
+    ApplicationProviderHelper.create(NoteCreateCase, [
+      NOTE_REPOSITORY_PORT,
+      TRANSACTION_PORT,
+      LOGGER_PORT,
+    ]),
+    ApplicationProviderHelper.create(NoteDeleteCase, [
+      NOTE_REPOSITORY_PORT,
+      TRANSACTION_PORT,
+      LOGGER_PORT,
+    ]),
+    ApplicationProviderHelper.create(NoteGetDetailsCase, [NOTE_READ_REPOSITORY_PORT]),
+    ApplicationProviderHelper.create(NoteGetListCase, [NOTE_READ_REPOSITORY_PORT]),
+    ApplicationProviderHelper.create(NoteGetRevisionsCase, [NOTE_READ_REPOSITORY_PORT]),
+    ApplicationProviderHelper.create(NoteResolveCase, [NoteWriteService, LOGGER_PORT]),
+    ApplicationProviderHelper.create(NoteUpdateCase, [NoteWriteService, LOGGER_PORT]),
+    ApplicationProviderHelper.create(NoteWriteService, [
+      NOTE_REPOSITORY_PORT,
+      TRANSACTION_PORT,
+      LOGGER_PORT,
+    ]),
+    NoteReadRepository.PROVIDER,
+    NoteRepository.PROVIDER,
   ],
 })
 export class NoteModule {}

@@ -2,7 +2,7 @@ import { SelectQueryBuilder } from 'typeorm';
 
 import type { Tag } from '@acme-staff/common/entities';
 
-import type { ITagGetManyListQuery } from '../../../outbound';
+import type { ITagListQuery } from '../../../outbound';
 
 export class TagPersistenceBuilder extends SelectQueryBuilder<Tag> {
   public forOne(tagId: string): this {
@@ -11,7 +11,13 @@ export class TagPersistenceBuilder extends SelectQueryBuilder<Tag> {
     return this;
   }
 
-  public forList(query: ITagGetManyListQuery): this {
+  public forLockOne(tagId: string): this {
+    this.forOne(tagId).setLock('pessimistic_write');
+
+    return this;
+  }
+
+  public forList(query: ITagListQuery): this {
     const { limit, offset } = query;
 
     this.selectTag()

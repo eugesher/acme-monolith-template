@@ -1,20 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { NoteNotFoundException } from '../../domain';
+import type { INoteReadRepositoryPort, INoteView } from '../../outbound';
+import type { INoteGetDetailsCommand } from '../types';
 
-import { NoteGetDetailsModel } from '../../domain';
-import { NoteAccessService } from '../services/note-access.service';
-import type { INoteGetDetailsCommand, INoteView } from '../types';
-
-@Injectable()
 export class NoteGetDetailsCase {
-  constructor(private readonly accessService: NoteAccessService) {}
+  constructor(private readonly readRepository: INoteReadRepositoryPort) {}
 
   public async execute(command: INoteGetDetailsCommand): Promise<INoteView> {
     const { noteId, authorId } = command;
-    const note = await this.accessService.loadOwned(
-      { noteId, authorId },
-      NoteGetDetailsModel.reconstitute,
-    );
+    const note = await this.readRepository.findOwned({ noteId, authorId });
 
-    return note.toSnapshot();
+    if (!note) {
+      throw new NoteNotFoundException(noteId);
+    }
+
+    return note;
   }
 }

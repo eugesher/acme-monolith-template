@@ -1,29 +1,37 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { TagDeleteModel } from '../../domain';
-import { TAG_DELETE_REPOSITORY_PORT, type ITagDeleteRepositoryPort } from '../../outbound';
-import { TagAccessService } from '../services/tag-access.service';
+import { TagNotFoundException } from '../../domain';
+import type { ITagRepositoryPort } from '../../outbound';
 import type { ITagDeleteCommand } from '../types';
 
-@Injectable()
 export class TagDeleteCase {
   constructor(
-    private readonly accessService: TagAccessService,
-    @Inject(TAG_DELETE_REPOSITORY_PORT)
-    private readonly repository: ITagDeleteRepositoryPort,
-    @InjectPinoLogger(TagDeleteCase.name)
-    private readonly logger: PinoLogger,
+    private readonly repository: ITagRepositoryPort,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: ITagDeleteCommand): Promise<void> {
+    await this.transaction.run(() => this.delete(command));
+  }
+
+  private async delete(command: ITagDeleteCommand): Promise<void> {
     const { tagId } = command;
+    const tag = await this.repository.lockOne(tagId);
 
-    const tag = await this.accessService.load({ tagId }, TagDeleteModel.reconstitute);
-    await this.repository.delete(tagId);
+    if (!tag) {
+      throw new TagNotFoundException(tagId);
+    }
 
-    const tagLoggerPayload = tag.toLoggerPayload();
+    await this.repository.delete(tag);
 
-    this.logger.info(tagLoggerPayload, 'Tag deleted');
+    this.transaction.afterCommit(() => this.announce(tagId));
+  }
+
+  private async announce(tagId: string): Promise<void> {
+    this.logger.info({ id: tagId }, 'Tag deleted');
+
+    await Promise.resolve();
   }
 }

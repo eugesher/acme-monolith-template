@@ -8,7 +8,6 @@ export const appsFeaturesUnitApplication = {
 
     '@acme-libs/domain',
     '@acme-libs/kernel',
-    '@acme-libs/observability',
     '@acme-libs/toolkit',
     '@acme-libs/contracts/credentials',
     '@acme-libs/contracts/local-storage',

@@ -1,3 +1,3 @@
-export * from './models/tag-common-replace.model';
+export * from './aggregates/tag-subject.aggregate';
 
 export * from './types';
