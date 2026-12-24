@@ -1,17 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import { ProductCoreNotFoundException } from '@acme-core/contracts/product';
 
-import { ProductGetOneModel } from '../../domain';
-import { ProductAccessService } from '../services/product-access.service';
-import type { IProductGetOneCommand, IProductView } from '../types';
+import type { IProductReadRepositoryPort, IProductView } from '../../outbound';
+import type { IProductGetOneCommand } from '../types';
 
-@Injectable()
 export class ProductGetOneCase {
-  constructor(private readonly accessService: ProductAccessService) {}
+  constructor(private readonly readRepository: IProductReadRepositoryPort) {}
 
   public async execute(command: IProductGetOneCommand): Promise<IProductView> {
     const { productId } = command;
-    const product = await this.accessService.load({ productId }, ProductGetOneModel.reconstitute);
+    const product = await this.readRepository.findOne(productId);
 
-    return product.toSnapshot();
+    if (!product) {
+      throw new ProductCoreNotFoundException(productId);
+    }
+
+    return product;
   }
 }

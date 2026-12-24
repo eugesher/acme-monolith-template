@@ -311,7 +311,7 @@ describe('app entry points', () => {
 
   it('a processor MAY import the post-subtract payload of the core product stock', async () => {
     await expect({
-      file: 'apps/processor-app/src/processors/product-stock-post-subtract/shell/product-stock-post-subtract.processor.ts',
+      file: 'apps/processor-app/src/processors/product-stock-post-subtract/presentation/product-stock-post-subtract.processor.ts',
       code: 'import type { IProductStockPostSubtractQueuePayload } from "@acme-core/contracts/__product-stock-fixture__";',
     }).toPassArchitectureLint();
   });

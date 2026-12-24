@@ -33,10 +33,6 @@ describe('unit specs', () => {
       'product-idempotency-common.adapter',
     ],
     [
-      'apps/__specs-fixture__/src/processors/catalog-events/infrastructure/core-adapters',
-      'catalog-events-ledger-core.adapter',
-    ],
-    [
       'apps/__specs-fixture__/src/global/auth/infrastructure/common-adapters',
       'auth-global-identity-common.adapter',
     ],

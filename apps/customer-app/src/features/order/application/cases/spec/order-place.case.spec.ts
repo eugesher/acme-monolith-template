@@ -78,7 +78,14 @@ describe('OrderPlaceCase', () => {
       return { response, isReplayed: false };
     });
     ledger = { appendPlaced: jest.fn() };
-    product = { archive: jest.fn(), lockOnSale: jest.fn() };
+    product = {
+      create: jest.fn(),
+      update: jest.fn(),
+      publish: jest.fn(),
+      archive: jest.fn(),
+      archiveSoldOut: jest.fn(),
+      lockOnSale: jest.fn(),
+    };
     product.lockOnSale.mockImplementation(() => {
       calls.push('lockOnSale');
 

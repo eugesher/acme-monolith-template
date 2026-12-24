@@ -1,21 +1,21 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { ProductCoreNotFoundException } from '@acme-core/contracts/product';
 
-import { PRODUCT_TAG_PORT, type IProductTagPort } from '../../outbound';
-import { ProductAccessService } from '../services/product-access.service';
+import type { IProductReadRepositoryPort, IProductTagPort } from '../../outbound';
 import type { IProductGetTagsCommand, IProductTagsView } from '../types';
 
-@Injectable()
 export class ProductGetTagsCase {
   constructor(
-    private readonly accessService: ProductAccessService,
-    @Inject(PRODUCT_TAG_PORT)
+    private readonly readRepository: IProductReadRepositoryPort,
     private readonly tag: IProductTagPort,
   ) {}
 
   public async execute(command: IProductGetTagsCommand): Promise<IProductTagsView> {
     const { productId } = command;
+    const product = await this.readRepository.findOne(productId);
 
-    await this.accessService.assertExists({ productId });
+    if (!product) {
+      throw new ProductCoreNotFoundException(productId);
+    }
 
     const tags = await this.tag.find({ productId });
 

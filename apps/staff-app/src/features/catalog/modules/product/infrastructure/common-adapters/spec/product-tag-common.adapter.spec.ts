@@ -23,53 +23,40 @@ describe('ProductTagCommonAdapter', () => {
   });
 
   describe('replace', () => {
-    it('replaces the tags of the product through the common module', async () => {
-      tag.replace.mockResolvedValue({
-        outcome: TagCommonReplaceOutcomeEnum.REPLACED,
-        tags: [{ id: '300', name: 'fragile' }],
-        missingTagIds: [],
-      });
+    it.each([TagCommonReplaceOutcomeEnum.REPLACED, TagCommonReplaceOutcomeEnum.UNCHANGED])(
+      'replaces the tags of the product through the common module and answers them for the outcome %s',
+      async (outcome) => {
+        tag.replace.mockResolvedValue({
+          outcome,
+          tags: [{ id: '300', name: 'fragile' }],
+          missingTagIds: [],
+        });
 
-      const view = await adapter.replace({ productId: '100', tagIds: ['300'] });
+        const tags = await adapter.replace({ productId: '100', tagIds: ['300'] });
 
-      expect(tag.replace).toHaveBeenCalledWith({
-        subjectType: 'product',
-        subjectId: '100',
-        tagIds: ['300'],
-      });
-      expect(view).toEqual({
-        outcome: 'replaced',
-        tags: [{ id: '300', name: 'fragile' }],
-        missingTagIds: [],
-      });
-    });
+        expect(tag.replace).toHaveBeenCalledWith({
+          subjectType: 'product',
+          subjectId: '100',
+          tagIds: ['300'],
+        });
+        expect(tags).toEqual([{ id: '300', name: 'fragile' }]);
+      },
+    );
 
-    it('turns the common outcome unchanged into its own', async () => {
-      tag.replace.mockResolvedValue({
-        outcome: TagCommonReplaceOutcomeEnum.UNCHANGED,
-        tags: [{ id: '300', name: 'fragile' }],
-        missingTagIds: [],
-      });
-
-      const view = await adapter.replace({ productId: '100', tagIds: ['300'] });
-
-      expect(view).toEqual({
-        outcome: 'unchanged',
-        tags: [{ id: '300', name: 'fragile' }],
-        missingTagIds: [],
-      });
-    });
-
-    it('turns the common outcome tag-not-found into its own', async () => {
+    it('refuses missing tags with PRODUCT_TAG_NOT_FOUND and their ids', async () => {
       tag.replace.mockResolvedValue({
         outcome: TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND,
         tags: [],
         missingTagIds: ['999'],
       });
 
-      const view = await adapter.replace({ productId: '100', tagIds: ['999'] });
-
-      expect(view).toEqual({ outcome: 'tag-not-found', tags: [], missingTagIds: ['999'] });
+      await expect(
+        adapter.replace({ productId: '100', tagIds: ['300', '999'] }),
+      ).rejects.toMatchObject({
+        code: 'PRODUCT_TAG_NOT_FOUND',
+        message: 'Some of the tags do not exist',
+        details: { missingTagIds: ['999'] },
+      });
     });
   });
 

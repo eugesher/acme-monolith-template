@@ -14,12 +14,11 @@ export const coreModulesUnitShellModule = {
 
     '@acme-core/modules/*',
     '@acme-core/queues',
-    '@acme-core/contracts/<unit>',
+    '@acme-core/contracts',
 
     '@acme-core/modules/<unit>/application',
     '@acme-core/modules/<unit>/infrastructure/index',
     '@acme-core/modules/<unit>/outbound/index',
     '@acme-core/modules/<unit>/presentation/index',
-    '@acme-core/modules/<unit>/shell/*.facade',
   ],
 };

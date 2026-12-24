@@ -3,9 +3,6 @@ export const coreModulesUnitApplication = {
   pattern: 'core/modules/src/*/application/**',
   capture: ['unit'],
   allow: [
-    '@nestjs/common',
-    'nestjs-pino',
-
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
@@ -13,7 +10,7 @@ export const coreModulesUnitApplication = {
     '@acme-libs/contracts/observability',
 
     '@acme-core/domain',
-    '@acme-core/contracts/<unit>',
+    '@acme-core/contracts',
 
     '@acme-core/modules/<unit>/domain',
     '@acme-core/modules/<unit>/outbound/**',

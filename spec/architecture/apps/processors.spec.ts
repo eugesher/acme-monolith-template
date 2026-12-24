@@ -10,6 +10,8 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
       'apps/__processors-fixture__/src/processors/ledger-append/index.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/shell/ledger-append.module.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/shell/ledger-append.processor.ts',
+      'apps/__processors-fixture__/src/processors/ledger-append/presentation/index.ts',
+      'apps/__processors-fixture__/src/processors/ledger-append/presentation/ledger-append.processor.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/domain/index.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/outbound/index.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/queues/index.ts',
@@ -117,7 +119,48 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('a processor has no presentation layer', async () => {
+    it('MAY list the processor its presentation exports', async () => {
+      await expect({
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.module.ts',
+        code: 'import { x } from "../presentation";',
+      }).toPassArchitectureLint();
+    });
+  });
+
+  describe('processors (presentation)', () => {
+    it('a processor MAY take its job, its queue, the logger, the correlation helper and the port of a core module', async () => {
+      await expect({
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/__fixture__.processor.ts',
+        code: 'import { Processor } from "@nestjs/bullmq";\nimport { Inject } from "@nestjs/common";\nimport type { Job } from "bullmq";\nimport { PinoLogger } from "nestjs-pino";\nimport { a } from "@acme-libs/observability";\nimport { b } from "@acme-core/contracts/__ledger-fixture__";\nimport { c } from "../queues";',
+      }).toPassArchitectureLint();
+    });
+
+    it.each([
+      '../infrastructure',
+      '../outbound',
+      '../shell/ledger-append.module',
+      '../../../../../../core/entities/src',
+      '../../../../../../core/modules/src/__ledger-fixture__',
+      '../../../../../../libs/http/src',
+    ])('a processor may NOT reach %s', async (source) => {
+      await expect({
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/__fixture__.processor.ts',
+        code: `import { x } from "${source}";`,
+      }).toBreakRule('boundaries/dependencies');
+    });
+
+    it('the presentation barrel MAY export the processor and nothing else', async () => {
+      await expect({
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/index.ts',
+        code: 'export * from "./ledger-append.processor";',
+      }).toPassArchitectureLint();
+      await expect({
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/index.ts',
+        code: 'export * from "../application";',
+      }).toBreakRule('boundaries/dependencies');
+    });
+
+    it('a file of another kind next to the processor is an unknown file', async () => {
       await expect({
         file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/__fixture__.ts',
         code: 'export const orphan = 1;',

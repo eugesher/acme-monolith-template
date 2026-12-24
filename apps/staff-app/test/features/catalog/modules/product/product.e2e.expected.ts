@@ -806,16 +806,18 @@ export class ProductE2EExpected {
     state: { database: { product: [] } },
   };
   public static readonly CREATE_NAME_OF_WIDE_CHARACTERS = {
-    response: {
-      status: HttpStatus.BAD_REQUEST,
-      body: {
-        code: 'PRODUCT_NAME_INVALID',
-        details: null,
-        message: 'Product.name must be a non-empty string of at most 255 characters',
-        statusCode: HttpStatus.BAD_REQUEST,
+    response: { status: HttpStatus.CREATED, body: { name: '🎁'.repeat(200) } },
+    state: {
+      database: { product: [{ name: '🎁'.repeat(200), status: 'draft', version: 1 }] },
+      queues: {
+        ledgerAppend: [
+          {
+            action: 'product-created',
+            payload: { sku: 'E2E-0004', name: '🎁'.repeat(200) },
+          },
+        ],
       },
     },
-    state: { database: { product: [] } },
   };
   public static readonly CREATE_CONCURRENT = {
     responses: [
@@ -935,17 +937,9 @@ export class ProductE2EExpected {
     },
   };
   public static readonly UPDATE_NAME_OF_WIDE_CHARACTERS = {
-    response: {
-      status: HttpStatus.BAD_REQUEST,
-      body: {
-        code: 'PRODUCT_NAME_INVALID',
-        details: null,
-        message: 'Product.name must be a non-empty string of at most 255 characters',
-        statusCode: HttpStatus.BAD_REQUEST,
-      },
-    },
+    response: { status: HttpStatus.OK, body: { name: '🎁'.repeat(200), version: 2 } },
     state: {
-      database: { product: [{ name: 'Product of one case', status: 'draft', version: 1 }] },
+      database: { product: [{ name: '🎁'.repeat(200), status: 'draft', version: 2 }] },
       queues: { ledgerAppend: [] },
     },
   };
@@ -1091,18 +1085,19 @@ export class ProductE2EExpected {
       queues: { ledgerAppend: [] },
     },
   };
-  public static readonly ARCHIVE_STORED_VERSION_ZERO = {
-    response: { status: HttpStatus.OK, body: { version: 1 } },
-    state: {
-      database: { product: [{ name: 'Product of one case', status: 'archived', version: 1 }] },
-      queues: {
-        ledgerAppend: [
-          {
-            operationKey: 'product-archived:191:1',
-            payload: { sku: 'SKU-0191', previousStatus: 'active' },
-          },
-        ],
+  public static readonly ARCHIVE_STORED_VERSION_INVALID = {
+    response: {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      body: {
+        code: 'PRODUCT_VERSION_INVALID',
+        details: null,
+        message: 'Product.version must be a positive integer, got 0',
+        statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       },
+    },
+    state: {
+      database: { product: [{ name: 'Product of one case', status: 'active', version: 0 }] },
+      queues: { ledgerAppend: [] },
     },
   };
   public static readonly ARCHIVE_MALFORMED_IF_MATCH = {
@@ -1179,19 +1174,18 @@ export class ProductE2EExpected {
       },
     },
   };
-  public static readonly PUBLISH_CONFLICT = {
-    response: {
-      status: HttpStatus.CONFLICT,
-      body: {
-        code: 'VERSION_CONFLICT',
-        details: { currentVersion: 6 },
-        message: 'Product 191 write lost the optimistic race after 5 attempts',
-        statusCode: HttpStatus.CONFLICT,
-      },
-    },
+  public static readonly PUBLISH_FRESH_VERSION = {
+    response: { status: HttpStatus.OK, body: { status: 'active', version: 3 } },
     state: {
-      database: { product: [{ name: 'Product of one case', status: 'draft', version: 6 }] },
-      queues: { ledgerAppend: [] },
+      database: { product: [{ name: 'Product of one case', status: 'active', version: 3 }] },
+      queues: {
+        ledgerAppend: [
+          {
+            operationKey: 'product-published:191:3',
+            payload: { sku: 'SKU-0191', previousStatus: 'draft' },
+          },
+        ],
+      },
     },
   };
   public static readonly PUBLISH_OUTRUN_IF_MATCH = {

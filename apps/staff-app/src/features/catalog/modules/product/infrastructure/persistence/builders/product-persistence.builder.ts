@@ -2,7 +2,7 @@ import { SelectQueryBuilder } from 'typeorm';
 
 import type { Product } from '@acme-core/entities';
 
-import type { IProductGetManyListQuery } from '../../../outbound';
+import type { IProductListQuery } from '../../../outbound';
 
 export class ProductPersistenceBuilder extends SelectQueryBuilder<Product> {
   public forOne(productId: string): this {
@@ -11,7 +11,7 @@ export class ProductPersistenceBuilder extends SelectQueryBuilder<Product> {
     return this;
   }
 
-  public forList(query: IProductGetManyListQuery): this {
+  public forList(query: IProductListQuery): this {
     const { limit, offset, productIds } = query;
 
     this.selectProduct();

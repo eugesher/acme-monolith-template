@@ -291,7 +291,8 @@ export class ProductE2E {
         expect(changed).toEqual({});
       });
 
-      it('should refuse a name of 200 characters of two code units each with 400 and write nothing', async () => {
+      it('should create a product with a name of 200 characters of two code units each', async () => {
+        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
         const arrangedState = await this.ctx.readState();
 
         const response = await request(this.ctx.app.getHttpServer())
@@ -301,15 +302,26 @@ export class ProductE2E {
 
         const changed = await this.ctx.changedSince(arrangedState);
         const productData = await this.ctx.dataSource.query(
-          'SELECT name FROM product WHERE sku = ?',
+          'SELECT name, status, version FROM product WHERE sku = ?',
           ['E2E-0004'],
+        );
+        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
+          LedgerAppendQueue.NAME,
         );
 
         expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { product: productData } },
+          response: { status: response.status, body: { name: response.body.name } },
+          state: {
+            database: { product: productData },
+            queues: {
+              ledgerAppend: ledgerAppendQueueData.map(({ action, payload }) => ({
+                action,
+                payload,
+              })),
+            },
+          },
         }).toEqual(ProductE2EExpected.CREATE_NAME_OF_WIDE_CHARACTERS);
-        expect(changed).toEqual({});
+        expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
       });
 
       it('should let one of two simultaneous creations of one sku through and refuse the other with 409', async () => {
@@ -599,7 +611,7 @@ export class ProductE2E {
         });
       });
 
-      it('should refuse a name of 200 characters of two code units each with 400 and keep the product', async () => {
+      it('should rename a product to 200 characters of two code units each', async () => {
         await this.withProduct({ id: '191', status: 'draft' }, async () => {
           const arrangedState = await this.ctx.readState();
 
@@ -612,10 +624,13 @@ export class ProductE2E {
           const state = await this.stateOf('191');
 
           expect({
-            response: { status: response.status, body: response.body },
+            response: {
+              status: response.status,
+              body: { name: response.body.name, version: response.body.version },
+            },
             state,
           }).toEqual(ProductE2EExpected.UPDATE_NAME_OF_WIDE_CHARACTERS);
-          expect(changed).toEqual({});
+          expect(changed).toEqual({ database: ['product'] });
         });
       });
 
@@ -930,7 +945,7 @@ export class ProductE2E {
         });
       });
 
-      it('should archive a product whose stored version is zero', async () => {
+      it('should answer 500 for a stored version of zero and keep the product', async () => {
         await this.withProduct({ id: '191', status: 'active', version: 0 }, async () => {
           const arrangedState = await this.ctx.readState();
 
@@ -942,10 +957,10 @@ export class ProductE2E {
           const state = await this.stateOf('191');
 
           expect({
-            response: { status: response.status, body: { version: response.body.version } },
+            response: { status: response.status, body: response.body },
             state,
-          }).toEqual(ProductE2EExpected.ARCHIVE_STORED_VERSION_ZERO);
-          expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
+          }).toEqual(ProductE2EExpected.ARCHIVE_STORED_VERSION_INVALID);
+          expect(changed).toEqual({});
         });
       });
 
@@ -1197,13 +1212,12 @@ export class ProductE2E {
         });
       });
 
-      it('should answer 409 with the current version when another write gets ahead of every attempt', async () => {
+      it('should publish the fresh version when another write gets ahead', async () => {
         await this.withProduct({ id: '191', status: 'draft', quantity: 1 }, async () => {
           const arrangedState = await this.ctx.readState();
 
-          const response = await this.outrun(
+          const response = await this.beforeLock(
             '191',
-            Infinity,
             async () =>
               await request(this.ctx.app.getHttpServer())
                 .post('/api/catalog/products/191/publish')
@@ -1214,10 +1228,13 @@ export class ProductE2E {
           const state = await this.stateOf('191');
 
           expect({
-            response: { status: response.status, body: response.body },
+            response: {
+              status: response.status,
+              body: { status: response.body.status, version: response.body.version },
+            },
             state,
-          }).toEqual(ProductE2EExpected.PUBLISH_CONFLICT);
-          expect(changed).toEqual({ database: ['product'] });
+          }).toEqual(ProductE2EExpected.PUBLISH_FRESH_VERSION);
+          expect(changed).toEqual({ database: ['product'], queues: ['ledger-append'] });
         });
       });
 
@@ -1225,9 +1242,8 @@ export class ProductE2E {
         await this.withProduct({ id: '191', status: 'draft', quantity: 1 }, async () => {
           const arrangedState = await this.ctx.readState();
 
-          const response = await this.outrun(
+          const response = await this.beforeLock(
             '191',
-            1,
             async () =>
               await request(this.ctx.app.getHttpServer())
                 .post('/api/catalog/products/191/publish')
@@ -1580,6 +1596,27 @@ export class ProductE2E {
         action: async () => {
           if (writes < times) {
             writes += 1;
+            await this.ctx.dataSource.query(
+              'UPDATE product SET version = version + 1 WHERE id = ?',
+              [productId],
+            );
+          }
+        },
+      },
+      work,
+    );
+  }
+
+  private async beforeLock<T>(productId: string, work: () => Promise<T>): Promise<T> {
+    let isDone = false;
+
+    return await E2EFaultHelper.beforeStatement(
+      {
+        dataSource: this.ctx.dataSource,
+        pattern: /^SELECT .* FROM `product` .* FOR UPDATE/,
+        action: async () => {
+          if (!isDone) {
+            isDone = true;
             await this.ctx.dataSource.query(
               'UPDATE product SET version = version + 1 WHERE id = ?',
               [productId],

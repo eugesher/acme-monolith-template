@@ -1,6 +1,3 @@
-export * from './services/product-access.service';
-export * from './services/product-write.service';
-
 export * from './cases/product-archive.case';
 export * from './cases/product-create.case';
 export * from './cases/product-get-many.case';

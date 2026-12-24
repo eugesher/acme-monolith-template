@@ -1,37 +1,31 @@
-import {
-  ProductTagReplaceOutcomeEnum,
-  type IProductReplaceTagsRepositoryPort,
-  type IProductTagPort,
-  type IProductTransactionPort,
-} from '../../../outbound';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+
+import { ProductTagNotFoundException } from '../../../domain';
 import { ProductReplaceTagsCase } from '../product-replace-tags.case';
+import type { IProductReadRepositoryPort, IProductTagPort } from '../../../outbound';
 
 describe('ProductReplaceTagsCase', () => {
   let calls: string[];
-  let repository: jest.Mocked<IProductReplaceTagsRepositoryPort>;
+  let readRepository: jest.Mocked<IProductReadRepositoryPort>;
   let tag: jest.Mocked<IProductTagPort>;
-  let transaction: jest.Mocked<IProductTransactionPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let replaceTagsCase: ProductReplaceTagsCase;
 
   beforeEach(() => {
     calls = [];
-    repository = { lockOne: jest.fn() };
-    repository.lockOne.mockImplementation(() => {
+    readRepository = { list: jest.fn(), findOne: jest.fn(), lockOne: jest.fn() };
+    readRepository.lockOne.mockImplementation(() => {
       calls.push('lockOne');
 
-      return Promise.resolve({ id: '100' });
+      return Promise.resolve(true);
     });
     tag = { find: jest.fn(), replace: jest.fn(), findProductIds: jest.fn() };
     tag.replace.mockImplementation(() => {
       calls.push('replace');
 
-      return Promise.resolve({
-        outcome: ProductTagReplaceOutcomeEnum.REPLACED,
-        tags: [{ id: '300', name: 'fragile' }],
-        missingTagIds: [],
-      });
+      return Promise.resolve([{ id: '300', name: 'fragile' }]);
     });
-    transaction = { run: jest.fn() };
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
 
@@ -41,21 +35,21 @@ describe('ProductReplaceTagsCase', () => {
 
       return result;
     });
-    replaceTagsCase = new ProductReplaceTagsCase(repository, tag, transaction);
+    replaceTagsCase = new ProductReplaceTagsCase(readRepository, tag, transaction);
   });
 
   describe('execute', () => {
     it('locks the product, then replaces its tags in the same transaction', async () => {
-      const view = await replaceTagsCase.execute({ productId: '100', tagIds: ['300'] });
+      const view = await replaceTagsCase.execute({ productId: '12', tagIds: ['300'] });
 
       expect(view).toEqual({ data: [{ id: '300', name: 'fragile' }] });
-      expect(repository.lockOne).toHaveBeenCalledWith('100');
-      expect(tag.replace).toHaveBeenCalledWith({ productId: '100', tagIds: ['300'] });
+      expect(readRepository.lockOne).toHaveBeenCalledWith('12');
+      expect(tag.replace).toHaveBeenCalledWith({ productId: '12', tagIds: ['300'] });
       expect(calls).toEqual(['begin', 'lockOne', 'replace', 'commit']);
     });
 
     it('refuses an unknown product with PRODUCT_NOT_FOUND and replaces nothing', async () => {
-      repository.lockOne.mockResolvedValue(null);
+      readRepository.lockOne.mockResolvedValue(false);
 
       await expect(
         replaceTagsCase.execute({ productId: '999', tagIds: ['300'] }),
@@ -66,16 +60,12 @@ describe('ProductReplaceTagsCase', () => {
       expect(tag.replace).not.toHaveBeenCalled();
     });
 
-    it('refuses missing tags with PRODUCT_TAG_NOT_FOUND and their ids, so the transaction rolls back', async () => {
-      tag.replace.mockResolvedValue({
-        outcome: ProductTagReplaceOutcomeEnum.TAG_NOT_FOUND,
-        tags: [],
-        missingTagIds: ['999'],
-      });
+    it('lets the refusal of missing tags roll the transaction back', async () => {
+      tag.replace.mockRejectedValue(new ProductTagNotFoundException(['999']));
 
-      const replacing = replaceTagsCase.execute({ productId: '100', tagIds: ['300', '999'] });
-
-      await expect(replacing).rejects.toMatchObject({
+      await expect(
+        replaceTagsCase.execute({ productId: '12', tagIds: ['300', '999'] }),
+      ).rejects.toMatchObject({
         code: 'PRODUCT_TAG_NOT_FOUND',
         message: 'Some of the tags do not exist',
         details: { missingTagIds: ['999'] },

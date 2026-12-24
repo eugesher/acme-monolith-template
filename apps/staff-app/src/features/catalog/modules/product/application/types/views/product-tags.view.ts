@@ -1,6 +1,5 @@
+import type { IProductTagView } from '../../../outbound';
+
 export interface IProductTagsView {
-  data: {
-    id: string;
-    name: string;
-  }[];
+  data: IProductTagView[];
 }

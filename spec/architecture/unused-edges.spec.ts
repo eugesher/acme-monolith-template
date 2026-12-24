@@ -226,12 +226,12 @@ describe('unused edges', () => {
       ],
       [
         'a core facade may NOT reach the http lib: it hands the call to a case',
-        'core/modules/src/__unused-fixture__/shell/__fixture__.facade.ts',
+        'core/modules/src/__unused-fixture__/presentation/__fixture__.facade.ts',
         '../../../../../libs/http/src',
       ],
       [
         'a core facade may NOT reach the observability lib: it hands the call to a case',
-        'core/modules/src/__unused-fixture__/shell/__fixture__.facade.ts',
+        'core/modules/src/__unused-fixture__/presentation/__fixture__.facade.ts',
         '../../../../../libs/observability/src',
       ],
       [
