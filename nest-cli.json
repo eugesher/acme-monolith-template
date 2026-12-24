@@ -163,20 +163,20 @@
         "tsConfigPath": "core/contracts/tsconfig.lib.json"
       }
     },
+    "core-domain-account": {
+      "type": "library",
+      "root": "core/domain/src/account",
+      "entryFile": "index",
+      "sourceRoot": "core/domain/src/account",
+      "compilerOptions": {
+        "tsConfigPath": "core/domain/tsconfig.lib.json"
+      }
+    },
     "core-domain-actor": {
       "type": "library",
       "root": "core/domain/src/actor",
       "entryFile": "index",
       "sourceRoot": "core/domain/src/actor",
-      "compilerOptions": {
-        "tsConfigPath": "core/domain/tsconfig.lib.json"
-      }
-    },
-    "core-domain-email": {
-      "type": "library",
-      "root": "core/domain/src/email",
-      "entryFile": "index",
-      "sourceRoot": "core/domain/src/email",
       "compilerOptions": {
         "tsConfigPath": "core/domain/tsconfig.lib.json"
       }

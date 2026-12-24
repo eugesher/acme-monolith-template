@@ -1,22 +1,27 @@
-import { UserStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import { AccountStatusEnum } from '@acme-core/domain/account';
 
+import { CustomerAggregate, type ICustomerReconstitute } from '../../../domain';
 import { AuthLoginCase } from '../auth-login.case';
-import type { IAuthCredentialsPort, IAuthLoginRepositoryPort } from '../../../outbound';
+import type { IAuthCredentialsPort, IAuthRepositoryPort } from '../../../outbound';
 
 describe('AuthLoginCase', () => {
-  let repository: jest.Mocked<IAuthLoginRepositoryPort>;
+  let record: ICustomerReconstitute;
+  let repository: jest.Mocked<IAuthRepositoryPort>;
   let credentials: jest.Mocked<IAuthCredentialsPort>;
   let logger: PinoLoggerMock;
   let loginCase: AuthLoginCase;
 
   beforeEach(() => {
-    repository = { findByEmail: jest.fn() };
-    repository.findByEmail.mockResolvedValue({
+    record = {
       id: 'customer-1',
+      email: 'ann@example.com',
       passwordHash: 'hash',
-      status: UserStatusEnum.ACTIVE,
-    });
+      status: AccountStatusEnum.ACTIVE,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    repository = { findByEmail: jest.fn(), insert: jest.fn() };
+    repository.findByEmail.mockResolvedValue(CustomerAggregate.reconstitute(record));
     credentials = {
       issueAccessToken: jest.fn(),
       hashPassword: jest.fn(),
@@ -45,7 +50,7 @@ describe('AuthLoginCase', () => {
       expect(logger.info).toHaveBeenCalledWith({ id: 'customer-1' }, 'Customer logged in');
     });
 
-    it('rejects an unknown email after the same password check and with the same error as a wrong password', async () => {
+    it('refuses an unknown email after the same password check and with the same error as a wrong password', async () => {
       repository.findByEmail.mockResolvedValue(null);
 
       const login = loginCase.execute({ email: 'ghost@example.com', password: 'correct-horse' });
@@ -61,7 +66,19 @@ describe('AuthLoginCase', () => {
       expect(logger.warn).toHaveBeenCalledWith('Login failed: unknown email');
     });
 
-    it('rejects a wrong password', async () => {
+    it('refuses a malformed email like an unknown one, without looking for it', async () => {
+      const login = loginCase.execute({ email: 'not-an-email', password: 'correct-horse' });
+
+      await expect(login).rejects.toMatchObject({ code: 'AUTH_INVALID_CREDENTIALS' });
+      expect(repository.findByEmail).not.toHaveBeenCalled();
+      expect(credentials.verifyPassword).toHaveBeenCalledWith({
+        passwordHash: null,
+        password: 'correct-horse',
+      });
+      expect(logger.warn).toHaveBeenCalledWith('Login failed: unknown email');
+    });
+
+    it('refuses a wrong password', async () => {
       credentials.verifyPassword.mockResolvedValue(false);
 
       const login = loginCase.execute({ email: 'ann@example.com', password: 'wrong-horse' });
@@ -77,19 +94,30 @@ describe('AuthLoginCase', () => {
       );
     });
 
-    it('rejects a disabled customer after checking the password', async () => {
-      repository.findByEmail.mockResolvedValue({
-        id: 'customer-1',
-        passwordHash: 'hash',
-        status: UserStatusEnum.DISABLED,
-      });
+    it('refuses a disabled customer only after the right password', async () => {
+      repository.findByEmail.mockResolvedValue(
+        CustomerAggregate.reconstitute({ ...record, status: AccountStatusEnum.DISABLED }),
+      );
 
       const login = loginCase.execute({ email: 'ann@example.com', password: 'correct-horse' });
 
       await expect(login).rejects.toMatchObject({
         code: 'AUTH_USER_DISABLED',
+        message: 'Customer customer-1 is disabled',
       });
+      expect(credentials.verifyPassword).toHaveBeenCalled();
       expect(credentials.issueAccessToken).not.toHaveBeenCalled();
+    });
+
+    it('answers a wrong password of a disabled customer as a wrong password', async () => {
+      repository.findByEmail.mockResolvedValue(
+        CustomerAggregate.reconstitute({ ...record, status: AccountStatusEnum.DISABLED }),
+      );
+      credentials.verifyPassword.mockResolvedValue(false);
+
+      const login = loginCase.execute({ email: 'ann@example.com', password: 'wrong-horse' });
+
+      await expect(login).rejects.toMatchObject({ code: 'AUTH_INVALID_CREDENTIALS' });
     });
   });
 });

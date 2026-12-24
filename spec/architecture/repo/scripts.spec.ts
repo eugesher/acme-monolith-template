@@ -22,15 +22,22 @@ describe('scripts (repo:scripts)', () => {
     }).toPassArchitectureLint();
   });
 
-  it.each(['argon2', 'child_process', 'dotenv', 'fs', 'joi', 'os', 'path', 'typeorm'])(
-    'a script MAY import %s',
-    async (source) => {
-      await expect({
-        file: 'scripts/node/__fixture__.ts',
-        code: `import { x } from "${source}";`,
-      }).toPassArchitectureLint();
-    },
-  );
+  it.each([
+    'argon2',
+    'child_process',
+    'class-validator',
+    'dotenv',
+    'fs',
+    'joi',
+    'os',
+    'path',
+    'typeorm',
+  ])('a script MAY import %s', async (source) => {
+    await expect({
+      file: 'scripts/node/__fixture__.ts',
+      code: `import { x } from "${source}";`,
+    }).toPassArchitectureLint();
+  });
 
   it('a script may NOT import a package outside its allowlist', async () => {
     await expect({

@@ -1,5 +1,5 @@
-import type { PermissionCodeEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
+import type { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 
 export interface IRoleCreateCommand {
   name: string;

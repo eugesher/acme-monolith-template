@@ -196,15 +196,13 @@ export class AuthE2EExpected {
   };
   public static readonly REGISTER_QUOTED_EMAIL = {
     response: {
-      status: HttpStatus.BAD_REQUEST,
-      body: {
-        code: 'AUTH_EMAIL_INVALID',
-        details: null,
-        message: 'Customer email must be a well-formed address',
-        statusCode: HttpStatus.BAD_REQUEST,
-      },
+      status: HttpStatus.CREATED,
+      body: { id: expect.stringMatching(/^\d+$/), email: '"iris moon"@example.com' },
     },
-    state: { database: { customer: [] }, queues: { ledgerAppend: [] } },
+    state: {
+      database: { customer: [{ email: '"iris moon"@example.com' }] },
+      queues: { ledgerAppend: ['customer-registered'] },
+    },
   };
   public static readonly REGISTER_SHORT_PASSWORD = {
     response: {

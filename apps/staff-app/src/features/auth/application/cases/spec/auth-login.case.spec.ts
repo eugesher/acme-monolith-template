@@ -1,27 +1,33 @@
-import { UserStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { AuthLoginCase } from '../auth-login.case';
-import type { IAuthCredentialsPort, IAuthLoginRepositoryPort } from '../../../outbound';
+import type {
+  IAuthCredentialsPort,
+  IAuthIdentityPort,
+  IAuthReadRepositoryPort,
+} from '../../../outbound';
 
 describe('AuthLoginCase', () => {
-  let repository: jest.Mocked<IAuthLoginRepositoryPort>;
+  let readRepository: jest.Mocked<IAuthReadRepositoryPort>;
   let credentials: jest.Mocked<IAuthCredentialsPort>;
+  let identity: jest.Mocked<IAuthIdentityPort>;
   let logger: PinoLoggerMock;
   let loginCase: AuthLoginCase;
 
   beforeEach(() => {
-    repository = { findByEmail: jest.fn() };
-    repository.findByEmail.mockResolvedValue({
-      id: 'user-1',
-      passwordHash: 'hash',
-      status: UserStatusEnum.ACTIVE,
-    });
+    readRepository = { findCredentials: jest.fn() };
+    readRepository.findCredentials.mockResolvedValue({ id: 'user-1', passwordHash: 'hash' });
     credentials = { issueAccessToken: jest.fn(), verifyPassword: jest.fn() };
     credentials.issueAccessToken.mockResolvedValue('access-token');
     credentials.verifyPassword.mockResolvedValue(true);
+    identity = { findIdentity: jest.fn() };
+    identity.findIdentity.mockResolvedValue({
+      id: 'user-1',
+      email: 'editor@example.com',
+      roles: [{ id: '2', name: 'editor' }],
+    });
     logger = makePinoLoggerMock();
-    loginCase = new AuthLoginCase(repository, credentials, logger);
+    loginCase = new AuthLoginCase(readRepository, credentials, identity, logger);
   });
 
   describe('execute', () => {
@@ -32,24 +38,22 @@ describe('AuthLoginCase', () => {
       });
 
       expect(view).toEqual({ accessToken: 'access-token' });
-      expect(repository.findByEmail).toHaveBeenCalledWith('editor@example.com');
+      expect(readRepository.findCredentials).toHaveBeenCalledWith('editor@example.com');
       expect(credentials.verifyPassword).toHaveBeenCalledWith({
         passwordHash: 'hash',
         password: 'correct-horse',
       });
+      expect(identity.findIdentity).toHaveBeenCalledWith({ userId: 'user-1' });
       expect(credentials.issueAccessToken).toHaveBeenCalledWith('user-1');
       expect(logger.info).toHaveBeenCalledWith({ id: 'user-1' }, 'User logged in');
     });
 
     it('refuses an unknown email after the same password check and as a wrong password', async () => {
-      repository.findByEmail.mockResolvedValue(null);
+      readRepository.findCredentials.mockResolvedValue(null);
 
-      const execution = loginCase.execute({
-        email: 'ghost@example.com',
-        password: 'correct-horse',
-      });
+      const login = loginCase.execute({ email: 'ghost@example.com', password: 'correct-horse' });
 
-      await expect(execution).rejects.toMatchObject({
+      await expect(login).rejects.toMatchObject({
         code: 'AUTH_INVALID_CREDENTIALS',
         message: 'Invalid credentials',
       });
@@ -60,14 +64,25 @@ describe('AuthLoginCase', () => {
       expect(logger.warn).toHaveBeenCalledWith('Login failed: unknown email');
     });
 
-    it('refuses a wrong password', async () => {
+    it('refuses a malformed email like an unknown one, without looking for it', async () => {
+      const login = loginCase.execute({ email: 'not-an-email', password: 'correct-horse' });
+
+      await expect(login).rejects.toMatchObject({ code: 'AUTH_INVALID_CREDENTIALS' });
+      expect(readRepository.findCredentials).not.toHaveBeenCalled();
+      expect(credentials.verifyPassword).toHaveBeenCalledWith({
+        passwordHash: null,
+        password: 'correct-horse',
+      });
+      expect(logger.warn).toHaveBeenCalledWith('Login failed: unknown email');
+    });
+
+    it('refuses a wrong password without asking whether the user is active', async () => {
       credentials.verifyPassword.mockResolvedValue(false);
 
-      const execution = loginCase.execute({ email: 'editor@example.com', password: 'wrong-horse' });
+      const login = loginCase.execute({ email: 'editor@example.com', password: 'wrong-horse' });
 
-      await expect(execution).rejects.toMatchObject({
-        code: 'AUTH_INVALID_CREDENTIALS',
-      });
+      await expect(login).rejects.toMatchObject({ code: 'AUTH_INVALID_CREDENTIALS' });
+      expect(identity.findIdentity).not.toHaveBeenCalled();
       expect(credentials.issueAccessToken).not.toHaveBeenCalled();
       expect(logger.warn).toHaveBeenCalledWith(
         { userId: 'user-1' },
@@ -76,18 +91,11 @@ describe('AuthLoginCase', () => {
     });
 
     it('refuses a disabled user with its id after checking the password', async () => {
-      repository.findByEmail.mockResolvedValue({
-        id: 'user-1',
-        passwordHash: 'hash',
-        status: UserStatusEnum.DISABLED,
-      });
+      identity.findIdentity.mockResolvedValue(null);
 
-      const execution = loginCase.execute({
-        email: 'editor@example.com',
-        password: 'correct-horse',
-      });
+      const login = loginCase.execute({ email: 'editor@example.com', password: 'correct-horse' });
 
-      await expect(execution).rejects.toMatchObject({
+      await expect(login).rejects.toMatchObject({
         code: 'AUTH_USER_DISABLED',
         message: 'User user-1 is disabled',
       });

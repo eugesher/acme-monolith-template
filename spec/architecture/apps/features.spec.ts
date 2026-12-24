@@ -124,15 +124,19 @@ describe('features', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it.each(['records', 'queries'])(
-      'outbound/types/%s MAY reach the entities — they mirror what persistence reads',
-      async (folder) => {
-        await expect({
-          file: `apps/__features-fixture__/src/features/product/outbound/types/${folder}/__fixture__.ts`,
-          code: 'import { x } from "../../../../../../../../core/entities/src";',
-        }).toPassArchitectureLint();
-      },
-    );
+    it('outbound/types/records MAY reach the entities — they mirror what persistence reads', async () => {
+      await expect({
+        file: 'apps/__features-fixture__/src/features/product/outbound/types/records/__fixture__.ts',
+        code: 'import { x } from "../../../../../../../../core/entities/src";',
+      }).toPassArchitectureLint();
+    });
+
+    it('outbound/types/queries may NOT reach the core entities — a query speaks the module types', async () => {
+      await expect({
+        file: 'apps/__features-fixture__/src/features/product/outbound/types/queries/__fixture__.ts',
+        code: 'import { x } from "../../../../../../../../core/entities/src";',
+      }).toBreakRule('boundaries/dependencies');
+    });
 
     it.each(['commands', 'views'])(
       'outbound/types/%s may NOT reach the entities',
@@ -381,8 +385,23 @@ describe('features', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it.each(['infrastructure/persistence', 'infrastructure/core-adapters', 'application/services'])(
-      '%s may NOT reach app contracts — only common-adapters and queue do',
+    it.each([
+      'domain/aggregates',
+      'application/cases',
+      'outbound/types/views',
+      'infrastructure/persistence',
+      'presentation/dto',
+    ])('%s MAY speak the words of app contracts', async (folder) => {
+      const up = '../'.repeat(folder.split('/').length + 2);
+
+      await expect({
+        file: `apps/__features-fixture__/src/features/product/${folder}/__fixture__.ts`,
+        code: `import { x } from "${up}contracts/ledger-append";`,
+      }).toPassArchitectureLint();
+    });
+
+    it.each(['infrastructure/core-adapters', 'infrastructure/queue'])(
+      '%s may NOT reach app contracts — it speaks to the core',
       async (folder) => {
         await expect({
           file: `apps/__features-fixture__/src/features/product/${folder}/__fixture__.ts`,
@@ -422,12 +441,15 @@ describe('features', () => {
       }).toPassArchitectureLint();
     });
 
-    it.each([
-      'application/cases/__fixture__.ts',
-      'infrastructure/persistence/__fixture__.ts',
-      'shell/__fixture__.controller.ts',
-    ])(
-      '%s may NOT take the credentials port — a lib port is reached through infrastructure/lib-adapters',
+    it('a case MAY take the credentials port as it is', async () => {
+      await expect({
+        file: 'apps/__features-fixture__/src/features/product/application/cases/__fixture__.ts',
+        code: 'import type { ICredentialsPort } from "@acme-libs/contracts/credentials";',
+      }).toPassArchitectureLint();
+    });
+
+    it.each(['infrastructure/persistence/__fixture__.ts', 'shell/__fixture__.controller.ts'])(
+      '%s may NOT take the credentials port — a case or infrastructure/lib-adapters does',
       async (file) => {
         await expect({
           file: `apps/__features-fixture__/src/features/product/${file}`,
@@ -436,7 +458,7 @@ describe('features', () => {
       },
     );
 
-    it('infrastructure/lib-adapters may NOT reach app contracts — only common-adapters and queue do', async () => {
+    it('infrastructure/lib-adapters may NOT reach app contracts — it speaks to a lib', async () => {
       await expect({
         file: 'apps/__features-fixture__/src/features/product/infrastructure/lib-adapters/__fixture__.ts',
         code: 'import { x } from "../../../../contracts/ledger-append";',

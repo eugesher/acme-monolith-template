@@ -14,6 +14,8 @@ describe('global modules (global/) — modules without controllers', () => {
       'apps/__global-fixture__/src/global/auth/infrastructure/lib-adapters/index.ts',
       'apps/__global-fixture__/src/global/auth/application/index.ts',
       'apps/__global-fixture__/src/global/auth/outbound/index.ts',
+      'apps/__global-fixture__/src/global/auth/presentation/index.ts',
+      'apps/__global-fixture__/src/global/auth/presentation/auth-global.facade.ts',
       'apps/__global-fixture__/src/common/modules/index.ts',
       'apps/__global-fixture__/src/common/modules/identity/index.ts',
       'apps/__global-fixture__/src/contracts/auth/index.ts',
@@ -23,6 +25,7 @@ describe('global modules (global/) — modules without controllers', () => {
       'core/modules/src/__identity-fixture__/index.ts',
       'core/contracts/src/__identity-fixture__/index.ts',
       'core/entities/src/index.ts',
+      'libs/contracts/src/auth/index.ts',
       'libs/contracts/src/credentials/index.ts',
     ]);
   });
@@ -217,17 +220,59 @@ describe('global modules (global/) — modules without controllers', () => {
     }).toPassArchitectureLint();
   });
 
-  it('the module root may NOT reach its own outbound — infrastructure binds the tokens', async () => {
+  it('the module root MAY take its facade from presentation and the ports from outbound', async () => {
     await expect({
       file: 'apps/__global-fixture__/src/global/auth/shell/__fixture__.module.ts',
-      code: 'import { y } from "../outbound";',
+      code: 'import { x } from "../presentation";\nimport { y } from "../outbound";',
+    }).toPassArchitectureLint();
+  });
+
+  it('the module root MAY create its cases with the observability lib', async () => {
+    await expect({
+      file: 'apps/__global-fixture__/src/global/auth/shell/__fixture__.module.ts',
+      code: 'import { ApplicationProviderHelper } from "@acme-libs/observability";',
+    }).toPassArchitectureLint();
+  });
+
+  it('the facade MAY reach the application layer and the lib contract it implements', async () => {
+    await expect({
+      file: 'apps/__global-fixture__/src/global/auth/presentation/auth-global.facade.ts',
+      code: 'import { x } from "../application";\nimport { y } from "../../../../../../libs/contracts/src/auth";',
+    }).toPassArchitectureLint();
+  });
+
+  it.each(['../infrastructure', '../outbound', '../../../../../../core/entities/src'])(
+    'the facade may NOT reach %s',
+    async (source) => {
+      await expect({
+        file: 'apps/__global-fixture__/src/global/auth/presentation/auth-global.facade.ts',
+        code: `import { x } from "${source}";`,
+      }).toBreakRule('boundaries/dependencies');
+    },
+  );
+
+  it('a facade in shell is an unknown file: the facade lives in presentation', async () => {
+    await expect({
+      file: 'apps/__global-fixture__/src/global/auth/shell/auth-global.facade.ts',
+      code: 'export const orphan = 1;',
+    }).toBreakRule('boundaries/no-unknown-files');
+  });
+
+  it('the presentation barrel of a global module MAY export the facade and nothing else', async () => {
+    await expect({
+      file: 'apps/__global-fixture__/src/global/auth/presentation/index.ts',
+      code: 'export * from "./auth-global.facade";',
+    }).toPassArchitectureLint();
+    await expect({
+      file: 'apps/__global-fixture__/src/global/auth/presentation/index.ts',
+      code: 'export * from "../application";',
     }).toBreakRule('boundaries/dependencies');
   });
 
-  it('application MAY reach its own outbound and @nestjs/common', async () => {
+  it('application MAY reach its own outbound and speak the words of app contracts', async () => {
     await expect({
       file: 'apps/__global-fixture__/src/global/auth/application/cases/__fixture__.ts',
-      code: 'import { x } from "../../outbound";\nimport { Inject } from "@nestjs/common";',
+      code: 'import { x } from "../../outbound";\nimport { y } from "../../../../contracts/auth";',
     }).toPassArchitectureLint();
   });
 
@@ -235,7 +280,7 @@ describe('global modules (global/) — modules without controllers', () => {
     '../../infrastructure',
     '../../../../../../../core/entities/src',
     'typeorm',
-    '../../../../contracts/auth',
+    '@nestjs/common',
   ])('application may NOT reach %s', async (source) => {
     await expect({
       file: 'apps/__global-fixture__/src/global/auth/application/cases/__fixture__.ts',

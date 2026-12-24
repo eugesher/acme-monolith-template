@@ -15,8 +15,8 @@ import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestj
 
 import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses, ApiIfMatchHeader, IfMatch } from '@acme-libs/http';
-import { PermissionCodeEnum } from '@acme-libs/kernel';
 import { ProductCoreExceptionCodeEnum } from '@acme-core/contracts/product';
+import { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 import type { Maybe } from '@acme-libs/toolkit';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
@@ -59,7 +59,7 @@ export class ProductController {
   ) {}
 
   @Post()
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_WRITE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_WRITE)
   @ApiOperation({ summary: 'Create a product' })
   @ApiCreatedResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
@@ -78,7 +78,7 @@ export class ProductController {
   }
 
   @Get()
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_READ)
   @ApiOperation({ summary: 'List the catalog products, newest first, optionally by tag' })
   @ApiOkResponse({ type: ProductPageResponseDto })
   public async getMany(@Query() query: ProductGetManyQueryDto): Promise<ProductPageResponseDto> {
@@ -88,7 +88,7 @@ export class ProductController {
   }
 
   @Get(':productId')
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_READ)
   @ApiOperation({ summary: 'Read one catalog product' })
   @ApiOkResponse({ type: ProductResponseDto })
   @ApiErrorResponses({
@@ -103,7 +103,7 @@ export class ProductController {
   }
 
   @Patch(':productId')
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_WRITE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_WRITE)
   @ApiIfMatchHeader()
   @ApiOperation({ summary: 'Update the fields of a product (optimistic concurrency)' })
   @ApiOkResponse({ type: ProductResponseDto })
@@ -129,7 +129,7 @@ export class ProductController {
 
   @Post(':productId/publish')
   @HttpCode(HttpStatus.OK)
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_WRITE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_WRITE)
   @ApiIfMatchHeader()
   @ApiOperation({
     summary: 'Publish a draft or archived product to the customer catalog (optimistic concurrency)',
@@ -157,7 +157,7 @@ export class ProductController {
 
   @Post(':productId/archive')
   @HttpCode(HttpStatus.OK)
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_ARCHIVE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_ARCHIVE)
   @ApiIfMatchHeader()
   @ApiOperation({ summary: 'Archive a product (optimistic concurrency)' })
   @ApiOkResponse({ type: ProductResponseDto })
@@ -181,7 +181,7 @@ export class ProductController {
   }
 
   @Get(':productId/tags')
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_READ)
   @ApiOperation({ summary: 'List the tags of a product, by name' })
   @ApiOkResponse({ type: ProductTagListResponseDto })
   @ApiErrorResponses({
@@ -196,7 +196,7 @@ export class ProductController {
   }
 
   @Put(':productId/tags')
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_WRITE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_WRITE)
   @ApiOperation({ summary: 'Replace the tags of a product' })
   @ApiOkResponse({ type: ProductTagListResponseDto })
   @ApiErrorResponses({

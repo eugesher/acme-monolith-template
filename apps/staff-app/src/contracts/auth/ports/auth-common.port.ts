@@ -1,14 +1,14 @@
-import type { Nullable } from '@acme-libs/toolkit';
+import type { Nullable, PortToken } from '@acme-libs/toolkit';
 
 import type {
-  IAuthCommonFindSubjectCommand,
-  IAuthCommonLockSubjectCommand,
-  IAuthCommonSubjectView,
+  IAuthCommonAssertManagesCommand,
+  IAuthCommonFindIdentityCommand,
+  IAuthCommonIdentityView,
 } from '../types';
 
 export interface IAuthCommonPort {
-  findSubject(command: IAuthCommonFindSubjectCommand): Promise<Nullable<IAuthCommonSubjectView>>;
-  lockSubject(command: IAuthCommonLockSubjectCommand): Promise<Nullable<IAuthCommonSubjectView>>;
+  assertManages(command: IAuthCommonAssertManagesCommand): Promise<void>;
+  findIdentity(command: IAuthCommonFindIdentityCommand): Promise<Nullable<IAuthCommonIdentityView>>;
 }
 
-export const AUTH_COMMON_PORT = Symbol('AUTH_COMMON_PORT');
+export const AUTH_COMMON_PORT: PortToken<IAuthCommonPort> = Symbol('AUTH_COMMON_PORT');

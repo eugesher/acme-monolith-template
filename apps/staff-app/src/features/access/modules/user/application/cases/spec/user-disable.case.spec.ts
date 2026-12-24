@@ -1,64 +1,52 @@
-import { UserStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import { AccountStatusEnum } from '@acme-core/domain/account';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
-import { UserAccessService } from '../../services/user-access.service';
+import { UserAggregate, UserOwnAccessLostException, type IUserReconstitute } from '../../../domain';
 import { UserDisableCase } from '../user-disable.case';
-import type {
-  IUserAccessRepositoryPort,
-  IUserDisableRepositoryPort,
-  IUserIdentityPort,
-  IUserTransactionPort,
-} from '../../../outbound';
+import type { IUserIdentityPort, IUserRepositoryPort } from '../../../outbound';
 
 describe('UserDisableCase', () => {
   let calls: string[];
-  let accessRepository: jest.Mocked<IUserAccessRepositoryPort>;
-  let repository: jest.Mocked<IUserDisableRepositoryPort>;
+  let record: IUserReconstitute;
+  let repository: jest.Mocked<IUserRepositoryPort>;
   let identity: jest.Mocked<IUserIdentityPort>;
-  let transaction: jest.Mocked<IUserTransactionPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
   let disableCase: UserDisableCase;
 
   beforeEach(() => {
     calls = [];
-    accessRepository = { findOne: jest.fn(), lockOne: jest.fn() };
-    accessRepository.findOne.mockImplementation(() => {
-      calls.push('findOne');
-
-      return Promise.resolve({
-        id: '3',
-        email: 'editor@example.com',
-        status: UserStatusEnum.DISABLED,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
-        userRoles: [{ roleId: '2' }],
-      });
-    });
-    accessRepository.lockOne.mockImplementation(() => {
+    record = {
+      id: '4',
+      email: 'editor@example.com',
+      status: AccountStatusEnum.ACTIVE,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+      roleIds: ['2', '3'],
+    };
+    repository = { lockOne: jest.fn(), insert: jest.fn(), update: jest.fn() };
+    repository.lockOne.mockImplementation(() => {
       calls.push('lockOne');
 
-      return Promise.resolve({
-        id: '3',
-        email: 'editor@example.com',
-        status: UserStatusEnum.ACTIVE,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        userRoles: [{ roleId: '2' }],
-      });
+      return Promise.resolve(UserAggregate.reconstitute(record));
     });
-    repository = { update: jest.fn() };
-    repository.update.mockImplementation(() => {
+    repository.update.mockImplementation((user) => {
       calls.push('update');
+
+      const { status, roleIds } = user.toSnapshot();
+
+      return Promise.resolve(
+        UserAggregate.reconstitute({ ...record, status, roleIds: [...roleIds].sort() }),
+      );
+    });
+    identity = { assertManages: jest.fn() };
+    identity.assertManages.mockImplementation(() => {
+      calls.push('assertManages');
 
       return Promise.resolve();
     });
-    identity = { isManager: jest.fn() };
-    identity.isManager.mockImplementation(() => {
-      calls.push('isManager');
-
-      return Promise.resolve(true);
-    });
-    transaction = { run: jest.fn() };
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
 
@@ -69,76 +57,58 @@ describe('UserDisableCase', () => {
       return result;
     });
     logger = makePinoLoggerMock();
-    disableCase = new UserDisableCase(
-      new UserAccessService(accessRepository),
-      repository,
-      identity,
-      transaction,
-      logger,
-    );
+    disableCase = new UserDisableCase(repository, identity, transaction, logger);
   });
 
   describe('execute', () => {
-    it('stores the disabled status and checks the author in one transaction', async () => {
-      const view = await disableCase.execute({ userId: '3', actorId: '1' });
+    it('disables the user under the lock, then checks that the actor still manages access', async () => {
+      const view = await disableCase.execute({ userId: '4', actorId: '1' });
 
-      expect(view).toEqual({
-        id: '3',
-        email: 'editor@example.com',
-        status: 'disabled',
-        roleIds: ['2'],
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-02T00:00:00.000Z',
+      expect(view).toMatchObject({ id: '4', status: 'disabled' });
+      expect(repository.lockOne).toHaveBeenCalledWith('4');
+      expect(identity.assertManages).toHaveBeenCalledWith({ userId: '1' });
+      expect(calls).toEqual(['begin', 'lockOne', 'update', 'assertManages', 'commit']);
+    });
+
+    it('logs the change after the commit', async () => {
+      await disableCase.execute({ userId: '4', actorId: '1' });
+
+      const [hook] = transaction.afterCommit.mock.calls[0];
+
+      expect(logger.info).not.toHaveBeenCalled();
+
+      await hook();
+
+      expect(logger.info).toHaveBeenCalledWith({ id: '4' }, 'User disabled');
+    });
+
+    it('writes nothing and logs a no-op for a user already disabled', async () => {
+      record = { ...record, status: AccountStatusEnum.DISABLED };
+
+      const view = await disableCase.execute({ userId: '4', actorId: '1' });
+
+      expect(view).toMatchObject({ id: '4', status: 'disabled' });
+      expect(repository.update).not.toHaveBeenCalled();
+      expect(identity.assertManages).not.toHaveBeenCalled();
+      expect(logger.info).toHaveBeenCalledWith({ id: '4' }, 'User disable was a no-op');
+    });
+
+    it('refuses a user that does not exist with USER_NOT_FOUND', async () => {
+      repository.lockOne.mockResolvedValue(null);
+
+      await expect(disableCase.execute({ userId: '99', actorId: '1' })).rejects.toMatchObject({
+        code: 'USER_NOT_FOUND',
       });
-      expect(repository.update).toHaveBeenCalledWith({ id: '3', status: 'disabled' });
-      expect(identity.isManager).toHaveBeenCalledWith({ userId: '1' });
-      expect(calls).toEqual(['begin', 'lockOne', 'update', 'isManager', 'findOne', 'commit']);
-      expect(logger.info).toHaveBeenCalledWith({ id: '3' }, 'User disabled');
     });
 
-    it('writes nothing for a user that is already disabled', async () => {
-      accessRepository.lockOne.mockResolvedValue({
-        id: '3',
-        email: 'editor@example.com',
-        status: UserStatusEnum.DISABLED,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        userRoles: [],
+    it('announces nothing when the actor lost their own access', async () => {
+      identity.assertManages.mockRejectedValue(new UserOwnAccessLostException());
+
+      await expect(disableCase.execute({ userId: '4', actorId: '1' })).rejects.toMatchObject({
+        code: 'USER_OWN_ACCESS_LOST',
       });
-
-      const view = await disableCase.execute({ userId: '3', actorId: '1' });
-
-      expect(view.status).toBe('disabled');
-      expect(calls).toEqual(['begin', 'commit']);
-      expect(logger.info).toHaveBeenCalledWith({ id: '3' }, 'User disable was a no-op');
-    });
-
-    it('refuses to disable the author of the request and opens no transaction', async () => {
-      const disable = disableCase.execute({ userId: '1', actorId: '1' });
-
-      await expect(disable).rejects.toMatchObject({ code: 'USER_SELF_DISABLE' });
-      expect(transaction.run).not.toHaveBeenCalled();
-      expect(logger.info).not.toHaveBeenCalled();
-    });
-
-    it('rolls the change back when its author no longer has access:manage', async () => {
-      identity.isManager.mockResolvedValue(false);
-
-      const disable = disableCase.execute({ userId: '3', actorId: '1' });
-
-      await expect(disable).rejects.toMatchObject({ code: 'USER_OWN_ACCESS_LOST' });
-      expect(calls).toEqual(['begin', 'lockOne', 'update']);
-      expect(logger.info).not.toHaveBeenCalled();
-    });
-
-    it('rejects an unknown user', async () => {
-      accessRepository.lockOne.mockResolvedValue(null);
-
-      const disable = disableCase.execute({ userId: '99', actorId: '1' });
-
-      await expect(disable).rejects.toMatchObject({ code: 'USER_NOT_FOUND' });
-      expect(calls).toEqual(['begin']);
-      expect(logger.info).not.toHaveBeenCalled();
+      expect(calls).not.toContain('commit');
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
   });
 });

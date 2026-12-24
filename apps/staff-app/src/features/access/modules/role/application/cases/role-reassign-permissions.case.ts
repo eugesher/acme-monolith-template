@@ -1,81 +1,65 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
+import type { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 
-import {
-  RoleNotFoundException,
-  RoleOwnAccessLostException,
-  RoleReassignPermissionsModel,
-} from '../../domain';
-import {
-  ROLE_IDENTITY_PORT,
-  ROLE_REASSIGN_PERMISSIONS_REPOSITORY_PORT,
-  ROLE_TRANSACTION_PORT,
-  type IRoleIdentityPort,
-  type IRoleReassignPermissionsRepositoryPort,
-  type IRoleTransactionPort,
-} from '../../outbound';
-import type {
-  IRolePermissionsView,
-  IRoleReassignPermissionsCommand,
-  IRoleWriteView,
-} from '../types';
+import { RoleNotFoundException } from '../../domain';
+import type { IRoleIdentityPort, IRoleRepositoryPort, IRoleView } from '../../outbound';
+import type { IRolePermissionsView, IRoleReassignPermissionsCommand } from '../types';
 
-@Injectable()
 export class RoleReassignPermissionsCase {
   constructor(
-    @Inject(ROLE_REASSIGN_PERMISSIONS_REPOSITORY_PORT)
-    private readonly repository: IRoleReassignPermissionsRepositoryPort,
-    @Inject(ROLE_IDENTITY_PORT)
+    private readonly repository: IRoleRepositoryPort,
     private readonly identity: IRoleIdentityPort,
-    @Inject(ROLE_TRANSACTION_PORT)
-    private readonly transaction: IRoleTransactionPort,
-    @InjectPinoLogger(RoleReassignPermissionsCase.name)
-    private readonly logger: PinoLogger,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: IRoleReassignPermissionsCommand): Promise<IRolePermissionsView> {
-    const writeResult = await this.transaction.run(() => this.reassignPermissions(command));
-    const { role, isChanged } = writeResult;
-    const roleLoggerPayload = role.toLoggerPayload();
-    const { permissionCodes } = role.toSnapshot();
-
-    if (!isChanged) {
-      this.logger.info(roleLoggerPayload, 'Role permissions reassign was a no-op');
-
-      return { data: permissionCodes };
-    }
-
-    this.logger.info(roleLoggerPayload, 'Role permissions reassigned');
+    const { permissionCodes } = await this.transaction.run(() => this.reassign(command));
 
     return { data: permissionCodes };
   }
 
-  private async reassignPermissions(
-    command: IRoleReassignPermissionsCommand,
-  ): Promise<IRoleWriteView> {
-    const { roleId, permissionCodes, actorId } = command;
-    const roleRecord = await this.repository.lockOne(roleId);
+  private static rolePermissionsOf(role: IRoleView): { code: PermissionCodeEnum }[] {
+    return role.permissionCodes.map((code) => ({ code }));
+  }
 
-    if (!roleRecord) {
+  private async reassign(command: IRoleReassignPermissionsCommand): Promise<IRoleView> {
+    const { roleId, permissionCodes, actorId } = command;
+    const role = await this.repository.lockOne(roleId);
+
+    if (!role) {
       throw new RoleNotFoundException(roleId);
     }
 
-    const role = RoleReassignPermissionsModel.reconstitute(roleRecord);
-    const rolePermissionChanges = role.reassignPermissions(permissionCodes);
+    const isReassigned = role.reassignPermissions(permissionCodes);
 
-    if (!rolePermissionChanges.isChanged) {
-      return { role, isChanged: false };
+    if (!isReassigned) {
+      const unchangedRole = role.toSnapshot();
+
+      const rolePermissions = RoleReassignPermissionsCase.rolePermissionsOf(unchangedRole);
+
+      this.logger.info({ id: roleId, rolePermissions }, 'Role permissions reassign was a no-op');
+
+      return unchangedRole;
     }
 
-    await this.repository.deleteRolePermissions(rolePermissionChanges.unlink);
-    await this.repository.insertRolePermissions(rolePermissionChanges.link);
+    const storedRole = await this.repository.update(role);
 
-    const isActorManager = await this.identity.isManager({ userId: actorId });
+    await this.identity.assertManages({ userId: actorId });
 
-    if (!isActorManager) {
-      throw new RoleOwnAccessLostException();
-    }
+    const reassignedRole = storedRole.toSnapshot();
 
-    return { role, isChanged: true };
+    this.transaction.afterCommit(() => this.announce(reassignedRole));
+
+    return reassignedRole;
+  }
+
+  private async announce(role: IRoleView): Promise<void> {
+    const rolePermissions = RoleReassignPermissionsCase.rolePermissionsOf(role);
+
+    this.logger.info({ id: role.id, rolePermissions }, 'Role permissions reassigned');
+
+    await Promise.resolve();
   }
 }

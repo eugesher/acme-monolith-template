@@ -109,11 +109,6 @@ describe('unused edges', () => {
   describe('global modules', () => {
     it.each([
       [
-        'the root of a global module may NOT reach the observability lib: it wires providers and logs nothing',
-        'apps/__unused-fixture__/src/global/auth/shell/__fixture__.module.ts',
-        '../../../../../../libs/observability/src',
-      ],
-      [
         'global infrastructure may NOT reach the contracts of a lib: a core-adapter implements the lib port',
         'apps/__unused-fixture__/src/global/auth/infrastructure/persistence/__fixture__.ts',
         '../../../../../../../libs/contracts/src/auth',
@@ -136,6 +131,11 @@ describe('unused edges', () => {
         'the e2e code may NOT reach the contracts of a lib: it reads Redis through the test entry point of the cache lib',
         'apps/__unused-fixture__/test/app/__fixture__.ts',
         '../../../../libs/contracts/src/cache',
+      ],
+      [
+        'the e2e code may NOT reach the observability lib: the app under test sets the correlation id',
+        'apps/__unused-fixture__/test/app/__fixture__.ts',
+        '../../../../libs/observability/src',
       ],
       [
         'the e2e code may NOT reach the http lib: it checks HTTP from outside the app',
@@ -192,12 +192,12 @@ describe('unused edges', () => {
       ],
       [
         'a common facade may NOT reach the http lib: it hands the call to a case',
-        'apps/__unused-fixture__/src/common/modules/idempotency/shell/__fixture__.facade.ts',
+        'apps/__unused-fixture__/src/common/modules/idempotency/presentation/__fixture__.facade.ts',
         '../../../../../../../libs/http/src',
       ],
       [
         'a common facade may NOT reach the observability lib: it hands the call to a case',
-        'apps/__unused-fixture__/src/common/modules/idempotency/shell/__fixture__.facade.ts',
+        'apps/__unused-fixture__/src/common/modules/idempotency/presentation/__fixture__.facade.ts',
         '../../../../../../../libs/observability/src',
       ],
       [

@@ -2,7 +2,7 @@ import { SelectQueryBuilder } from 'typeorm';
 
 import { StaffUserRole, type StaffUser } from '@acme-staff/common/entities';
 
-import type { IUserGetManyListQuery } from '../../../outbound';
+import type { IUserListQuery } from '../../../outbound';
 
 export class UserPersistenceStaffUserBuilder extends SelectQueryBuilder<StaffUser> {
   private readonly staffUserRoleAlias = StaffUserRole.name;
@@ -13,7 +13,7 @@ export class UserPersistenceStaffUserBuilder extends SelectQueryBuilder<StaffUse
     return this;
   }
 
-  public forList(query: IUserGetManyListQuery): this {
+  public forList(query: IUserListQuery): this {
     const { limit, offset } = query;
 
     this.selectUser().orderBy(`${this.alias}.id`, 'DESC').skip(offset).take(limit);

@@ -14,7 +14,6 @@ export const appsTest = {
     '@acme-libs/database',
     '@acme-libs/domain',
     '@acme-libs/kernel',
-    '@acme-libs/observability',
     '@acme-libs/testing',
     '@acme-libs/toolkit',
 

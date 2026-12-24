@@ -1,14 +1,13 @@
-import type { Nullable } from '@acme-libs/toolkit';
+import type { Nullable, PortToken } from '@acme-libs/toolkit';
 
-import type {
-  IAuthGlobalIdentityFindSubjectCommand,
-  IAuthGlobalIdentitySubjectView,
-} from '../types';
+import type { IAuthGlobalIdentityFindIdentityCommand, IAuthGlobalIdentityView } from '../types';
 
 export interface IAuthGlobalIdentityPort {
-  findSubject(
-    command: IAuthGlobalIdentityFindSubjectCommand,
-  ): Promise<Nullable<IAuthGlobalIdentitySubjectView>>;
+  findIdentity(
+    command: IAuthGlobalIdentityFindIdentityCommand,
+  ): Promise<Nullable<IAuthGlobalIdentityView>>;
 }
 
-export const AUTH_GLOBAL_IDENTITY_PORT = Symbol('AUTH_GLOBAL_IDENTITY_PORT');
+export const AUTH_GLOBAL_IDENTITY_PORT: PortToken<IAuthGlobalIdentityPort> = Symbol(
+  'AUTH_GLOBAL_IDENTITY_PORT',
+);

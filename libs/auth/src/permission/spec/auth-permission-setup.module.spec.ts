@@ -2,7 +2,6 @@ import { Controller, Get, Global, Module, type INestApplication } from '@nestjs/
 import { NestFactory } from '@nestjs/core';
 import { NodeAdapter } from '@nestjs/platform-node';
 
-import { PermissionCodeEnum } from '@acme-libs/kernel';
 import { AUTH_USER_VALIDATOR_PORT, type IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import { AuthJwtSetupModule } from '../../jwt/auth-jwt-setup.module';
@@ -21,7 +20,7 @@ describe('AuthPermissionSetupModule', () => {
         return 'plain';
       }
 
-      @RequiresPermission(PermissionCodeEnum.PRODUCT_READ)
+      @RequiresPermission<'note:read'>('note:read')
       @Get('note')
       public note(): string {
         return 'note';
@@ -35,17 +34,17 @@ describe('AuthPermissionSetupModule', () => {
         {
           provide: AUTH_USER_VALIDATOR_PORT,
           useValue: {
-            validateSubject: (command: { token: string }) => {
+            findCurrentUser: (command: { token: string }) => {
               const users: Record<string, IAuthCurrentUserView> = {
                 'ann-token': {
                   id: 'ann',
                   email: 'ann@example.com',
-                  permissionCodes: [PermissionCodeEnum.PRODUCT_READ],
+                  permissionCodes: ['note:read'],
                 },
                 'bob-token': {
                   id: 'bob',
                   email: 'bob@example.com',
-                  permissionCodes: [PermissionCodeEnum.LEDGER_READ],
+                  permissionCodes: ['note:write'],
                 },
               };
 

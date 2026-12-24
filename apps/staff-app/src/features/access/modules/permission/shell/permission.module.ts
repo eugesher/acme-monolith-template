@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 
+import { ApplicationProviderHelper } from '@acme-libs/observability';
+
 import { PermissionGetManyCase } from '../application';
-import { PermissionController } from './permission.controller';
+import { PermissionController } from '../presentation';
 
 @Module({
   controllers: [PermissionController],
-  providers: [PermissionGetManyCase],
+  providers: [ApplicationProviderHelper.create(PermissionGetManyCase, [])],
 })
 export class PermissionModule {}

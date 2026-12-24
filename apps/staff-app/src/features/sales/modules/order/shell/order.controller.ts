@@ -3,7 +3,7 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses } from '@acme-libs/http';
-import { PermissionCodeEnum } from '@acme-libs/kernel';
+import { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 
 import {
   OrderGetManyCase,
@@ -34,7 +34,7 @@ export class OrderController {
   ) {}
 
   @Get()
-  @RequiresPermission(PermissionCodeEnum.ORDER_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.ORDER_READ)
   @ApiOperation({ summary: 'List the orders of all customers, newest first, optionally by tag' })
   @ApiOkResponse({ type: OrderSummaryPageResponseDto })
   public async getMany(@Query() query: OrderGetManyQueryDto): Promise<OrderSummaryPageResponseDto> {
@@ -44,7 +44,7 @@ export class OrderController {
   }
 
   @Get(':orderId')
-  @RequiresPermission(PermissionCodeEnum.ORDER_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.ORDER_READ)
   @ApiOperation({ summary: 'Read one order with its products' })
   @ApiOkResponse({ type: OrderResponseDto })
   @ApiErrorResponses({
@@ -59,7 +59,7 @@ export class OrderController {
   }
 
   @Get(':orderId/tags')
-  @RequiresPermission(PermissionCodeEnum.ORDER_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.ORDER_READ)
   @ApiOperation({ summary: 'List the tags of an order, by name' })
   @ApiOkResponse({ type: OrderTagListResponseDto })
   @ApiErrorResponses({
@@ -74,7 +74,7 @@ export class OrderController {
   }
 
   @Put(':orderId/tags')
-  @RequiresPermission(PermissionCodeEnum.ORDER_WRITE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.ORDER_WRITE)
   @ApiOperation({ summary: 'Replace the tags of an order' })
   @ApiOkResponse({ type: OrderTagListResponseDto })
   @ApiErrorResponses({

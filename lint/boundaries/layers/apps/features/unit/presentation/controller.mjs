@@ -15,6 +15,8 @@ export const appsFeaturesUnitPresentationController = {
 
     '@acme-core/contracts',
 
+    '@acme-<app>/contracts',
+
     '@acme-<app>/features/<unit>/application',
     '@acme-<app>/features/<unit>/domain',
 

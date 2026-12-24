@@ -1,9 +1,9 @@
-import type { UserStatusEnum } from '@acme-libs/kernel';
+import type { AccountStatusEnum } from '@acme-core/domain/account';
 
 export interface IUserSnapshot {
   readonly id: string;
   readonly email: string;
-  readonly status: UserStatusEnum;
+  readonly status: AccountStatusEnum;
   readonly roleIds: readonly string[];
   readonly createdAt: string;
   readonly updatedAt: string;

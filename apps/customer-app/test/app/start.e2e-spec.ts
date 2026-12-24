@@ -3,6 +3,7 @@ import { StartE2E } from '@acme-libs/testing';
 import { AppE2EContext } from './app.e2e-context';
 
 const ANN = { email: 'ann@example.com', password: 'ann-password-please-change' };
+const CATALOG = { path: '/api/catalog/products', cacheKey: /^acme:catalog:/, credentials: ANN };
 
 describe('Start', () => {
   jest.setTimeout(90000);
@@ -41,8 +42,8 @@ describe('Start', () => {
   ]);
   startE2E.limit();
   startE2E.tracing();
-  startE2E.tracingOfLog('/api/catalog/products', ANN);
-  startE2E.tracingOfFailure('/api/catalog/products', ANN);
+  startE2E.tracingOfLog(CATALOG);
+  startE2E.tracingOfFailure({ ...CATALOG, table: 'product' });
   startE2E.refusal();
   startE2E.withoutRedis();
 });

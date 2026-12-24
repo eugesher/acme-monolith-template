@@ -1,35 +1,26 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { EmailValue } from '@acme-core/domain/account';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { EmailValue } from '@acme-core/domain/email';
-
-import { AuthInvalidCredentialsException, AuthLoginModel } from '../../domain';
-import {
-  AUTH_CREDENTIALS_PORT,
-  AUTH_LOGIN_REPOSITORY_PORT,
-  type IAuthCredentialsPort,
-  type IAuthLoginRepositoryPort,
+import { AuthInvalidCredentialsException, AuthUserDisabledException } from '../../domain';
+import type {
+  IAuthCredentialsPort,
+  IAuthIdentityPort,
+  IAuthReadRepositoryPort,
 } from '../../outbound';
 import type { IAuthLoginCommand, IAuthLoginView } from '../types';
 
-@Injectable()
 export class AuthLoginCase {
   constructor(
-    @Inject(AUTH_LOGIN_REPOSITORY_PORT)
-    private readonly repository: IAuthLoginRepositoryPort,
-    @Inject(AUTH_CREDENTIALS_PORT)
+    private readonly readRepository: IAuthReadRepositoryPort,
     private readonly credentials: IAuthCredentialsPort,
-    @InjectPinoLogger(AuthLoginCase.name)
-    private readonly logger: PinoLogger,
+    private readonly identity: IAuthIdentityPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: IAuthLoginCommand): Promise<IAuthLoginView> {
     const { email, password } = command;
     const userEmail = EmailValue.create(email);
-
-    const userRecord = await this.repository.findByEmail(userEmail.address);
-    const user = userRecord ? AuthLoginModel.reconstitute(userRecord) : null;
-
+    const user = userEmail && (await this.readRepository.findCredentials(userEmail.address));
     const passwordHash = user?.passwordHash ?? null;
     const isPasswordValid = await this.credentials.verifyPassword({ passwordHash, password });
 
@@ -39,18 +30,23 @@ export class AuthLoginCase {
       throw new AuthInvalidCredentialsException();
     }
 
+    const { id: userId } = user;
+
     if (!isPasswordValid) {
-      this.logger.warn({ userId: user.id }, 'Login failed: wrong password');
+      this.logger.warn({ userId }, 'Login failed: wrong password');
 
       throw new AuthInvalidCredentialsException();
     }
 
-    user.assertActive();
+    const identity = await this.identity.findIdentity({ userId });
 
-    const accessToken = await this.credentials.issueAccessToken(user.id);
-    const userLoggerPayload = user.toLoggerPayload();
+    if (!identity) {
+      throw new AuthUserDisabledException(userId);
+    }
 
-    this.logger.info(userLoggerPayload, 'User logged in');
+    const accessToken = await this.credentials.issueAccessToken(userId);
+
+    this.logger.info({ id: userId }, 'User logged in');
 
     return { accessToken };
   }

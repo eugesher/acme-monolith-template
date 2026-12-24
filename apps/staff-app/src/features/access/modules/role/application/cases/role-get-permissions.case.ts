@@ -1,18 +1,18 @@
-import { Injectable } from '@nestjs/common';
-
-import { RoleGetPermissionsModel } from '../../domain';
-import { RoleAccessService } from '../services/role-access.service';
+import { RoleNotFoundException } from '../../domain';
+import type { IRoleReadRepositoryPort } from '../../outbound';
 import type { IRoleGetPermissionsCommand, IRolePermissionsView } from '../types';
 
-@Injectable()
 export class RoleGetPermissionsCase {
-  constructor(private readonly accessService: RoleAccessService) {}
+  constructor(private readonly readRepository: IRoleReadRepositoryPort) {}
 
   public async execute(command: IRoleGetPermissionsCommand): Promise<IRolePermissionsView> {
     const { roleId } = command;
-    const role = await this.accessService.load({ roleId }, RoleGetPermissionsModel.reconstitute);
-    const { permissionCodes } = role.toSnapshot();
+    const role = await this.readRepository.findOne(roleId);
 
-    return { data: permissionCodes };
+    if (!role) {
+      throw new RoleNotFoundException(roleId);
+    }
+
+    return { data: role.permissionCodes };
   }
 }

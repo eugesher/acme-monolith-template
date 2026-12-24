@@ -12,6 +12,8 @@ describe('common modules (common/modules/<module>)', () => {
       'apps/__common-fixture__/src/common/modules/idempotency/application/index.ts',
       'apps/__common-fixture__/src/common/modules/idempotency/domain/index.ts',
       'apps/__common-fixture__/src/common/modules/idempotency/outbound/index.ts',
+      'apps/__common-fixture__/src/common/modules/idempotency/presentation/index.ts',
+      'apps/__common-fixture__/src/common/modules/idempotency/presentation/idempotency-common.facade.ts',
       'apps/__common-fixture__/src/common/modules/idempotency/infrastructure/index.ts',
       'apps/__common-fixture__/src/common/modules/idempotency/infrastructure/core-adapters/index.ts',
       'apps/__common-fixture__/src/common/modules/idempotency/infrastructure/common-adapters/index.ts',
@@ -258,7 +260,7 @@ describe('common modules (common/modules/<module>)', () => {
 
     it('a facade MAY reach the application layer and its own contracts', async () => {
       await expect({
-        file: 'apps/__common-fixture__/src/common/modules/idempotency/shell/idempotency-common.facade.ts',
+        file: 'apps/__common-fixture__/src/common/modules/idempotency/presentation/idempotency-common.facade.ts',
         code: 'import { x } from "../application";\nimport { y } from "../../../../contracts/idempotency";',
       }).toPassArchitectureLint();
     });
@@ -269,16 +271,34 @@ describe('common modules (common/modules/<module>)', () => {
       '../../../../../../../libs/cache/src',
     ])('a facade may NOT reach %s', async (source) => {
       await expect({
-        file: 'apps/__common-fixture__/src/common/modules/idempotency/shell/idempotency-common.facade.ts',
+        file: 'apps/__common-fixture__/src/common/modules/idempotency/presentation/idempotency-common.facade.ts',
         code: `import { x } from "${source}";`,
       }).toBreakRule('boundaries/dependencies');
     });
 
     it('a facade may NOT import the HTTP platform', async () => {
       await expect({
-        file: 'apps/__common-fixture__/src/common/modules/idempotency/shell/idempotency-common.facade.ts',
+        file: 'apps/__common-fixture__/src/common/modules/idempotency/presentation/idempotency-common.facade.ts',
         code: 'import { x } from "@nestjs/platform-node";',
       }).toBreakRule('boundaries/dependencies');
+    });
+
+    it('the presentation barrel of a common module MAY export the facade and nothing else', async () => {
+      await expect({
+        file: 'apps/__common-fixture__/src/common/modules/idempotency/presentation/index.ts',
+        code: 'export * from "./idempotency-common.facade";',
+      }).toPassArchitectureLint();
+      await expect({
+        file: 'apps/__common-fixture__/src/common/modules/idempotency/presentation/index.ts',
+        code: 'export * from "../application";',
+      }).toBreakRule('boundaries/dependencies');
+    });
+
+    it('the common module root MAY take its facade from presentation, the ports from outbound and create its cases', async () => {
+      await expect({
+        file: 'apps/__common-fixture__/src/common/modules/idempotency/shell/__fixture__.module.ts',
+        code: 'import { ApplicationProviderHelper } from "@acme-libs/observability";\nimport { x } from "../presentation";\nimport { y } from "../outbound";',
+      }).toPassArchitectureLint();
     });
 
     it('any other file in shell/ is the composition root and MAY reach infrastructure', async () => {
@@ -306,14 +326,6 @@ describe('common modules (common/modules/<module>)', () => {
 
     it.each([
       [
-        'apps/__common-fixture__/src/features/product/infrastructure/persistence/__fixture__.ts',
-        '../../../../contracts/idempotency',
-      ],
-      [
-        'apps/__common-fixture__/src/features/product/application/cases/__fixture__.ts',
-        '../../../../contracts/idempotency',
-      ],
-      [
         'apps/__common-fixture__/src/features/product/outbound/ports/__fixture__.ts',
         '../../../../contracts/idempotency',
       ],
@@ -331,11 +343,11 @@ describe('common modules (common/modules/<module>)', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('presentation may NOT reach app contracts — common modules are reached through common-adapters', async () => {
+    it('a controller MAY name the permission codes of app contracts', async () => {
       await expect({
-        file: 'apps/__common-fixture__/src/features/product/shell/__fixture__.controller.ts',
+        file: 'apps/__common-fixture__/src/features/product/presentation/__fixture__.controller.ts',
         code: 'import { x } from "../../../contracts/idempotency";',
-      }).toBreakRule('boundaries/dependencies');
+      }).toPassArchitectureLint();
     });
 
     it.each([

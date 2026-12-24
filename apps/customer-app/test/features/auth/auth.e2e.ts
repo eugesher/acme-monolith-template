@@ -160,7 +160,7 @@ export class AuthE2E {
         expect(changed).toEqual({ database: ['customer'], queues: ['ledger-append'] });
       });
 
-      it('should refuse an address the validation lets through but the domain does not with 400 and store nothing', async () => {
+      it('should create a customer with a quoted address', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
         const arrangedState = await this.ctx.readState();
 
@@ -171,7 +171,7 @@ export class AuthE2E {
 
         const changed = await this.ctx.changedSince(arrangedState);
         const customerData = await this.ctx.dataSource.query(
-          "SELECT id FROM customer WHERE email LIKE '%iris%'",
+          "SELECT email FROM customer WHERE email LIKE '%iris%'",
         );
         const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
           LedgerAppendQueue.NAME,
@@ -181,10 +181,10 @@ export class AuthE2E {
           response: { status: response.status, body: response.body },
           state: {
             database: { customer: customerData },
-            queues: { ledgerAppend: ledgerAppendQueueData },
+            queues: { ledgerAppend: ledgerAppendQueueData.map(({ action }) => action) },
           },
         }).toEqual(AuthE2EExpected.REGISTER_QUOTED_EMAIL);
-        expect(changed).toEqual({});
+        expect(changed).toEqual({ database: ['customer'], queues: ['ledger-append'] });
       });
 
       it.each([
@@ -484,7 +484,7 @@ export class AuthE2E {
         expect(changed).toEqual({});
       });
 
-      it('should refuse an address only the validation accepts with the same 401', async () => {
+      it('should refuse a quoted address nobody registered with the same 401', async () => {
         const arrangedState = await this.ctx.readState();
 
         const response = await request(this.ctx.app.getHttpServer())

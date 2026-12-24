@@ -9,6 +9,8 @@ export const appsFeaturesUnitDomain = {
 
     '@acme-core/domain',
 
+    '@acme-<app>/contracts',
+
     '@acme-<app>/features/<unit>/domain',
   ],
 };

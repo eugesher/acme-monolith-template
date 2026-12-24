@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-import { UserStatusEnum } from '@acme-libs/kernel';
+import { AccountStatusEnum } from '@acme-core/domain/account';
 
 @Entity({ name: 'customer' })
 export class Customer {
@@ -14,8 +14,8 @@ export class Customer {
   @Column({ type: 'varchar', length: 255 })
   public readonly passwordHash: string;
 
-  @Column({ type: 'varchar', length: 16, default: UserStatusEnum.ACTIVE })
-  public readonly status: UserStatusEnum;
+  @Column({ type: 'varchar', length: 16, default: AccountStatusEnum.ACTIVE })
+  public readonly status: AccountStatusEnum;
 
   @CreateDateColumn({ type: 'timestamp', precision: 0, default: () => 'CURRENT_TIMESTAMP' })
   public readonly createdAt: Date;

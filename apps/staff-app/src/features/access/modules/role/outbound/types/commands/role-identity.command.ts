@@ -1,3 +1,3 @@
-export interface IRoleIdentityIsManagerCommand {
+export interface IRoleIdentityAssertManagesCommand {
   userId: string;
 }

@@ -8,6 +8,7 @@ export const appsGlobalUnitShellModule = {
     '@acme-libs/auth',
     '@acme-libs/domain',
     '@acme-libs/kernel',
+    '@acme-libs/observability',
     '@acme-libs/toolkit',
     '@acme-libs/contracts/auth',
 
@@ -15,6 +16,7 @@ export const appsGlobalUnitShellModule = {
 
     '@acme-<app>/global/<unit>/application',
     '@acme-<app>/global/<unit>/infrastructure/index',
-    '@acme-<app>/global/<unit>/shell/*.facade',
+    '@acme-<app>/global/<unit>/outbound/index',
+    '@acme-<app>/global/<unit>/presentation/index',
   ],
 };

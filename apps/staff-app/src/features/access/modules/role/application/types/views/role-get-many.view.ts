@@ -1,4 +1,4 @@
-import type { IRoleView } from './role.view';
+import type { IRoleView } from '../../../outbound';
 
 export interface IRoleGetManyView {
   data: IRoleView[];

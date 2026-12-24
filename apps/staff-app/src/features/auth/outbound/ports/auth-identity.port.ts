@@ -1,11 +1,9 @@
-import type { Nullable } from '@acme-libs/toolkit';
+import type { Nullable, PortToken } from '@acme-libs/toolkit';
 
-import type { IAuthIdentityFindSubjectCommand, IAuthIdentitySubjectView } from '../types';
+import type { IAuthIdentityFindIdentityCommand, IAuthIdentityView } from '../types';
 
 export interface IAuthIdentityPort {
-  findSubject(
-    command: IAuthIdentityFindSubjectCommand,
-  ): Promise<Nullable<IAuthIdentitySubjectView>>;
+  findIdentity(command: IAuthIdentityFindIdentityCommand): Promise<Nullable<IAuthIdentityView>>;
 }
 
-export const AUTH_IDENTITY_PORT = Symbol('AUTH_IDENTITY_PORT');
+export const AUTH_IDENTITY_PORT: PortToken<IAuthIdentityPort> = Symbol('AUTH_IDENTITY_PORT');

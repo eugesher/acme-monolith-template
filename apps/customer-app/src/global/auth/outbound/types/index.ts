@@ -1,1 +1,1 @@
-export * from './records/auth-global-validate-subject.record';
+export * from './views/auth-global-customer.view';

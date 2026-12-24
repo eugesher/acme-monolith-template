@@ -9,6 +9,7 @@ export const appsFeaturesUnitShellModule = {
     '@acme-libs/kernel',
     '@acme-libs/observability',
     '@acme-libs/toolkit',
+    '@acme-libs/contracts/credentials',
     '@acme-libs/contracts/local-storage',
     '@acme-libs/contracts/observability',
 

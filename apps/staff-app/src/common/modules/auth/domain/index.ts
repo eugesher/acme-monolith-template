@@ -1,3 +1,3 @@
-export * from './models/auth-common-subject.model';
+export * from './policies/auth-access.policy';
 
 export * from './types';

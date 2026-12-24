@@ -1,3 +1,5 @@
+import type { PortToken } from '@acme-libs/toolkit';
+
 import type { IAuthCredentialsVerifyPasswordCommand } from '../types';
 
 export interface IAuthCredentialsPort {
@@ -6,4 +8,5 @@ export interface IAuthCredentialsPort {
   verifyPassword(command: IAuthCredentialsVerifyPasswordCommand): Promise<boolean>;
 }
 
-export const AUTH_CREDENTIALS_PORT = Symbol('AUTH_CREDENTIALS_PORT');
+export const AUTH_CREDENTIALS_PORT: PortToken<IAuthCredentialsPort> =
+  Symbol('AUTH_CREDENTIALS_PORT');

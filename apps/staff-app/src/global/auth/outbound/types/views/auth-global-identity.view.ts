@@ -1,6 +1,6 @@
-import type { PermissionCodeEnum } from '@acme-libs/kernel';
+import type { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 
-export interface IAuthGlobalIdentitySubjectView {
+export interface IAuthGlobalIdentityView {
   id: string;
   email: string;
   permissionCodes: readonly PermissionCodeEnum[];

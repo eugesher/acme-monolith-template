@@ -2,7 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { RequiresPermission } from '@acme-libs/auth';
-import { PermissionCodeEnum } from '@acme-libs/kernel';
+import { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 
 import { LedgerGetManyCase } from '../application';
 import { LedgerEntryPageResponseDto, LedgerGetManyQueryDto } from '../presentation';
@@ -13,7 +13,7 @@ export class LedgerController {
   constructor(private readonly getManyCase: LedgerGetManyCase) {}
 
   @Get()
-  @RequiresPermission(PermissionCodeEnum.LEDGER_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.LEDGER_READ)
   @ApiOperation({ summary: 'List the entries of the append-only ledger, newest first' })
   @ApiOkResponse({ type: LedgerEntryPageResponseDto })
   public async getMany(@Query() query: LedgerGetManyQueryDto): Promise<LedgerEntryPageResponseDto> {

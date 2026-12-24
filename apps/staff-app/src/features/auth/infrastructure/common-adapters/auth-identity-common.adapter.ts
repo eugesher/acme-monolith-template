@@ -5,9 +5,9 @@ import type { Nullable } from '@acme-libs/toolkit';
 
 import {
   AUTH_IDENTITY_PORT,
-  type IAuthIdentityFindSubjectCommand,
+  type IAuthIdentityFindIdentityCommand,
   type IAuthIdentityPort,
-  type IAuthIdentitySubjectView,
+  type IAuthIdentityView,
 } from '../../outbound';
 
 @Injectable()
@@ -22,12 +22,12 @@ export class AuthIdentityCommonAdapter implements IAuthIdentityPort {
     private readonly auth: IAuthCommonPort,
   ) {}
 
-  public async findSubject(
-    command: IAuthIdentityFindSubjectCommand,
-  ): Promise<Nullable<IAuthIdentitySubjectView>> {
+  public async findIdentity(
+    command: IAuthIdentityFindIdentityCommand,
+  ): Promise<Nullable<IAuthIdentityView>> {
     const { userId } = command;
-    const subject = await this.auth.findSubject({ userId });
+    const identity = await this.auth.findIdentity({ userId });
 
-    return subject ? { id: subject.id, email: subject.email, roles: subject.roles } : null;
+    return identity && { id: identity.id, email: identity.email, roles: identity.roles };
   }
 }

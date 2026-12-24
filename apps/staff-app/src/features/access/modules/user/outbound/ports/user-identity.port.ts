@@ -1,7 +1,9 @@
-import type { IUserIdentityIsManagerCommand } from '../types';
+import type { PortToken } from '@acme-libs/toolkit';
+
+import type { IUserIdentityAssertManagesCommand } from '../types';
 
 export interface IUserIdentityPort {
-  isManager(command: IUserIdentityIsManagerCommand): Promise<boolean>;
+  assertManages(command: IUserIdentityAssertManagesCommand): Promise<void>;
 }
 
-export const USER_IDENTITY_PORT = Symbol('USER_IDENTITY_PORT');
+export const USER_IDENTITY_PORT: PortToken<IUserIdentityPort> = Symbol('USER_IDENTITY_PORT');

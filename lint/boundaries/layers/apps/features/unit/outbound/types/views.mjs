@@ -9,6 +9,8 @@ export const appsFeaturesUnitOutboundTypesViews = {
 
     '@acme-core/domain',
 
+    '@acme-<app>/contracts',
+
     '@acme-<app>/features/<unit>/outbound/**',
   ],
 };

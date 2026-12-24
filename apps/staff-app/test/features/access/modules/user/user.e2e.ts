@@ -357,7 +357,7 @@ export class UserE2E {
         expect(staffUserData[0].id).toEqual(response.body.id);
       });
 
-      it('should refuse an address the validation lets through but the domain does not with 400 and create no user', async () => {
+      it('should create a user with a quoted address', async () => {
         const arrangedState = await this.ctx.readState();
 
         const response = await request(this.ctx.app.getHttpServer())
@@ -371,14 +371,14 @@ export class UserE2E {
 
         const changed = await this.ctx.changedSince(arrangedState);
         const staffUserData = await this.ctx.dataSource.query(
-          "SELECT id FROM staff_user WHERE email LIKE '%new viewer%'",
+          "SELECT email FROM staff_user WHERE email LIKE '%new viewer%'",
         );
 
         expect({
           response: { status: response.status, body: response.body },
           state: { database: { staff_user: staffUserData } },
         }).toEqual(UserE2EExpected.REGISTER_QUOTED_EMAIL);
-        expect(changed).toEqual({});
+        expect(changed).toEqual({ database: ['staff_user', 'staff_user_roles'] });
       });
 
       it.each([

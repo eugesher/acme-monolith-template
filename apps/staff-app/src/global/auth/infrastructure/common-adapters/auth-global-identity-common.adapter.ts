@@ -5,9 +5,9 @@ import type { Nullable } from '@acme-libs/toolkit';
 
 import {
   AUTH_GLOBAL_IDENTITY_PORT,
-  type IAuthGlobalIdentityFindSubjectCommand,
+  type IAuthGlobalIdentityFindIdentityCommand,
   type IAuthGlobalIdentityPort,
-  type IAuthGlobalIdentitySubjectView,
+  type IAuthGlobalIdentityView,
 } from '../../outbound';
 
 @Injectable()
@@ -22,17 +22,17 @@ export class AuthGlobalIdentityCommonAdapter implements IAuthGlobalIdentityPort 
     private readonly auth: IAuthCommonPort,
   ) {}
 
-  public async findSubject(
-    command: IAuthGlobalIdentityFindSubjectCommand,
-  ): Promise<Nullable<IAuthGlobalIdentitySubjectView>> {
+  public async findIdentity(
+    command: IAuthGlobalIdentityFindIdentityCommand,
+  ): Promise<Nullable<IAuthGlobalIdentityView>> {
     const { userId } = command;
-    const subject = await this.auth.findSubject({ userId });
+    const identity = await this.auth.findIdentity({ userId });
 
-    if (!subject) {
+    if (!identity) {
       return null;
     }
 
-    const { id, email, permissionCodes } = subject;
+    const { id, email, permissionCodes } = identity;
 
     return { id, email, permissionCodes };
   }

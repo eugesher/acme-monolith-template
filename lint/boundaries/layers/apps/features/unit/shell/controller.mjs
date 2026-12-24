@@ -13,6 +13,8 @@ export const appsFeaturesUnitShellController = {
     '@acme-libs/toolkit',
     '@acme-libs/contracts/auth',
 
+    '@acme-<app>/contracts',
+
     '@acme-<app>/features/<unit>/application',
     '@acme-<app>/features/<unit>/domain',
     '@acme-<app>/features/<unit>/presentation/index',

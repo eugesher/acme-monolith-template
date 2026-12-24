@@ -1,5 +1,4 @@
-import { PermissionCodeEnum } from '@acme-libs/kernel';
-import type { IAuthCommonPort } from '@acme-staff/contracts/auth';
+import { AuthCommonAccessLostException, type IAuthCommonPort } from '@acme-staff/contracts/auth';
 
 import { UserIdentityCommonAdapter } from '../user-identity-common.adapter';
 
@@ -8,37 +7,30 @@ describe('UserIdentityCommonAdapter', () => {
   let adapter: UserIdentityCommonAdapter;
 
   beforeEach(() => {
-    auth = { findSubject: jest.fn(), lockSubject: jest.fn() };
+    auth = { assertManages: jest.fn(), findIdentity: jest.fn() };
     adapter = new UserIdentityCommonAdapter(auth);
   });
 
-  describe('isManager', () => {
-    it.each([
-      [true, [PermissionCodeEnum.LEDGER_READ, PermissionCodeEnum.ACCESS_MANAGE]],
-      [false, [PermissionCodeEnum.LEDGER_READ]],
-    ])(
-      'answers %s for an active user with the permissions %j',
-      async (expected, permissionCodes) => {
-        auth.lockSubject.mockResolvedValue({
-          id: 'admin-1',
-          email: 'admin@example.com',
-          roles: [{ id: '1', name: 'admin' }],
-          permissionCodes,
-        });
+  describe('assertManages', () => {
+    it('passes for a user who still manages access', async () => {
+      await expect(adapter.assertManages({ userId: '1' })).resolves.toBeUndefined();
+      expect(auth.assertManages).toHaveBeenCalledWith({ userId: '1' });
+    });
 
-        const isManager = await adapter.isManager({ userId: 'admin-1' });
+    it('answers a lost access with USER_OWN_ACCESS_LOST', async () => {
+      auth.assertManages.mockRejectedValue(new AuthCommonAccessLostException());
 
-        expect(isManager).toBe(expected);
-        expect(auth.lockSubject).toHaveBeenCalledWith({ userId: 'admin-1' });
-      },
-    );
+      await expect(adapter.assertManages({ userId: '1' })).rejects.toMatchObject({
+        code: 'USER_OWN_ACCESS_LOST',
+      });
+    });
 
-    it('answers false when no active user matches', async () => {
-      auth.lockSubject.mockResolvedValue(null);
+    it('lets any other error through as it is', async () => {
+      const error = new Error('database is down');
 
-      const isManager = await adapter.isManager({ userId: 'ghost' });
+      auth.assertManages.mockRejectedValue(error);
 
-      expect(isManager).toBe(false);
+      await expect(adapter.assertManages({ userId: '1' })).rejects.toBe(error);
     });
   });
 });

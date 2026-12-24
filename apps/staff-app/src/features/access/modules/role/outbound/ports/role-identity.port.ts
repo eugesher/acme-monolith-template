@@ -1,7 +1,9 @@
-import type { IRoleIdentityIsManagerCommand } from '../types';
+import type { PortToken } from '@acme-libs/toolkit';
+
+import type { IRoleIdentityAssertManagesCommand } from '../types';
 
 export interface IRoleIdentityPort {
-  isManager(command: IRoleIdentityIsManagerCommand): Promise<boolean>;
+  assertManages(command: IRoleIdentityAssertManagesCommand): Promise<void>;
 }
 
-export const ROLE_IDENTITY_PORT = Symbol('ROLE_IDENTITY_PORT');
+export const ROLE_IDENTITY_PORT: PortToken<IRoleIdentityPort> = Symbol('ROLE_IDENTITY_PORT');

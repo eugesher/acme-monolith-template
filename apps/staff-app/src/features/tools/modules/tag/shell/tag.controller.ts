@@ -21,7 +21,7 @@ import {
 
 import { RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses } from '@acme-libs/http';
-import { PermissionCodeEnum } from '@acme-libs/kernel';
+import { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 
 import {
   TagCreateCase,
@@ -54,7 +54,7 @@ export class TagController {
   ) {}
 
   @Post()
-  @RequiresPermission(PermissionCodeEnum.TAG_WRITE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.TAG_WRITE)
   @ApiOperation({ summary: 'Create a tag' })
   @ApiCreatedResponse({ type: TagResponseDto })
   @ApiErrorResponses({
@@ -68,7 +68,7 @@ export class TagController {
   }
 
   @Get()
-  @RequiresPermission(PermissionCodeEnum.TAG_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.TAG_READ)
   @ApiOperation({ summary: 'List the tags by name' })
   @ApiOkResponse({ type: TagPageResponseDto })
   public async getMany(@Query() query: TagGetManyQueryDto): Promise<TagPageResponseDto> {
@@ -78,7 +78,7 @@ export class TagController {
   }
 
   @Get(':tagId')
-  @RequiresPermission(PermissionCodeEnum.TAG_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.TAG_READ)
   @ApiOperation({ summary: 'Read one tag' })
   @ApiOkResponse({ type: TagResponseDto })
   @ApiErrorResponses({
@@ -92,7 +92,7 @@ export class TagController {
   }
 
   @Patch(':tagId')
-  @RequiresPermission(PermissionCodeEnum.TAG_WRITE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.TAG_WRITE)
   @ApiOperation({ summary: 'Update a tag' })
   @ApiOkResponse({ type: TagResponseDto })
   @ApiErrorResponses({
@@ -111,7 +111,7 @@ export class TagController {
 
   @Delete(':tagId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @RequiresPermission(PermissionCodeEnum.TAG_WRITE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.TAG_WRITE)
   @ApiOperation({ summary: 'Delete a tag and unlink it from every subject' })
   @ApiNoContentResponse()
   @ApiErrorResponses({

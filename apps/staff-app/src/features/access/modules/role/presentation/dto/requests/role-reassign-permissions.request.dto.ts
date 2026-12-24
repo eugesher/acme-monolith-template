@@ -1,5 +1,5 @@
 import { IsEnumList } from '@acme-libs/http';
-import { PermissionCodeEnum } from '@acme-libs/kernel';
+import { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 
 export class RoleReassignPermissionsRequestDto {
   @IsEnumList(PermissionCodeEnum, {

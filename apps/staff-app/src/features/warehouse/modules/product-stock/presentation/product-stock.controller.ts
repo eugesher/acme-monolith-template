@@ -12,9 +12,9 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses, ApiIdempotencyKeyHeader, IdempotencyKey } from '@acme-libs/http';
-import { PermissionCodeEnum } from '@acme-libs/kernel';
 import { IdempotencyCoreExceptionCodeEnum } from '@acme-core/contracts/idempotency';
 import { ProductStockCoreExceptionCodeEnum } from '@acme-core/contracts/product-stock';
+import { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import { ProductStockAddCase, ProductStockGetOneCase } from '../application';
@@ -35,7 +35,7 @@ export class ProductStockController {
   ) {}
 
   @Get(':productId')
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_RESTOCK)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_RESTOCK)
   @ApiOperation({ summary: 'Read the stock on hand of a product' })
   @ApiOkResponse({ type: ProductStockResponseDto })
   @ApiErrorResponses({
@@ -52,7 +52,7 @@ export class ProductStockController {
 
   @Post(':productId/add')
   @HttpCode(HttpStatus.OK)
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_RESTOCK)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_RESTOCK)
   @ApiIdempotencyKeyHeader()
   @ApiOperation({ summary: 'Add units to the stock of a product (idempotent)' })
   @ApiOkResponse({ type: ProductStockResponseDto })

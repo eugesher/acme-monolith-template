@@ -11,6 +11,7 @@ export const appsGlobalUnitInfrastructurePersistence = {
     '@acme-libs/toolkit',
     '@acme-libs/contracts/database',
 
+    '@acme-core/domain',
     '@acme-core/entities',
 
     '@acme-<app>/global/<unit>/outbound/**',

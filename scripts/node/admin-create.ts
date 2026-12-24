@@ -1,4 +1,5 @@
 import argon2 from 'argon2';
+import { isEmail } from 'class-validator';
 import dotenv from 'dotenv';
 import { readFileSync } from 'fs';
 import Joi from 'joi';
@@ -26,6 +27,23 @@ interface IInsertResult {
 const ROOT: string = join(import.meta.dirname, '../..');
 const ROLE_NAME = 'admin';
 const PERMISSION_CODE = 'access:manage';
+const PASSWORD_MIN_LENGTH = 12;
+const PASSWORD_MAX_LENGTH = 256;
+
+const validEmail: Joi.CustomValidator<string> = (email, helpers) =>
+  isEmail(email) ? email : helpers.error('string.email');
+
+const validPassword: Joi.CustomValidator<string> = (password, helpers) => {
+  const { length } = Array.from(password);
+
+  if (length < PASSWORD_MIN_LENGTH) {
+    return helpers.error('string.min', { limit: PASSWORD_MIN_LENGTH });
+  }
+
+  return length > PASSWORD_MAX_LENGTH
+    ? helpers.error('string.max', { limit: PASSWORD_MAX_LENGTH })
+    : password;
+};
 
 const readEnv = (): IAdminEnv => {
   dotenv.config({
@@ -50,8 +68,8 @@ const readEnv = (): IAdminEnv => {
       .required(),
     AUTH_ARGON2_TIME_COST: Joi.number().integer().positive().required(),
     AUTH_ARGON2_PARALLELISM: Joi.number().integer().positive().required(),
-    ADMIN_EMAIL: Joi.string().trim().lowercase().email({ tlds: false }).max(255).required(),
-    ADMIN_PASSWORD: Joi.string().min(12).required(),
+    ADMIN_EMAIL: Joi.string().trim().lowercase().required().custom(validEmail),
+    ADMIN_PASSWORD: Joi.string().required().custom(validPassword),
   }).unknown();
   const result = schema.validate(process.env);
 

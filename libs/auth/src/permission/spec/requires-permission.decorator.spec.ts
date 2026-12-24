@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
-import { AuthMetadataKeyEnum, PermissionCodeEnum } from '@acme-libs/kernel';
+import { AuthMetadataKeyEnum } from '@acme-libs/kernel';
 
 import { RequiresPermission } from '../requires-permission.decorator';
 
@@ -9,7 +9,7 @@ describe('RequiresPermission', () => {
   @Controller('items')
   class ItemController {
     @Get()
-    @RequiresPermission(PermissionCodeEnum.PRODUCT_READ)
+    @RequiresPermission<'item:read'>('item:read')
     public getMany(): object {
       return {};
     }
@@ -22,12 +22,12 @@ describe('RequiresPermission', () => {
   it('marks the route with the permission the guard checks', () => {
     const permission = new Reflector().get<unknown>(AuthMetadataKeyEnum.PERMISSION, handler);
 
-    expect(permission).toBe('product:read');
+    expect(permission).toBe('item:read');
   });
 
   it('names the permission in the API reference', () => {
     const extensions: unknown = Reflect.getMetadata('swagger/apiExtension', handler);
 
-    expect(extensions).toEqual({ 'x-permission': 'product:read' });
+    expect(extensions).toEqual({ 'x-permission': 'item:read' });
   });
 });

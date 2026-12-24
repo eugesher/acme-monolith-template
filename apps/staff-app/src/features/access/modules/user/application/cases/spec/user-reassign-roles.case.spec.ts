@@ -1,69 +1,69 @@
-import { UserStatusEnum } from '@acme-libs/kernel';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import { AccountStatusEnum } from '@acme-core/domain/account';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
-import { UserAccessService } from '../../services/user-access.service';
+import { UserAggregate, UserOwnAccessLostException, type IUserReconstitute } from '../../../domain';
 import { UserReassignRolesCase } from '../user-reassign-roles.case';
 import type {
-  IUserAccessRepositoryPort,
   IUserIdentityPort,
-  IUserReassignRolesRepositoryPort,
-  IUserTransactionPort,
+  IUserReadRepositoryPort,
+  IUserRepositoryPort,
 } from '../../../outbound';
+import type { IUserReassignRolesCommand } from '../../types';
 
 describe('UserReassignRolesCase', () => {
   let calls: string[];
-  let accessRepository: jest.Mocked<IUserAccessRepositoryPort>;
-  let repository: jest.Mocked<IUserReassignRolesRepositoryPort>;
+  let command: IUserReassignRolesCommand;
+  let record: IUserReconstitute;
+  let repository: jest.Mocked<IUserRepositoryPort>;
+  let readRepository: jest.Mocked<IUserReadRepositoryPort>;
   let identity: jest.Mocked<IUserIdentityPort>;
-  let transaction: jest.Mocked<IUserTransactionPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
   let reassignRolesCase: UserReassignRolesCase;
 
   beforeEach(() => {
     calls = [];
-    accessRepository = { findOne: jest.fn(), lockOne: jest.fn() };
-    accessRepository.lockOne.mockImplementation(() => {
+    command = { userId: '4', roleIds: ['5', '2'], actorId: '1' };
+    record = {
+      id: '4',
+      email: 'editor@example.com',
+      status: AccountStatusEnum.ACTIVE,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+      roleIds: ['2', '3'],
+    };
+    repository = { lockOne: jest.fn(), insert: jest.fn(), update: jest.fn() };
+    repository.lockOne.mockImplementation(() => {
       calls.push('lockOne');
 
-      return Promise.resolve({
-        id: '3',
-        email: 'editor@example.com',
-        status: UserStatusEnum.ACTIVE,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        userRoles: [{ roleId: '1' }, { roleId: '2' }],
-      });
+      return Promise.resolve(UserAggregate.reconstitute(record));
     });
-    repository = {
-      findRoles: jest.fn(),
-      insertUserRoles: jest.fn(),
-      deleteUserRoles: jest.fn(),
-    };
-    repository.findRoles.mockImplementation(() => {
+    repository.update.mockImplementation((user) => {
+      calls.push('update');
+
+      const { status, roleIds } = user.toSnapshot();
+
+      return Promise.resolve(
+        UserAggregate.reconstitute({ ...record, status, roleIds: [...roleIds].sort() }),
+      );
+    });
+    readRepository = { list: jest.fn(), findOne: jest.fn(), findRoles: jest.fn() };
+    readRepository.findRoles.mockImplementation(() => {
       calls.push('findRoles');
 
       return Promise.resolve([
         { id: '2', name: 'editor' },
-        { id: '4', name: 'auditor' },
+        { id: '5', name: 'auditor' },
       ]);
     });
-    repository.insertUserRoles.mockImplementation(() => {
-      calls.push('insertUserRoles');
+    identity = { assertManages: jest.fn() };
+    identity.assertManages.mockImplementation(() => {
+      calls.push('assertManages');
 
       return Promise.resolve();
     });
-    repository.deleteUserRoles.mockImplementation(() => {
-      calls.push('deleteUserRoles');
-
-      return Promise.resolve();
-    });
-    identity = { isManager: jest.fn() };
-    identity.isManager.mockImplementation(() => {
-      calls.push('isManager');
-
-      return Promise.resolve(true);
-    });
-    transaction = { run: jest.fn() };
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
 
@@ -75,8 +75,8 @@ describe('UserReassignRolesCase', () => {
     });
     logger = makePinoLoggerMock();
     reassignRolesCase = new UserReassignRolesCase(
-      new UserAccessService(accessRepository),
       repository,
+      readRepository,
       identity,
       transaction,
       logger,
@@ -84,110 +84,84 @@ describe('UserReassignRolesCase', () => {
   });
 
   describe('execute', () => {
-    it('locks the user and changes only the roles that differ in one transaction', async () => {
-      const view = await reassignRolesCase.execute({
-        userId: '3',
-        roleIds: ['4', '2', '4'],
-        actorId: '1',
-      });
+    it('writes the roles under the lock, checks the access of the actor and answers the roles by id', async () => {
+      const view = await reassignRolesCase.execute(command);
 
       expect(view).toEqual({
         data: [
           { id: '2', name: 'editor' },
-          { id: '4', name: 'auditor' },
+          { id: '5', name: 'auditor' },
         ],
       });
-      expect(repository.deleteUserRoles).toHaveBeenCalledWith({ userId: '3', roleIds: ['1'] });
-      expect(repository.insertUserRoles).toHaveBeenCalledWith({ userId: '3', roleIds: ['4'] });
-      expect(identity.isManager).toHaveBeenCalledWith({ userId: '1' });
-      expect(calls).toEqual([
-        'begin',
-        'lockOne',
-        'findRoles',
-        'deleteUserRoles',
-        'insertUserRoles',
-        'isManager',
-        'commit',
-      ]);
+      expect(readRepository.findRoles).toHaveBeenCalledWith(['5', '2']);
+      expect(identity.assertManages).toHaveBeenCalledWith({ userId: '1' });
+      expect(calls).toEqual(['begin', 'lockOne', 'findRoles', 'update', 'assertManages', 'commit']);
+    });
+
+    it('logs the stored roles after the commit', async () => {
+      await reassignRolesCase.execute(command);
+
+      const [hook] = transaction.afterCommit.mock.calls[0];
+
+      expect(logger.info).not.toHaveBeenCalled();
+
+      await hook();
+
       expect(logger.info).toHaveBeenCalledWith(
-        { id: '3', userRoles: [{ roleId: '2' }, { roleId: '4' }] },
+        { id: '4', userRoles: [{ roleId: '2' }, { roleId: '5' }] },
         'User roles reassigned',
       );
     });
 
-    it('writes nothing for the roles the user already holds', async () => {
-      repository.findRoles.mockResolvedValue([
-        { id: '1', name: 'admin' },
+    it('writes nothing and logs the stored order for the roles the user already has', async () => {
+      readRepository.findRoles.mockResolvedValue([
         { id: '2', name: 'editor' },
+        { id: '3', name: 'viewer' },
       ]);
 
-      const view = await reassignRolesCase.execute({
-        userId: '3',
-        roleIds: ['2', '1'],
-        actorId: '1',
-      });
+      const view = await reassignRolesCase.execute({ ...command, roleIds: ['3', '2'] });
 
       expect(view).toEqual({
         data: [
-          { id: '1', name: 'admin' },
           { id: '2', name: 'editor' },
+          { id: '3', name: 'viewer' },
         ],
       });
-      expect(calls).toEqual(['begin', 'lockOne', 'commit']);
+      expect(repository.update).not.toHaveBeenCalled();
+      expect(identity.assertManages).not.toHaveBeenCalled();
       expect(logger.info).toHaveBeenCalledWith(
-        { id: '3', userRoles: [{ roleId: '1' }, { roleId: '2' }] },
+        { id: '4', userRoles: [{ roleId: '2' }, { roleId: '3' }] },
         'User roles reassign was a no-op',
       );
     });
 
-    it('rolls the change back when it takes access:manage from its own author', async () => {
-      identity.isManager.mockResolvedValue(false);
+    it('refuses roles that do not exist with USER_ROLE_NOT_FOUND', async () => {
+      readRepository.findRoles.mockResolvedValue([{ id: '2', name: 'editor' }]);
 
-      const reassign = reassignRolesCase.execute({ userId: '3', roleIds: ['2'], actorId: '1' });
+      await expect(reassignRolesCase.execute(command)).rejects.toMatchObject({
+        code: 'USER_ROLE_NOT_FOUND',
+        details: { missingRoleIds: ['5'] },
+      });
+      expect(repository.update).not.toHaveBeenCalled();
+    });
 
-      await expect(reassign).rejects.toMatchObject({
+    it('refuses a user that does not exist with USER_NOT_FOUND', async () => {
+      repository.lockOne.mockResolvedValue(null);
+
+      await expect(reassignRolesCase.execute(command)).rejects.toMatchObject({
+        code: 'USER_NOT_FOUND',
+      });
+      expect(readRepository.findRoles).not.toHaveBeenCalled();
+    });
+
+    it('announces nothing when the actor would lose their own access', async () => {
+      identity.assertManages.mockRejectedValue(new UserOwnAccessLostException());
+
+      await expect(reassignRolesCase.execute(command)).rejects.toMatchObject({
         code: 'USER_OWN_ACCESS_LOST',
-        message: 'This change would leave you without access:manage',
       });
       expect(calls).not.toContain('commit');
-      expect(logger.info).not.toHaveBeenCalled();
-    });
-
-    it('rejects an unknown user and changes nothing', async () => {
-      accessRepository.lockOne.mockResolvedValue(null);
-
-      const reassign = reassignRolesCase.execute({ userId: '99', roleIds: ['2'], actorId: '1' });
-
-      await expect(reassign).rejects.toMatchObject({ code: 'USER_NOT_FOUND' });
-      expect(calls).toEqual(['begin']);
-    });
-
-    it('rejects roles that are not stored, names them and changes nothing', async () => {
-      const reassign = reassignRolesCase.execute({
-        userId: '3',
-        roleIds: ['2', '98', '99'],
-        actorId: '1',
-      });
-
-      await expect(reassign).rejects.toMatchObject({
-        code: 'USER_ROLE_NOT_FOUND',
-        message: 'Some of the roles do not exist',
-        details: { missingRoleIds: ['98', '99'] },
-      });
-      expect(calls).toEqual(['begin', 'lockOne', 'findRoles']);
-    });
-
-    it('clears the roles with an empty list', async () => {
-      repository.findRoles.mockResolvedValue([]);
-
-      const view = await reassignRolesCase.execute({ userId: '3', roleIds: [], actorId: '1' });
-
-      expect(view).toEqual({ data: [] });
-      expect(repository.deleteUserRoles).toHaveBeenCalledWith({
-        userId: '3',
-        roleIds: ['1', '2'],
-      });
-      expect(repository.insertUserRoles).toHaveBeenCalledWith({ userId: '3', roleIds: [] });
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
   });
 });

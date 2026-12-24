@@ -7,13 +7,13 @@ describe('AuthMeCase', () => {
   let meCase: AuthMeCase;
 
   beforeEach(() => {
-    identity = { findSubject: jest.fn() };
+    identity = { findIdentity: jest.fn() };
     meCase = new AuthMeCase(identity);
   });
 
   describe('execute', () => {
     it('answers the id, the email and the roles identity reads for the user', async () => {
-      identity.findSubject.mockResolvedValue({
+      identity.findIdentity.mockResolvedValue({
         id: 'user-1',
         email: 'ann@example.com',
         roles: [{ id: '1', name: 'admin' }],
@@ -26,11 +26,11 @@ describe('AuthMeCase', () => {
         email: 'ann@example.com',
         roles: [{ id: '1', name: 'admin' }],
       });
-      expect(identity.findSubject).toHaveBeenCalledWith({ userId: 'user-1' });
+      expect(identity.findIdentity).toHaveBeenCalledWith({ userId: 'user-1' });
     });
 
     it('refuses with AUTH_USER_NOT_FOUND when identity no longer knows an active user', async () => {
-      identity.findSubject.mockResolvedValue(null);
+      identity.findIdentity.mockResolvedValue(null);
 
       const execution = meCase.execute({ userId: 'user-1' });
 

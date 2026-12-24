@@ -7,12 +7,15 @@ export const appsCommonModulesUnitShellModule = {
 
     '@acme-libs/domain',
     '@acme-libs/kernel',
+    '@acme-libs/observability',
     '@acme-libs/toolkit',
 
     '@acme-<app>/contracts/<unit>',
 
     '@acme-<app>/common/modules/<unit>/application',
     '@acme-<app>/common/modules/<unit>/infrastructure/index',
+    '@acme-<app>/common/modules/<unit>/outbound/index',
+    '@acme-<app>/common/modules/<unit>/presentation/index',
     '@acme-<app>/common/modules/<unit>/shell/*.facade',
   ],
 };

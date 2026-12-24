@@ -2,6 +2,11 @@ import { HttpStatus } from '@nestjs/common';
 
 import { HealthE2EExpected } from '../health/health.e2e.expected';
 
+interface IStartE2EExpectedTrace {
+  service: string;
+  cacheKey: RegExp;
+}
+
 export class StartE2EExpected {
   public static readonly PRODUCTION_REQUEST_LINE = {
     response: { status: HttpStatus.OK },
@@ -114,49 +119,6 @@ export class StartE2EExpected {
       ],
     },
   };
-  public static readonly TRACING_LOG = {
-    response: { status: HttpStatus.OK },
-    signals: ['SIGTERM'],
-    state: {
-      traces: [
-        {
-          service: 'customer-app',
-          environment: 'production',
-          traceId: expect.stringMatching(/^[0-9a-f]{32}$/),
-          name: 'cache.wrap',
-          attributes: {
-            'cache.key': expect.stringMatching(/^acme:catalog:/),
-            'cache.hit': false,
-            'cache.error': 'read',
-          },
-          events: [],
-        },
-      ],
-      lines: [{ level: 40, msg: 'Cache read failed, computing the value without caching it' }],
-    },
-  };
-  public static readonly TRACING_FAILURE = {
-    response: { status: HttpStatus.INTERNAL_SERVER_ERROR },
-    signals: ['SIGTERM'],
-    state: {
-      traces: [
-        {
-          service: 'customer-app',
-          environment: 'production',
-          traceId: expect.stringMatching(/^[0-9a-f]{32}$/),
-          name: 'cache.wrap',
-          attributes: { 'cache.key': expect.stringMatching(/^acme:catalog:/), 'cache.hit': false },
-          events: [
-            {
-              'exception.type': 'ER_NO_SUCH_TABLE',
-              'exception.message': 'ER_NO_SUCH_TABLE',
-              'exception.stacktrace': expect.stringMatching(/^(?!.*doesn't exist)/s),
-            },
-          ],
-        },
-      ],
-    },
-  };
 
   public static productionFailure(error: object): object {
     return {
@@ -171,6 +133,59 @@ export class StartE2EExpected {
       },
       state: {
         lines: [{ level: 50, err: error }],
+      },
+    };
+  }
+
+  public static tracingLog(trace: IStartE2EExpectedTrace): object {
+    const { service, cacheKey } = trace;
+
+    return {
+      response: { status: HttpStatus.OK },
+      signals: ['SIGTERM'],
+      state: {
+        traces: [
+          {
+            service,
+            environment: 'production',
+            traceId: expect.stringMatching(/^[0-9a-f]{32}$/),
+            name: 'cache.wrap',
+            attributes: {
+              'cache.key': expect.stringMatching(cacheKey),
+              'cache.hit': false,
+              'cache.error': 'read',
+            },
+            events: [],
+          },
+        ],
+        lines: [{ level: 40, msg: 'Cache read failed, computing the value without caching it' }],
+      },
+    };
+  }
+
+  public static tracingFailure(trace: IStartE2EExpectedTrace): object {
+    const { service, cacheKey } = trace;
+
+    return {
+      response: { status: HttpStatus.INTERNAL_SERVER_ERROR },
+      signals: ['SIGTERM'],
+      state: {
+        traces: [
+          {
+            service,
+            environment: 'production',
+            traceId: expect.stringMatching(/^[0-9a-f]{32}$/),
+            name: 'cache.wrap',
+            attributes: { 'cache.key': expect.stringMatching(cacheKey), 'cache.hit': false },
+            events: [
+              {
+                'exception.type': 'ER_NO_SUCH_TABLE',
+                'exception.message': 'ER_NO_SUCH_TABLE',
+                'exception.stacktrace': expect.stringMatching(/^(?!.*doesn't exist)/s),
+              },
+            ],
+          },
+        ],
       },
     };
   }
