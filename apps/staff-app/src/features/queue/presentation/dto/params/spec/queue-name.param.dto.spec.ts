@@ -16,9 +16,9 @@ describe('QueueNameParamDto', () => {
   });
 
   it.each([
-    ['an unknown queue', { queueName: 'unknown' }, ['isEnum']],
-    ['a scheduled queue', { queueName: 'product-sold-out-archive' }, ['isEnum']],
-    ['a missing name', {}, ['isEnum']],
+    ['an unknown queue', { queueName: 'unknown' }, ['isIn']],
+    ['a scheduled queue', { queueName: 'product-sold-out-archive' }, ['isIn']],
+    ['a missing name', {}, ['isIn']],
   ])('rejects %s', (_case, params, constraints) => {
     const dto = plainToInstance(QueueNameParamDto, params);
 

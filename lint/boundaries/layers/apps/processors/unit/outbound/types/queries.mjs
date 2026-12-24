@@ -7,8 +7,6 @@ export const appsProcessorsUnitOutboundTypesQueries = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
-    '@acme-core/entities',
-
     '@acme-<app>/processors/<unit>/outbound/**',
   ],
 };

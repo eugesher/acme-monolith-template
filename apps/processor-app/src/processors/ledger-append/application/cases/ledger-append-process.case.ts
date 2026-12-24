@@ -1,67 +1,35 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { CorrelationContextHelper } from '@acme-libs/observability';
+import { LedgerEntryAggregate } from '../../domain';
+import type { ILedgerAppendRepositoryPort } from '../../outbound';
+import type { ILedgerAppendProcessCommand } from '../types';
 
-import { LedgerAppendCandidateModel, type ILedgerAppendCandidate } from '../../domain';
-import {
-  LEDGER_APPEND_PROCESS_REPOSITORY_PORT,
-  LedgerAppendProcessInsertOutcomeEnum,
-  type ILedgerAppendProcessRepositoryPort,
-} from '../../outbound';
-import type { ILedgerAppendOutcomeView, ILedgerAppendProcessCommand } from '../types';
-
-@Injectable()
 export class LedgerAppendProcessCase {
   constructor(
-    @Inject(LEDGER_APPEND_PROCESS_REPOSITORY_PORT)
-    private readonly repository: ILedgerAppendProcessRepositoryPort,
-    @InjectPinoLogger(LedgerAppendProcessCase.name)
-    private readonly logger: PinoLogger,
+    private readonly repository: ILedgerAppendRepositoryPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: ILedgerAppendProcessCommand): Promise<void> {
-    const {
-      operationKey,
-      subjectType,
-      subjectId,
-      action,
-      actorType,
-      actorId,
-      payload,
-      occurredAt,
-    } = command;
-    this.logger.info({ operationKey, action }, 'Ledger record received');
+    this.logger.info(
+      { operationKey: command.operationKey, action: command.action },
+      'Ledger record received',
+    );
 
-    const correlationId = CorrelationContextHelper.current(LedgerAppendProcessCase.name);
-    const entryCandidate = LedgerAppendCandidateModel.initCandidate({
-      operationKey,
-      subjectType,
-      subjectId,
-      action,
-      actorType,
-      actorId,
-      payload,
-      correlationId,
-      occurredAt,
-    });
-    const appendOutcome = await this.append(entryCandidate);
-    const { id, appended } = appendOutcome;
-    const message = appended ? 'Ledger record appended' : 'Ledger record already appended';
-    const entryLoggerPayload = LedgerAppendCandidateModel.toLoggerPayload(id, entryCandidate);
+    const candidate = LedgerEntryAggregate.initCandidate(command);
+    const appendedEntry = await this.repository.insert(candidate);
 
-    this.logger.info(entryLoggerPayload, message);
-  }
+    if (!appendedEntry) {
+      const storedEntry = await this.repository.findByOperationKey(candidate.operationKey);
+      const { id, operationKey } = storedEntry.toSnapshot();
 
-  private async append(candidate: ILedgerAppendCandidate): Promise<ILedgerAppendOutcomeView> {
-    const insertResult = await this.repository.insert(candidate);
+      this.logger.info({ id, operationKey }, 'Ledger record already appended');
 
-    if (insertResult.outcome === LedgerAppendProcessInsertOutcomeEnum.INSERTED) {
-      return { id: insertResult.id, appended: true };
+      return;
     }
 
-    const existingEntry = await this.repository.findByOperationKey(candidate.operationKey);
+    const { id, operationKey } = appendedEntry.toSnapshot();
 
-    return { id: existingEntry.id, appended: false };
+    this.logger.info({ id, operationKey }, 'Ledger record appended');
   }
 }

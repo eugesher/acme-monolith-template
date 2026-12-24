@@ -3,9 +3,6 @@ export const appsFeaturesUnitApplication = {
   pattern: 'apps/*/src/features/{*,*/modules/*}/application/**',
   capture: ['app', 'unit'],
   allow: [
-    '@nestjs/common',
-    'nestjs-pino',
-
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',

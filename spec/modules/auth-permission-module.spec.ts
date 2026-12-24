@@ -28,7 +28,7 @@ describe('an app that requires a permission mounts AuthPermissionSetupModule', (
 
       for (const [file, code] of [
         [
-          'apps/guarded/src/features/x/shell/x.controller.ts',
+          'apps/guarded/src/features/x/presentation/x.controller.ts',
           'import { CurrentUser, RequiresPermission } from "@acme-libs/auth";',
         ],
         [
@@ -36,15 +36,15 @@ describe('an app that requires a permission mounts AuthPermissionSetupModule', (
           'import { AuthJwtSetupModule, AuthPermissionSetupModule } from "@acme-libs/auth";',
         ],
         [
-          'apps/guarded/src/features/x/shell/spec/x.controller.spec.ts',
+          'apps/guarded/src/features/x/presentation/spec/x.controller.spec.ts',
           'import { AuthPermissionSetupModule } from "@acme-libs/auth";',
         ],
         [
-          'apps/aliased/src/features/x/shell/x.controller.ts',
+          'apps/aliased/src/features/x/presentation/x.controller.ts',
           'import { RequiresPermission as Requires } from "@acme-libs/auth";',
         ],
         [
-          'apps/aliased/src/features/x/shell/y.controller.ts',
+          'apps/aliased/src/features/x/presentation/y.controller.ts',
           'import { RequiresPermission } from "@acme-libs/other";\nimport * as auth from "@acme-libs/auth";\nimport "@acme-libs/auth";',
         ],
         ['apps/aliased/src/features/x/x.module.ts', 'export class XModule {}'],
@@ -67,12 +67,12 @@ describe('an app that requires a permission mounts AuthPermissionSetupModule', (
       expect(appPermissionUses(root).sort((a, b) => a.app.localeCompare(b.app))).toEqual([
         {
           app: 'aliased',
-          requiring: ['apps/aliased/src/features/x/shell/x.controller.ts'],
+          requiring: ['apps/aliased/src/features/x/presentation/x.controller.ts'],
           mounting: [],
         },
         {
           app: 'guarded',
-          requiring: ['apps/guarded/src/features/x/shell/x.controller.ts'],
+          requiring: ['apps/guarded/src/features/x/presentation/x.controller.ts'],
           mounting: ['apps/guarded/src/global/auth/shell/auth-global.module.ts'],
         },
       ]);

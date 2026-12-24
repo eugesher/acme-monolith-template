@@ -1,1 +1,1 @@
-export * from './persistence/repositories/ledger-append-process.repository';
+export * from './persistence/repositories/ledger-append.repository';

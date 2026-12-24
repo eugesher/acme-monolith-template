@@ -24,7 +24,7 @@ describe('specs the coverage cannot ask for', () => {
       'apps/staff-app/src/features/tools/modules/tag/presentation/dto/queries/tag-get-many.query.dto.ts',
     );
     expect(subjects).not.toContain(
-      'apps/staff-app/src/features/tools/modules/tag/shell/tag.controller.ts',
+      'apps/staff-app/src/features/tools/modules/tag/presentation/tag.controller.ts',
     );
     expect(subjects).not.toContain(
       'apps/staff-app/src/features/tools/modules/tag/shell/tag.module.ts',
@@ -76,7 +76,7 @@ describe('specs the coverage cannot ask for', () => {
         'apps/x/src/features/item/presentation/spec/item.controller.spec.ts',
         'core/modules/src/item/presentation/spec/item-core.facade.spec.ts',
         'libs/x/src/shell/spec/x.controller.spec.ts',
-        'apps/x/src/processors/item/shell/spec/item.processor.spec.ts',
+        'apps/x/src/processors/item/presentation/spec/item.processor.spec.ts',
         'libs/x/src/shell/spec/x.module.spec.ts',
         'apps/x/src/features/item/application/cases/spec/item-create.case.spec.ts',
       ]);

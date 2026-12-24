@@ -1,4 +1,4 @@
-import type { Nullable } from '@acme-libs/toolkit';
+import type { Nullable, PortToken } from '@acme-libs/toolkit';
 
 import type {
   IQueueRegistryFailedJobsView,
@@ -18,4 +18,4 @@ export interface IQueueRegistryPort {
   removeJob(command: IQueueRegistryJobCommand): Promise<unknown>;
 }
 
-export const QUEUE_REGISTRY_PORT = Symbol('QUEUE_REGISTRY_PORT');
+export const QUEUE_REGISTRY_PORT: PortToken<IQueueRegistryPort> = Symbol('QUEUE_REGISTRY_PORT');

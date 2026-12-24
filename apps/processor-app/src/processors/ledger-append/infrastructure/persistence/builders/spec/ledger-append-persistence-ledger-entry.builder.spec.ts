@@ -25,13 +25,13 @@ describe('LedgerAppendPersistenceLedgerEntryBuilder', () => {
   });
 
   describe('forOperationKey', () => {
-    it('selects the id of the entry with the operation key', () => {
+    it('selects the id and the operation key of the entry with the key', () => {
       const builder = new LedgerAppendPersistenceLedgerEntryBuilder(baseBuilder).forOperationKey(
         'op-1',
       );
 
       expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `LedgerEntry`.`id` AS `LedgerEntry_id` FROM `ledger_entry` `LedgerEntry` WHERE `LedgerEntry`.`operationKey` = ?',
+        'SELECT `LedgerEntry`.`id` AS `LedgerEntry_id`, `LedgerEntry`.`operationKey` AS `LedgerEntry_operationKey` FROM `ledger_entry` `LedgerEntry` WHERE `LedgerEntry`.`operationKey` = ?',
         ['op-1'],
       ]);
     });

@@ -1,4 +1,5 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
+import { LessThan } from 'typeorm';
 
 import { MysqlErrorHelper } from '@acme-libs/database';
 import { IdempotencyStatusEnum } from '@acme-core/domain/idempotency';
@@ -7,6 +8,7 @@ import type { Nullable } from '@acme-libs/toolkit';
 import { IdempotencyKeyAggregate, type IIdempotencyKeyCandidate } from '../../../domain';
 import {
   IDEMPOTENCY_CORE_REPOSITORY_PORT,
+  type IIdempotencyCoreDeleteExpiredQuery,
   type IIdempotencyCoreFindByKeyQuery,
   type IIdempotencyCoreRepositoryPort,
 } from '../../../outbound';
@@ -68,5 +70,15 @@ export class IdempotencyCoreRepository
       id: claim.id,
       status: IdempotencyStatusEnum.IN_FLIGHT,
     });
+  }
+
+  public async deleteExpired(query: IIdempotencyCoreDeleteExpiredQuery): Promise<number> {
+    const { createdBefore, status } = query;
+    const deleteResult = await this.idempotencyKeyRepository.delete({
+      createdAt: LessThan(createdBefore),
+      ...(status !== undefined && { status }),
+    });
+
+    return deleteResult.affected ?? 0;
   }
 }

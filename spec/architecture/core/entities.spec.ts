@@ -42,7 +42,7 @@ describe('core entities (@acme-core/entities)', () => {
     'apps/staff-app/src/features/product/domain/__fixture__.ts',
     'apps/staff-app/src/features/product/outbound/ports/__fixture__.ts',
     'apps/staff-app/src/features/product/application/cases/__fixture__.ts',
-    'apps/staff-app/src/features/product/shell/__fixture__.controller.ts',
+    'apps/staff-app/src/features/product/presentation/__fixture__.controller.ts',
     'apps/staff-app/src/features/product/shell/product.module.ts',
     'apps/processor-app/src/processors/purge/application/__fixture__.ts',
     'core/modules/src/__ledger-fixture__/domain/__fixture__.ts',

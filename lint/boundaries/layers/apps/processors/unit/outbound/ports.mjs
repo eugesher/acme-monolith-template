@@ -7,6 +7,7 @@ export const appsProcessorsUnitOutboundPorts = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
+    '@acme-<app>/processors/<unit>/domain',
     '@acme-<app>/processors/<unit>/outbound/**',
   ],
 };

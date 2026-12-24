@@ -67,7 +67,7 @@ describe('OrderPlaceCase', () => {
 
       return Promise.resolve(orderView);
     });
-    idempotency = { run: jest.fn() };
+    idempotency = { run: jest.fn(), purge: jest.fn() };
     idempotency.run.mockImplementation(async (_command, work) => {
       calls.push('claim');
 

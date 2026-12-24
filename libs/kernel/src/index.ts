@@ -8,5 +8,3 @@ export * from './auth/auth-token-algorithm.enum';
 export * from './health/health-dependency-status.enum';
 export * from './health/health-liveness-status.enum';
 export * from './health/health-readiness-status.enum';
-
-export * from './queue/queue-name.enum';

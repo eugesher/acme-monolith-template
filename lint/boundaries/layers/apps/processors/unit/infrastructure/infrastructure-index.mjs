@@ -7,8 +7,6 @@ export const appsProcessorsUnitInfrastructureIndex = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
-    '@acme-<app>/processors/<unit>/infrastructure/config',
     '@acme-<app>/processors/<unit>/infrastructure/persistence',
-    '@acme-<app>/processors/<unit>/infrastructure/queue',
   ],
 };

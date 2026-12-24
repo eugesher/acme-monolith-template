@@ -24,6 +24,5 @@ export const appsFeaturesUnitShellModule = {
     '@acme-<app>/features/<unit>/modules/index',
     '@acme-<app>/features/<unit>/outbound/index',
     '@acme-<app>/features/<unit>/presentation/index',
-    '@acme-<app>/features/<unit>/shell/*.controller',
   ],
 };

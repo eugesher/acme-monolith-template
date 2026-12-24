@@ -1,3 +1,3 @@
-export * from './queries/ledger-get-many.query';
+export * from './queries/ledger-list.query';
 
-export * from './records/ledger-get-many.record';
+export * from './views/ledger-entry.view';

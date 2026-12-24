@@ -62,10 +62,6 @@ describe('app → core', () => {
         'apps/__core-link-fixture__/src/features/product/presentation/dto/__fixture__.ts',
         '../../../../../../../core/contracts/src/__ledger-fixture__',
       ],
-      [
-        'apps/__core-link-fixture__/src/features/product/shell/__fixture__.controller.ts',
-        '../../../../../../core/contracts/src/__ledger-fixture__',
-      ],
     ])(
       '%s may NOT reach core contracts — a feature speaks its own types there',
       async (file, source) => {
@@ -84,7 +80,7 @@ describe('app → core', () => {
 
     it('presentation may NOT reach the credentials lib contracts — a case or a lib adapter does', async () => {
       await expect({
-        file: 'apps/__core-link-fixture__/src/features/product/shell/__fixture__.controller.ts',
+        file: 'apps/__core-link-fixture__/src/features/product/presentation/__fixture__.controller.ts',
         code: 'import { x } from "../../../../../../libs/contracts/src/credentials";',
       }).toBreakRule('boundaries/dependencies');
     });

@@ -175,7 +175,7 @@ describe('app entry points', () => {
       '../../../../../../libs/credentials/src',
     ],
     [
-      'apps/__entry-fixture__/src/features/product/shell/__fixture__.controller.ts',
+      'apps/__entry-fixture__/src/features/product/presentation/__fixture__.controller.ts',
       '../../../../../../libs/app/src',
     ],
   ])('%s may NOT reach %s, only the app setup module does', async (file, source) => {
@@ -249,7 +249,7 @@ describe('app entry points', () => {
   });
 
   it.each([
-    ['apps/__entry-fixture__/src/features/product/shell/__fixture__.controller.ts', '../..'],
+    ['apps/__entry-fixture__/src/features/product/presentation/__fixture__.controller.ts', '../..'],
     ['apps/__entry-fixture__/src/main.ts', './features'],
   ])(
     '%s may NOT import the features index by %s, only the app root wires features',
@@ -270,7 +270,7 @@ describe('app entry points', () => {
 
   it.each([
     'apps/customer-app/src/features/order/shell/order.module.ts',
-    'apps/customer-app/src/features/order/shell/__fixture__.controller.ts',
+    'apps/customer-app/src/features/order/presentation/__fixture__.controller.ts',
     'apps/processor-app/src/processors/ledger-append/shell/ledger-append.module.ts',
     'apps/customer-app/src/app/setup/app-setup.module.ts',
   ])('%s may NOT import the health lib, only the AppModule mounts it', async (file) => {
@@ -293,13 +293,13 @@ describe('app entry points', () => {
 
   it('a staff-app feature presentation MAY import the header decorators of the http lib', async () => {
     await expect({
-      file: 'apps/staff-app/src/features/product/shell/__fixture__.controller.ts',
+      file: 'apps/staff-app/src/features/product/presentation/__fixture__.controller.ts',
       code: 'import { IdempotencyKey, IfMatch } from "@acme-libs/http";',
     }).toPassArchitectureLint();
   });
 
   it.each([
-    'apps/processor-app/src/processors/ledger-append/shell/ledger-append.processor.ts',
+    'apps/processor-app/src/processors/ledger-append/presentation/ledger-append.processor.ts',
     'apps/staff-app/test/app/app.e2e-context.ts',
     'apps/customer-app/test/app/app.e2e-context.ts',
   ])('%s MAY import the ledger record payload of the core ledger', async (file) => {
@@ -368,7 +368,7 @@ describe('app entry points', () => {
       '../../../../../__entry-fixture__/src/common/modules',
     ],
     [
-      'apps/__other-entry-fixture__/src/features/product/shell/__fixture__.controller.ts',
+      'apps/__other-entry-fixture__/src/features/product/presentation/__fixture__.controller.ts',
       '../../../../../__entry-fixture__/src/common/modules',
     ],
     [

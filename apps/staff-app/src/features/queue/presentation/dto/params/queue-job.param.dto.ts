@@ -1,15 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsString, MaxLength } from 'class-validator';
 
-import { QueueNameEnum } from '@acme-libs/kernel';
+import { QueueNameEnum, RETRYABLE_QUEUE_NAMES } from '@acme-core/queues';
 
 export class QueueJobParamDto {
   @ApiProperty({
-    enum: QueueNameEnum,
+    enum: RETRYABLE_QUEUE_NAMES,
     example: QueueNameEnum.LEDGER_APPEND,
     description: 'A queue whose failed jobs can be retried',
   })
-  @IsEnum(QueueNameEnum)
+  @IsIn(RETRYABLE_QUEUE_NAMES)
   public queueName: QueueNameEnum;
 
   @ApiProperty({ example: '42', maxLength: 128 })

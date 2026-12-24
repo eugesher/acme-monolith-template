@@ -1,7 +1,8 @@
 import type { DynamicModule } from '@nestjs/common';
 
-import { QueueNameEnum } from '@acme-libs/kernel';
 import { BullSetupModule } from '@acme-libs/queue';
+
+import { QueueNameEnum } from '../names/queue-name.enum';
 
 export class LedgerAppendQueue {
   public static readonly NAME = QueueNameEnum.LEDGER_APPEND;
