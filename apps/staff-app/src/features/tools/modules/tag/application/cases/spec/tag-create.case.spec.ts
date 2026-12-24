@@ -1,34 +1,38 @@
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
-import {
-  TagCreateInsertOutcomeEnum,
-  type ITagCreateRepositoryPort,
-  type ITagTransactionPort,
-} from '../../../outbound';
+import { TagAggregate } from '../../../domain';
 import { TagCreateCase } from '../tag-create.case';
+import type { ITagRepositoryPort } from '../../../outbound';
 
 describe('TagCreateCase', () => {
-  let repository: jest.Mocked<ITagCreateRepositoryPort>;
-  let transaction: jest.Mocked<ITagTransactionPort>;
   let calls: string[];
+  let repository: jest.Mocked<ITagRepositoryPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
   let createCase: TagCreateCase;
 
   beforeEach(() => {
-    repository = { insert: jest.fn(), findInserted: jest.fn() };
-    repository.insert.mockResolvedValue({
-      outcome: TagCreateInsertOutcomeEnum.INSERTED,
-      id: '303',
-    });
-    repository.findInserted.mockResolvedValue({
-      id: '303',
-      name: 'heavy',
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-    });
-    logger = makePinoLoggerMock();
     calls = [];
-    transaction = { run: jest.fn() };
+    repository = {
+      lockOne: jest.fn(),
+      insert: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    };
+    repository.insert.mockImplementation(() => {
+      calls.push('insert');
+
+      return Promise.resolve(
+        TagAggregate.reconstitute({
+          id: '300',
+          name: 'fragile',
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        }),
+      );
+    });
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
 
@@ -38,69 +42,51 @@ describe('TagCreateCase', () => {
 
       return result;
     });
+    logger = makePinoLoggerMock();
     createCase = new TagCreateCase(repository, transaction, logger);
   });
 
   describe('execute', () => {
-    it('stores the trimmed name and answers the stored tag', async () => {
-      const view = await createCase.execute({ name: ' heavy ' });
+    it('stores the tag in one transaction and answers it as stored', async () => {
+      const view = await createCase.execute({ name: ' fragile ' });
 
-      expect(repository.insert).toHaveBeenCalledWith({ name: 'heavy' });
-      expect(repository.findInserted).toHaveBeenCalledWith('303');
+      expect(repository.insert).toHaveBeenCalledWith({ name: 'fragile' });
+      expect(calls).toEqual(['begin', 'insert', 'commit']);
       expect(view).toEqual({
-        id: '303',
-        name: 'heavy',
+        id: '300',
+        name: 'fragile',
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
       });
-      expect(logger.info).toHaveBeenCalledWith({ id: '303', name: 'heavy' }, 'Tag created');
     });
 
-    it('inserts and reads the tag back inside one transaction', async () => {
-      repository.insert.mockImplementation(() => {
-        calls.push('insert');
+    it('logs the creation after the commit', async () => {
+      await createCase.execute({ name: 'fragile' });
 
-        return Promise.resolve({ outcome: TagCreateInsertOutcomeEnum.INSERTED, id: '303' });
-      });
-      repository.findInserted.mockImplementation(() => {
-        calls.push('findInserted');
+      const [hook] = transaction.afterCommit.mock.calls[0];
 
-        return Promise.resolve({
-          id: '303',
-          name: 'heavy',
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        });
-      });
+      expect(logger.info).not.toHaveBeenCalled();
 
-      await createCase.execute({ name: 'heavy' });
+      await hook();
 
-      expect(transaction.run).toHaveBeenCalledTimes(1);
-      expect(calls).toEqual(['begin', 'insert', 'findInserted', 'commit']);
+      expect(logger.info).toHaveBeenCalledWith({ id: '300', name: 'fragile' }, 'Tag created');
     });
 
-    it('refuses an empty name with TAG_NAME_INVALID and stores nothing', async () => {
-      await expect(createCase.execute({ name: ' ' })).rejects.toMatchObject({
-        code: 'TAG_NAME_INVALID',
-        message: 'Tag.name must be a non-empty string of at most 64 characters',
-      });
-      expect(repository.insert).not.toHaveBeenCalled();
-    });
+    it('refuses a taken name with TAG_NAME_TAKEN and announces nothing', async () => {
+      repository.insert.mockResolvedValue(null);
 
-    it('turns a duplicate key into TAG_NAME_TAKEN', async () => {
-      repository.insert.mockResolvedValue({ outcome: TagCreateInsertOutcomeEnum.DUPLICATE });
-
-      await expect(createCase.execute({ name: 'fragile' })).rejects.toMatchObject({
+      await expect(createCase.execute({ name: ' fragile ' })).rejects.toMatchObject({
         code: 'TAG_NAME_TAKEN',
         message: 'A tag named fragile already exists',
       });
-      expect(repository.findInserted).not.toHaveBeenCalled();
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
 
-    it('rethrows any other error of the insert', async () => {
-      repository.insert.mockRejectedValue(new Error('connection lost'));
-
-      await expect(createCase.execute({ name: 'fragile' })).rejects.toThrow('connection lost');
+    it('refuses a blank name before it writes', async () => {
+      await expect(createCase.execute({ name: ' ' })).rejects.toMatchObject({
+        code: 'TAG_NAME_INVALID',
+      });
+      expect(transaction.run).not.toHaveBeenCalled();
     });
   });
 });

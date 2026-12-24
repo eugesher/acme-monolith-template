@@ -1,47 +1,42 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { TagCreateModel, TagNameTakenException, type ITagCreateCandidate } from '../../domain';
-import {
-  TAG_CREATE_REPOSITORY_PORT,
-  TAG_TRANSACTION_PORT,
-  TagCreateInsertOutcomeEnum,
-  type ITagCreateRepositoryPort,
-  type ITagTransactionPort,
-} from '../../outbound';
-import type { ITagCreateCommand, ITagView } from '../types';
+import { TagAggregate, TagNameTakenException, type ITagCandidate } from '../../domain';
+import type { ITagRepositoryPort, ITagView } from '../../outbound';
+import type { ITagCreateCommand } from '../types';
 
-@Injectable()
 export class TagCreateCase {
   constructor(
-    @Inject(TAG_CREATE_REPOSITORY_PORT)
-    private readonly repository: ITagCreateRepositoryPort,
-    @Inject(TAG_TRANSACTION_PORT)
-    private readonly transaction: ITagTransactionPort,
-    @InjectPinoLogger(TagCreateCase.name)
-    private readonly logger: PinoLogger,
+    private readonly repository: ITagRepositoryPort,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: ITagCreateCommand): Promise<ITagView> {
-    const { name } = command;
-    const tagCandidate = TagCreateModel.initCandidate({ name });
-    const createdTag = await this.transaction.run(() => this.create(tagCandidate));
-    const tagLoggerPayload = createdTag.toLoggerPayload();
+    const candidate = TagAggregate.initCandidate(command);
 
-    this.logger.info(tagLoggerPayload, 'Tag created');
-
-    return createdTag.toSnapshot();
+    return await this.transaction.run(() => this.create(candidate));
   }
 
-  private async create(candidate: ITagCreateCandidate): Promise<TagCreateModel> {
-    const insertResult = await this.repository.insert(candidate);
+  private async create(candidate: ITagCandidate): Promise<ITagView> {
+    const createdTag = await this.repository.insert(candidate);
 
-    if (insertResult.outcome === TagCreateInsertOutcomeEnum.DUPLICATE) {
+    if (!createdTag) {
       throw new TagNameTakenException(candidate.name);
     }
 
-    const tagRecord = await this.repository.findInserted(insertResult.id);
+    const tag = createdTag.toSnapshot();
 
-    return TagCreateModel.reconstitute(tagRecord);
+    this.transaction.afterCommit(() => this.announce(tag));
+
+    return tag;
+  }
+
+  private async announce(tag: ITagView): Promise<void> {
+    const { id, name } = tag;
+
+    this.logger.info({ id, name }, 'Tag created');
+
+    await Promise.resolve();
   }
 }

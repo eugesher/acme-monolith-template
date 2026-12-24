@@ -1,34 +1,49 @@
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
+import { NoteAggregate } from '../../../domain';
 import { NoteCreateCase } from '../note-create.case';
-import type { INoteCreateCandidate } from '../../../domain';
-import type { INoteCreateRepositoryPort, INoteTransactionPort } from '../../../outbound';
+import type { INoteRepositoryPort } from '../../../outbound';
+import type { INoteCreateCommand } from '../../types';
 
 describe('NoteCreateCase', () => {
-  let repository: jest.Mocked<INoteCreateRepositoryPort>;
-  let transaction: jest.Mocked<INoteTransactionPort>;
   let calls: string[];
+  let command: INoteCreateCommand;
+  let repository: jest.Mocked<INoteRepositoryPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
   let createCase: NoteCreateCase;
 
   beforeEach(() => {
-    repository = { insert: jest.fn(), findInserted: jest.fn() };
-    repository.insert.mockResolvedValue('7');
-    repository.findInserted.mockResolvedValue({
-      id: '7',
-      subjectType: 'product',
-      subjectId: '42',
-      title: 'Customer call',
-      body: 'Check the supplier',
-      authorId: 'admin-1',
-      resolved: false,
-      version: 1,
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-    });
-    logger = makePinoLoggerMock();
     calls = [];
-    transaction = { run: jest.fn() };
+    command = {
+      subjectType: 'order',
+      subjectId: '600',
+      title: undefined,
+      body: ' Call before delivery ',
+      authorId: '7',
+    };
+    repository = {
+      findOwned: jest.fn(),
+      lockOwned: jest.fn(),
+      insert: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    };
+    repository.insert.mockImplementation((candidate) => {
+      calls.push('insert');
+
+      return Promise.resolve(
+        NoteAggregate.reconstitute({
+          ...candidate,
+          id: '1',
+          version: 1,
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        }),
+      );
+    });
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
 
@@ -38,89 +53,57 @@ describe('NoteCreateCase', () => {
 
       return result;
     });
+    logger = makePinoLoggerMock();
     createCase = new NoteCreateCase(repository, transaction, logger);
   });
 
   describe('execute', () => {
-    it('stores an unresolved note and answers the stored note', async () => {
-      const view = await createCase.execute({
-        subjectType: 'product',
-        subjectId: ' 42 ',
-        title: 'Customer call',
-        body: ' Check the supplier ',
-        authorId: 'admin-1',
-      });
-      const [note] = repository.insert.mock.calls[0] as [INoteCreateCandidate];
+    it('stores the note in one transaction and answers it as stored', async () => {
+      const view = await createCase.execute(command);
 
-      expect(note.subjectId).toBe('42');
-      expect(note.body).toBe('Check the supplier');
-      expect(note.resolved).toBe(false);
-      expect(note.version).toBe(1);
+      expect(repository.insert).toHaveBeenCalledWith({
+        subjectType: 'order',
+        subjectId: '600',
+        title: 'Call before delivery',
+        body: 'Call before delivery',
+        authorId: '7',
+        resolved: false,
+      });
+      expect(calls).toEqual(['begin', 'insert', 'commit']);
       expect(view).toEqual({
-        id: '7',
-        subjectType: 'product',
-        subjectId: '42',
-        title: 'Customer call',
-        body: 'Check the supplier',
-        authorId: 'admin-1',
+        id: '1',
+        subjectType: 'order',
+        subjectId: '600',
+        title: 'Call before delivery',
+        body: 'Call before delivery',
+        authorId: '7',
         resolved: false,
         version: 1,
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
       });
+    });
+
+    it('logs the creation after the commit', async () => {
+      await createCase.execute(command);
+
+      const [hook] = transaction.afterCommit.mock.calls[0];
+
+      expect(logger.info).not.toHaveBeenCalled();
+
+      await hook();
+
       expect(logger.info).toHaveBeenCalledWith(
-        { id: '7', subjectType: 'product', subjectId: '42', authorId: 'admin-1' },
+        { id: '1', subjectType: 'order', subjectId: '600', authorId: '7' },
         'Note created',
       );
     });
 
-    it('inserts and reads the note back inside one transaction', async () => {
-      repository.insert.mockImplementation(() => {
-        calls.push('insert');
-
-        return Promise.resolve('7');
+    it('refuses a blank body before it writes', async () => {
+      await expect(createCase.execute({ ...command, body: ' ' })).rejects.toMatchObject({
+        code: 'NOTE_BODY_INVALID',
       });
-      repository.findInserted.mockImplementation(() => {
-        calls.push('findInserted');
-
-        return Promise.resolve({
-          id: '7',
-          subjectType: 'product',
-          subjectId: '42',
-          title: 'Customer call',
-          body: 'Check the supplier',
-          authorId: 'admin-1',
-          resolved: false,
-          version: 1,
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        });
-      });
-
-      await createCase.execute({
-        subjectType: 'product',
-        subjectId: '42',
-        title: 'Customer call',
-        body: 'Check the supplier',
-        authorId: 'admin-1',
-      });
-
-      expect(transaction.run).toHaveBeenCalledTimes(1);
-      expect(calls).toEqual(['begin', 'insert', 'findInserted', 'commit']);
-    });
-
-    it('refuses an invalid note before storing anything', async () => {
-      await expect(
-        createCase.execute({
-          subjectType: 'Product',
-          subjectId: '42',
-          title: 'Customer call',
-          body: 'Check the supplier',
-          authorId: 'admin-1',
-        }),
-      ).rejects.toMatchObject({ code: 'NOTE_SUBJECT_INVALID' });
-      expect(repository.insert).not.toHaveBeenCalled();
-      expect(logger.info).not.toHaveBeenCalled();
+      expect(transaction.run).not.toHaveBeenCalled();
     });
   });
 });

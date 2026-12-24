@@ -1143,8 +1143,7 @@ export class NoteE2E {
         await this.withNote(async () => {
           const arrangedState = await this.ctx.readState();
 
-          const response = await this.outrun(
-            1,
+          const response = await this.beforeLock(
             async () =>
               await request(this.ctx.app.getHttpServer())
                 .delete('/api/tools/notes/291')
@@ -1166,8 +1165,7 @@ export class NoteE2E {
         await this.withNote(async () => {
           const arrangedState = await this.ctx.readState();
 
-          const response = await this.outrun(
-            1,
+          const response = await this.beforeLock(
             async () =>
               await request(this.ctx.app.getHttpServer())
                 .delete('/api/tools/notes/291')
@@ -1193,7 +1191,7 @@ export class NoteE2E {
           const response = await E2EFaultHelper.beforeStatement(
             {
               dataSource: this.ctx.dataSource,
-              pattern: /^UPDATE `note`/,
+              pattern: /^SELECT .* FROM `note` .* FOR UPDATE/,
               action: () => this.ctx.dataSource.query('DELETE FROM note WHERE id = 291'),
             },
             async () =>
@@ -1270,6 +1268,24 @@ export class NoteE2E {
         action: async () => {
           if (writes < times) {
             writes += 1;
+            await this.ctx.dataSource.query('UPDATE note SET version = version + 1 WHERE id = 291');
+          }
+        },
+      },
+      work,
+    );
+  }
+
+  private async beforeLock<T>(work: () => Promise<T>): Promise<T> {
+    let isDone = false;
+
+    return await E2EFaultHelper.beforeStatement(
+      {
+        dataSource: this.ctx.dataSource,
+        pattern: /^SELECT .* FROM `note` .* FOR UPDATE/,
+        action: async () => {
+          if (!isDone) {
+            isDone = true;
             await this.ctx.dataSource.query('UPDATE note SET version = version + 1 WHERE id = 291');
           }
         },

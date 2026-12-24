@@ -63,17 +63,6 @@ describe('OrderPersistenceBuilder', () => {
     });
   });
 
-  describe('forExisting', () => {
-    it('selects the id of the order', () => {
-      const builder = new OrderPersistenceBuilder(baseBuilder).forExisting('600');
-
-      expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `Order`.`id` AS `Order_id` FROM `order` `Order` WHERE `Order`.`id` = ?',
-        ['600'],
-      ]);
-    });
-  });
-
   describe('forLockOne', () => {
     it('selects the id of the order under an exclusive lock', () => {
       const builder = new OrderPersistenceBuilder(baseBuilder).forLockOne('600');

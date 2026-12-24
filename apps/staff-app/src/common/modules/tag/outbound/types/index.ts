@@ -1,7 +1,4 @@
-export * from './queries/tag-common-find-subject-ids.query';
-export * from './queries/tag-common-find.query';
-export * from './queries/tag-common-replace.query';
+export * from './queries/tag-common-list-subject-ids.query';
+export * from './queries/tag-common-subject.query';
 
-export * from './records/tag-common-find-subject-ids.record';
-export * from './records/tag-common-find.record';
-export * from './records/tag-common-replace.record';
+export * from './views/tag-common-linked-tag.view';

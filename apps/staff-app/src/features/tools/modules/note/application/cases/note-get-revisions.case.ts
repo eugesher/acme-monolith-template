@@ -1,31 +1,22 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { PaginationHelper, type IPage } from '@acme-libs/toolkit';
 
-import { PaginationHelper } from '@acme-libs/toolkit';
+import { NoteNotFoundException } from '../../domain';
+import type { INoteReadRepositoryPort, INoteRevisionView } from '../../outbound';
+import type { INoteGetRevisionsCommand } from '../types';
 
-import { NoteGetRevisionsModel } from '../../domain';
-import {
-  NOTE_GET_REVISIONS_REPOSITORY_PORT,
-  type INoteGetRevisionsRepositoryPort,
-} from '../../outbound';
-import { NoteAccessService } from '../services/note-access.service';
-import type { INoteGetRevisionsCommand, INoteGetRevisionsView } from '../types';
-
-@Injectable()
 export class NoteGetRevisionsCase {
-  constructor(
-    private readonly accessService: NoteAccessService,
-    @Inject(NOTE_GET_REVISIONS_REPOSITORY_PORT)
-    private readonly repository: INoteGetRevisionsRepositoryPort,
-  ) {}
+  constructor(private readonly readRepository: INoteReadRepositoryPort) {}
 
-  public async execute(command: INoteGetRevisionsCommand): Promise<INoteGetRevisionsView> {
+  public async execute(command: INoteGetRevisionsCommand): Promise<IPage<INoteRevisionView>> {
     const { noteId, authorId } = command;
+    const note = await this.readRepository.findOwned({ noteId, authorId });
 
-    await this.accessService.assertOwned({ noteId, authorId });
+    if (!note) {
+      throw new NoteNotFoundException(noteId);
+    }
 
     const { limit, offset, page } = PaginationHelper.clampPageWindow({ query: command });
-    const [records, total] = await this.repository.list({ limit, offset, noteId });
-    const data = NoteGetRevisionsModel.toViewData(records);
+    const [data, total] = await this.readRepository.listRevisions({ limit, offset, noteId });
 
     return PaginationHelper.toPage({ data, page, limit, total });
   }

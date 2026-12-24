@@ -1,89 +1,76 @@
 import { NoteGetListCase } from '../note-get-list.case';
-import type { INoteGetListRepositoryPort } from '../../../outbound';
+import type { INoteReadRepositoryPort, INoteSummaryView } from '../../../outbound';
 
 describe('NoteGetListCase', () => {
-  let repository: jest.Mocked<INoteGetListRepositoryPort>;
+  let note: INoteSummaryView;
+  let readRepository: jest.Mocked<INoteReadRepositoryPort>;
   let getListCase: NoteGetListCase;
 
   beforeEach(() => {
-    repository = { list: jest.fn() };
-    repository.list.mockResolvedValue([
-      [
-        {
-          id: '7',
-          subjectType: 'product',
-          subjectId: '42',
-          title: 'Customer call',
-          authorId: 'admin-1',
-          resolved: false,
-          version: 2,
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-02T00:00:00.000Z'),
-        },
-      ],
-      1,
-    ]);
-    getListCase = new NoteGetListCase(repository);
+    note = {
+      id: '1',
+      subjectType: 'order',
+      subjectId: '600',
+      title: 'Delivery',
+      authorId: '7',
+      resolved: false,
+      version: 3,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
+    readRepository = { list: jest.fn(), listRevisions: jest.fn(), findOwned: jest.fn() };
+    readRepository.list.mockResolvedValue([[note], 41]);
+    getListCase = new NoteGetListCase(readRepository);
   });
 
   describe('execute', () => {
-    it('lists the notes of the author on the default page when nothing else is filtered', async () => {
+    it('answers a page of the notes of the author, filtered as asked', async () => {
       const page = await getListCase.execute({
-        page: undefined,
-        limit: undefined,
-        subjectType: undefined,
-        subjectId: undefined,
-        resolved: undefined,
-        authorId: 'admin-1',
+        page: 2,
+        limit: 20,
+        subjectType: 'order',
+        subjectId: '600',
+        resolved: false,
+        authorId: '7',
       });
 
-      expect(repository.list).toHaveBeenCalledWith({
+      expect(readRepository.list).toHaveBeenCalledWith({
         limit: 20,
-        offset: 0,
-        subjectType: undefined,
-        subjectId: undefined,
-        resolved: undefined,
-        authorId: 'admin-1',
+        offset: 20,
+        subjectType: 'order',
+        subjectId: '600',
+        resolved: false,
+        authorId: '7',
       });
       expect(page).toEqual({
-        page: 1,
+        page: 2,
         limit: 20,
         count: 1,
-        pageCount: 1,
-        total: 1,
-        data: [
-          {
-            id: '7',
-            subjectType: 'product',
-            subjectId: '42',
-            title: 'Customer call',
-            authorId: 'admin-1',
-            resolved: false,
-            version: 2,
-            createdAt: '2026-01-01T00:00:00.000Z',
-            updatedAt: '2026-01-02T00:00:00.000Z',
-          },
-        ],
+        pageCount: 3,
+        total: 41,
+        data: [note],
       });
     });
 
-    it('passes a subject, a resolution filter and a clamped window', async () => {
+    it.each([
+      ['defaults an absent window', undefined, undefined, { limit: 20, offset: 0 }],
+      ['caps the limit at 100', 1, 500, { limit: 100, offset: 0 }],
+    ])('%s', async (_case, page, limit, pageWindow) => {
       await getListCase.execute({
-        page: 0,
-        limit: 500,
-        subjectType: 'product',
-        subjectId: '42',
-        resolved: false,
-        authorId: 'admin-1',
+        page,
+        limit,
+        subjectType: undefined,
+        subjectId: undefined,
+        resolved: undefined,
+        authorId: '7',
       });
 
-      expect(repository.list).toHaveBeenCalledWith({
-        limit: 100,
-        offset: 0,
-        subjectType: 'product',
-        subjectId: '42',
-        resolved: false,
-        authorId: 'admin-1',
+      expect(readRepository.list).toHaveBeenCalledWith({
+        ...pageWindow,
+        subjectType: undefined,
+        subjectId: undefined,
+        resolved: undefined,
+        authorId: '7',
       });
     });
   });

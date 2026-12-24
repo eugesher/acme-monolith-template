@@ -1,4 +1,7 @@
-import { TagCommonReplaceOutcomeEnum, type ITagCommonPort } from '@acme-staff/contracts/tag';
+import {
+  TagCommonSubjectTagNotFoundException,
+  type ITagCommonPort,
+} from '@acme-staff/contracts/tag';
 
 import { ProductTagCommonAdapter } from '../product-tag-common.adapter';
 
@@ -9,6 +12,7 @@ describe('ProductTagCommonAdapter', () => {
   beforeEach(() => {
     tag = { find: jest.fn(), replace: jest.fn(), findSubjectIds: jest.fn() };
     tag.find.mockResolvedValue([{ id: '300', name: 'fragile' }]);
+    tag.replace.mockResolvedValue([{ id: '300', name: 'fragile' }]);
     tag.findSubjectIds.mockResolvedValue(['100']);
     adapter = new ProductTagCommonAdapter(tag);
   });
@@ -23,32 +27,19 @@ describe('ProductTagCommonAdapter', () => {
   });
 
   describe('replace', () => {
-    it.each([TagCommonReplaceOutcomeEnum.REPLACED, TagCommonReplaceOutcomeEnum.UNCHANGED])(
-      'replaces the tags of the product through the common module and answers them for the outcome %s',
-      async (outcome) => {
-        tag.replace.mockResolvedValue({
-          outcome,
-          tags: [{ id: '300', name: 'fragile' }],
-          missingTagIds: [],
-        });
+    it('replaces the tags of the product through the common module and answers them', async () => {
+      const tags = await adapter.replace({ productId: '100', tagIds: ['300'] });
 
-        const tags = await adapter.replace({ productId: '100', tagIds: ['300'] });
-
-        expect(tag.replace).toHaveBeenCalledWith({
-          subjectType: 'product',
-          subjectId: '100',
-          tagIds: ['300'],
-        });
-        expect(tags).toEqual([{ id: '300', name: 'fragile' }]);
-      },
-    );
-
-    it('refuses missing tags with PRODUCT_TAG_NOT_FOUND and their ids', async () => {
-      tag.replace.mockResolvedValue({
-        outcome: TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND,
-        tags: [],
-        missingTagIds: ['999'],
+      expect(tag.replace).toHaveBeenCalledWith({
+        subjectType: 'product',
+        subjectId: '100',
+        tagIds: ['300'],
       });
+      expect(tags).toEqual([{ id: '300', name: 'fragile' }]);
+    });
+
+    it('answers missing tags with PRODUCT_TAG_NOT_FOUND and their ids', async () => {
+      tag.replace.mockRejectedValue(new TagCommonSubjectTagNotFoundException(['999']));
 
       await expect(
         adapter.replace({ productId: '100', tagIds: ['300', '999'] }),
@@ -57,6 +48,14 @@ describe('ProductTagCommonAdapter', () => {
         message: 'Some of the tags do not exist',
         details: { missingTagIds: ['999'] },
       });
+    });
+
+    it('lets any other error through as it is', async () => {
+      const error = new Error('database is down');
+
+      tag.replace.mockRejectedValue(error);
+
+      await expect(adapter.replace({ productId: '100', tagIds: ['300'] })).rejects.toBe(error);
     });
   });
 

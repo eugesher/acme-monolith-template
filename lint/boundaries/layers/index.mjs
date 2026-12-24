@@ -19,12 +19,10 @@ import { appsCommonModulesUnitOutboundTokens } from './apps/common/modules/unit/
 import { appsCommonModulesUnitOutboundTypesCommands } from './apps/common/modules/unit/outbound/types/commands.mjs';
 import { appsCommonModulesUnitOutboundTypesEnums } from './apps/common/modules/unit/outbound/types/enums.mjs';
 import { appsCommonModulesUnitOutboundTypesQueries } from './apps/common/modules/unit/outbound/types/queries.mjs';
-import { appsCommonModulesUnitOutboundTypesRecords } from './apps/common/modules/unit/outbound/types/records.mjs';
 import { appsCommonModulesUnitOutboundTypesIndex } from './apps/common/modules/unit/outbound/types/types-index.mjs';
 import { appsCommonModulesUnitOutboundTypesViews } from './apps/common/modules/unit/outbound/types/views.mjs';
 import { appsCommonModulesUnitPresentationFacade } from './apps/common/modules/unit/presentation/facade.mjs';
 import { appsCommonModulesUnitPresentationIndex } from './apps/common/modules/unit/presentation/presentation-index.mjs';
-import { appsCommonModulesUnitShellFacade } from './apps/common/modules/unit/shell/facade.mjs';
 import { appsCommonModulesUnitShellModule } from './apps/common/modules/unit/shell/module.mjs';
 import { appsCommonModulesUnitIndex } from './apps/common/modules/unit/unit-index.mjs';
 import { appsContracts } from './apps/contracts/contracts.mjs';
@@ -214,7 +212,6 @@ export const layers = layersOf(import.meta.dirname, [
   appsCommonModulesUnitOutboundTypesCommands,
   appsCommonModulesUnitOutboundTypesEnums,
   appsCommonModulesUnitOutboundTypesQueries,
-  appsCommonModulesUnitOutboundTypesRecords,
   appsCommonModulesUnitOutboundTypesViews,
   appsCommonModulesUnitOutboundTypesIndex,
   appsCommonModulesUnitOutboundIndex,
@@ -226,7 +223,6 @@ export const layers = layersOf(import.meta.dirname, [
   appsCommonModulesUnitInfrastructureIndex,
   appsCommonModulesUnitPresentationFacade,
   appsCommonModulesUnitPresentationIndex,
-  appsCommonModulesUnitShellFacade,
   appsCommonModulesUnitShellModule,
   appsCommonModulesIndex,
   appsCommonModulesUnitIndex,

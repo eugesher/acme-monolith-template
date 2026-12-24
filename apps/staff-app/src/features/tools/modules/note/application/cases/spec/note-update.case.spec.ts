@@ -1,173 +1,142 @@
-import { CorrelationContextHelper } from '@acme-libs/observability';
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
-import { NoteUpdateModel } from '../../../domain';
+import { NoteAggregate, type INoteReconstitute } from '../../../domain';
+import { NoteWriteService } from '../../services/note-write.service';
 import { NoteUpdateCase } from '../note-update.case';
-import type { INoteUpdateRepositoryPort } from '../../../outbound';
-import type { NoteWriteService } from '../../services/note-write.service';
+import type { INoteRepositoryPort } from '../../../outbound';
 
 describe('NoteUpdateCase', () => {
-  let writeService: jest.Mocked<Pick<NoteWriteService, 'write'>>;
-  let repository: jest.Mocked<INoteUpdateRepositoryPort>;
+  let record: INoteReconstitute;
+  let repository: jest.Mocked<INoteRepositoryPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
   let updateCase: NoteUpdateCase;
 
   beforeEach(() => {
-    writeService = { write: jest.fn() };
-    writeService.write.mockResolvedValue({
-      note: NoteUpdateModel.reconstitute({
-        id: '7',
-        subjectType: 'product',
-        subjectId: '42',
-        title: 'Customer call',
-        body: 'Supplier confirmed',
-        authorId: '2',
-        resolved: false,
-        version: 3,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-03T00:00:00.000Z'),
-      }),
-      answer: true,
+    record = {
+      id: '1',
+      subjectType: 'order',
+      subjectId: '600',
+      title: 'Delivery',
+      body: 'Call before delivery',
+      authorId: '7',
+      resolved: false,
+      version: 3,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    repository = {
+      findOwned: jest.fn(),
+      lockOwned: jest.fn(),
+      insert: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    };
+    repository.findOwned.mockResolvedValue(NoteAggregate.reconstitute(record));
+    repository.update.mockImplementation((note) => {
+      const { title, body, resolved } = note.toSnapshot();
+
+      return Promise.resolve(
+        NoteAggregate.reconstitute({ ...record, title, body, resolved, version: 4 }),
+      );
     });
-    repository = { insertRevision: jest.fn() };
-    repository.insertRevision.mockResolvedValue(undefined);
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
+    transaction.run.mockImplementation((work) => work());
     logger = makePinoLoggerMock();
-    updateCase = new NoteUpdateCase(
-      writeService as unknown as NoteWriteService,
-      repository,
-      logger,
-    );
+    updateCase = new NoteUpdateCase(new NoteWriteService(repository, transaction, logger), logger);
   });
 
   describe('execute', () => {
-    it('updates through the write service and answers the stored note', async () => {
+    it('updates the note of the author and answers it as stored', async () => {
       const view = await updateCase.execute({
-        noteId: '7',
-        title: undefined,
-        body: 'Supplier confirmed',
-        authorId: '2',
-        expectedVersion: 2,
+        noteId: '1',
+        title: ' Address ',
+        body: undefined,
+        authorId: '7',
+        expectedVersion: undefined,
       });
 
-      expect(writeService.write).toHaveBeenCalledWith(
-        { noteId: '7', authorId: '2', expectedVersion: 2 },
-        NoteUpdateModel.reconstitute,
-        expect.any(Function),
-        expect.any(Function),
-      );
-      expect(view).toEqual({
-        id: '7',
-        subjectType: 'product',
-        subjectId: '42',
-        title: 'Customer call',
-        body: 'Supplier confirmed',
-        authorId: '2',
-        resolved: false,
-        version: 3,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-03T00:00:00.000Z',
+      expect(repository.findOwned).toHaveBeenCalledWith({ noteId: '1', authorId: '7' });
+      expect(view).toMatchObject({
+        id: '1',
+        title: 'Address',
+        body: 'Call before delivery',
+        version: 4,
       });
+    });
+
+    it('names the author as the editor of the revision', async () => {
+      await updateCase.execute({
+        noteId: '1',
+        title: undefined,
+        body: 'Back door',
+        authorId: '7',
+        expectedVersion: 3,
+      });
+
+      expect(repository.update.mock.calls[0][0].pendingChanges).toEqual({
+        titleBefore: 'Delivery',
+        titleAfter: 'Delivery',
+        bodyBefore: 'Call before delivery',
+        bodyAfter: 'Back door',
+        editorId: '7',
+      });
+    });
+
+    it('logs the change after the commit', async () => {
+      await updateCase.execute({
+        noteId: '1',
+        title: 'Address',
+        body: undefined,
+        authorId: '7',
+        expectedVersion: undefined,
+      });
+
+      const [hook] = transaction.afterCommit.mock.calls[0];
+
+      expect(logger.info).not.toHaveBeenCalled();
+
+      await hook();
+
       expect(logger.info).toHaveBeenCalledWith(
-        { id: '7', authorId: '2', version: 3 },
+        { id: '1', authorId: '7', version: 4 },
         'Note updated',
       );
     });
 
-    it('answers a note that did not change and logs a no-op', async () => {
-      writeService.write.mockResolvedValue({
-        note: NoteUpdateModel.reconstitute({
-          id: '7',
-          subjectType: 'product',
-          subjectId: '42',
-          title: 'Customer call',
-          body: 'Supplier confirmed',
-          authorId: '2',
-          resolved: false,
-          version: 3,
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-03T00:00:00.000Z'),
-        }),
-        answer: false,
-      });
-
+    it('logs a no-op and writes nothing when nothing changes', async () => {
       const view = await updateCase.execute({
-        noteId: '7',
-        title: undefined,
+        noteId: '1',
+        title: 'Delivery',
         body: undefined,
-        authorId: '2',
+        authorId: '7',
         expectedVersion: undefined,
       });
 
-      expect(view.version).toBe(3);
-      expect(logger.info).toHaveBeenCalledTimes(1);
+      expect(view).toMatchObject({ title: 'Delivery', version: 3 });
+      expect(repository.update).not.toHaveBeenCalled();
       expect(logger.info).toHaveBeenCalledWith(
-        { id: '7', authorId: '2', version: 3 },
+        { id: '1', authorId: '7', version: 3 },
         'Note update was a no-op',
       );
     });
 
-    it('logs nothing when the write fails', async () => {
-      writeService.write.mockRejectedValue(new Error('NOTE_RESOLVED'));
+    it('refuses a resolved note with NOTE_RESOLVED', async () => {
+      repository.findOwned.mockResolvedValue(
+        NoteAggregate.reconstitute({ ...record, resolved: true }),
+      );
 
       await expect(
         updateCase.execute({
-          noteId: '7',
-          title: undefined,
-          body: 'Supplier confirmed',
-          authorId: '2',
+          noteId: '1',
+          title: 'Address',
+          body: undefined,
+          authorId: '7',
           expectedVersion: undefined,
         }),
-      ).rejects.toThrow('NOTE_RESOLVED');
-      expect(logger.info).not.toHaveBeenCalled();
-    });
-
-    it('hands the write service a change of the note and a step that inserts its revision', async () => {
-      const note = NoteUpdateModel.reconstitute({
-        id: '7',
-        subjectType: 'product',
-        subjectId: '42',
-        title: 'Customer call',
-        body: 'Check the supplier',
-        authorId: '2',
-        resolved: false,
-        version: 2,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-03T00:00:00.000Z'),
-      });
-
-      await updateCase.execute({
-        noteId: '7',
-        title: 'Supplier call',
-        body: 'Supplier confirmed',
-        authorId: '2',
-        expectedVersion: undefined,
-      });
-
-      const [, , mutate, afterUpdate] = writeService.write.mock.calls[0] as unknown as [
-        unknown,
-        unknown,
-        (note: NoteUpdateModel) => unknown,
-        (note: NoteUpdateModel) => Promise<void>,
-      ];
-
-      const answer = mutate(note);
-
-      await CorrelationContextHelper.run(
-        () => afterUpdate(note),
-        'c0ffee00-0000-4000-8000-000000000001',
-      );
-
-      expect(answer).toBe(true);
-      expect(repository.insertRevision).toHaveBeenCalledWith({
-        noteId: '7',
-        noteVersion: 3,
-        titleBefore: 'Customer call',
-        titleAfter: 'Supplier call',
-        bodyBefore: 'Check the supplier',
-        bodyAfter: 'Supplier confirmed',
-        editorId: '2',
-        correlationId: 'c0ffee00-0000-4000-8000-000000000001',
-      });
+      ).rejects.toMatchObject({ code: 'NOTE_RESOLVED' });
+      expect(repository.update).not.toHaveBeenCalled();
     });
   });
 });

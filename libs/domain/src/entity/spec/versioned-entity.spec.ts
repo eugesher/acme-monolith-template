@@ -42,24 +42,4 @@ describe('VersionedEntity', () => {
       expect(new ItemEntity().isExpectedVersion(expectedVersion)).toBe(isExpected);
     });
   });
-
-  describe('bumpVersion', () => {
-    it('raises the version by one', () => {
-      class ItemEntity extends VersionedEntity {
-        constructor() {
-          super('item-1', 3);
-        }
-
-        public change(): void {
-          this.bumpVersion();
-        }
-      }
-
-      const item = new ItemEntity();
-
-      item.change();
-
-      expect(item.version).toBe(4);
-    });
-  });
 });

@@ -2,13 +2,13 @@ import { SelectQueryBuilder } from 'typeorm';
 
 import { OrderProduct, Product, type Order } from '@acme-core/entities';
 
-import type { IOrderGetManyListQuery } from '../../../outbound';
+import type { IOrderListQuery } from '../../../outbound';
 
 export class OrderPersistenceBuilder extends SelectQueryBuilder<Order> {
   private readonly orderProductAlias = OrderProduct.name;
   private readonly productAlias = Product.name;
 
-  public forList(query: IOrderGetManyListQuery): this {
+  public forList(query: IOrderListQuery): this {
     const { limit, offset, orderIds } = query;
 
     this.selectOrder();
@@ -34,12 +34,6 @@ export class OrderPersistenceBuilder extends SelectQueryBuilder<Order> {
       ])
       .whereId(orderId)
       .orderBy(`${this.orderProductAlias}.id`, 'ASC');
-
-    return this;
-  }
-
-  public forExisting(orderId: string): this {
-    this.select([`${this.alias}.id`]).whereId(orderId);
 
     return this;
   }

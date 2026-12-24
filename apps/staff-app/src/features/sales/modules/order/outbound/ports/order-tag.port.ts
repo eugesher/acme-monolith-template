@@ -1,15 +1,16 @@
+import type { PortToken } from '@acme-libs/toolkit';
+
 import type {
   IOrderTagFindCommand,
   IOrderTagFindOrderIdsCommand,
-  IOrderTagFindView,
   IOrderTagReplaceCommand,
-  IOrderTagReplaceView,
+  IOrderTagView,
 } from '../types';
 
 export interface IOrderTagPort {
-  find(command: IOrderTagFindCommand): Promise<IOrderTagFindView[]>;
-  replace(command: IOrderTagReplaceCommand): Promise<IOrderTagReplaceView>;
+  find(command: IOrderTagFindCommand): Promise<IOrderTagView[]>;
+  replace(command: IOrderTagReplaceCommand): Promise<IOrderTagView[]>;
   findOrderIds(command: IOrderTagFindOrderIdsCommand): Promise<string[]>;
 }
 
-export const ORDER_TAG_PORT = Symbol('ORDER_TAG_PORT');
+export const ORDER_TAG_PORT: PortToken<IOrderTagPort> = Symbol('ORDER_TAG_PORT');

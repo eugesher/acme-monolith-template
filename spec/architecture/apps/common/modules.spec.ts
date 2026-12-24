@@ -58,12 +58,42 @@ describe('common modules (common/modules/<module>)', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('common outbound may NOT reach domain — a port speaks its own types', async () => {
+    it.each(['outbound/ports', 'infrastructure/persistence'])(
+      'common %s MAY reach domain — a write repository takes and answers a root',
+      async (layer) => {
+        await expect({
+          file: `apps/__common-fixture__/src/common/modules/idempotency/${layer}/__fixture__.ts`,
+          code: 'import { x } from "../../domain";',
+        }).toPassArchitectureLint();
+      },
+    );
+
+    it.each(['queries', 'views'])(
+      'common outbound/types/%s may NOT reach domain — they speak their own words',
+      async (folder) => {
+        await expect({
+          file: `apps/__common-fixture__/src/common/modules/idempotency/outbound/types/${folder}/__fixture__.ts`,
+          code: 'import { x } from "../../../domain";',
+        }).toBreakRule('boundaries/dependencies');
+      },
+    );
+
+    it('common application MAY take the transaction port and the logger port', async () => {
       await expect({
-        file: 'apps/__common-fixture__/src/common/modules/idempotency/outbound/ports/__fixture__.ts',
-        code: 'import { x } from "../../domain";',
-      }).toBreakRule('boundaries/dependencies');
+        file: 'apps/__common-fixture__/src/common/modules/idempotency/application/__fixture__.ts',
+        code: 'import type { ITransactionPort } from "@acme-libs/contracts/local-storage";\nimport type { ILoggerPort } from "@acme-libs/contracts/observability";',
+      }).toPassArchitectureLint();
     });
+
+    it.each(['@nestjs/common', 'nestjs-pino'])(
+      'common application may NOT import %s — a case is a plain class',
+      async (source) => {
+        await expect({
+          file: 'apps/__common-fixture__/src/common/modules/idempotency/application/__fixture__.ts',
+          code: `import { x } from "${source}";`,
+        }).toBreakRule('boundaries/dependencies');
+      },
+    );
 
     it.each(['typeorm', '@acme-libs/contracts/database'])(
       'common infrastructure MAY import the persistence package %s',

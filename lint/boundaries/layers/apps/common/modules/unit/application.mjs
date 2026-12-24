@@ -3,12 +3,11 @@ export const appsCommonModulesUnitApplication = {
   pattern: 'apps/*/src/common/modules/*/application/**',
   capture: ['app', 'unit'],
   allow: [
-    '@nestjs/common',
-    'nestjs-pino',
-
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
+    '@acme-libs/contracts/local-storage',
+    '@acme-libs/contracts/observability',
 
     '@acme-<app>/contracts/<unit>',
 

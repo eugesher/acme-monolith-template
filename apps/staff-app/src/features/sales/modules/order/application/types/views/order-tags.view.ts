@@ -1,6 +1,5 @@
+import type { IOrderTagView } from '../../../outbound';
+
 export interface IOrderTagsView {
-  data: {
-    id: string;
-    name: string;
-  }[];
+  data: IOrderTagView[];
 }

@@ -44,6 +44,20 @@ describe('NotePersistenceBuilder', () => {
     });
   });
 
+  describe('forLockOwned', () => {
+    it('selects the note of the author under an exclusive lock', () => {
+      const builder = new NotePersistenceBuilder(baseBuilder).forLockOwned({
+        noteId: '1',
+        authorId: '2',
+      });
+
+      expect(builder.getQueryAndParameters()).toEqual([
+        'SELECT `Note`.`id` AS `Note_id`, `Note`.`subjectType` AS `Note_subjectType`, `Note`.`subjectId` AS `Note_subjectId`, `Note`.`title` AS `Note_title`, `Note`.`authorId` AS `Note_authorId`, `Note`.`resolved` AS `Note_resolved`, `Note`.`version` AS `Note_version`, `Note`.`createdAt` AS `Note_createdAt`, `Note`.`updatedAt` AS `Note_updatedAt`, `Note`.`body` AS `Note_body` FROM `note` `Note` WHERE ( `Note`.`id` = ? AND `Note`.`authorId` = ? ) AND ( `Note`.`deletedAt` IS NULL ) FOR UPDATE',
+        ['1', '2'],
+      ]);
+    });
+  });
+
   describe('forOne', () => {
     it('selects the inserted note by id', () => {
       const builder = new NotePersistenceBuilder(baseBuilder).forOne('1');

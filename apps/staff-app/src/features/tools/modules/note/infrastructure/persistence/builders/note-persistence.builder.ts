@@ -2,10 +2,10 @@ import { SelectQueryBuilder } from 'typeorm';
 
 import type { Note } from '@acme-staff/common/entities';
 
-import type { INoteAccessFindOwnedQuery, INoteGetListQuery } from '../../../outbound';
+import type { INoteListQuery, INoteOwnedQuery } from '../../../outbound';
 
 export class NotePersistenceBuilder extends SelectQueryBuilder<Note> {
-  public forOwned(query: INoteAccessFindOwnedQuery): this {
+  public forOwned(query: INoteOwnedQuery): this {
     const { noteId, authorId } = query;
 
     this.selectNote()
@@ -16,13 +16,19 @@ export class NotePersistenceBuilder extends SelectQueryBuilder<Note> {
     return this;
   }
 
+  public forLockOwned(query: INoteOwnedQuery): this {
+    this.forOwned(query).setLock('pessimistic_write');
+
+    return this;
+  }
+
   public forOne(noteId: string): this {
     this.selectNote().selectBody().whereId(noteId);
 
     return this;
   }
 
-  public forList(query: INoteGetListQuery): this {
+  public forList(query: INoteListQuery): this {
     const { limit, offset, subjectType, subjectId, resolved, authorId } = query;
 
     this.selectNote().where(`${this.alias}.authorId = :authorId`, { authorId });

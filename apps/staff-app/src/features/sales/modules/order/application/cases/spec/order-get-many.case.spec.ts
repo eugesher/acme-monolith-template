@@ -1,65 +1,71 @@
 import { OrderGetManyCase } from '../order-get-many.case';
-import type { IOrderGetManyRepositoryPort, IOrderTagPort } from '../../../outbound';
+import type { IOrderReadRepositoryPort, IOrderSummaryView, IOrderTagPort } from '../../../outbound';
 
 describe('OrderGetManyCase', () => {
-  let repository: jest.Mocked<IOrderGetManyRepositoryPort>;
+  let orderView: IOrderSummaryView;
+  let readRepository: jest.Mocked<IOrderReadRepositoryPort>;
   let tag: jest.Mocked<IOrderTagPort>;
   let getManyCase: OrderGetManyCase;
 
   beforeEach(() => {
-    repository = { list: jest.fn() };
-    repository.list.mockResolvedValue([
-      [{ id: '600', customerId: 'customer-1', createdAt: new Date('2026-01-03T00:00:00.000Z') }],
-      1,
-    ]);
+    orderView = {
+      id: '12',
+      customerId: '101',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    readRepository = { list: jest.fn(), findOne: jest.fn(), lockOne: jest.fn() };
+    readRepository.list.mockResolvedValue([[orderView], 41]);
     tag = { find: jest.fn(), replace: jest.fn(), findOrderIds: jest.fn() };
-    tag.findOrderIds.mockResolvedValue(['600']);
-    getManyCase = new OrderGetManyCase(repository, tag);
+    tag.findOrderIds.mockResolvedValue(['12', '14']);
+    getManyCase = new OrderGetManyCase(readRepository, tag);
   });
 
   describe('execute', () => {
-    it('lists the orders of all customers in the default window', async () => {
-      const page = await getManyCase.execute({
-        page: undefined,
-        limit: undefined,
-        tagId: undefined,
-      });
+    it('answers a page of orders', async () => {
+      const page = await getManyCase.execute({ page: 2, limit: 20, tagId: undefined });
 
-      expect(repository.list).toHaveBeenCalledWith({ limit: 20, offset: 0, orderIds: undefined });
+      expect(readRepository.list).toHaveBeenCalledWith({
+        limit: 20,
+        offset: 20,
+        orderIds: undefined,
+      });
       expect(tag.findOrderIds).not.toHaveBeenCalled();
       expect(page).toEqual({
-        page: 1,
+        page: 2,
         limit: 20,
         count: 1,
-        pageCount: 1,
-        total: 1,
-        data: [{ id: '600', customerId: 'customer-1', createdAt: '2026-01-03T00:00:00.000Z' }],
+        pageCount: 3,
+        total: 41,
+        data: [orderView],
       });
     });
 
-    it('clamps the page limit to 100', async () => {
-      await getManyCase.execute({ page: 3, limit: 500, tagId: undefined });
+    it.each([
+      ['defaults an absent window', undefined, undefined, { limit: 20, offset: 0 }],
+      ['caps the limit at 100', 1, 500, { limit: 100, offset: 0 }],
+    ])('%s', async (_case, page, limit, pageWindow) => {
+      await getManyCase.execute({ page, limit, tagId: undefined });
 
-      expect(repository.list).toHaveBeenCalledWith({
-        limit: 100,
-        offset: 200,
-        orderIds: undefined,
-      });
+      expect(readRepository.list).toHaveBeenCalledWith({ ...pageWindow, orderIds: undefined });
     });
 
     it('lists only the orders that carry the tag', async () => {
-      await getManyCase.execute({ page: undefined, limit: undefined, tagId: '302' });
+      await getManyCase.execute({ page: 1, limit: 20, tagId: '300' });
 
-      expect(tag.findOrderIds).toHaveBeenCalledWith({ tagId: '302' });
-      expect(repository.list).toHaveBeenCalledWith({ limit: 20, offset: 0, orderIds: ['600'] });
+      expect(tag.findOrderIds).toHaveBeenCalledWith({ tagId: '300' });
+      expect(readRepository.list).toHaveBeenCalledWith({
+        limit: 20,
+        offset: 0,
+        orderIds: ['12', '14'],
+      });
     });
 
     it('answers an empty page without a query when no order carries the tag', async () => {
       tag.findOrderIds.mockResolvedValue([]);
 
-      const page = await getManyCase.execute({ page: undefined, limit: undefined, tagId: '302' });
+      const page = await getManyCase.execute({ page: 1, limit: 20, tagId: '300' });
 
-      expect(repository.list).not.toHaveBeenCalled();
+      expect(readRepository.list).not.toHaveBeenCalled();
       expect(page).toEqual({ page: 1, limit: 20, count: 0, pageCount: 0, total: 0, data: [] });
     });
   });

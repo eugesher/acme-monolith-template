@@ -1,22 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { PaginationHelper, type IPage } from '@acme-libs/toolkit';
 
-import { PaginationHelper } from '@acme-libs/toolkit';
+import type { INoteReadRepositoryPort, INoteSummaryView } from '../../outbound';
+import type { INoteGetListCommand } from '../types';
 
-import { NoteGetListModel } from '../../domain';
-import { NOTE_GET_LIST_REPOSITORY_PORT, type INoteGetListRepositoryPort } from '../../outbound';
-import type { INoteGetListCommand, INoteGetListView } from '../types';
-
-@Injectable()
 export class NoteGetListCase {
-  constructor(
-    @Inject(NOTE_GET_LIST_REPOSITORY_PORT)
-    private readonly repository: INoteGetListRepositoryPort,
-  ) {}
+  constructor(private readonly readRepository: INoteReadRepositoryPort) {}
 
-  public async execute(command: INoteGetListCommand): Promise<INoteGetListView> {
+  public async execute(command: INoteGetListCommand): Promise<IPage<INoteSummaryView>> {
     const { subjectType, subjectId, resolved, authorId } = command;
     const { limit, offset, page } = PaginationHelper.clampPageWindow({ query: command });
-    const [records, total] = await this.repository.list({
+    const [data, total] = await this.readRepository.list({
       limit,
       offset,
       subjectType,
@@ -24,7 +17,6 @@ export class NoteGetListCase {
       resolved,
       authorId,
     });
-    const data = NoteGetListModel.toViewData(records);
 
     return PaginationHelper.toPage({ data, page, limit, total });
   }

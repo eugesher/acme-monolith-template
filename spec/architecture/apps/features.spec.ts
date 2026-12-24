@@ -155,10 +155,17 @@ describe('features', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('application MAY use the observability lib', async () => {
+    it('application may NOT use the observability lib — it logs through the logger port', async () => {
       await expect({
         file: 'apps/__features-fixture__/src/features/product/application/cases/__fixture__.ts',
         code: 'import { x } from "../../../../../../../libs/observability/src";',
+      }).toBreakRule('boundaries/dependencies');
+    });
+
+    it('persistence MAY use the observability lib — a repository stores the correlation id', async () => {
+      await expect({
+        file: 'apps/__features-fixture__/src/features/product/infrastructure/persistence/repositories/__fixture__.ts',
+        code: 'import { x } from "../../../../../../../../libs/observability/src";',
       }).toPassArchitectureLint();
     });
 

@@ -1,45 +1,49 @@
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
-import { TagUpdateModel } from '../../../domain';
-import {
-  TagUpdateOutcomeEnum,
-  type ITagTransactionPort,
-  type ITagUpdateRepositoryPort,
-} from '../../../outbound';
+import { TagAggregate, type ITagReconstitute } from '../../../domain';
 import { TagUpdateCase } from '../tag-update.case';
-import type { TagAccessService } from '../../services/tag-access.service';
+import type { ITagRepositoryPort } from '../../../outbound';
 
 describe('TagUpdateCase', () => {
   let calls: string[];
-  let accessService: jest.Mocked<Pick<TagAccessService, 'load'>>;
-  let repository: jest.Mocked<ITagUpdateRepositoryPort>;
-  let transaction: jest.Mocked<ITagTransactionPort>;
+  let record: ITagReconstitute;
+  let repository: jest.Mocked<ITagRepositoryPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
   let updateCase: TagUpdateCase;
 
   beforeEach(() => {
     calls = [];
-    accessService = { load: jest.fn() };
-    accessService.load
-      .mockResolvedValueOnce(
-        TagUpdateModel.reconstitute({
-          id: '300',
-          name: 'fragile',
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        }),
-      )
-      .mockResolvedValueOnce(
-        TagUpdateModel.reconstitute({
-          id: '300',
-          name: 'handle-with-care',
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+    record = {
+      id: '300',
+      name: 'fragile',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    repository = {
+      lockOne: jest.fn(),
+      insert: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    };
+    repository.lockOne.mockImplementation(() => {
+      calls.push('lockOne');
+
+      return Promise.resolve(TagAggregate.reconstitute(record));
+    });
+    repository.update.mockImplementation((tag) => {
+      calls.push('update');
+
+      return Promise.resolve(
+        TagAggregate.reconstitute({
+          ...record,
+          name: tag.toSnapshot().name,
+          updatedAt: new Date('2026-01-03T00:00:00.000Z'),
         }),
       );
-    repository = { update: jest.fn() };
-    repository.update.mockResolvedValue(TagUpdateOutcomeEnum.UPDATED);
-    transaction = { run: jest.fn() };
+    });
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
 
@@ -50,128 +54,64 @@ describe('TagUpdateCase', () => {
       return result;
     });
     logger = makePinoLoggerMock();
-    updateCase = new TagUpdateCase(
-      accessService as unknown as TagAccessService,
-      repository,
-      transaction,
-      logger,
-    );
+    updateCase = new TagUpdateCase(repository, transaction, logger);
   });
 
   describe('execute', () => {
-    it('stores the new name and answers the stored tag', async () => {
-      const view = await updateCase.execute({ tagId: '300', name: ' handle-with-care ' });
+    it('locks the tag, then renames it in the same transaction and answers it as stored', async () => {
+      const view = await updateCase.execute({ tagId: '300', name: ' heavy ' });
 
-      expect(repository.update).toHaveBeenCalledWith({ id: '300', name: 'handle-with-care' });
-      expect(accessService.load).toHaveBeenNthCalledWith(
-        1,
-        { tagId: '300' },
-        TagUpdateModel.reconstitute,
-      );
-      expect(accessService.load).toHaveBeenNthCalledWith(
-        2,
-        { tagId: '300' },
-        TagUpdateModel.reconstitute,
-      );
+      expect(repository.lockOne).toHaveBeenCalledWith('300');
+      expect(calls).toEqual(['begin', 'lockOne', 'update', 'commit']);
       expect(view).toEqual({
         id: '300',
-        name: 'handle-with-care',
+        name: 'heavy',
         createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-02T00:00:00.000Z',
+        updatedAt: '2026-01-03T00:00:00.000Z',
       });
-      expect(logger.info).toHaveBeenCalledWith(
-        { id: '300', name: 'handle-with-care' },
-        'Tag updated',
-      );
     });
 
-    it('updates and reads the tag back inside one transaction', async () => {
-      accessService.load.mockReset();
-      accessService.load
-        .mockImplementationOnce(() => {
-          calls.push('load');
+    it('logs the change after the commit', async () => {
+      await updateCase.execute({ tagId: '300', name: 'heavy' });
 
-          return Promise.resolve(
-            TagUpdateModel.reconstitute({
-              id: '300',
-              name: 'fragile',
-              createdAt: new Date('2026-01-01T00:00:00.000Z'),
-              updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-            }),
-          );
-        })
-        .mockImplementationOnce(() => {
-          calls.push('load');
+      const [hook] = transaction.afterCommit.mock.calls[0];
 
-          return Promise.resolve(
-            TagUpdateModel.reconstitute({
-              id: '300',
-              name: 'handle-with-care',
-              createdAt: new Date('2026-01-01T00:00:00.000Z'),
-              updatedAt: new Date('2026-01-02T00:00:00.000Z'),
-            }),
-          );
-        });
-      repository.update.mockImplementation(() => {
-        calls.push('update');
+      expect(logger.info).not.toHaveBeenCalled();
 
-        return Promise.resolve(TagUpdateOutcomeEnum.UPDATED);
-      });
+      await hook();
 
-      await updateCase.execute({ tagId: '300', name: 'handle-with-care' });
-
-      expect(transaction.run).toHaveBeenCalledTimes(1);
-      expect(calls).toEqual(['load', 'begin', 'update', 'load', 'commit']);
+      expect(logger.info).toHaveBeenCalledWith({ id: '300', name: 'heavy' }, 'Tag updated');
     });
 
-    it.each([
-      ['the name does not change', 'fragile'],
-      ['the name is left out', undefined],
-    ])('writes nothing and logs a no-op when %s', async (_case, name) => {
-      const view = await updateCase.execute({ tagId: '300', name });
+    it('logs a no-op and writes nothing when the name stays', async () => {
+      const view = await updateCase.execute({ tagId: '300', name: undefined });
 
-      expect(transaction.run).not.toHaveBeenCalled();
+      expect(view).toMatchObject({ name: 'fragile', updatedAt: '2026-01-01T00:00:00.000Z' });
       expect(repository.update).not.toHaveBeenCalled();
-      expect(accessService.load).toHaveBeenCalledTimes(1);
-      expect(view.name).toBe('fragile');
-      expect(logger.info).toHaveBeenCalledTimes(1);
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
       expect(logger.info).toHaveBeenCalledWith(
         { id: '300', name: 'fragile' },
         'Tag update was a no-op',
       );
     });
 
-    it('refuses an empty name with TAG_NAME_INVALID and writes nothing', async () => {
-      await expect(updateCase.execute({ tagId: '300', name: ' ' })).rejects.toMatchObject({
-        code: 'TAG_NAME_INVALID',
-        message: 'Tag.name must be a non-empty string of at most 64 characters',
-      });
-      expect(repository.update).not.toHaveBeenCalled();
-    });
+    it('refuses a taken name with TAG_NAME_TAKEN and announces nothing', async () => {
+      repository.update.mockResolvedValue(null);
 
-    it('turns a duplicate key into TAG_NAME_TAKEN', async () => {
-      repository.update.mockResolvedValue(TagUpdateOutcomeEnum.DUPLICATE);
-
-      await expect(updateCase.execute({ tagId: '300', name: 'promo' })).rejects.toMatchObject({
+      await expect(updateCase.execute({ tagId: '300', name: ' heavy ' })).rejects.toMatchObject({
         code: 'TAG_NAME_TAKEN',
-        message: 'A tag named promo already exists',
+        message: 'A tag named heavy already exists',
       });
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
 
-    it('rethrows any other error of the update', async () => {
-      repository.update.mockRejectedValue(new Error('connection lost'));
+    it('refuses an unknown tag with TAG_NOT_FOUND', async () => {
+      repository.lockOne.mockResolvedValue(null);
 
-      await expect(updateCase.execute({ tagId: '300', name: 'promo' })).rejects.toThrow(
-        'connection lost',
-      );
-    });
-
-    it('writes nothing for an unknown tag', async () => {
-      accessService.load.mockReset().mockRejectedValue(new Error('not found'));
-
-      await expect(updateCase.execute({ tagId: '999', name: 'promo' })).rejects.toThrow(
-        'not found',
-      );
+      await expect(updateCase.execute({ tagId: '999', name: 'heavy' })).rejects.toMatchObject({
+        code: 'TAG_NOT_FOUND',
+        message: 'Tag 999 was not found',
+      });
       expect(repository.update).not.toHaveBeenCalled();
     });
   });

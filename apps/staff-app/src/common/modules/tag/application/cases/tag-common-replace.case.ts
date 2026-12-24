@@ -1,86 +1,56 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
+import type { ITagCommonReplaceCommand, ITagCommonTagView } from '@acme-staff/contracts/tag';
 
-import {
-  TagCommonReplaceOutcomeEnum,
-  type ITagCommonReplaceCommand,
-  type ITagCommonReplaceView,
-} from '@acme-staff/contracts/tag';
+import type { ITagCommonReadRepositoryPort, ITagCommonRepositoryPort } from '../../outbound';
 
-import { TagCommonReplaceModel } from '../../domain';
-import {
-  TAG_COMMON_REPLACE_REPOSITORY_PORT,
-  TAG_COMMON_TRANSACTION_PORT,
-  type ITagCommonReplaceRepositoryPort,
-  type ITagCommonTransactionPort,
-} from '../../outbound';
-
-@Injectable()
 export class TagCommonReplaceCase {
   constructor(
-    @Inject(TAG_COMMON_REPLACE_REPOSITORY_PORT)
-    private readonly repository: ITagCommonReplaceRepositoryPort,
-    @Inject(TAG_COMMON_TRANSACTION_PORT)
-    private readonly transaction: ITagCommonTransactionPort,
-    @InjectPinoLogger(TagCommonReplaceCase.name)
-    private readonly logger: PinoLogger,
+    private readonly repository: ITagCommonRepositoryPort,
+    private readonly readRepository: ITagCommonReadRepositoryPort,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
-  public async execute(command: ITagCommonReplaceCommand): Promise<ITagCommonReplaceView> {
-    const { subjectType, subjectId } = command;
-    const replaceView = await this.transaction.run(() => this.replace(command));
-    const { outcome, tags } = replaceView;
-
-    if (outcome === TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND) {
-      return replaceView;
-    }
-
-    const replaceLoggerPayload = TagCommonReplaceModel.toLoggerPayload({
-      subjectType,
-      subjectId,
-      tags,
-    });
-
-    if (outcome === TagCommonReplaceOutcomeEnum.UNCHANGED) {
-      this.logger.info(replaceLoggerPayload, 'Subject tags replace was a no-op');
-
-      return replaceView;
-    }
-
-    this.logger.info(replaceLoggerPayload, 'Subject tags replaced');
-
-    return replaceView;
+  public async execute(command: ITagCommonReplaceCommand): Promise<ITagCommonTagView[]> {
+    return await this.transaction.run(() => this.replace(command));
   }
 
-  private async replace(command: ITagCommonReplaceCommand): Promise<ITagCommonReplaceView> {
+  private static subjectTagsOf(tags: ITagCommonTagView[]): { tagId: string }[] {
+    return tags.map(({ id }) => ({ tagId: id }));
+  }
+
+  private async replace(command: ITagCommonReplaceCommand): Promise<ITagCommonTagView[]> {
     const { subjectType, subjectId, tagIds } = command;
-    const tags = await this.repository.lockMany(tagIds);
-    const missingTagIds = TagCommonReplaceModel.missingTagIds(tagIds, tags);
+    const tags = await this.readRepository.lockTags(tagIds);
+    const knownTagIds = tags.map(({ id }) => id);
+    const tagSubject = await this.repository.findOne({ subjectType, subjectId });
+    const isReplaced = tagSubject.replace({ tagIds, knownTagIds });
 
-    if (missingTagIds.length > 0) {
-      return { outcome: TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND, tags: [], missingTagIds };
+    if (!isReplaced) {
+      const subjectTags = TagCommonReplaceCase.subjectTagsOf(tags);
+
+      this.logger.info({ subjectType, subjectId, subjectTags }, 'Subject tags replace was a no-op');
+
+      return tags;
     }
 
-    const subjectTagRecords = await this.repository.findTagSubjects({ subjectType, subjectId });
-    const subjectTags = TagCommonReplaceModel.reconstitute({
-      subjectType,
-      subjectId,
-      subjectTags: subjectTagRecords,
-    });
-    const subjectTagChanges = subjectTags.replace(tags);
-    const tagSnapshots = TagCommonReplaceModel.toSnapshots(tags);
+    await this.repository.update(tagSubject);
 
-    if (!subjectTagChanges.isChanged) {
-      return {
-        outcome: TagCommonReplaceOutcomeEnum.UNCHANGED,
-        tags: tagSnapshots,
-        missingTagIds: [],
-      };
-    }
+    this.transaction.afterCommit(() => this.announce(command, tags));
 
-    await this.repository.deleteTagSubjects(subjectTagChanges.unlink);
-    await this.repository.insertTagSubjects(subjectTagChanges.link);
+    return tags;
+  }
 
-    return { outcome: TagCommonReplaceOutcomeEnum.REPLACED, tags: tagSnapshots, missingTagIds: [] };
+  private async announce(
+    command: ITagCommonReplaceCommand,
+    tags: ITagCommonTagView[],
+  ): Promise<void> {
+    const { subjectType, subjectId } = command;
+    const subjectTags = TagCommonReplaceCase.subjectTagsOf(tags);
+
+    this.logger.info({ subjectType, subjectId, subjectTags }, 'Subject tags replaced');
+
+    await Promise.resolve();
   }
 }

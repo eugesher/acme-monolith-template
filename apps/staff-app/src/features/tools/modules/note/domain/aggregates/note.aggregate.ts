@@ -1,5 +1,5 @@
 import { VersionedEntity } from '@acme-libs/domain';
-import type { Maybe } from '@acme-libs/toolkit';
+import type { Nullable } from '@acme-libs/toolkit';
 
 import {
   NoteBodyInvalidException,
@@ -7,26 +7,39 @@ import {
   NoteSubjectInvalidException,
   NoteTitleInvalidException,
   NoteVersionInvalidException,
-  NoteVersionMismatchException,
 } from '../errors';
-import type { INoteReconstitute, INoteSnapshot, INoteUpdatePayload } from '../types';
+import type {
+  INoteCandidate,
+  INoteCandidateInit,
+  INoteReconstitute,
+  INoteRevision,
+  INoteSnapshot,
+  INoteUpdate,
+} from '../types';
 
-export abstract class NoteAggregate extends VersionedEntity {
-  protected title: string;
-  protected body: string;
-  protected resolved: boolean;
-  protected readonly subjectType: string;
-  protected readonly subjectId: string;
-  protected readonly authorId: string;
-  protected readonly createdAt: Date;
-  protected readonly updatedAt: Date;
+export class NoteAggregate extends VersionedEntity {
+  public static readonly SUBJECT_TYPE_PATTERN = /^[a-z][a-z-]{1,63}$/;
+  public static readonly SUBJECT_ID_MIN_LENGTH = 1;
+  public static readonly SUBJECT_ID_MAX_LENGTH = 64;
+  public static readonly TITLE_MAX_LENGTH = 100;
+  public static readonly BODY_MIN_LENGTH = 1;
+  public static readonly BODY_MAX_LENGTH = 4000;
 
-  private static readonly SUBJECT_TYPE_PATTERN = /^[a-z][a-z-]{1,63}$/;
-  private static readonly SUBJECT_ID_MAX_LENGTH = 64;
-  private static readonly TITLE_MAX_LENGTH = 100;
-  private static readonly BODY_MAX_LENGTH = 4000;
+  private title: string;
+  private body: string;
+  private resolved: boolean;
+  private revision: Nullable<INoteRevision> = null;
+  private readonly subjectType: string;
+  private readonly subjectId: string;
+  private readonly authorId: string;
+  private readonly createdAt: Date;
+  private readonly updatedAt: Date;
 
-  protected constructor(record: INoteReconstitute) {
+  public get pendingChanges(): Nullable<INoteRevision> {
+    return this.revision;
+  }
+
+  private constructor(record: INoteReconstitute) {
     const {
       id,
       subjectType,
@@ -39,9 +52,8 @@ export abstract class NoteAggregate extends VersionedEntity {
       createdAt,
       updatedAt,
     } = record;
-    const validVersion = NoteAggregate.validVersion(version);
 
-    super(id, validVersion);
+    super(id, NoteAggregate.validVersion(version));
 
     this.subjectType = NoteAggregate.validSubjectType(subjectType);
     this.subjectId = NoteAggregate.validSubjectId(subjectId);
@@ -53,23 +65,60 @@ export abstract class NoteAggregate extends VersionedEntity {
     this.updatedAt = updatedAt;
   }
 
-  public assertExpectedVersion(expectedVersion: Maybe<number>): void {
-    if (this.isExpectedVersion(expectedVersion)) {
-      return;
-    }
+  public static initCandidate(proposal: INoteCandidateInit): INoteCandidate {
+    const { subjectType, subjectId, title, body, authorId } = proposal;
+    const validSubjectType = NoteAggregate.validSubjectType(subjectType);
+    const validSubjectId = NoteAggregate.validSubjectId(subjectId);
+    const validBody = NoteAggregate.validBody(body);
 
-    throw new NoteVersionMismatchException(this.id, this.version);
+    return {
+      subjectType: validSubjectType,
+      subjectId: validSubjectId,
+      title: NoteAggregate.givenTitle(title) ?? NoteAggregate.titleOf(validBody),
+      body: validBody,
+      authorId,
+      resolved: false,
+    };
   }
 
-  public toUpdatePayload(versionAsRead: number): INoteUpdatePayload {
-    return {
-      id: this.id,
-      versionAsRead,
-      title: this.title,
-      body: this.body,
-      resolved: this.resolved,
-      version: this.version,
+  public static reconstitute(record: INoteReconstitute): NoteAggregate {
+    return new NoteAggregate(record);
+  }
+
+  public update(changes: INoteUpdate): boolean {
+    if (this.resolved) {
+      throw new NoteResolvedException(this.id);
+    }
+
+    const { editorId } = changes;
+    const body = changes.body === undefined ? this.body : NoteAggregate.validBody(changes.body);
+    const title = NoteAggregate.givenTitle(changes.title) ?? this.title;
+
+    if (body === this.body && title === this.title) {
+      return false;
+    }
+
+    this.revision = {
+      titleBefore: this.title,
+      titleAfter: title,
+      bodyBefore: this.body,
+      bodyAfter: body,
+      editorId,
     };
+    this.title = title;
+    this.body = body;
+
+    return true;
+  }
+
+  public resolve(): boolean {
+    if (this.resolved) {
+      return false;
+    }
+
+    this.resolved = true;
+
+    return true;
   }
 
   public toSnapshot(): INoteSnapshot {
@@ -87,7 +136,7 @@ export abstract class NoteAggregate extends VersionedEntity {
     };
   }
 
-  protected static validSubjectType(subjectType: string): string {
+  private static validSubjectType(subjectType: string): string {
     if (!NoteAggregate.SUBJECT_TYPE_PATTERN.test(subjectType)) {
       throw new NoteSubjectInvalidException(
         'subjectType',
@@ -98,12 +147,13 @@ export abstract class NoteAggregate extends VersionedEntity {
     return subjectType;
   }
 
-  protected static validSubjectId(subjectId: string): string {
+  private static validSubjectId(subjectId: string): string {
     const trimmedSubjectId = subjectId.trim();
+    const { length } = trimmedSubjectId;
 
     if (
-      trimmedSubjectId.length === 0 ||
-      trimmedSubjectId.length > NoteAggregate.SUBJECT_ID_MAX_LENGTH
+      length < NoteAggregate.SUBJECT_ID_MIN_LENGTH ||
+      length > NoteAggregate.SUBJECT_ID_MAX_LENGTH
     ) {
       throw new NoteSubjectInvalidException(
         'subjectId',
@@ -114,9 +164,17 @@ export abstract class NoteAggregate extends VersionedEntity {
     return trimmedSubjectId;
   }
 
-  protected static validTitle(title: string): string {
+  private static givenTitle(title: INoteUpdate['title']): Nullable<string> {
+    return title?.trim() ? NoteAggregate.validTitle(title) : null;
+  }
+
+  private static titleOf(body: string): string {
+    return Array.from(body).slice(0, NoteAggregate.TITLE_MAX_LENGTH).join('').trimEnd();
+  }
+
+  private static validTitle(title: string): string {
     const trimmedTitle = title.trim();
-    const length = Array.from(trimmedTitle).length;
+    const { length } = Array.from(trimmedTitle);
 
     if (length === 0 || length > NoteAggregate.TITLE_MAX_LENGTH) {
       throw new NoteTitleInvalidException(NoteAggregate.TITLE_MAX_LENGTH);
@@ -125,25 +183,15 @@ export abstract class NoteAggregate extends VersionedEntity {
     return trimmedTitle;
   }
 
-  protected static titleOf(body: string): string {
-    return Array.from(body).slice(0, NoteAggregate.TITLE_MAX_LENGTH).join('').trimEnd();
-  }
-
-  protected static validBody(body: string): string {
+  private static validBody(body: string): string {
     const trimmedBody = body.trim();
-    const length = Array.from(trimmedBody).length;
+    const { length } = Array.from(trimmedBody);
 
-    if (length === 0 || length > NoteAggregate.BODY_MAX_LENGTH) {
+    if (length < NoteAggregate.BODY_MIN_LENGTH || length > NoteAggregate.BODY_MAX_LENGTH) {
       throw new NoteBodyInvalidException(NoteAggregate.BODY_MAX_LENGTH);
     }
 
     return trimmedBody;
-  }
-
-  protected assertOpen(): void {
-    if (this.resolved) {
-      throw new NoteResolvedException(this.id);
-    }
   }
 
   private static validVersion(version: number): number {

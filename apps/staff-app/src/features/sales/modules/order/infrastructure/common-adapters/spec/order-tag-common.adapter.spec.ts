@@ -1,4 +1,7 @@
-import { TagCommonReplaceOutcomeEnum, type ITagCommonPort } from '@acme-staff/contracts/tag';
+import {
+  TagCommonSubjectTagNotFoundException,
+  type ITagCommonPort,
+} from '@acme-staff/contracts/tag';
 
 import { OrderTagCommonAdapter } from '../order-tag-common.adapter';
 
@@ -8,77 +11,63 @@ describe('OrderTagCommonAdapter', () => {
 
   beforeEach(() => {
     tag = { find: jest.fn(), replace: jest.fn(), findSubjectIds: jest.fn() };
-    tag.find.mockResolvedValue([{ id: '302', name: 'vip' }]);
-    tag.findSubjectIds.mockResolvedValue(['600']);
+    tag.find.mockResolvedValue([{ id: '300', name: 'fragile' }]);
+    tag.replace.mockResolvedValue([{ id: '300', name: 'fragile' }]);
+    tag.findSubjectIds.mockResolvedValue(['100']);
     adapter = new OrderTagCommonAdapter(tag);
   });
 
   describe('find', () => {
     it('reads the tags of the order through the common module', async () => {
-      const tags = await adapter.find({ orderId: '600' });
+      const tags = await adapter.find({ orderId: '100' });
 
-      expect(tag.find).toHaveBeenCalledWith({ subjectType: 'order', subjectId: '600' });
-      expect(tags).toEqual([{ id: '302', name: 'vip' }]);
+      expect(tag.find).toHaveBeenCalledWith({ subjectType: 'order', subjectId: '100' });
+      expect(tags).toEqual([{ id: '300', name: 'fragile' }]);
     });
   });
 
   describe('replace', () => {
-    it('replaces the tags of the order through the common module', async () => {
-      tag.replace.mockResolvedValue({
-        outcome: TagCommonReplaceOutcomeEnum.REPLACED,
-        tags: [{ id: '302', name: 'vip' }],
-        missingTagIds: [],
-      });
-
-      const view = await adapter.replace({ orderId: '600', tagIds: ['302'] });
+    it('replaces the tags of the order through the common module and answers them', async () => {
+      const tags = await adapter.replace({ orderId: '100', tagIds: ['300'] });
 
       expect(tag.replace).toHaveBeenCalledWith({
         subjectType: 'order',
-        subjectId: '600',
-        tagIds: ['302'],
+        subjectId: '100',
+        tagIds: ['300'],
       });
-      expect(view).toEqual({
-        outcome: 'replaced',
-        tags: [{ id: '302', name: 'vip' }],
-        missingTagIds: [],
+      expect(tags).toEqual([{ id: '300', name: 'fragile' }]);
+    });
+
+    it('answers missing tags with ORDER_TAG_NOT_FOUND and their ids', async () => {
+      tag.replace.mockRejectedValue(new TagCommonSubjectTagNotFoundException(['999']));
+
+      await expect(
+        adapter.replace({ orderId: '100', tagIds: ['300', '999'] }),
+      ).rejects.toMatchObject({
+        code: 'ORDER_TAG_NOT_FOUND',
+        message: 'Some of the tags do not exist',
+        details: { missingTagIds: ['999'] },
       });
     });
 
-    it('turns the common outcome unchanged into its own', async () => {
-      tag.replace.mockResolvedValue({
-        outcome: TagCommonReplaceOutcomeEnum.UNCHANGED,
-        tags: [{ id: '302', name: 'vip' }],
-        missingTagIds: [],
-      });
+    it('lets any other error through as it is', async () => {
+      const error = new Error('database is down');
 
-      const view = await adapter.replace({ orderId: '600', tagIds: ['302'] });
+      tag.replace.mockRejectedValue(error);
 
-      expect(view).toEqual({
-        outcome: 'unchanged',
-        tags: [{ id: '302', name: 'vip' }],
-        missingTagIds: [],
-      });
-    });
-
-    it('turns the common outcome tag-not-found into its own', async () => {
-      tag.replace.mockResolvedValue({
-        outcome: TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND,
-        tags: [],
-        missingTagIds: ['999'],
-      });
-
-      const view = await adapter.replace({ orderId: '600', tagIds: ['999'] });
-
-      expect(view).toEqual({ outcome: 'tag-not-found', tags: [], missingTagIds: ['999'] });
+      await expect(adapter.replace({ orderId: '100', tagIds: ['300'] })).rejects.toBe(error);
     });
   });
 
   describe('findOrderIds', () => {
     it('reads the ids of the orders that carry the tag', async () => {
-      const orderIds = await adapter.findOrderIds({ tagId: '302' });
+      const orderIds = await adapter.findOrderIds({ tagId: '300' });
 
-      expect(tag.findSubjectIds).toHaveBeenCalledWith({ subjectType: 'order', tagId: '302' });
-      expect(orderIds).toEqual(['600']);
+      expect(tag.findSubjectIds).toHaveBeenCalledWith({
+        subjectType: 'order',
+        tagId: '300',
+      });
+      expect(orderIds).toEqual(['100']);
     });
   });
 });

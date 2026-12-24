@@ -1,15 +1,16 @@
+import type { PortToken } from '@acme-libs/toolkit';
+
 import type {
   ITagCommonFindCommand,
   ITagCommonFindSubjectIdsCommand,
   ITagCommonReplaceCommand,
-  ITagCommonReplaceView,
   ITagCommonTagView,
 } from '../types';
 
 export interface ITagCommonPort {
   find(command: ITagCommonFindCommand): Promise<ITagCommonTagView[]>;
-  replace(command: ITagCommonReplaceCommand): Promise<ITagCommonReplaceView>;
+  replace(command: ITagCommonReplaceCommand): Promise<ITagCommonTagView[]>;
   findSubjectIds(command: ITagCommonFindSubjectIdsCommand): Promise<string[]>;
 }
 
-export const TAG_COMMON_PORT = Symbol('TAG_COMMON_PORT');
+export const TAG_COMMON_PORT: PortToken<ITagCommonPort> = Symbol('TAG_COMMON_PORT');

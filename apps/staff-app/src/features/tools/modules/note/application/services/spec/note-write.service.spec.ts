@@ -1,69 +1,58 @@
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
-import { NoteUpdateModel, type INoteReconstitute } from '../../../domain';
+import { NoteAggregate, type INoteReconstitute } from '../../../domain';
 import { NoteWriteService } from '../note-write.service';
-import type { INoteTransactionPort, INoteWriteRepositoryPort } from '../../../outbound';
-import type { NoteAccessService } from '../note-access.service';
+import type { INoteRepositoryPort } from '../../../outbound';
 
 describe('NoteWriteService', () => {
   let calls: string[];
-  let accessService: jest.Mocked<Pick<NoteAccessService, 'loadOwned'>>;
-  let repository: jest.Mocked<INoteWriteRepositoryPort>;
-  let transaction: jest.Mocked<INoteTransactionPort>;
+  let record: INoteReconstitute;
+  let changedRecord: INoteReconstitute;
+  let repository: jest.Mocked<INoteRepositoryPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
-  let service: NoteWriteService;
+  let announce: jest.Mock;
+  let writeService: NoteWriteService;
 
   beforeEach(() => {
     calls = [];
-    accessService = { loadOwned: jest.fn() };
-    accessService.loadOwned
-      .mockImplementation(
-        (_command: unknown, reconstitute: (record: INoteReconstitute) => unknown) => {
-          calls.push('loadOwned');
+    record = {
+      id: '1',
+      subjectType: 'order',
+      subjectId: '600',
+      title: 'Lamp',
+      body: 'Call before delivery',
+      authorId: '7',
+      resolved: false,
+      version: 3,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    changedRecord = {
+      ...record,
+      title: 'Desk lamp',
+      version: 4,
+      updatedAt: new Date('2026-01-03T00:00:00.000Z'),
+    };
+    repository = {
+      findOwned: jest.fn(),
+      lockOwned: jest.fn(),
+      insert: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    };
+    repository.findOwned.mockImplementation(() => {
+      calls.push('findOwned');
 
-          return Promise.resolve(
-            reconstitute({
-              id: '7',
-              subjectType: 'product',
-              subjectId: '42',
-              title: 'Supplier call',
-              body: 'Check the supplier',
-              authorId: '2',
-              resolved: false,
-              version: 4,
-              createdAt: new Date('2026-01-01T00:00:00.000Z'),
-              updatedAt: new Date('2026-01-03T00:00:00.000Z'),
-            }),
-          );
-        },
-      )
-      .mockImplementationOnce(
-        (_command: unknown, reconstitute: (record: INoteReconstitute) => unknown) => {
-          calls.push('loadOwned');
-
-          return Promise.resolve(
-            reconstitute({
-              id: '7',
-              subjectType: 'product',
-              subjectId: '42',
-              title: 'Customer call',
-              body: 'Check the supplier',
-              authorId: '2',
-              resolved: false,
-              version: 3,
-              createdAt: new Date('2026-01-01T00:00:00.000Z'),
-              updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-            }),
-          );
-        },
-      );
-    repository = { update: jest.fn() };
+      return Promise.resolve(NoteAggregate.reconstitute(record));
+    });
     repository.update.mockImplementation(() => {
       calls.push('update');
 
-      return Promise.resolve(true);
+      return Promise.resolve(NoteAggregate.reconstitute(changedRecord));
     });
-    transaction = { run: jest.fn() };
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
 
@@ -74,217 +63,180 @@ describe('NoteWriteService', () => {
       return result;
     });
     logger = makePinoLoggerMock();
-    service = new NoteWriteService(
-      accessService as unknown as NoteAccessService,
-      repository,
-      transaction,
-      5,
-      logger,
-    );
+    announce = jest.fn().mockResolvedValue(undefined);
+    writeService = new NoteWriteService(repository, transaction, logger);
   });
 
   describe('write', () => {
-    it('saves the change against the version as read and answers the stored note with the answer of the change', async () => {
-      const written = await service.write(
-        { noteId: '7', authorId: '2', expectedVersion: undefined },
-        NoteUpdateModel.reconstitute,
-        (note) => note.update({ title: 'Supplier call', body: undefined }),
+    it('reads the note, then writes the change in a transaction and answers both states', async () => {
+      const writeView = await writeService.write(
+        { noteId: '1', authorId: '7', expectedVersion: undefined },
+        (note) => note.update({ title: 'Desk lamp', body: undefined, editorId: '7' }),
+        announce,
       );
 
-      expect(accessService.loadOwned).toHaveBeenNthCalledWith(
-        1,
-        { noteId: '7', authorId: '2' },
-        NoteUpdateModel.reconstitute,
-      );
-      expect(repository.update).toHaveBeenCalledWith({
-        id: '7',
-        versionAsRead: 3,
-        title: 'Supplier call',
-        body: 'Check the supplier',
-        resolved: false,
+      expect(repository.findOwned).toHaveBeenCalledWith({ noteId: '1', authorId: '7' });
+      expect(calls).toEqual(['findOwned', 'begin', 'update', 'commit']);
+      expect(repository.update.mock.calls[0][0].toSnapshot()).toMatchObject({
+        title: 'Desk lamp',
+        version: 3,
+      });
+      expect(writeView.isChanged).toBe(true);
+      expect(writeView.previous).toMatchObject({ title: 'Lamp', version: 3 });
+      expect(writeView.note).toMatchObject({
+        title: 'Desk lamp',
         version: 4,
+        updatedAt: '2026-01-03T00:00:00.000Z',
       });
-      expect(accessService.loadOwned).toHaveBeenNthCalledWith(
-        2,
-        { noteId: '7', authorId: '2' },
-        NoteUpdateModel.reconstitute,
-      );
-      expect(written.note.toSnapshot().updatedAt).toBe('2026-01-03T00:00:00.000Z');
-      expect(written.answer).toBe(true);
-      expect(logger.info).not.toHaveBeenCalled();
     });
 
-    it('updates, runs the step after the update and reads the note back inside one transaction', async () => {
-      const afterUpdate = jest.fn();
-
-      afterUpdate.mockImplementation(() => {
-        calls.push('afterUpdate');
-
-        return Promise.resolve();
-      });
-
-      await service.write(
-        { noteId: '7', authorId: '2', expectedVersion: undefined },
-        NoteUpdateModel.reconstitute,
-        (note) => note.update({ title: 'Supplier call', body: undefined }),
-        afterUpdate,
+    it('announces the change only after the commit', async () => {
+      const writeView = await writeService.write(
+        { noteId: '1', authorId: '7', expectedVersion: undefined },
+        (note) => note.update({ title: 'Desk lamp', body: undefined, editorId: '7' }),
+        announce,
       );
 
-      const [[changedNote]] = afterUpdate.mock.calls as [[NoteUpdateModel]];
+      const [hook] = transaction.afterCommit.mock.calls[0];
 
-      expect(transaction.run).toHaveBeenCalledTimes(1);
-      expect(calls).toEqual(['loadOwned', 'begin', 'update', 'afterUpdate', 'loadOwned', 'commit']);
-      expect(changedNote.version).toBe(4);
+      expect(announce).not.toHaveBeenCalled();
+
+      await hook();
+
+      expect(announce).toHaveBeenCalledWith(writeView);
     });
 
-    it('rolls back when the step after the update refuses', async () => {
-      await expect(
-        service.write(
-          { noteId: '7', authorId: '2', expectedVersion: undefined },
-          NoteUpdateModel.reconstitute,
-          (note) => note.update({ title: 'Supplier call', body: undefined }),
-          () => Promise.reject(new Error('refused')),
-        ),
-      ).rejects.toThrow('refused');
-      expect(calls).toEqual(['loadOwned', 'begin', 'update']);
-    });
-
-    it('skips the step after the update when the write lost the race', async () => {
-      const afterUpdate = jest.fn();
-
-      repository.update.mockResolvedValue(false);
-
-      await expect(
-        service.write(
-          { noteId: '7', authorId: '2', expectedVersion: 3 },
-          NoteUpdateModel.reconstitute,
-          (note) => note.update({ title: 'Supplier call', body: undefined }),
-          afterUpdate,
-        ),
-      ).rejects.toMatchObject({ code: 'VERSION_MISMATCH' });
-      expect(afterUpdate).not.toHaveBeenCalled();
-    });
-
-    it('writes nothing when the change leaves the version as read', async () => {
-      const afterUpdate = jest.fn();
-      const written = await service.write(
-        { noteId: '7', authorId: '2', expectedVersion: 3 },
-        NoteUpdateModel.reconstitute,
-        (note) => note.update({ title: 'Customer call', body: undefined }),
-        afterUpdate,
+    it('writes and announces nothing when nothing changed', async () => {
+      const writeView = await writeService.write(
+        { noteId: '1', authorId: '7', expectedVersion: 3 },
+        (note) => note.update({ title: 'Lamp', body: undefined, editorId: '7' }),
+        announce,
       );
 
-      expect(calls).toEqual(['loadOwned']);
-      expect(afterUpdate).not.toHaveBeenCalled();
-      expect(written.note.version).toBe(3);
-      expect(written.answer).toBe(false);
+      expect(writeView.isChanged).toBe(false);
+      expect(writeView.note).toEqual(writeView.previous);
+      expect(repository.update).not.toHaveBeenCalled();
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
 
-    it('retries a lost race with a fresh read and logs the retry', async () => {
-      repository.update.mockResolvedValueOnce(false);
+    it('repeats a lost race on a fresh read and announces once', async () => {
+      repository.update.mockResolvedValueOnce(null);
 
-      const written = await service.write(
-        { noteId: '7', authorId: '2', expectedVersion: undefined },
-        NoteUpdateModel.reconstitute,
-        (note) => note.update({ title: 'Third name', body: undefined }),
+      const writeView = await writeService.write(
+        { noteId: '1', authorId: '7', expectedVersion: undefined },
+        (note) => note.update({ title: 'Desk lamp', body: undefined, editorId: '7' }),
+        announce,
       );
 
-      expect(transaction.run).toHaveBeenCalledTimes(2);
-      expect(repository.update).toHaveBeenCalledTimes(2);
-      expect(repository.update).toHaveBeenLastCalledWith(
-        expect.objectContaining({ versionAsRead: 4, version: 5 }),
-      );
-      expect(written.answer).toBe(true);
+      expect(writeView.isChanged).toBe(true);
+      expect(calls).toEqual([
+        'findOwned',
+        'begin',
+        'commit',
+        'findOwned',
+        'findOwned',
+        'begin',
+        'update',
+        'commit',
+      ]);
+      expect(transaction.afterCommit).toHaveBeenCalledTimes(1);
       expect(logger.info).toHaveBeenCalledWith(
-        { id: '7', version: 4, attempt: 1, maxAttempts: 5 },
+        { id: '1', version: 3, attempt: 1, maxAttempts: 5 },
         'Note write conflict — retrying with a fresh read',
       );
     });
 
-    it('refuses with VERSION_CONFLICT once the budget is spent and logs a warning', async () => {
-      repository.update.mockResolvedValue(false);
+    it('refuses with VERSION_CONFLICT after five lost races and logs a warning', async () => {
+      repository.update.mockResolvedValue(null);
 
       await expect(
-        service.write(
-          { noteId: '7', authorId: '2', expectedVersion: undefined },
-          NoteUpdateModel.reconstitute,
-          (note) => note.update({ title: 'Third name', body: undefined }),
+        writeService.write(
+          { noteId: '1', authorId: '7', expectedVersion: undefined },
+          (note) => note.update({ title: 'Desk lamp', body: undefined, editorId: '7' }),
+          announce,
         ),
       ).rejects.toMatchObject({
         code: 'VERSION_CONFLICT',
-        message: 'Note 7 write lost the optimistic race after 5 attempts',
-        details: { currentVersion: 4 },
+        message: 'Note 1 write lost the optimistic race after 5 attempts',
+        details: { currentVersion: 3 },
       });
       expect(repository.update).toHaveBeenCalledTimes(5);
       expect(logger.warn).toHaveBeenCalledWith(
-        { id: '7', attempts: 5, maxAttempts: 5 },
+        { id: '1', attempts: 5, maxAttempts: 5 },
         'Note write conflict exhausted retry budget',
       );
     });
 
-    it('makes one attempt when the caller pinned a version and refuses a lost race with VERSION_MISMATCH', async () => {
-      repository.update.mockResolvedValue(false);
+    it('makes one attempt for an expected version and refuses a lost race with VERSION_MISMATCH', async () => {
+      repository.findOwned
+        .mockResolvedValueOnce(NoteAggregate.reconstitute(record))
+        .mockResolvedValueOnce(NoteAggregate.reconstitute(changedRecord));
+      repository.update.mockResolvedValue(null);
 
       await expect(
-        service.write(
-          { noteId: '7', authorId: '2', expectedVersion: 3 },
-          NoteUpdateModel.reconstitute,
-          (note) => note.update({ title: 'Supplier call', body: undefined }),
+        writeService.write(
+          { noteId: '1', authorId: '7', expectedVersion: 3 },
+          (note) => note.update({ title: 'Floor lamp', body: undefined, editorId: '7' }),
+          announce,
         ),
       ).rejects.toMatchObject({
         code: 'VERSION_MISMATCH',
-        message: 'Note 7: the If-Match version does not match the current version 4',
+        message: 'Note 1: the If-Match version does not match the current version 4',
         details: { currentVersion: 4 },
       });
       expect(repository.update).toHaveBeenCalledTimes(1);
     });
 
-    it('refuses a pinned version that is not the current one before changing anything', async () => {
+    it('refuses an expected version that is not the current one before it changes anything', async () => {
       const mutate = jest.fn();
 
       await expect(
-        service.write(
-          { noteId: '7', authorId: '2', expectedVersion: 2 },
-          NoteUpdateModel.reconstitute,
-          mutate,
-        ),
+        writeService.write({ noteId: '1', authorId: '7', expectedVersion: 2 }, mutate, announce),
       ).rejects.toMatchObject({ code: 'VERSION_MISMATCH', details: { currentVersion: 3 } });
       expect(mutate).not.toHaveBeenCalled();
-      expect(repository.update).not.toHaveBeenCalled();
+      expect(transaction.run).not.toHaveBeenCalled();
     });
 
-    it('does not retry a domain refusal', async () => {
+    it('refuses an unknown note with NOTE_NOT_FOUND', async () => {
+      repository.findOwned.mockResolvedValue(null);
+
       await expect(
-        service.write(
-          { noteId: '7', authorId: '2', expectedVersion: undefined },
-          NoteUpdateModel.reconstitute,
-          (note) => note.update({ title: undefined, body: ' ' }),
+        writeService.write(
+          { noteId: '999', authorId: '7', expectedVersion: undefined },
+          jest.fn(),
+          announce,
+        ),
+      ).rejects.toMatchObject({
+        code: 'NOTE_NOT_FOUND',
+        message: 'Note 999 was not found',
+      });
+    });
+
+    it('refuses with NOTE_NOT_FOUND when the note is gone after a lost race', async () => {
+      repository.findOwned
+        .mockResolvedValueOnce(NoteAggregate.reconstitute(record))
+        .mockResolvedValueOnce(null);
+      repository.update.mockResolvedValue(null);
+
+      await expect(
+        writeService.write(
+          { noteId: '1', authorId: '7', expectedVersion: undefined },
+          (note) => note.update({ title: 'Desk lamp', body: undefined, editorId: '7' }),
+          announce,
+        ),
+      ).rejects.toMatchObject({ code: 'NOTE_NOT_FOUND' });
+      expect(repository.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not repeat a refusal of the note itself', async () => {
+      await expect(
+        writeService.write(
+          { noteId: '1', authorId: '7', expectedVersion: undefined },
+          (note) => note.update({ title: undefined, body: ' ', editorId: '7' }),
+          announce,
         ),
       ).rejects.toMatchObject({ code: 'NOTE_BODY_INVALID' });
-      expect(calls).toEqual(['loadOwned']);
+      expect(calls).toEqual(['findOwned', 'begin']);
     });
-
-    it.each([
-      ['after a lost race', false],
-      ['after a saved change', true],
-    ])(
-      'passes on the refusal of the access service when the note vanished %s',
-      async (_case, isUpdated) => {
-        repository.update.mockImplementation(() => {
-          accessService.loadOwned.mockRejectedValue(new Error('NOTE_NOT_FOUND'));
-
-          return Promise.resolve(isUpdated);
-        });
-
-        await expect(
-          service.write(
-            { noteId: '7', authorId: '2', expectedVersion: undefined },
-            NoteUpdateModel.reconstitute,
-            (note) => note.update({ title: 'Supplier call', body: undefined }),
-          ),
-        ).rejects.toThrow('NOTE_NOT_FOUND');
-        expect(repository.update).toHaveBeenCalledTimes(1);
-      },
-    );
   });
 });

@@ -1,4 +1,2 @@
-export * from './persistence/repositories/tag-common-find-subject-ids.repository';
-export * from './persistence/repositories/tag-common-find.repository';
-export * from './persistence/repositories/tag-common-replace.repository';
-export * from './persistence/transaction/tag-common-transaction.adapter';
+export * from './persistence/repositories/tag-common-read.repository';
+export * from './persistence/repositories/tag-common.repository';

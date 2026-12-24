@@ -1,44 +1,41 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { NoteDeleteModel } from '../../domain';
-import { NOTE_DELETE_REPOSITORY_PORT, type INoteDeleteRepositoryPort } from '../../outbound';
-import { NoteAccessService } from '../services/note-access.service';
+import { NoteNotFoundException, NoteVersionMismatchException } from '../../domain';
+import type { INoteRepositoryPort } from '../../outbound';
 import type { INoteDeleteCommand } from '../types';
 
-@Injectable()
 export class NoteDeleteCase {
   constructor(
-    private readonly accessService: NoteAccessService,
-    @Inject(NOTE_DELETE_REPOSITORY_PORT)
-    private readonly repository: INoteDeleteRepositoryPort,
-    @InjectPinoLogger(NoteDeleteCase.name)
-    private readonly logger: PinoLogger,
+    private readonly repository: INoteRepositoryPort,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: INoteDeleteCommand): Promise<void> {
+    await this.transaction.run(() => this.delete(command));
+  }
+
+  private async delete(command: INoteDeleteCommand): Promise<void> {
     const { noteId, authorId, expectedVersion } = command;
-    const note = await this.accessService.loadOwned(
-      { noteId, authorId },
-      NoteDeleteModel.reconstitute,
-    );
+    const note = await this.repository.lockOwned({ noteId, authorId });
 
-    note.assertExpectedVersion(expectedVersion);
-
-    const noteDeletePayload = note.toDeletePayload(expectedVersion);
-    const isDeleted = await this.repository.delete(noteDeletePayload);
-
-    if (!isDeleted) {
-      const currentNote = await this.accessService.loadOwned(
-        { noteId, authorId },
-        NoteDeleteModel.reconstitute,
-      );
-
-      currentNote.assertExpectedVersion(expectedVersion);
+    if (!note) {
+      throw new NoteNotFoundException(noteId);
     }
 
-    const noteLoggerPayload = note.toLoggerPayload();
+    if (!note.isExpectedVersion(expectedVersion)) {
+      throw new NoteVersionMismatchException(noteId, note.version);
+    }
 
-    this.logger.info(noteLoggerPayload, 'Note deleted');
+    await this.repository.delete(note);
+
+    this.transaction.afterCommit(() => this.announce(noteId));
+  }
+
+  private async announce(noteId: string): Promise<void> {
+    this.logger.info({ id: noteId }, 'Note deleted');
+
+    await Promise.resolve();
   }
 }
