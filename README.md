@@ -1485,10 +1485,10 @@ If a staff user with that email already exists, the insert fails on the unique i
 
 The script needs two variables in `env/migrations/.env`:
 
-| Variable         | What it sets                                                |
-| ---------------- | ----------------------------------------------------------- |
-| `ADMIN_EMAIL`    | the administrator's email; lowercased, up to 255 characters |
-| `ADMIN_PASSWORD` | the password, 12 characters or more                         |
+| Variable         | What it sets                                                 |
+| ---------------- | ------------------------------------------------------------ |
+| `ADMIN_EMAIL`    | the administrator's email; lowercased, checked like at login |
+| `ADMIN_PASSWORD` | the password, 12 to 256 characters                           |
 
 `AUTH_ARGON2_*` in this file must match `env/apps/staff-app/.env`. The administrator can log in with other values too: the parameters are stored in the hash itself. But then their password is protected more weakly or more strongly than everyone else's, and checking it takes a different time than checking an unknown email, so the [same login answer](#login-doesnt-reveal-whether-a-user-exists) no longer hides that this staff user exists.
 
@@ -2090,7 +2090,7 @@ Inside `core`:
 - `contracts`: their ports and commands, which the apps use to reach them, and the queue job types;
 - `entities`: TypeORM entities of the tables several apps use;
 - `queues`: the definitions of the shared queues;
-- `domain`: the shared vocabulary of the shop, a folder per topic: enums and value objects, like `ProductStatusEnum` in `product` and `EmailValue` in `email`.
+- `domain`: the shared vocabulary of the shop, a folder per topic: enums and value objects, like `ProductStatusEnum` in `product` and `EmailValue` in `account`.
 
 ---
 
@@ -2127,7 +2127,7 @@ The rules for changing one object live in one module, whoever calls them: the wh
 | `processors` | `processor-app` only: queue and schedule handlers |
 | `global` | global modules, like `global/auth`, which the auth guards use to find the user |
 | `common` | `staff-app` only: common modules (`auth`, `tag`) and the entities only it needs |
-| `contracts` | `staff-app` only: the ports and types of the common modules |
+| `contracts` | `staff-app` only: the ports and types of the common modules, and the permission codes |
 
 A feature group is a folder with a Nest module that mounts the features in `modules/` and holds no code of its own. The first route segment is the group name: `access/roles`, `catalog/products`. A feature inside a group is built just like a top-level one.
 
@@ -2177,7 +2177,7 @@ flowchart TD
 
 Dependencies point inward: `application` knows `domain` and `outbound` but not what implements a port; `outbound` describes the ports in the module's own types and may take them from `domain`; `infrastructure` implements those ports and builds aggregates from rows, so it knows `domain` too, but not the cases; `domain` depends on nothing inside the module; `shell` puts it all together. A layer a module doesn't need just isn't there: the core ledger is one queue adapter, with no `domain` and no `application`, and the `product-stock-post-subtract` processor is one class in `presentation` that calls a core module.
 
-When there's nothing to translate, a case takes a core module's port as is: `OrderPlaceCase` takes `IDEMPOTENCY_CORE_PORT` and `PRODUCT_CORE_PORT`. Otherwise the module declares its own port in `outbound`, in its own types, and an adapter in `infrastructure` translates it into a call to that outside API and back. For example, `AuthIdentityCommonAdapter` in the `auth` feature of `staff-app` calls `AUTH_COMMON_PORT.findSubject` and builds its own `IAuthIdentitySubjectView` from the response:
+When there's nothing to translate, a case takes a core module's port as is: `OrderPlaceCase` takes `IDEMPOTENCY_CORE_PORT` and `PRODUCT_CORE_PORT`. Otherwise the module declares its own port in `outbound`, in its own types, and an adapter in `infrastructure` translates it into a call to that outside API and back. For example, `AuthIdentityCommonAdapter` in the `auth` feature of `staff-app` calls `AUTH_COMMON_PORT.findIdentity` and builds its own `IAuthIdentityView` from the response:
 
 ```ts
 // apps/staff-app/src/features/auth/infrastructure/common-adapters/auth-identity-common.adapter.ts
@@ -2187,9 +2187,9 @@ import { AUTH_COMMON_PORT, type IAuthCommonPort } from '@acme-staff/contracts/au
 import type { Nullable } from '@acme-libs/toolkit';
 
 import type {
-  IAuthIdentityFindSubjectCommand,
+  IAuthIdentityFindIdentityCommand,
   IAuthIdentityPort,
-  IAuthIdentitySubjectView,
+  IAuthIdentityView,
 } from '../../outbound';
 
 export class AuthIdentityCommonAdapter implements IAuthIdentityPort {
@@ -2199,13 +2199,13 @@ export class AuthIdentityCommonAdapter implements IAuthIdentityPort {
     private readonly auth: IAuthCommonPort,
   ) {}
 
-  public async findSubject(
-    command: IAuthIdentityFindSubjectCommand,
-  ): Promise<Nullable<IAuthIdentitySubjectView>> {
+  public async findIdentity(
+    command: IAuthIdentityFindIdentityCommand,
+  ): Promise<Nullable<IAuthIdentityView>> {
     const { userId } = command;
-    const subject = await this.auth.findSubject({ userId });
+    const identity = await this.auth.findIdentity({ userId });
 
-    return subject ? { id: subject.id, email: subject.email, roles: subject.roles } : null;
+    return identity && { id: identity.id, email: identity.email, roles: identity.roles };
   }
 }
 ```
@@ -2276,7 +2276,7 @@ The compiler doesn't see a port nobody provides: an adapter missing from `provid
 
 **[:arrow_up: Architecture](#architecture)**
 
-There are two forms of a module. The order in `customer-app`, the product and the restock in `staff-app`, the sold-out archiving and the stock check in `processor-app` and the core modules `idempotency`, `product`, `product-stock` and `ledger` have the first one, all the others have the second. Write new modules in the first form.
+There are two forms of a module. Login and everything about users in both apps, the order in `customer-app`, the product and the restock in `staff-app`, the sold-out archiving and the stock check in `processor-app` and the core modules `idempotency`, `product`, `product-stock` and `ledger` have the first one, all the others have the second. Write new modules in the first form.
 
 |  | First form | Second form |
 | --- | --- | --- |
@@ -2424,9 +2424,9 @@ export class NoteResolveModel extends NoteAggregate {
 
 **Where an object comes from.** `reconstitute(record)` builds an aggregate or a model from the record a repository read. The checks run in the constructor, so an object with bad data can't exist, even if that data came from the database: a bad version in a product row is `PRODUCT_VERSION_INVALID` and a 500. A new product isn't in the database yet, so `ProductAggregate.initCandidate` returns a candidate (checked fields for the insert), and the product becomes an aggregate after the insert, once it has an id and a creation time.
 
-**What a model gives out.** A model's fields are closed, and only its methods can change them. It gives out plain objects: `toSnapshot()` for the response, `toUpdatePayload()` for the repository, `toLedgerPayload()` for the ledger, `toLoggerPayload()` for the log. Their types live in `domain/types/snapshots`, and what a model is built from lives in `domain/types/data`. An aggregate of the first form gives out only `toSnapshot()`, and the case and the adapters build the log line and the ledger entry from it.
+**What a model gives out.** A model's fields are closed, and only its methods can change them. It gives out plain objects: `toSnapshot()` for the response, `toUpdatePayload()` for the repository, `toLoggerPayload()` for the log. Their types live in `domain/types/snapshots`, and what a model is built from lives in `domain/types/data`. An aggregate of the first form gives out only `toSnapshot()`, and the case and the adapters build the log line and the ledger entry from it.
 
-**Value object.** A value several modules need, or one with a rule of its own, lives in `core/domain`. There are four of them. `EmailValue` lowercases the address, trims spaces at the edges and checks its format in `isValid()`. `SkuValue` accepts a code that matches `^[A-Z0-9][A-Z0-9-]{2,63}$`. `ProductNameValue` trims spaces at the edges and accepts 1 to 255 characters. `RestockQuantityValue` accepts only a whole number of units from 1 to 100,000. The limits are public constants, and the request DTOs take them from there, so a rule is written once.
+**Value object.** A value several modules need, or one with a rule of its own, lives in `core/domain`. There are five of them. `EmailValue` lowercases the address, trims spaces at the edges and accepts the same addresses as `@IsEmail()` in the DTOs. `PasswordValue` accepts 12 to 256 characters. `SkuValue` accepts a code that matches `^[A-Z0-9][A-Z0-9-]{2,63}$`. `ProductNameValue` trims spaces at the edges and accepts 1 to 255 characters. `RestockQuantityValue` accepts only a whole number of units from 1 to 100,000. The limits are public constants, and the request DTOs take them from there, so a rule is written once.
 
 **Errors.** A module has one base exception (`ProductCoreBaseException extends DomainException`), an enum of codes (`ProductCoreExceptionCodeEnum`) and a class per error: `ProductCoreOutOfStockException`, `ProductCoreSkuTakenException` and others. An error gets to HTTP like this:
 
@@ -2705,8 +2705,8 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses, ApiIfMatchHeader, IfMatch } from '@acme-libs/http';
-import { PermissionCodeEnum } from '@acme-libs/kernel';
 import { ProductCoreExceptionCodeEnum } from '@acme-core/contracts/product';
+import { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 import type { Maybe } from '@acme-libs/toolkit';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
@@ -2720,7 +2720,7 @@ export class ProductController {
   /*...*/
   @Post(':productId/publish')
   @HttpCode(HttpStatus.OK)
-  @RequiresPermission(PermissionCodeEnum.PRODUCT_WRITE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.PRODUCT_WRITE)
   @ApiIfMatchHeader()
   @ApiOperation({
     summary: 'Publish a draft or archived product to the customer catalog (optimistic concurrency)',
@@ -2865,7 +2865,7 @@ Neither the cases nor the aggregate know there's TypeORM, Redis and a queue behi
 | `domain` | base domain classes: `Entity`, `VersionedEntity`, `ValueObject`, `DomainException` |
 | `health` | [liveness and readiness](#health): the checks and the controller all three apps share |
 | `http` | everything [HTTP](#http): the error filter, input validation, limits, CORS, `If-Match`, `Idempotency-Key`, pagination |
-| `kernel` | the vocabulary that isn't about the shop: enums for apps, permissions, user statuses, health, queue names |
+| `kernel` | the vocabulary that isn't about the shop: enums for apps, token audiences, health, queue names |
 | `local-storage` | the request context on `nestjs-cls`: [`correlationId`](#correlation-id) and transaction |
 | `observability` | logs, traces, `correlationId`, [a case's dependency list](#how-a-module-is-wired) ([Observability](#observability)) |
 | `openapi` | the [API reference](#api-reference) |
@@ -3528,15 +3528,17 @@ The app's `global/auth` module imports the guard modules from `libs/auth`, and t
 import { Global, Module, type ClassProvider } from '@nestjs/common';
 
 import { AuthJwtSetupModule, AuthPermissionSetupModule } from '@acme-libs/auth';
+import { ApplicationProviderHelper } from '@acme-libs/observability';
 import { AUTH_USER_VALIDATOR_PORT, type IAuthUserValidatorPort } from '@acme-libs/contracts/auth';
 import { AuthCommonModule } from '@acme-staff/common/modules';
 
-import { AuthGlobalValidateSubjectCase } from '../application';
+import { AuthGlobalFindCurrentUserCase } from '../application';
 import {
   AuthGlobalCredentialsLibAdapter,
   AuthGlobalIdentityCommonAdapter,
 } from '../infrastructure';
-import { AuthGlobalFacade } from './auth-global.facade';
+import { AUTH_GLOBAL_CREDENTIALS_PORT, AUTH_GLOBAL_IDENTITY_PORT } from '../outbound';
+import { AuthGlobalFacade } from '../presentation';
 
 @Global()
 @Module({
@@ -3547,7 +3549,10 @@ import { AuthGlobalFacade } from './auth-global.facade';
       provide: AUTH_USER_VALIDATOR_PORT,
       useClass: AuthGlobalFacade,
     } satisfies ClassProvider<IAuthUserValidatorPort>,
-    AuthGlobalValidateSubjectCase,
+    ApplicationProviderHelper.create(AuthGlobalFindCurrentUserCase, [
+      AUTH_GLOBAL_CREDENTIALS_PORT,
+      AUTH_GLOBAL_IDENTITY_PORT,
+    ]),
     AuthGlobalIdentityCommonAdapter.PROVIDER,
     AuthGlobalCredentialsLibAdapter.PROVIDER,
   ],
@@ -3618,7 +3623,7 @@ export class AuthJwtGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
-    const user = await this.validator.validateSubject({ token });
+    const user = await this.validator.findCurrentUser({ token });
 
     if (!user) {
       throw new UnauthorizedException();
@@ -3704,7 +3709,7 @@ An administrator [disables and enables a staff user](#staff-permissions) through
 
 **[:arrow_up: Authorization](#authorization)**
 
-Permissions are a fixed list in `PermissionCodeEnum` (`libs/kernel`); there's no separate permissions table:
+Permissions are a fixed list in `PermissionCodeEnum` (`apps/staff-app/src/contracts/auth`); there's no separate permissions table:
 
 | Permission        | What it covers                                                      |
 | ----------------- | ------------------------------------------------------------------- |
@@ -3746,7 +3751,7 @@ A role answers `{ id, name, description, permissionCodes, createdAt }`: `descrip
 
 The first administrator, who has `access:manage`, is created by the [`admin-create` script](#first-administrator), and the rest by that administrator through `/api/access`.
 
-You can't take `access:manage` from yourself. If replacing a staff user's roles or a role's permissions would leave the author of the request without it, the answer is 409 `USER_OWN_ACCESS_LOST` for the roles or `ROLE_OWN_ACCESS_LOST` for the permissions, and nothing changes. If the author still has the permission through another role, the change goes through. Only a holder of `access:manage` can send such a request, so at least one holder is left after it. Both cases check this after writing, in the same transaction: they read the author's permissions through `AuthCommonModule` and roll back if `access:manage` is gone. The check reads the author's rows with a [lock](#row-locks), so at least one active holder is left even when the last two administrators take the permission from each other at the same moment: only one of the two changes goes through.
+You can't take `access:manage` from yourself. If replacing a staff user's roles or a role's permissions would leave the author of the request without it, the answer is 409 `USER_OWN_ACCESS_LOST` for the roles or `ROLE_OWN_ACCESS_LOST` for the permissions, and nothing changes. If the author still has the permission through another role, the change goes through. Only a holder of `access:manage` can send such a request, so at least one holder is left after it. Both cases check this after writing, in the same transaction: they ask `AuthCommonModule` whether the author still manages access, and roll back if not. The check reads the author's rows with a [lock](#row-locks), so at least one active holder is left even when the last two administrators take the permission from each other at the same moment: only one of the two changes goes through.
 
 A disabled staff user gets 401 on every request with a token and 403 `AUTH_USER_DISABLED` at [login](#login). Their roles stay as they were, so after enabling they have the same permissions, and a token that hasn't expired works again. Disabling a disabled user or enabling an active one gives the same 200 and changes nothing. You can't disable yourself: that's 409 `USER_SELF_DISABLE`, so the author of the request always stays active. Disabling checks the author the same way, in the same transaction: if another administrator has just disabled them or taken their `access:manage`, the answer is 409 `USER_OWN_ACCESS_LOST`. So the last two administrators can't disable each other at the same moment either.
 
@@ -3775,8 +3780,8 @@ Login and registration are throttled harder than the other routes, and passwords
 
 `POST /api/auth/register` in `customer-app` is open and throttled the same way as login.
 
-1. The password is at least 12 characters, otherwise 400 `AUTH_PASSWORD_TOO_WEAK`.
-2. The password is hashed and the email checked (a broken one: 400 `AUTH_EMAIL_INVALID`).
+1. The email has to be well-formed and the password 12 to 256 characters, otherwise 400 `VALIDATION_FAILED`. The DTO takes these rules from `EmailValue` and `PasswordValue`, and the domain checks them once more with the same classes.
+2. The password is hashed.
 3. The customer is inserted into `customer` and reread in the same transaction. The email has a unique index, so a taken email gives 409 `AUTH_EMAIL_TAKEN`, even if two registrations came in at the same time. The column ignores case but not accents (`utf8mb4_0900_as_ci`), the same in `staff_user`: `josé@example.com` and `jose@example.com` are two addresses.
 4. The response is 201 `{ id, email }` without a token: the customer then [logs in](#login) the regular way. A `customer-registered` entry goes to the ledger.
 
@@ -3808,7 +3813,7 @@ Staff users don't register this way: only an administrator creates them through 
 
 - By default a route needs any valid token of its app. You don't need to add anything.
 - To open a route to everyone, put `@Public()` on the method or the controller.
-- To require a permission in `staff-app`, use `@RequiresPermission(PermissionCodeEnum.<PERMISSION>)`. In `customer-app` this decorator does nothing: there's no permission guard there.
+- To require a permission in `staff-app`, use `@RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.<PERMISSION>)`. The lib doesn't know the codes, so the type in angle brackets is what stops a wrong one from compiling. In `customer-app` this decorator does nothing: there's no permission guard there.
 - A new permission: add it to `PermissionCodeEnum`, put it on the route and give it to the right roles through `PUT /api/access/roles/:roleId/permissions`.
 - The current user in a controller: `@CurrentUser()`.
 
@@ -4413,9 +4418,9 @@ So with any new lock:
 
 **Tags.** Replacing a product's tags locks the product itself (`FOR UPDATE`), so two replacements on one product go one after another, and the chosen tags with a shared lock (`FOR SHARE`). Deleting or renaming a tag waits until the replacement commits, while replacements on different products with the same tag don't get in each other's way.
 
-**Roles and permissions.** Replacing [a staff user's roles or a role's permissions](#staff-permissions) deletes the old rows and inserts the new ones. Without a lock, two replacements for one staff user would deadlock on these rows, and one of them would answer 500. So the first query of the transaction takes `FOR UPDATE` on the staff user or the role, and the second replacement waits for the first one to commit. What's left in the database is the whole set of the one that came last, not a mix of the two.
+**Roles and permissions.** Replacing [a staff user's roles or a role's permissions](#staff-permissions) deletes the rows that are gone from the set and inserts the ones that were added. Without a lock, two replacements for one staff user would each count from the same old set, and what's left would be a mix of the two. So the first query of the transaction takes `FOR UPDATE` on the staff user or the role, and the second replacement waits for the first one to commit. What's left in the database is the whole set of the one that came last.
 
-**The last administrator.** These replacements and disabling a staff user end with a check that the author is still active and still has `access:manage`. The check reads the author's rows with `FOR SHARE` through `lockSubject` in `AuthCommonModule`: it waits for a change to these rows that isn't committed yet and sees its result. The guard reads permissions on every request with `findSubject`, which takes no locks. When two administrators take access from each other at the same moment, each has changed the other's rows and waits to read their own. That's a deadlock: MySQL rolls one change back, its request answers 500, and the other one goes through. Here the deadlock does no harm: it's what keeps one administrator.
+**The last administrator.** These replacements and disabling a staff user end with a check that the author is still active and still has `access:manage`. The check reads the author's rows with `FOR SHARE` through `assertManages` in `AuthCommonModule`: it waits for a change to these rows that isn't committed yet and sees its result. The guard reads permissions on every request with `findIdentity`, which takes no locks. When two administrators take access from each other at the same moment, each has changed the other's rows and waits to read their own. That's a deadlock: MySQL rolls one change back, its request answers 500, and the other one goes through. Here the deadlock does no harm: it's what keeps one administrator.
 
 **When the wait is too long.** A lock is held until the end of the transaction, so between the lock and the commit there should be nothing that waits on others: network calls to Redis or external services, slow computations. They're usually fast, but if a service is overloaded or unreachable, the wait stretches to its timeout, and a slow computation is always slow, and all that time the locks and the connection are held. Such work goes before the transaction or after the commit. For example, customer registration computes the argon2 password hash, which is slow on purpose, before writing to the database. If MySQL still finds a deadlock, it rolls back one of the transactions, and if a wait takes longer than `innodb_lock_wait_timeout` (50 seconds by default), the wait fails. The template doesn't retry in that case: the request answers 500, and the client app can send it again.
 
@@ -6707,7 +6712,7 @@ Login is the main brute-force target: people guess the password for a known emai
 - **A strict auth limit on login and registration.** At most `THROTTLE_AUTH_LIMIT` requests per `THROTTLE_AUTH_TTL_MS` from one IP (10 a minute in the examples); over that, 429 with `Retry-After-auth`. This limit counts on top of the [default one](#throttling).
 - **A slow hash.** [Passwords](#passwords) are stored as argon2id hashes. Guessing through the API is held back mainly by the limit: the time of one check, tens to hundreds of milliseconds, barely slows an attacker down. The hash is there in case the database itself leaks: then passwords get guessed offline, on GPUs, at billions of attempts a second. Argon2id needs `AUTH_ARGON2_MEMORY_COST` of memory for every attempt (about 19 MiB in the examples), and a GPU has thousands of cores but little memory for each, so it can compute only a few such hashes in parallel.
 - **The same answer.** An unknown email and a wrong password give the [same 401](#login-doesnt-reveal-whether-a-user-exists) in the same time.
-- **A long password.** On [customer registration](#customer-registration), a password shorter than 12 characters isn't accepted, and the same goes for the first administrator.
+- **A long password.** On [customer registration](#customer-registration), a password shorter than 12 characters isn't accepted, and the same goes for a new staff user and the first administrator.
 - **A bounded hash queue.** A flood of logins won't eat the memory and CPU: at most `AUTH_ARGON2_MAX_CONCURRENCY` hashes are computed at once, and the rest wait or get 503.
 
 ---
@@ -6732,9 +6737,9 @@ Here's the login case of `customer-app` and the password check it reaches throug
 
 ```ts
 // apps/customer-app/src/features/auth/application/cases/auth-login.case.ts
-import { EmailValue } from '@acme-core/domain/email';
+import { EmailValue } from '@acme-core/domain/account';
 
-import { AuthInvalidCredentialsException, AuthLoginModel } from '../../domain';
+import { AuthInvalidCredentialsException, AuthUserDisabledException } from '../../domain';
 import type { IAuthLoginCommand, IAuthLoginView } from '../types';
 
 export class AuthLoginCase {
@@ -6742,10 +6747,7 @@ export class AuthLoginCase {
   public async execute(command: IAuthLoginCommand): Promise<IAuthLoginView> {
     const { email, password } = command;
     const customerEmail = EmailValue.create(email);
-
-    const customerRecord = await this.repository.findByEmail(customerEmail.address);
-    const customer = customerRecord ? AuthLoginModel.reconstitute(customerRecord) : null;
-
+    const customer = customerEmail && (await this.repository.findByEmail(customerEmail.address));
     const passwordHash = customer?.passwordHash ?? null;
     const isPasswordValid = await this.credentials.verifyPassword({ passwordHash, password });
 
@@ -6755,18 +6757,21 @@ export class AuthLoginCase {
       throw new AuthInvalidCredentialsException();
     }
 
+    const { id: customerId, isActive } = customer;
+
     if (!isPasswordValid) {
-      this.logger.warn({ customerId: customer.id }, 'Login failed: wrong password');
+      this.logger.warn({ customerId }, 'Login failed: wrong password');
 
       throw new AuthInvalidCredentialsException();
     }
 
-    customer.assertActive();
+    if (!isActive) {
+      throw new AuthUserDisabledException(customerId);
+    }
 
-    const accessToken = await this.credentials.issueAccessToken(customer.id);
-    const customerLoggerPayload = customer.toLoggerPayload();
+    const accessToken = await this.credentials.issueAccessToken(customerId);
 
-    this.logger.info(customerLoggerPayload, 'Customer logged in');
+    this.logger.info({ id: customerId }, 'Customer logged in');
 
     return { accessToken };
   }

@@ -1,3 +1,3 @@
-export interface IUserIdentityIsManagerCommand {
+export interface IUserIdentityAssertManagesCommand {
   userId: string;
 }

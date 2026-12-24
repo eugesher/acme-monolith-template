@@ -1,3 +1,3 @@
-export interface IAuthIdentityFindSubjectCommand {
+export interface IAuthIdentityFindIdentityCommand {
   userId: string;
 }

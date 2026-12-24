@@ -14,6 +14,10 @@ export const appsFeaturesUnitPresentationDto = {
 
     '@acme-core/domain',
 
+    '@acme-<app>/contracts',
+
+    '@acme-<app>/features/<unit>/domain',
+
     '@acme-<app>/features/<unit>/presentation/dto',
   ],
 };

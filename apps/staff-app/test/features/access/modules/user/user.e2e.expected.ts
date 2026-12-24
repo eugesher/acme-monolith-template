@@ -507,15 +507,17 @@ export class UserE2EExpected {
   };
   public static readonly REGISTER_QUOTED_EMAIL = {
     response: {
-      status: HttpStatus.BAD_REQUEST,
+      status: HttpStatus.CREATED,
       body: {
-        code: 'USER_EMAIL_INVALID',
-        details: null,
-        message: 'User email must be a well-formed address',
-        statusCode: HttpStatus.BAD_REQUEST,
+        id: expect.stringMatching(/^\d+$/),
+        email: '"new viewer"@example.com',
+        status: 'active',
+        roleIds: ['3'],
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
       },
     },
-    state: { database: { staff_user: [] } },
+    state: { database: { staff_user: [{ email: '"new viewer"@example.com' }] } },
   };
   public static readonly REGISTER_SHORT_PASSWORD = {
     response: {

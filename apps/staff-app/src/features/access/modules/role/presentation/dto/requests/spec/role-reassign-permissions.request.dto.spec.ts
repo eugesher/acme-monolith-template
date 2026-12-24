@@ -1,7 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 
-import { PermissionCodeEnum } from '@acme-libs/kernel';
+import { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 
 import { RoleReassignPermissionsRequestDto } from '../role-reassign-permissions.request.dto';
 

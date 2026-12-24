@@ -137,24 +137,28 @@ export class RoleE2E {
         expect(changed).toEqual({});
       });
 
-      it('should refuse a name of 64 characters of two code units each with 400 and write nothing', async () => {
-        const arrangedState = await this.ctx.readState();
+      it('should create a role with a name of 33 characters of two code units each', async () => {
+        const name = '🔑'.repeat(33);
 
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/access/roles')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ name: '🔑'.repeat(33), permissionCodes: [] });
+        try {
+          const arrangedState = await this.ctx.readState();
 
-        const changed = await this.ctx.changedSince(arrangedState);
-        const staffRoleData = await this.ctx.dataSource.query(
-          'SELECT name FROM staff_role WHERE id > 3',
-        );
+          const response = await request(this.ctx.app.getHttpServer())
+            .post('/api/access/roles')
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+            .send({ name, permissionCodes: [] });
 
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { staff_role: staffRoleData } },
-        }).toEqual(RoleE2EExpected.CREATE_NAME_OF_WIDE_CHARACTERS);
-        expect(changed).toEqual({});
+          const changed = await this.ctx.changedSince(arrangedState);
+          const storedRoleData = await storedOf(response.body.id);
+
+          expect({
+            response: { status: response.status, body: response.body },
+            state: { database: storedRoleData },
+          }).toEqual(RoleE2EExpected.CREATE_NAME_OF_WIDE_CHARACTERS);
+          expect(changed).toEqual({ database: ['staff_role'] });
+        } finally {
+          await this.ctx.dataSource.query('DELETE FROM staff_role WHERE name = ?', [name]);
+        }
       });
 
       it('should refuse an unknown permission with 400 from validation and write nothing', async () => {

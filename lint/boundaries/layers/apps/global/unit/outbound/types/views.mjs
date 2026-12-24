@@ -7,6 +7,8 @@ export const appsGlobalUnitOutboundTypesViews = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
+    '@acme-<app>/contracts',
+
     '@acme-<app>/global/<unit>/outbound/**',
   ],
 };

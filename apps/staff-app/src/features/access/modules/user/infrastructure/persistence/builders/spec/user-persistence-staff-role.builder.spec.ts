@@ -39,15 +39,4 @@ describe('UserPersistenceStaffRoleBuilder', () => {
       ]);
     });
   });
-
-  describe('forUser', () => {
-    it('selects the ids and names of the roles of the user in id order', () => {
-      const builder = new UserPersistenceStaffRoleBuilder(baseBuilder).forUser('4');
-
-      expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `StaffRole`.`id` AS `StaffRole_id`, `StaffRole`.`name` AS `StaffRole_name` FROM `staff_role` `StaffRole` INNER JOIN `staff_user_roles` `StaffUserRole` ON `StaffUserRole`.`roleId` = `StaffRole`.`id` AND `StaffUserRole`.`userId` = ? ORDER BY `StaffRole_id` ASC',
-        ['4'],
-      ]);
-    });
-  });
 });

@@ -1,11 +1,15 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
-import { PermissionCodeEnum } from '@acme-libs/kernel';
-import { AUTH_COMMON_PORT, type IAuthCommonPort } from '@acme-staff/contracts/auth';
+import {
+  AUTH_COMMON_PORT,
+  AuthCommonAccessLostException,
+  type IAuthCommonPort,
+} from '@acme-staff/contracts/auth';
 
+import { RoleOwnAccessLostException } from '../../domain';
 import {
   ROLE_IDENTITY_PORT,
-  type IRoleIdentityIsManagerCommand,
+  type IRoleIdentityAssertManagesCommand,
   type IRoleIdentityPort,
 } from '../../outbound';
 
@@ -21,10 +25,17 @@ export class RoleIdentityCommonAdapter implements IRoleIdentityPort {
     private readonly auth: IAuthCommonPort,
   ) {}
 
-  public async isManager(command: IRoleIdentityIsManagerCommand): Promise<boolean> {
+  public async assertManages(command: IRoleIdentityAssertManagesCommand): Promise<void> {
     const { userId } = command;
-    const subject = await this.auth.lockSubject({ userId });
 
-    return subject?.permissionCodes.includes(PermissionCodeEnum.ACCESS_MANAGE) ?? false;
+    try {
+      await this.auth.assertManages({ userId });
+    } catch (error) {
+      if (error instanceof AuthCommonAccessLostException) {
+        throw new RoleOwnAccessLostException();
+      }
+
+      throw error;
+    }
   }
 }

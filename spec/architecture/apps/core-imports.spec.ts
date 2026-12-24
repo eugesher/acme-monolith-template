@@ -82,7 +82,7 @@ describe('app → core', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('presentation may NOT reach the credentials lib contracts — a lib adapter does', async () => {
+    it('presentation may NOT reach the credentials lib contracts — a case or a lib adapter does', async () => {
       await expect({
         file: 'apps/__core-link-fixture__/src/features/product/shell/__fixture__.controller.ts',
         code: 'import { x } from "../../../../../../libs/contracts/src/credentials";',

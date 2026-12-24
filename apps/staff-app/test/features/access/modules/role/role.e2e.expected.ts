@@ -285,15 +285,21 @@ export class RoleE2EExpected {
   };
   public static readonly CREATE_NAME_OF_WIDE_CHARACTERS = {
     response: {
-      status: HttpStatus.BAD_REQUEST,
+      status: HttpStatus.CREATED,
       body: {
-        code: 'ROLE_NAME_INVALID',
-        details: null,
-        message: 'Role.name must be a non-empty string of at most 64 characters',
-        statusCode: HttpStatus.BAD_REQUEST,
+        id: expect.stringMatching(/^\d+$/),
+        name: '🔑'.repeat(33),
+        description: null,
+        permissionCodes: [],
+        createdAt: expect.any(String),
       },
     },
-    state: { database: { staff_role: [] } },
+    state: {
+      database: {
+        staff_role: [{ name: '🔑'.repeat(33), description: null }],
+        staff_role_permissions: [],
+      },
+    },
   };
   public static readonly CREATE_UNKNOWN_PERMISSION = {
     response: {

@@ -1,3 +1,4 @@
+import { AccountStatusEnum } from '@acme-core/domain/account';
 import type { ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import { AuthLedgerCoreAdapter } from '../auth-ledger-core.adapter';
@@ -13,11 +14,14 @@ describe('AuthLedgerCoreAdapter', () => {
   });
 
   describe('appendRegistered', () => {
-    it('enqueues the registration under the operation key and correlation id', async () => {
+    it('enqueues the registration under its operation key', async () => {
       await adapter.appendRegistered({
-        subjectId: 'customer-1',
-        actorId: 'customer-1',
-        occurredAt: '2026-01-05T08:00:00.000Z',
+        customer: {
+          id: 'customer-1',
+          email: 'ann@example.com',
+          status: AccountStatusEnum.ACTIVE,
+          createdAt: '2026-01-05T08:00:00.000Z',
+        },
       });
 
       expect(ledger.enqueue).toHaveBeenCalledTimes(1);

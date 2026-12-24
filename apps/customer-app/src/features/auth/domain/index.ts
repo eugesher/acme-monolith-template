@@ -1,7 +1,5 @@
-export * from './errors';
+export * from './aggregates/customer.aggregate';
 
-export * from './models/auth-candidate.model';
-export * from './models/auth-login.model';
-export * from './models/auth-register.model';
+export * from './errors';
 
 export * from './types';

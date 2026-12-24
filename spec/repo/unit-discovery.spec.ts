@@ -9,7 +9,7 @@ describe('unit spec discovery', () => {
     expect(repositorySpecs()).toEqual(
       expect.arrayContaining([
         'spec/repo/unit-discovery.spec.ts',
-        'core/domain/src/email/values/spec/email.value.spec.ts',
+        'core/domain/src/account/values/spec/email.value.spec.ts',
       ]),
     );
   });
@@ -18,7 +18,7 @@ describe('unit spec discovery', () => {
     expect(discoveredSpecs()).toEqual(
       expect.arrayContaining([
         'spec/repo/unit-discovery.spec.ts',
-        'core/domain/src/email/values/spec/email.value.spec.ts',
+        'core/domain/src/account/values/spec/email.value.spec.ts',
       ]),
     );
   });

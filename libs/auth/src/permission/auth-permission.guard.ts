@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
-import { AuthMetadataKeyEnum, type PermissionCodeEnum } from '@acme-libs/kernel';
+import { AuthMetadataKeyEnum } from '@acme-libs/kernel';
 import type { Maybe } from '@acme-libs/toolkit';
 
 import type { IAuthRequest } from '../jwt/auth-request.interface';
@@ -17,7 +17,7 @@ export class AuthPermissionGuard implements CanActivate {
 
   public canActivate(context: ExecutionContext): boolean {
     const metadataTargets = [context.getHandler(), context.getClass()];
-    const required = this.reflector.getAllAndOverride<Maybe<PermissionCodeEnum>>(
+    const required = this.reflector.getAllAndOverride<Maybe<string>>(
       AuthMetadataKeyEnum.PERMISSION,
       metadataTargets,
     );
@@ -36,10 +36,7 @@ export class AuthPermissionGuard implements CanActivate {
     return true;
   }
 
-  private static isForbidden(
-    required: PermissionCodeEnum,
-    held: Maybe<readonly PermissionCodeEnum[]>,
-  ): boolean {
+  private static isForbidden(required: string, held: Maybe<readonly string[]>): boolean {
     if (!held) {
       return true;
     }

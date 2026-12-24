@@ -1,10 +1,5 @@
-export * from './errors';
+export * from './aggregates/role.aggregate';
 
-export * from './models/role-candidate.model';
-export * from './models/role-create.model';
-export * from './models/role-get-many.model';
-export * from './models/role-get-one.model';
-export * from './models/role-get-permissions.model';
-export * from './models/role-reassign-permissions.model';
+export * from './errors';
 
 export * from './types';

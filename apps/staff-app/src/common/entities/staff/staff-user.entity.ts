@@ -8,7 +8,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-import { UserStatusEnum } from '@acme-libs/kernel';
+import { AccountStatusEnum } from '@acme-core/domain/account';
 
 import { StaffUserRole } from './staff-user-role.entity';
 
@@ -24,8 +24,8 @@ export class StaffUser {
   @Column({ type: 'varchar', length: 255 })
   public readonly passwordHash: string;
 
-  @Column({ type: 'varchar', length: 16, default: UserStatusEnum.ACTIVE })
-  public readonly status: UserStatusEnum;
+  @Column({ type: 'varchar', length: 16, default: AccountStatusEnum.ACTIVE })
+  public readonly status: AccountStatusEnum;
 
   @CreateDateColumn({ type: 'timestamp', precision: 3, default: () => 'CURRENT_TIMESTAMP(3)' })
   public readonly createdAt: Date;

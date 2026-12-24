@@ -1,9 +1,10 @@
-import type { PermissionCodeEnum } from '@acme-libs/kernel';
+import type { Nullable } from '@acme-libs/toolkit';
+import type { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 
 export interface IRoleReconstitute {
   id: string;
   name: string;
-  description: string | null;
+  description: Nullable<string>;
   createdAt: Date;
-  rolePermissions: { code: PermissionCodeEnum }[];
+  permissionCodes: readonly PermissionCodeEnum[];
 }

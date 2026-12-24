@@ -18,6 +18,16 @@ interface IStartE2ECredentials {
   password: string;
 }
 
+interface IStartE2ETracedRequest {
+  path: string;
+  cacheKey: RegExp;
+  credentials: IStartE2ECredentials;
+}
+
+interface IStartE2ETracedFailure extends IStartE2ETracedRequest {
+  table: string;
+}
+
 interface IStartE2EFailure {
   name: string;
   arrange: string;
@@ -256,7 +266,9 @@ export class StartE2E {
     });
   }
 
-  public tracingOfLog(path: string, credentials: IStartE2ECredentials): void {
+  public tracingOfLog(traced: IStartE2ETracedRequest): void {
+    const { path, cacheKey, credentials } = traced;
+
     it('should write the trace id to a log line inside a span', async () => {
       const redis = this.ctx.moduleFixture.get<IE2ERedis>(CACHE_REDIS_CLIENT_TOKEN);
       const startedAt = new Date();
@@ -279,13 +291,15 @@ export class StartE2E {
         response: { status: response.status },
         signals,
         state: { traces, lines: lines.map(({ level, msg }) => ({ level, msg })) },
-      }).toEqual(StartE2EExpected.TRACING_LOG);
+      }).toEqual(StartE2EExpected.tracingLog({ service: this.ctx.appName, cacheKey }));
       expect(changed).toEqual({});
       expect(lines[0].traceId).toEqual(traces[0].traceId);
     });
   }
 
-  public tracingOfFailure(path: string, credentials: IStartE2ECredentials): void {
+  public tracingOfFailure(traced: IStartE2ETracedFailure): void {
+    const { path, cacheKey, credentials, table } = traced;
+
     it('should export a failed statement by its code, without its data', async () => {
       const startedAt = new Date();
       const arrangedState = await this.ctx.readState();
@@ -294,7 +308,7 @@ export class StartE2E {
 
       const response = await E2EFaultHelper.withoutTable(
         this.ctx.dataSource,
-        'product',
+        table,
         async () => await request(started.url).get(path).auth(accessToken, { type: 'bearer' }),
       );
 
@@ -306,7 +320,7 @@ export class StartE2E {
         response: { status: response.status },
         signals,
         state: { traces },
-      }).toEqual(StartE2EExpected.TRACING_FAILURE);
+      }).toEqual(StartE2EExpected.tracingFailure({ service: this.ctx.appName, cacheKey }));
       expect(changed).toEqual({});
     });
   }

@@ -1,3 +1,3 @@
-export * from './commands/auth-global-validate-subject.command';
+export * from './commands/auth-global-find-current-user.command';
 
-export * from './views/auth-global-validate-subject.view';
+export * from './views/auth-global-find-current-user.view';

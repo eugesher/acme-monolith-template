@@ -22,6 +22,8 @@ import { appsCommonModulesUnitOutboundTypesQueries } from './apps/common/modules
 import { appsCommonModulesUnitOutboundTypesRecords } from './apps/common/modules/unit/outbound/types/records.mjs';
 import { appsCommonModulesUnitOutboundTypesIndex } from './apps/common/modules/unit/outbound/types/types-index.mjs';
 import { appsCommonModulesUnitOutboundTypesViews } from './apps/common/modules/unit/outbound/types/views.mjs';
+import { appsCommonModulesUnitPresentationFacade } from './apps/common/modules/unit/presentation/facade.mjs';
+import { appsCommonModulesUnitPresentationIndex } from './apps/common/modules/unit/presentation/presentation-index.mjs';
 import { appsCommonModulesUnitShellFacade } from './apps/common/modules/unit/shell/facade.mjs';
 import { appsCommonModulesUnitShellModule } from './apps/common/modules/unit/shell/module.mjs';
 import { appsCommonModulesUnitIndex } from './apps/common/modules/unit/unit-index.mjs';
@@ -77,7 +79,8 @@ import { appsGlobalUnitOutboundTypesQueries } from './apps/global/unit/outbound/
 import { appsGlobalUnitOutboundTypesRecords } from './apps/global/unit/outbound/types/records.mjs';
 import { appsGlobalUnitOutboundTypesIndex } from './apps/global/unit/outbound/types/types-index.mjs';
 import { appsGlobalUnitOutboundTypesViews } from './apps/global/unit/outbound/types/views.mjs';
-import { appsGlobalUnitShellFacade } from './apps/global/unit/shell/facade.mjs';
+import { appsGlobalUnitPresentationFacade } from './apps/global/unit/presentation/facade.mjs';
+import { appsGlobalUnitPresentationIndex } from './apps/global/unit/presentation/presentation-index.mjs';
 import { appsGlobalUnitShellModule } from './apps/global/unit/shell/module.mjs';
 import { appsGlobalUnitIndex } from './apps/global/unit/unit-index.mjs';
 import { appsMain } from './apps/main.mjs';
@@ -198,7 +201,8 @@ export const layers = layersOf(import.meta.dirname, [
   appsGlobalUnitInfrastructureCache,
   appsGlobalUnitInfrastructureIndex,
   appsGlobalUnitShellModule,
-  appsGlobalUnitShellFacade,
+  appsGlobalUnitPresentationFacade,
+  appsGlobalUnitPresentationIndex,
   appsAppIndex,
   appsAppShell,
   appsAppSetupEntities,
@@ -220,6 +224,8 @@ export const layers = layersOf(import.meta.dirname, [
   appsCommonModulesUnitInfrastructurePersistence,
   appsCommonModulesUnitInfrastructureCache,
   appsCommonModulesUnitInfrastructureIndex,
+  appsCommonModulesUnitPresentationFacade,
+  appsCommonModulesUnitPresentationIndex,
   appsCommonModulesUnitShellFacade,
   appsCommonModulesUnitShellModule,
   appsCommonModulesIndex,

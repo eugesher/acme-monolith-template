@@ -1,7 +1,4 @@
-export interface IUserRoleView {
-  id: string;
-  name: string;
-}
+import type { IUserRoleView } from '../../../outbound';
 
 export interface IUserRolesView {
   data: readonly IUserRoleView[];

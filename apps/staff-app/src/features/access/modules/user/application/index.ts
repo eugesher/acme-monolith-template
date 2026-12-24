@@ -5,5 +5,3 @@ export * from './cases/user-get-one.case';
 export * from './cases/user-get-roles.case';
 export * from './cases/user-reassign-roles.case';
 export * from './cases/user-register.case';
-
-export * from './services/user-access.service';

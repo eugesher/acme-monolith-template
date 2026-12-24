@@ -1,49 +1,41 @@
-import { UserStatusEnum } from '@acme-libs/kernel';
+import { AccountStatusEnum } from '@acme-core/domain/account';
 
-import { UserAccessService } from '../../services/user-access.service';
 import { UserGetOneCase } from '../user-get-one.case';
-import type { IUserAccessRepositoryPort } from '../../../outbound';
+import type { IUserReadRepositoryPort, IUserView } from '../../../outbound';
 
 describe('UserGetOneCase', () => {
-  let repository: jest.Mocked<IUserAccessRepositoryPort>;
+  let user: IUserView;
+  let readRepository: jest.Mocked<IUserReadRepositoryPort>;
   let getOneCase: UserGetOneCase;
 
   beforeEach(() => {
-    repository = { findOne: jest.fn(), lockOne: jest.fn() };
-    getOneCase = new UserGetOneCase(new UserAccessService(repository));
+    user = {
+      id: '4',
+      email: 'editor@example.com',
+      status: AccountStatusEnum.ACTIVE,
+      roleIds: ['2', '3'],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
+    readRepository = { list: jest.fn(), findOne: jest.fn(), findRoles: jest.fn() };
+    readRepository.findOne.mockResolvedValue(user);
+    getOneCase = new UserGetOneCase(readRepository);
   });
 
   describe('execute', () => {
-    it('answers the user without a lock', async () => {
-      repository.findOne.mockResolvedValue({
-        id: '3',
-        email: 'editor@example.com',
-        status: UserStatusEnum.ACTIVE,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
-        userRoles: [{ roleId: '2' }],
-      });
+    it('answers the user', async () => {
+      const view = await getOneCase.execute({ userId: '4' });
 
-      const view = await getOneCase.execute({ userId: '3' });
-
-      expect(view).toEqual({
-        id: '3',
-        email: 'editor@example.com',
-        status: 'active',
-        roleIds: ['2'],
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-02T00:00:00.000Z',
-      });
-      expect(repository.findOne).toHaveBeenCalledWith('3');
-      expect(repository.lockOne).not.toHaveBeenCalled();
+      expect(view).toEqual(user);
+      expect(readRepository.findOne).toHaveBeenCalledWith('4');
     });
 
-    it('rejects an unknown user', async () => {
-      repository.findOne.mockResolvedValue(null);
+    it('refuses a user that does not exist with USER_NOT_FOUND', async () => {
+      readRepository.findOne.mockResolvedValue(null);
 
-      const getOne = getOneCase.execute({ userId: '99' });
-
-      await expect(getOne).rejects.toMatchObject({ code: 'USER_NOT_FOUND' });
+      await expect(getOneCase.execute({ userId: '99' })).rejects.toMatchObject({
+        code: 'USER_NOT_FOUND',
+      });
     });
   });
 });

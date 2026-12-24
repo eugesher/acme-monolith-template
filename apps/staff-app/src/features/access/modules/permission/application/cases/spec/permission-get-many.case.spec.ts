@@ -1,4 +1,4 @@
-import { PermissionCodeEnum } from '@acme-libs/kernel';
+import { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 
 import { PermissionGetManyCase } from '../permission-get-many.case';
 

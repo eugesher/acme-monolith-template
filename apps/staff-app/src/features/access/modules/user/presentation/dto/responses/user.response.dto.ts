@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { UserStatusEnum } from '@acme-libs/kernel';
+import { AccountStatusEnum } from '@acme-core/domain/account';
 
 export class UserResponseDto {
   @ApiProperty({ readOnly: true, example: '4' })
@@ -9,8 +9,8 @@ export class UserResponseDto {
   @ApiProperty({ readOnly: true, example: 'editor@example.com', maxLength: 255 })
   public email: string;
 
-  @ApiProperty({ readOnly: true, enum: UserStatusEnum, example: UserStatusEnum.ACTIVE })
-  public status: UserStatusEnum;
+  @ApiProperty({ readOnly: true, enum: AccountStatusEnum, example: AccountStatusEnum.ACTIVE })
+  public status: AccountStatusEnum;
 
   @ApiProperty({
     readOnly: true,

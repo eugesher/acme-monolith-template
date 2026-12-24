@@ -16,6 +16,7 @@ export const appsFeaturesUnitInfrastructurePersistence = {
     '@acme-core/domain',
     '@acme-core/entities',
 
+    '@acme-<app>/contracts',
     '@acme-<app>/common/entities',
 
     '@acme-<app>/features/<unit>/domain',

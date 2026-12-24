@@ -1,39 +1,38 @@
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import { AccountStatusEnum } from '@acme-core/domain/account';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
-import {
-  AuthRegisterInsertOutcomeEnum,
-  type IAuthCredentialsPort,
-  type IAuthLedgerPort,
-  type IAuthRegisterRepositoryPort,
-  type IAuthTransactionPort,
-} from '../../../outbound';
+import { CustomerAggregate } from '../../../domain';
 import { AuthRegisterCase } from '../auth-register.case';
+import type { IAuthCredentialsPort, IAuthLedgerPort, IAuthRepositoryPort } from '../../../outbound';
+import type { IAuthRegisterCommand } from '../../types';
 
 describe('AuthRegisterCase', () => {
   let calls: string[];
-  let repository: jest.Mocked<IAuthRegisterRepositoryPort>;
+  let command: IAuthRegisterCommand;
+  let repository: jest.Mocked<IAuthRepositoryPort>;
   let credentials: jest.Mocked<IAuthCredentialsPort>;
   let ledger: jest.Mocked<IAuthLedgerPort>;
-  let transaction: jest.Mocked<IAuthTransactionPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
   let registerCase: AuthRegisterCase;
 
   beforeEach(() => {
     calls = [];
-    repository = { insert: jest.fn(), findInserted: jest.fn() };
+    command = { email: 'Eve@Example.com', password: 'correct-horse-battery' };
+    repository = { findByEmail: jest.fn(), insert: jest.fn() };
     repository.insert.mockImplementation(() => {
       calls.push('insert');
 
-      return Promise.resolve({ outcome: AuthRegisterInsertOutcomeEnum.INSERTED, id: '105' });
-    });
-    repository.findInserted.mockImplementation(() => {
-      calls.push('findInserted');
-
-      return Promise.resolve({
-        id: '105',
-        email: 'eve@example.com',
-        createdAt: new Date('2026-01-05T08:00:00.000Z'),
-      });
+      return Promise.resolve(
+        CustomerAggregate.reconstitute({
+          id: '105',
+          email: 'eve@example.com',
+          passwordHash: 'argon-hash',
+          status: AccountStatusEnum.ACTIVE,
+          createdAt: new Date('2026-01-05T08:00:00.000Z'),
+        }),
+      );
     });
     credentials = {
       issueAccessToken: jest.fn(),
@@ -46,12 +45,7 @@ describe('AuthRegisterCase', () => {
       return Promise.resolve('argon-hash');
     });
     ledger = { appendRegistered: jest.fn() };
-    ledger.appendRegistered.mockImplementation(() => {
-      calls.push('appendRegistered');
-
-      return Promise.resolve();
-    });
-    transaction = { run: jest.fn() };
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
     transaction.run.mockImplementation(async (work) => {
       calls.push('begin');
 
@@ -66,11 +60,8 @@ describe('AuthRegisterCase', () => {
   });
 
   describe('execute', () => {
-    it('hashes the password and stores an active customer in one transaction', async () => {
-      const view = await registerCase.execute({
-        email: 'Eve@Example.com',
-        password: 'correct-horse-battery',
-      });
+    it('hashes the password, stores an active customer in one transaction and answers its id and email', async () => {
+      const view = await registerCase.execute(command);
 
       expect(view).toEqual({ id: '105', email: 'eve@example.com' });
       expect(credentials.hashPassword).toHaveBeenCalledWith('correct-horse-battery');
@@ -79,88 +70,68 @@ describe('AuthRegisterCase', () => {
         passwordHash: 'argon-hash',
         status: 'active',
       });
-      expect(repository.findInserted).toHaveBeenCalledWith('105');
-      expect(calls).toEqual([
-        'hashPassword',
-        'begin',
-        'insert',
-        'findInserted',
-        'commit',
-        'appendRegistered',
-      ]);
-      expect(logger.info).toHaveBeenCalledWith({ id: '105' }, 'Customer registered');
+      expect(calls).toEqual(['hashPassword', 'begin', 'insert', 'commit']);
     });
 
-    it('rejects a weak password before hashing it', async () => {
-      const register = registerCase.execute({ email: 'eve@example.com', password: 'short' });
+    it('records the registration in the ledger after the commit and logs it', async () => {
+      await registerCase.execute(command);
 
-      await expect(register).rejects.toMatchObject({
-        code: 'AUTH_PASSWORD_TOO_WEAK',
-      });
-      expect(credentials.hashPassword).not.toHaveBeenCalled();
-    });
+      const [hook] = transaction.afterCommit.mock.calls[0];
 
-    it('rejects a malformed email before storing anything', async () => {
-      const register = registerCase.execute({
-        email: 'not-an-email',
-        password: 'correct-horse-battery',
-      });
-
-      await expect(register).rejects.toMatchObject({
-        code: 'AUTH_EMAIL_INVALID',
-      });
-      expect(repository.insert).not.toHaveBeenCalled();
-    });
-
-    it('refuses a duplicate email of the repository as taken without logging a sign-up', async () => {
-      repository.insert.mockResolvedValue({
-        outcome: AuthRegisterInsertOutcomeEnum.DUPLICATE,
-      });
-
-      const register = registerCase.execute({
-        email: 'ann@example.com',
-        password: 'correct-horse-battery',
-      });
-
-      await expect(register).rejects.toMatchObject({
-        code: 'AUTH_EMAIL_TAKEN',
-        message: 'Email is already registered',
-      });
-      expect(calls).not.toContain('commit');
+      expect(ledger.appendRegistered).not.toHaveBeenCalled();
       expect(logger.info).not.toHaveBeenCalled();
-    });
 
-    it('records the registered customer in the ledger', async () => {
-      await registerCase.execute({ email: 'Eve@Example.com', password: 'correct-horse-battery' });
+      await hook();
 
       expect(ledger.appendRegistered).toHaveBeenCalledWith({
-        subjectId: '105',
-        actorId: '105',
-        occurredAt: '2026-01-05T08:00:00.000Z',
+        customer: {
+          id: '105',
+          email: 'eve@example.com',
+          status: 'active',
+          createdAt: '2026-01-05T08:00:00.000Z',
+        },
       });
+      expect(logger.info).toHaveBeenCalledWith({ id: '105' }, 'Customer registered');
     });
 
     it('lets a failed ledger record reject', async () => {
       ledger.appendRegistered.mockRejectedValue(new Error('redis is down'));
 
-      const register = registerCase.execute({
-        email: 'eve@example.com',
-        password: 'correct-horse-battery',
-      });
+      await registerCase.execute(command);
 
-      await expect(register).rejects.toThrow('redis is down');
+      const [hook] = transaction.afterCommit.mock.calls[0];
+
+      await expect(hook()).rejects.toThrow('redis is down');
+      expect(logger.info).not.toHaveBeenCalled();
     });
 
-    it('records nothing when the customer is refused', async () => {
-      repository.insert.mockRejectedValue(new Error('Email eve@example.com is already registered'));
+    it('refuses a weak password before hashing it', async () => {
+      const register = registerCase.execute({ ...command, password: 'elevenchars' });
 
-      const execution = registerCase.execute({
-        email: 'eve@example.com',
-        password: 'correct-horse-battery',
+      await expect(register).rejects.toMatchObject({
+        code: 'AUTH_PASSWORD_TOO_WEAK',
+        message: 'Password must be at least 12 characters',
       });
+      expect(credentials.hashPassword).not.toHaveBeenCalled();
+    });
 
-      await expect(execution).rejects.toThrow('Email eve@example.com is already registered');
-      expect(ledger.appendRegistered).not.toHaveBeenCalled();
+    it('refuses a malformed email before storing anything', async () => {
+      const register = registerCase.execute({ ...command, email: 'not-an-email' });
+
+      await expect(register).rejects.toMatchObject({ code: 'AUTH_EMAIL_INVALID' });
+      expect(repository.insert).not.toHaveBeenCalled();
+    });
+
+    it('refuses a taken email with AUTH_EMAIL_TAKEN and announces nothing', async () => {
+      repository.insert.mockResolvedValue(null);
+
+      const register = registerCase.execute(command);
+
+      await expect(register).rejects.toMatchObject({
+        code: 'AUTH_EMAIL_TAKEN',
+        message: 'Email is already registered',
+      });
+      expect(transaction.afterCommit).not.toHaveBeenCalled();
     });
   });
 });

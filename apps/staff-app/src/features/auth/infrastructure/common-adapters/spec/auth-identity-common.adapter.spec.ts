@@ -1,5 +1,4 @@
-import { PermissionCodeEnum } from '@acme-libs/kernel';
-import type { IAuthCommonPort } from '@acme-staff/contracts/auth';
+import { PermissionCodeEnum, type IAuthCommonPort } from '@acme-staff/contracts/auth';
 
 import { AuthIdentityCommonAdapter } from '../auth-identity-common.adapter';
 
@@ -8,35 +7,35 @@ describe('AuthIdentityCommonAdapter', () => {
   let adapter: AuthIdentityCommonAdapter;
 
   beforeEach(() => {
-    auth = { findSubject: jest.fn(), lockSubject: jest.fn() };
+    auth = { assertManages: jest.fn(), findIdentity: jest.fn() };
     adapter = new AuthIdentityCommonAdapter(auth);
   });
 
-  describe('findSubject', () => {
-    it('answers the subject the core staff auth module finds for the user', async () => {
-      auth.findSubject.mockResolvedValue({
+  describe('findIdentity', () => {
+    it('answers the id, the email and the roles of the identity, without its permission codes', async () => {
+      auth.findIdentity.mockResolvedValue({
         id: 'user-1',
         email: 'ann@example.com',
         roles: [{ id: '1', name: 'admin' }],
         permissionCodes: [PermissionCodeEnum.LEDGER_READ],
       });
 
-      const subject = await adapter.findSubject({ userId: 'user-1' });
+      const identity = await adapter.findIdentity({ userId: 'user-1' });
 
-      expect(subject).toEqual({
+      expect(identity).toEqual({
         id: 'user-1',
         email: 'ann@example.com',
         roles: [{ id: '1', name: 'admin' }],
       });
-      expect(auth.findSubject).toHaveBeenCalledWith({ userId: 'user-1' });
+      expect(auth.findIdentity).toHaveBeenCalledWith({ userId: 'user-1' });
     });
 
-    it('answers null when the core staff auth module finds no active user', async () => {
-      auth.findSubject.mockResolvedValue(null);
+    it('answers null when there is no active user', async () => {
+      auth.findIdentity.mockResolvedValue(null);
 
-      const subject = await adapter.findSubject({ userId: 'user-1' });
+      const identity = await adapter.findIdentity({ userId: 'user-1' });
 
-      expect(subject).toBeNull();
+      expect(identity).toBeNull();
     });
   });
 });

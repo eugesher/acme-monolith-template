@@ -1,4 +1,4 @@
-import type { Nullable } from '@acme-libs/toolkit';
+import type { Nullable, PortToken } from '@acme-libs/toolkit';
 
 import type {
   ICredentialsSignAccessTokenCommand,
@@ -13,4 +13,4 @@ export interface ICredentialsPort {
   verifyPassword(command: ICredentialsVerifyPasswordCommand): Promise<boolean>;
 }
 
-export const CREDENTIALS_PORT = Symbol('CREDENTIALS_PORT');
+export const CREDENTIALS_PORT: PortToken<ICredentialsPort> = Symbol('CREDENTIALS_PORT');

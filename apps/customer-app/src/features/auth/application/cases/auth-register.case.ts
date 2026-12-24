@@ -1,65 +1,58 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { PasswordValue } from '@acme-core/domain/account';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { AuthCandidateModel, AuthEmailTakenException, AuthRegisterModel } from '../../domain';
 import {
-  AUTH_CREDENTIALS_PORT,
-  AUTH_LEDGER_PORT,
-  AUTH_REGISTER_REPOSITORY_PORT,
-  AUTH_TRANSACTION_PORT,
-  AuthRegisterInsertOutcomeEnum,
-  type IAuthCredentialsPort,
-  type IAuthLedgerPort,
-  type IAuthRegisterRepositoryPort,
-  type IAuthTransactionPort,
-} from '../../outbound';
+  AuthEmailTakenException,
+  AuthPasswordTooWeakException,
+  CustomerAggregate,
+  type ICustomerCandidate,
+  type ICustomerSnapshot,
+} from '../../domain';
+import type { IAuthCredentialsPort, IAuthLedgerPort, IAuthRepositoryPort } from '../../outbound';
 import type { IAuthRegisterCommand, IAuthRegisterView } from '../types';
 
-@Injectable()
 export class AuthRegisterCase {
   constructor(
-    @Inject(AUTH_REGISTER_REPOSITORY_PORT)
-    private readonly repository: IAuthRegisterRepositoryPort,
-    @Inject(AUTH_CREDENTIALS_PORT)
+    private readonly repository: IAuthRepositoryPort,
     private readonly credentials: IAuthCredentialsPort,
-    @Inject(AUTH_LEDGER_PORT)
     private readonly ledger: IAuthLedgerPort,
-    @Inject(AUTH_TRANSACTION_PORT)
-    private readonly transaction: IAuthTransactionPort,
-    @InjectPinoLogger(AuthRegisterCase.name)
-    private readonly logger: PinoLogger,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: IAuthRegisterCommand): Promise<IAuthRegisterView> {
-    const { email, password } = command;
+    const { email } = command;
+    const password = PasswordValue.create(command.password);
 
-    AuthCandidateModel.assertPasswordStrength(password);
+    if (!password) {
+      throw new AuthPasswordTooWeakException(PasswordValue.MIN_LENGTH);
+    }
 
-    const passwordHash = await this.credentials.hashPassword(password);
-    const customerCandidate = AuthCandidateModel.create({ email, passwordHash });
+    const passwordHash = await this.credentials.hashPassword(password.text);
+    const candidate = CustomerAggregate.initCandidate({ email, passwordHash });
 
-    customerCandidate.assertEmail();
-
-    const registeredCustomer = await this.transaction.run(() => this.register(customerCandidate));
-    const customerLedgerPayload = registeredCustomer.toLedgerPayload();
-    const customerLoggerPayload = registeredCustomer.toLoggerPayload();
-
-    await this.ledger.appendRegistered(customerLedgerPayload);
-    this.logger.info(customerLoggerPayload, 'Customer registered');
-
-    return registeredCustomer.toSnapshot();
+    return await this.transaction.run(() => this.register(candidate));
   }
 
-  private async register(candidate: AuthCandidateModel): Promise<AuthRegisterModel> {
-    const customerInsertPayload = candidate.toInsertPayload();
-    const insertResult = await this.repository.insert(customerInsertPayload);
+  private async register(candidate: ICustomerCandidate): Promise<IAuthRegisterView> {
+    const registeredCustomer = await this.repository.insert(candidate);
 
-    if (insertResult.outcome === AuthRegisterInsertOutcomeEnum.DUPLICATE) {
+    if (!registeredCustomer) {
       throw new AuthEmailTakenException();
     }
 
-    const customerRecord = await this.repository.findInserted(insertResult.id);
+    const customer = registeredCustomer.toSnapshot();
+    const { id, email } = customer;
 
-    return AuthRegisterModel.reconstitute(customerRecord);
+    this.transaction.afterCommit(() => this.announce(customer));
+
+    return { id, email };
+  }
+
+  private async announce(customer: ICustomerSnapshot): Promise<void> {
+    await this.ledger.appendRegistered({ customer });
+
+    this.logger.info({ id: customer.id }, 'Customer registered');
   }
 }

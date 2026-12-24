@@ -13,7 +13,7 @@ import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nes
 
 import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses } from '@acme-libs/http';
-import { PermissionCodeEnum } from '@acme-libs/kernel';
+import { PermissionCodeEnum } from '@acme-staff/contracts/auth';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
 import {
@@ -44,7 +44,7 @@ export class QueueController {
   ) {}
 
   @Get()
-  @RequiresPermission(PermissionCodeEnum.QUEUE_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.QUEUE_READ)
   @ApiOperation({ summary: 'List the queues with the counts of their jobs, by name' })
   @ApiOkResponse({ type: QueueListResponseDto })
   public async getMany(): Promise<QueueListResponseDto> {
@@ -52,7 +52,7 @@ export class QueueController {
   }
 
   @Get(':queueName/jobs/failed')
-  @RequiresPermission(PermissionCodeEnum.QUEUE_READ)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.QUEUE_READ)
   @ApiOperation({ summary: 'List the failed jobs of a queue, the latest failure first' })
   @ApiOkResponse({ type: QueueFailedJobPageResponseDto })
   public async getFailedJobs(
@@ -67,7 +67,7 @@ export class QueueController {
 
   @Post(':queueName/jobs/failed/:jobId/retry')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @RequiresPermission(PermissionCodeEnum.QUEUE_RETRY)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.QUEUE_RETRY)
   @ApiOperation({ summary: 'Retry a failed job: return it to its queue' })
   @ApiNoContentResponse()
   @ApiErrorResponses({
@@ -89,7 +89,7 @@ export class QueueController {
 
   @Delete(':queueName/jobs/failed/:jobId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @RequiresPermission(PermissionCodeEnum.QUEUE_DELETE)
+  @RequiresPermission<PermissionCodeEnum>(PermissionCodeEnum.QUEUE_DELETE)
   @ApiOperation({ summary: 'Delete a failed job' })
   @ApiNoContentResponse()
   @ApiErrorResponses({

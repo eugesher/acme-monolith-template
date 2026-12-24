@@ -1,77 +1,68 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { UserOwnAccessLostException, UserReassignRolesModel } from '../../domain';
-import {
-  USER_IDENTITY_PORT,
-  USER_REASSIGN_ROLES_REPOSITORY_PORT,
-  USER_TRANSACTION_PORT,
-  type IUserIdentityPort,
-  type IUserReassignRolesRepositoryPort,
-  type IUserTransactionPort,
-} from '../../outbound';
-import { UserAccessService } from '../services/user-access.service';
+import { UserNotFoundException } from '../../domain';
 import type {
-  IUserReassignRolesCommand,
-  IUserReassignRolesWriteView,
-  IUserRolesView,
-} from '../types';
+  IUserIdentityPort,
+  IUserReadRepositoryPort,
+  IUserRepositoryPort,
+  IUserView,
+} from '../../outbound';
+import type { IUserReassignRolesCommand, IUserRolesView } from '../types';
 
-@Injectable()
 export class UserReassignRolesCase {
   constructor(
-    private readonly accessService: UserAccessService,
-    @Inject(USER_REASSIGN_ROLES_REPOSITORY_PORT)
-    private readonly repository: IUserReassignRolesRepositoryPort,
-    @Inject(USER_IDENTITY_PORT)
+    private readonly repository: IUserRepositoryPort,
+    private readonly readRepository: IUserReadRepositoryPort,
     private readonly identity: IUserIdentityPort,
-    @Inject(USER_TRANSACTION_PORT)
-    private readonly transaction: IUserTransactionPort,
-    @InjectPinoLogger(UserReassignRolesCase.name)
-    private readonly logger: PinoLogger,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: IUserReassignRolesCommand): Promise<IUserRolesView> {
-    const writeResult = await this.transaction.run(() => this.reassignRoles(command));
-    const { user, roles, isChanged } = writeResult;
-    const userLoggerPayload = user.toLoggerPayload();
+    return await this.transaction.run(() => this.reassign(command));
+  }
 
-    if (!isChanged) {
-      this.logger.info(userLoggerPayload, 'User roles reassign was a no-op');
+  private static userRolesOf(user: IUserView): { roleId: string }[] {
+    return user.roleIds.map((roleId) => ({ roleId }));
+  }
+
+  private async reassign(command: IUserReassignRolesCommand): Promise<IUserRolesView> {
+    const { userId, roleIds, actorId } = command;
+    const user = await this.repository.lockOne(userId);
+
+    if (!user) {
+      throw new UserNotFoundException(userId);
+    }
+
+    const roles = await this.readRepository.findRoles(roleIds);
+    const knownRoleIds = roles.map((role) => role.id);
+    const isReassigned = user.reassignRoles({ roleIds, knownRoleIds });
+
+    if (!isReassigned) {
+      const userRoles = UserReassignRolesCase.userRolesOf(user.toSnapshot());
+
+      this.logger.info({ id: userId, userRoles }, 'User roles reassign was a no-op');
 
       return { data: roles };
     }
 
-    this.logger.info(userLoggerPayload, 'User roles reassigned');
+    const storedUser = await this.repository.update(user);
+
+    await this.identity.assertManages({ userId: actorId });
+
+    const reassignedUser = storedUser.toSnapshot();
+
+    this.transaction.afterCommit(() => this.announce(reassignedUser));
 
     return { data: roles };
   }
 
-  private async reassignRoles(
-    command: IUserReassignRolesCommand,
-  ): Promise<IUserReassignRolesWriteView> {
-    const { userId, roleIds, actorId } = command;
-    const user = await this.accessService.lock({ userId }, UserReassignRolesModel.reconstitute);
-    const roleRecords = await this.repository.findRoles(roleIds);
+  private async announce(user: IUserView): Promise<void> {
+    const userRoles = UserReassignRolesCase.userRolesOf(user);
 
-    UserReassignRolesModel.assertRoles(roleIds, roleRecords);
+    this.logger.info({ id: user.id, userRoles }, 'User roles reassigned');
 
-    const userRoleChanges = user.reassignRoles(roleRecords);
-    const roles = UserReassignRolesModel.toRoleSnapshots(roleRecords);
-
-    if (!userRoleChanges.isChanged) {
-      return { user, roles, isChanged: false };
-    }
-
-    await this.repository.deleteUserRoles(userRoleChanges.unlink);
-    await this.repository.insertUserRoles(userRoleChanges.link);
-
-    const isActorManager = await this.identity.isManager({ userId: actorId });
-
-    if (!isActorManager) {
-      throw new UserOwnAccessLostException();
-    }
-
-    return { user, roles, isChanged: true };
+    await Promise.resolve();
   }
 }

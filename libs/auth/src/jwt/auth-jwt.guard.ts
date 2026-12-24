@@ -39,7 +39,7 @@ export class AuthJwtGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
-    const user = await this.validator.validateSubject({ token });
+    const user = await this.validator.findCurrentUser({ token });
 
     if (!user) {
       throw new UnauthorizedException();

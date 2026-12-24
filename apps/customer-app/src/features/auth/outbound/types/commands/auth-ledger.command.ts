@@ -1,5 +1,5 @@
+import type { ICustomerSnapshot } from '../../../domain';
+
 export interface IAuthLedgerAppendRegisteredCommand {
-  subjectId: string;
-  actorId: string;
-  occurredAt: string;
+  customer: ICustomerSnapshot;
 }

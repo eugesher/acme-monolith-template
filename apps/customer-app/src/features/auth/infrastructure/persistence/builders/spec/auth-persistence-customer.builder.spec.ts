@@ -24,24 +24,24 @@ describe('AuthPersistenceCustomerBuilder', () => {
     baseBuilder = dataSource.getRepository(Customer).createQueryBuilder(Customer.name);
   });
 
-  describe('forEmail', () => {
-    it('selects the credentials and status of the customer with the email', () => {
-      const builder = new AuthPersistenceCustomerBuilder(baseBuilder).forEmail('ann@example.com');
+  describe('forOne', () => {
+    it('selects the customer by the id', () => {
+      const builder = new AuthPersistenceCustomerBuilder(baseBuilder).forOne('105');
 
       expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `Customer`.`id` AS `Customer_id`, `Customer`.`passwordHash` AS `Customer_passwordHash`, `Customer`.`status` AS `Customer_status` FROM `customer` `Customer` WHERE `Customer`.`email` = ?',
-        ['ann@example.com'],
+        'SELECT `Customer`.`id` AS `Customer_id`, `Customer`.`email` AS `Customer_email`, `Customer`.`passwordHash` AS `Customer_passwordHash`, `Customer`.`status` AS `Customer_status`, `Customer`.`createdAt` AS `Customer_createdAt` FROM `customer` `Customer` WHERE `Customer`.`id` = ?',
+        ['105'],
       ]);
     });
   });
 
-  describe('forInserted', () => {
-    it('selects the id, the email and the creation time of the customer', () => {
-      const builder = new AuthPersistenceCustomerBuilder(baseBuilder).forInserted('105');
+  describe('forEmail', () => {
+    it('selects the customer by the email', () => {
+      const builder = new AuthPersistenceCustomerBuilder(baseBuilder).forEmail('ann@example.com');
 
       expect(builder.getQueryAndParameters()).toEqual([
-        'SELECT `Customer`.`id` AS `Customer_id`, `Customer`.`email` AS `Customer_email`, `Customer`.`createdAt` AS `Customer_createdAt` FROM `customer` `Customer` WHERE `Customer`.`id` = ?',
-        ['105'],
+        'SELECT `Customer`.`id` AS `Customer_id`, `Customer`.`email` AS `Customer_email`, `Customer`.`passwordHash` AS `Customer_passwordHash`, `Customer`.`status` AS `Customer_status`, `Customer`.`createdAt` AS `Customer_createdAt` FROM `customer` `Customer` WHERE `Customer`.`email` = ?',
+        ['ann@example.com'],
       ]);
     });
   });

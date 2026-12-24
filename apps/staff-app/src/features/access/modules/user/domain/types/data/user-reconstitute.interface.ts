@@ -1,10 +1,10 @@
-import type { UserStatusEnum } from '@acme-libs/kernel';
+import type { AccountStatusEnum } from '@acme-core/domain/account';
 
 export interface IUserReconstitute {
   id: string;
   email: string;
-  status: UserStatusEnum;
+  status: AccountStatusEnum;
   createdAt: Date;
   updatedAt: Date;
-  userRoles: { roleId: string }[];
+  roleIds: readonly string[];
 }

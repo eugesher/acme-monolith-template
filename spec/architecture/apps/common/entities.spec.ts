@@ -8,6 +8,7 @@ describe('app entities (@acme-<app>/common/entities)', () => {
     scaffold = Scaffold.create([
       'apps/__entities-fixture__/src/common/entities/index.ts',
       'apps/__entities-fixture__/src/common/entities/note/note-revision.entity.ts',
+      'apps/__entities-fixture__/src/contracts/__entities-fixture__/index.ts',
       'core/entities/src/index.ts',
       'core/contracts/src/__ledger-fixture__/index.ts',
     ]);
@@ -110,10 +111,10 @@ describe('app entities (@acme-<app>/common/entities)', () => {
     }).toBreakRule('boundaries/dependencies');
   });
 
-  it('an app entity MAY import typeorm, the kernel lib and its siblings', async () => {
+  it('an app entity MAY import typeorm, the core domain, app contracts and its siblings', async () => {
     await expect({
       file: 'apps/__entities-fixture__/src/common/entities/note/__fixture__.ts',
-      code: 'import { Entity } from "typeorm";\nimport { AppNameEnum } from "@acme-libs/kernel";\nimport { NoteRevision } from "./note-revision.entity";',
+      code: 'import { Entity } from "typeorm";\nimport { ActorTypeEnum } from "@acme-core/domain/actor";\nimport { x } from "../../../contracts/__entities-fixture__";\nimport { NoteRevision } from "./note-revision.entity";',
     }).toPassArchitectureLint();
   });
 
@@ -122,6 +123,7 @@ describe('app entities (@acme-<app>/common/entities)', () => {
     'class-validator',
     '@acme-libs/toolkit',
     '@acme-libs/domain',
+    '@acme-libs/kernel',
     '@acme-core/contracts/__ledger-fixture__',
   ])(
     'an app entity may NOT import %s — a table carries no framework or module code',

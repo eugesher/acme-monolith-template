@@ -1,1 +1,1 @@
-export * from './cases/auth-global-validate-subject.case';
+export * from './cases/auth-global-find-current-user.case';

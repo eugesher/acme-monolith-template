@@ -2,23 +2,28 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
 import { IsEntityIdList, Trim } from '@acme-libs/http';
+import { EmailValue, PasswordValue } from '@acme-core/domain/account';
 
 export class UserRegisterRequestDto {
   @ApiProperty({
     example: 'editor@example.com',
     format: 'email',
-    maxLength: 255,
+    maxLength: EmailValue.MAX_LENGTH,
     description: 'Trimmed',
   })
   @Trim()
   @IsEmail()
-  @MaxLength(255)
+  @MaxLength(EmailValue.MAX_LENGTH)
   public email: string;
 
-  @ApiProperty({ example: 'change-me-please-32', minLength: 12, maxLength: 256 })
+  @ApiProperty({
+    example: 'change-me-please-32',
+    minLength: PasswordValue.MIN_LENGTH,
+    maxLength: PasswordValue.MAX_LENGTH,
+  })
   @IsString()
-  @MinLength(12)
-  @MaxLength(256)
+  @MinLength(PasswordValue.MIN_LENGTH)
+  @MaxLength(PasswordValue.MAX_LENGTH)
   public password: string;
 
   @IsEntityIdList({

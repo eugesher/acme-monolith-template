@@ -1,52 +1,40 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { RoleCandidateModel, RoleCreateModel, RoleNameTakenException } from '../../domain';
-import {
-  ROLE_CREATE_REPOSITORY_PORT,
-  ROLE_TRANSACTION_PORT,
-  RoleCreateInsertOutcomeEnum,
-  type IRoleCreateRepositoryPort,
-  type IRoleTransactionPort,
-} from '../../outbound';
-import type { IRoleCreateCommand, IRoleView } from '../types';
+import { RoleAggregate, RoleNameTakenException, type IRoleCandidate } from '../../domain';
+import type { IRoleRepositoryPort, IRoleView } from '../../outbound';
+import type { IRoleCreateCommand } from '../types';
 
-@Injectable()
 export class RoleCreateCase {
   constructor(
-    @Inject(ROLE_CREATE_REPOSITORY_PORT)
-    private readonly repository: IRoleCreateRepositoryPort,
-    @Inject(ROLE_TRANSACTION_PORT)
-    private readonly transaction: IRoleTransactionPort,
-    @InjectPinoLogger(RoleCreateCase.name)
-    private readonly logger: PinoLogger,
+    private readonly repository: IRoleRepositoryPort,
+    private readonly transaction: ITransactionPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: IRoleCreateCommand): Promise<IRoleView> {
-    const { name, description, permissionCodes } = command;
-    const roleCandidate = RoleCandidateModel.create({ name, description, permissionCodes });
-    const createdRole = await this.transaction.run(() => this.create(roleCandidate));
-    const roleLoggerPayload = createdRole.toLoggerPayload();
+    const candidate = RoleAggregate.initCandidate(command);
 
-    this.logger.info(roleLoggerPayload, 'Role created');
-
-    return createdRole.toSnapshot();
+    return await this.transaction.run(() => this.create(candidate));
   }
 
-  private async create(candidate: RoleCandidateModel): Promise<RoleCreateModel> {
-    const roleInsertPayload = candidate.toInsertPayload();
-    const insertResult = await this.repository.insert(roleInsertPayload);
+  private async create(candidate: IRoleCandidate): Promise<IRoleView> {
+    const createdRole = await this.repository.insert(candidate);
 
-    if (insertResult.outcome === RoleCreateInsertOutcomeEnum.DUPLICATE) {
-      throw new RoleNameTakenException(roleInsertPayload.name);
+    if (!createdRole) {
+      throw new RoleNameTakenException(candidate.name);
     }
 
-    const rolePermissions = candidate.createRolePermissions(insertResult.id);
+    const role = createdRole.toSnapshot();
 
-    await this.repository.insertRolePermissions(rolePermissions);
+    this.transaction.afterCommit(() => this.announce(role));
 
-    const roleRecord = await this.repository.findInserted(insertResult.id);
+    return role;
+  }
 
-    return RoleCreateModel.reconstitute(roleRecord);
+  private async announce(role: IRoleView): Promise<void> {
+    this.logger.info({ id: role.id }, 'Role created');
+
+    await Promise.resolve();
   }
 }

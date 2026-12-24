@@ -1,17 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { UserNotFoundException } from '../../domain';
+import type { IUserReadRepositoryPort, IUserView } from '../../outbound';
+import type { IUserGetOneCommand } from '../types';
 
-import { UserGetOneModel } from '../../domain';
-import { UserAccessService } from '../services/user-access.service';
-import type { IUserGetOneCommand, IUserView } from '../types';
-
-@Injectable()
 export class UserGetOneCase {
-  constructor(private readonly accessService: UserAccessService) {}
+  constructor(private readonly readRepository: IUserReadRepositoryPort) {}
 
   public async execute(command: IUserGetOneCommand): Promise<IUserView> {
     const { userId } = command;
-    const user = await this.accessService.load({ userId }, UserGetOneModel.reconstitute);
+    const user = await this.readRepository.findOne(userId);
 
-    return user.toSnapshot();
+    if (!user) {
+      throw new UserNotFoundException(userId);
+    }
+
+    return user;
   }
 }
