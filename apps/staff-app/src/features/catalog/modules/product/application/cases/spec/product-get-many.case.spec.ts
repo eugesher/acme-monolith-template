@@ -1,39 +1,36 @@
 import { ProductStatusEnum } from '@acme-core/domain/product';
 
 import { ProductGetManyCase } from '../product-get-many.case';
-import type { IProductGetManyRepositoryPort, IProductTagPort } from '../../../outbound';
+import type { IProductReadRepositoryPort, IProductTagPort, IProductView } from '../../../outbound';
 
 describe('ProductGetManyCase', () => {
-  let repository: jest.Mocked<IProductGetManyRepositoryPort>;
+  let productView: IProductView;
+  let readRepository: jest.Mocked<IProductReadRepositoryPort>;
   let tag: jest.Mocked<IProductTagPort>;
   let getManyCase: ProductGetManyCase;
 
   beforeEach(() => {
-    repository = { list: jest.fn() };
-    repository.list.mockResolvedValue([
-      [
-        {
-          id: '12',
-          sku: 'SKU-0001',
-          name: 'Lamp',
-          status: ProductStatusEnum.DRAFT,
-          version: 1,
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        },
-      ],
-      41,
-    ]);
+    productView = {
+      id: '12',
+      sku: 'SKU-0001',
+      name: 'Lamp',
+      status: ProductStatusEnum.DRAFT,
+      version: 1,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
+    readRepository = { list: jest.fn(), findOne: jest.fn(), lockOne: jest.fn() };
+    readRepository.list.mockResolvedValue([[productView], 41]);
     tag = { find: jest.fn(), replace: jest.fn(), findProductIds: jest.fn() };
     tag.findProductIds.mockResolvedValue(['12', '14']);
-    getManyCase = new ProductGetManyCase(repository, tag);
+    getManyCase = new ProductGetManyCase(readRepository, tag);
   });
 
   describe('execute', () => {
-    it('answers a page of views', async () => {
+    it('answers a page of products', async () => {
       const page = await getManyCase.execute({ page: 2, limit: 20, tagId: undefined });
 
-      expect(repository.list).toHaveBeenCalledWith({
+      expect(readRepository.list).toHaveBeenCalledWith({
         limit: 20,
         offset: 20,
         productIds: undefined,
@@ -45,17 +42,7 @@ describe('ProductGetManyCase', () => {
         count: 1,
         pageCount: 3,
         total: 41,
-        data: [
-          {
-            id: '12',
-            sku: 'SKU-0001',
-            name: 'Lamp',
-            status: 'draft',
-            version: 1,
-            createdAt: '2026-01-01T00:00:00.000Z',
-            updatedAt: '2026-01-01T00:00:00.000Z',
-          },
-        ],
+        data: [productView],
       });
     });
 
@@ -65,14 +52,14 @@ describe('ProductGetManyCase', () => {
     ])('%s', async (_case, page, limit, pageWindow) => {
       await getManyCase.execute({ page, limit, tagId: undefined });
 
-      expect(repository.list).toHaveBeenCalledWith({ ...pageWindow, productIds: undefined });
+      expect(readRepository.list).toHaveBeenCalledWith({ ...pageWindow, productIds: undefined });
     });
 
     it('lists only the products that carry the tag', async () => {
       await getManyCase.execute({ page: 1, limit: 20, tagId: '300' });
 
       expect(tag.findProductIds).toHaveBeenCalledWith({ tagId: '300' });
-      expect(repository.list).toHaveBeenCalledWith({
+      expect(readRepository.list).toHaveBeenCalledWith({
         limit: 20,
         offset: 0,
         productIds: ['12', '14'],
@@ -84,7 +71,7 @@ describe('ProductGetManyCase', () => {
 
       const page = await getManyCase.execute({ page: 1, limit: 20, tagId: '300' });
 
-      expect(repository.list).not.toHaveBeenCalled();
+      expect(readRepository.list).not.toHaveBeenCalled();
       expect(page).toEqual({ page: 1, limit: 20, count: 0, pageCount: 0, total: 0, data: [] });
     });
   });

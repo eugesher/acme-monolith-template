@@ -9,6 +9,7 @@ export const coreModulesUnitOutboundTypesCommands = {
 
     '@acme-core/domain',
 
+    '@acme-core/modules/<unit>/domain',
     '@acme-core/modules/<unit>/outbound/**',
   ],
 };

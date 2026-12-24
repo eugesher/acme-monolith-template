@@ -1,26 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { ProductCoreNotFoundException } from '@acme-core/contracts/product';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
-import { ProductNotFoundException, ProductTagNotFoundException } from '../../domain';
-import {
-  PRODUCT_REPLACE_TAGS_REPOSITORY_PORT,
-  PRODUCT_TAG_PORT,
-  PRODUCT_TRANSACTION_PORT,
-  ProductTagReplaceOutcomeEnum,
-  type IProductReplaceTagsRepositoryPort,
-  type IProductTagPort,
-  type IProductTransactionPort,
-} from '../../outbound';
+import type { IProductReadRepositoryPort, IProductTagPort } from '../../outbound';
 import type { IProductReplaceTagsCommand, IProductTagsView } from '../types';
 
-@Injectable()
 export class ProductReplaceTagsCase {
   constructor(
-    @Inject(PRODUCT_REPLACE_TAGS_REPOSITORY_PORT)
-    private readonly repository: IProductReplaceTagsRepositoryPort,
-    @Inject(PRODUCT_TAG_PORT)
+    private readonly readRepository: IProductReadRepositoryPort,
     private readonly tag: IProductTagPort,
-    @Inject(PRODUCT_TRANSACTION_PORT)
-    private readonly transaction: IProductTransactionPort,
+    private readonly transaction: ITransactionPort,
   ) {}
 
   public async execute(command: IProductReplaceTagsCommand): Promise<IProductTagsView> {
@@ -29,18 +17,13 @@ export class ProductReplaceTagsCase {
 
   private async replaceTags(command: IProductReplaceTagsCommand): Promise<IProductTagsView> {
     const { productId, tagIds } = command;
-    const product = await this.repository.lockOne(productId);
+    const isFound = await this.readRepository.lockOne(productId);
 
-    if (!product) {
-      throw new ProductNotFoundException(productId);
+    if (!isFound) {
+      throw new ProductCoreNotFoundException(productId);
     }
 
-    const replaceResult = await this.tag.replace({ productId, tagIds });
-    const { outcome, tags, missingTagIds } = replaceResult;
-
-    if (outcome === ProductTagReplaceOutcomeEnum.TAG_NOT_FOUND) {
-      throw new ProductTagNotFoundException(missingTagIds);
-    }
+    const tags = await this.tag.replace({ productId, tagIds });
 
     return { data: tags };
   }

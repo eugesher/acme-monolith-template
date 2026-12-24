@@ -1,133 +1,46 @@
-import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 import { ProductStatusEnum } from '@acme-core/domain/product';
+import type { IProductCorePort, IProductCoreView } from '@acme-core/contracts/product';
 
-import {
-  ProductCreateInsertOutcomeEnum,
-  type IProductCreateRepositoryPort,
-  type IProductLedgerPort,
-  type IProductTransactionPort,
-} from '../../../outbound';
 import { ProductCreateCase } from '../product-create.case';
 
 describe('ProductCreateCase', () => {
-  let repository: jest.Mocked<IProductCreateRepositoryPort>;
-  let ledger: jest.Mocked<IProductLedgerPort>;
-  let transaction: jest.Mocked<IProductTransactionPort>;
-  let calls: string[];
-  let logger: PinoLoggerMock;
+  let productView: IProductCoreView;
+  let product: jest.Mocked<IProductCorePort>;
   let createCase: ProductCreateCase;
 
   beforeEach(() => {
-    repository = { insert: jest.fn(), findInserted: jest.fn() };
-    repository.insert.mockResolvedValue({
-      outcome: ProductCreateInsertOutcomeEnum.INSERTED,
-      id: '12',
-    });
-    repository.findInserted.mockResolvedValue({
+    productView = {
       id: '12',
       sku: 'SKU-0001',
       name: 'Lamp',
       status: ProductStatusEnum.DRAFT,
       version: 1,
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-    });
-    ledger = { appendCreated: jest.fn(), appendPublished: jest.fn() };
-    ledger.appendCreated.mockResolvedValue(undefined);
-    logger = makePinoLoggerMock();
-    calls = [];
-    transaction = { run: jest.fn() };
-    transaction.run.mockImplementation(async (work) => {
-      calls.push('begin');
-
-      const result = await work();
-
-      calls.push('commit');
-
-      return result;
-    });
-    createCase = new ProductCreateCase(repository, ledger, transaction, logger);
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    };
+    product = {
+      create: jest.fn(),
+      update: jest.fn(),
+      publish: jest.fn(),
+      archive: jest.fn(),
+      archiveSoldOut: jest.fn(),
+      lockOnSale: jest.fn(),
+    };
+    product.create.mockResolvedValue(productView);
+    createCase = new ProductCreateCase(product);
   });
 
   describe('execute', () => {
-    it('creates a draft and answers the stored row', async () => {
+    it('creates the product on behalf of the staff user and answers it', async () => {
       const view = await createCase.execute({ sku: 'SKU-0001', name: 'Lamp', actorId: '2' });
 
-      expect(repository.insert).toHaveBeenCalledWith({
+      expect(view).toBe(productView);
+      expect(product.create).toHaveBeenCalledWith({
         sku: 'SKU-0001',
         name: 'Lamp',
-        status: 'draft',
-        version: 1,
-      });
-      expect(repository.findInserted).toHaveBeenCalledWith('12');
-      expect(view).toEqual({
-        id: '12',
-        sku: 'SKU-0001',
-        name: 'Lamp',
-        status: 'draft',
-        version: 1,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      });
-    });
-
-    it('inserts and reads the product back inside one transaction and enqueues the record after the commit', async () => {
-      repository.insert.mockImplementation(() => {
-        calls.push('insert');
-
-        return Promise.resolve({ outcome: ProductCreateInsertOutcomeEnum.INSERTED, id: '12' });
-      });
-      repository.findInserted.mockImplementation(() => {
-        calls.push('findInserted');
-
-        return Promise.resolve({
-          id: '12',
-          sku: 'SKU-0001',
-          name: 'Lamp',
-          status: ProductStatusEnum.DRAFT,
-          version: 1,
-          createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        });
-      });
-      ledger.appendCreated.mockImplementation(() => {
-        calls.push('appendCreated');
-
-        return Promise.resolve();
-      });
-
-      await createCase.execute({ sku: 'SKU-0001', name: 'Lamp', actorId: '2' });
-
-      expect(transaction.run).toHaveBeenCalledTimes(1);
-      expect(calls).toEqual(['begin', 'insert', 'findInserted', 'commit', 'appendCreated']);
-    });
-
-    it('enqueues the creation record under the stored id and logs it', async () => {
-      await createCase.execute({ sku: 'SKU-0001', name: 'Lamp', actorId: '2' });
-
-      expect(ledger.appendCreated).toHaveBeenCalledWith({
-        subjectId: '12',
+        actorType: 'staff-user',
         actorId: '2',
-        occurredAt: '2026-01-01T00:00:00.000Z',
-        payload: { sku: 'SKU-0001', name: 'Lamp' },
       });
-      expect(repository.findInserted.mock.invocationCallOrder[0]).toBeLessThan(
-        ledger.appendCreated.mock.invocationCallOrder[0],
-      );
-      expect(logger.info).toHaveBeenCalledWith({ id: '12', sku: 'SKU-0001' }, 'Product created');
-    });
-
-    it('refuses a taken sku with PRODUCT_SKU_TAKEN', async () => {
-      repository.insert.mockResolvedValue({ outcome: ProductCreateInsertOutcomeEnum.DUPLICATE });
-
-      await expect(
-        createCase.execute({ sku: 'SKU-0001', name: 'Lamp', actorId: '2' }),
-      ).rejects.toMatchObject({
-        code: 'PRODUCT_SKU_TAKEN',
-        message: 'Product sku SKU-0001 is already registered',
-      });
-      expect(repository.findInserted).not.toHaveBeenCalled();
-      expect(ledger.appendCreated).not.toHaveBeenCalled();
     });
   });
 });

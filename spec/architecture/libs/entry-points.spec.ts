@@ -123,11 +123,9 @@ describe('lib entry points', () => {
     'apps/staff-app/src/features/product/application/cases/__fixture__.ts',
     'apps/staff-app/src/features/product/shell/__fixture__.module.ts',
     'apps/staff-app/src/features/product/infrastructure/persistence/transaction/__fixture__.ts',
-    'apps/processor-app/src/processors/purge/infrastructure/persistence/transaction/__fixture__.ts',
     'apps/staff-app/src/common/modules/idempotency/infrastructure/persistence/transaction/__fixture__.ts',
     'core/modules/src/__ledger-fixture__/application/__fixture__.ts',
     'core/modules/src/__ledger-fixture__/shell/__fixture__.module.ts',
-    'core/modules/src/__ledger-fixture__/infrastructure/persistence/transaction/__fixture__.ts',
   ])('%s MAY import the transaction port by its alias', async (file) => {
     await expect({
       file,

@@ -11,6 +11,7 @@ export const appsFeaturesUnitInfrastructureCommonAdapters = {
 
     '@acme-<app>/contracts',
 
+    '@acme-<app>/features/<unit>/domain',
     '@acme-<app>/features/<unit>/outbound/**',
   ],
 };

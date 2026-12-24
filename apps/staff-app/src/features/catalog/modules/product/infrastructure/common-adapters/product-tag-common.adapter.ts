@@ -7,15 +7,14 @@ import {
   type ITagCommonPort,
 } from '@acme-staff/contracts/tag';
 
+import { ProductTagNotFoundException } from '../../domain';
 import {
   PRODUCT_TAG_PORT,
-  ProductTagReplaceOutcomeEnum,
   type IProductTagFindCommand,
   type IProductTagFindProductIdsCommand,
-  type IProductTagFindView,
   type IProductTagPort,
   type IProductTagReplaceCommand,
-  type IProductTagReplaceView,
+  type IProductTagView,
 } from '../../outbound';
 
 @Injectable()
@@ -25,21 +24,12 @@ export class ProductTagCommonAdapter implements IProductTagPort {
     useClass: ProductTagCommonAdapter,
   };
 
-  private static readonly OUTCOMES: Record<
-    TagCommonReplaceOutcomeEnum,
-    IProductTagReplaceView['outcome']
-  > = {
-    [TagCommonReplaceOutcomeEnum.REPLACED]: ProductTagReplaceOutcomeEnum.REPLACED,
-    [TagCommonReplaceOutcomeEnum.UNCHANGED]: ProductTagReplaceOutcomeEnum.UNCHANGED,
-    [TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND]: ProductTagReplaceOutcomeEnum.TAG_NOT_FOUND,
-  };
-
   constructor(
     @Inject(TAG_COMMON_PORT)
     private readonly tag: ITagCommonPort,
   ) {}
 
-  public async find(command: IProductTagFindCommand): Promise<IProductTagFindView[]> {
+  public async find(command: IProductTagFindCommand): Promise<IProductTagView[]> {
     const { productId } = command;
 
     return await this.tag.find({
@@ -48,16 +38,19 @@ export class ProductTagCommonAdapter implements IProductTagPort {
     });
   }
 
-  public async replace(command: IProductTagReplaceCommand): Promise<IProductTagReplaceView> {
+  public async replace(command: IProductTagReplaceCommand): Promise<IProductTagView[]> {
     const { productId, tagIds } = command;
-    const replaceView = await this.tag.replace({
+    const { outcome, tags, missingTagIds } = await this.tag.replace({
       subjectType: TagCommonSubjectTypeEnum.PRODUCT,
       subjectId: productId,
       tagIds,
     });
-    const { outcome, tags, missingTagIds } = replaceView;
 
-    return { outcome: ProductTagCommonAdapter.OUTCOMES[outcome], tags, missingTagIds };
+    if (outcome === TagCommonReplaceOutcomeEnum.TAG_NOT_FOUND) {
+      throw new ProductTagNotFoundException(missingTagIds);
+    }
+
+    return tags;
   }
 
   public async findProductIds(command: IProductTagFindProductIdsCommand): Promise<string[]> {

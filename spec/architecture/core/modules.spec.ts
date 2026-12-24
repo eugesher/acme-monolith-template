@@ -8,7 +8,6 @@ describe('core modules', () => {
     scaffold = Scaffold.create([
       'core/modules/src/__ledger-fixture__/index.ts',
       'core/modules/src/__ledger-fixture__/shell/ledger.module.ts',
-      'core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts',
       'core/modules/src/__ledger-fixture__/presentation/index.ts',
       'core/modules/src/__ledger-fixture__/presentation/ledger-core.facade.ts',
       'core/modules/src/__ledger-fixture__/domain/index.ts',
@@ -51,9 +50,16 @@ describe('core modules', () => {
       }).toPassArchitectureLint();
     });
 
-    it('core application may NOT reach the contracts of another module — a core-adapter does', async () => {
+    it('core application MAY reach the contracts of another core module: a case calls its port', async () => {
       await expect({
         file: 'core/modules/src/__ledger-fixture__/application/__fixture__.ts',
+        code: 'import { x } from "../../../../contracts/src/__identity-fixture__";',
+      }).toPassArchitectureLint();
+    });
+
+    it('core domain may NOT reach the contracts of another module', async () => {
+      await expect({
+        file: 'core/modules/src/__ledger-fixture__/domain/__fixture__.ts',
         code: 'import { x } from "../../../../contracts/src/__identity-fixture__";',
       }).toBreakRule('boundaries/dependencies');
     });
@@ -119,12 +125,16 @@ describe('core modules', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it.each(['outbound/ports', 'infrastructure/persistence'])(
+    it.each([
+      ['outbound/ports', '../../domain'],
+      ['outbound/types/commands', '../../../domain'],
+      ['infrastructure/persistence', '../../domain'],
+    ])(
       'core %s MAY reach its own domain — a port takes and gives the roots',
-      async (layer) => {
+      async (layer, source) => {
         await expect({
           file: `core/modules/src/__ledger-fixture__/${layer}/__fixture__.ts`,
-          code: 'import { x } from "../../domain";',
+          code: `import { x } from "${source}";`,
         }).toPassArchitectureLint();
       },
     );
@@ -136,7 +146,7 @@ describe('core modules', () => {
       }).toPassArchitectureLint();
     });
 
-    it('core domain may NOT reach the contracts of another module', async () => {
+    it('core domain may NOT reach the contracts of another module through the alias', async () => {
       await expect({
         file: 'core/modules/src/__ledger-fixture__/domain/aggregates/__fixture__.ts',
         code: 'import { x } from "@acme-core/contracts/__identity-fixture__";',
@@ -180,11 +190,25 @@ describe('core modules', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('the core module root MAY import its services and layer barrels', async () => {
+    it('the core module root MAY import the barrels of its application and its infrastructure', async () => {
       await expect({
         file: 'core/modules/src/__ledger-fixture__/shell/__fixture__.module.ts',
-        code: 'import { x } from "./ledger-core.facade";\nimport { y } from "../infrastructure";',
+        code: 'import { x } from "../application";\nimport { y } from "../infrastructure";',
       }).toPassArchitectureLint();
+    });
+
+    it('the core module root MAY take the port token of another core module for its cases', async () => {
+      await expect({
+        file: 'core/modules/src/__ledger-fixture__/shell/__fixture__.module.ts',
+        code: 'import { x } from "../../../../contracts/src/__identity-fixture__";',
+      }).toPassArchitectureLint();
+    });
+
+    it('a facade in shell is an unknown file: the facade lives in presentation', async () => {
+      await expect({
+        file: 'core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts',
+        code: 'export const orphan = 1;',
+      }).toBreakRule('boundaries/no-unknown-files');
     });
 
     it('the core module root may NOT reach layer internals', async () => {
@@ -201,30 +225,22 @@ describe('core modules', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it.each(['presentation', 'shell'])(
-      'a facade in %s MAY reach the application layer and its own contracts',
-      async (folder) => {
-        await expect({
-          file: `core/modules/src/__ledger-fixture__/${folder}/ledger-core.facade.ts`,
-          code: 'import { x } from "../application";\nimport { y } from "../../../../contracts/src/__ledger-fixture__";',
-        }).toPassArchitectureLint();
-      },
-    );
-
-    it.each(
-      [
-        '../infrastructure',
-        '../../../../entities/src',
-        '../../../../../libs/cache/src',
-        '../../../../contracts/src/__identity-fixture__',
-        '@nestjs/platform-node',
-      ].flatMap((source) => [
-        ['presentation', source],
-        ['shell', source],
-      ]),
-    )('a facade in %s may NOT reach %s', async (folder, source) => {
+    it('the facade MAY reach the application layer and its own contracts', async () => {
       await expect({
-        file: `core/modules/src/__ledger-fixture__/${folder}/ledger-core.facade.ts`,
+        file: 'core/modules/src/__ledger-fixture__/presentation/ledger-core.facade.ts',
+        code: 'import { x } from "../application";\nimport { y } from "../../../../contracts/src/__ledger-fixture__";',
+      }).toPassArchitectureLint();
+    });
+
+    it.each([
+      '../infrastructure',
+      '../../../../entities/src',
+      '../../../../../libs/cache/src',
+      '../../../../contracts/src/__identity-fixture__',
+      '@nestjs/platform-node',
+    ])('the facade may NOT reach %s', async (source) => {
+      await expect({
+        file: 'core/modules/src/__ledger-fixture__/presentation/ledger-core.facade.ts',
         code: `import { x } from "${source}";`,
       }).toBreakRule('boundaries/dependencies');
     });
@@ -334,12 +350,15 @@ describe('core modules', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('application MAY take the logger', async () => {
-      await expect({
-        file: 'core/modules/src/__ledger-fixture__/application/cases/__fixture__.ts',
-        code: 'import { PinoLogger } from "nestjs-pino";',
-      }).toPassArchitectureLint();
-    });
+    it.each(['@nestjs/common', 'nestjs-pino'])(
+      'application may NOT import %s: the module root lists the dependencies of a case',
+      async (source) => {
+        await expect({
+          file: 'core/modules/src/__ledger-fixture__/application/cases/__fixture__.ts',
+          code: `import { x } from "${source}";`,
+        }).toBreakRule('boundaries/dependencies');
+      },
+    );
 
     it('application MAY take the shared transaction port and the shared logger port', async () => {
       await expect({
@@ -348,12 +367,22 @@ describe('core modules', () => {
       }).toPassArchitectureLint();
     });
 
-    it('infrastructure/persistence/transaction MAY take the transaction port', async () => {
+    it('infrastructure may NOT take the transaction port: a case opens the transaction', async () => {
       await expect({
-        file: 'core/modules/src/__ledger-fixture__/infrastructure/persistence/transaction/__fixture__.ts',
-        code: 'import { ITransactionPort, TRANSACTION_PORT } from "@acme-libs/contracts/local-storage";',
-      }).toPassArchitectureLint();
+        file: 'core/modules/src/__ledger-fixture__/infrastructure/persistence/__fixture__.ts',
+        code: 'import { TRANSACTION_PORT } from "@acme-libs/contracts/local-storage";',
+      }).toBreakRule('boundaries/dependencies');
     });
+
+    it.each(['ports', 'types/commands', 'types/queries', 'types/views'])(
+      'outbound/%s may NOT reach the entities: a port speaks in types of its own',
+      async (folder) => {
+        await expect({
+          file: `core/modules/src/__ledger-fixture__/outbound/${folder}/__fixture__.ts`,
+          code: 'import { x } from "@acme-core/entities";',
+        }).toBreakRule('boundaries/dependencies');
+      },
+    );
 
     it('application may NOT take the cache port, caching is an adapter behind a port', async () => {
       await expect({

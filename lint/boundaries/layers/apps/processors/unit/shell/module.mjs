@@ -14,6 +14,7 @@ export const appsProcessorsUnitShellModule = {
 
     '@acme-<app>/processors/<unit>/application',
     '@acme-<app>/processors/<unit>/infrastructure/index',
+    '@acme-<app>/processors/<unit>/presentation/index',
     '@acme-<app>/processors/<unit>/queues',
     '@acme-<app>/processors/<unit>/shell/*.processor',
   ],

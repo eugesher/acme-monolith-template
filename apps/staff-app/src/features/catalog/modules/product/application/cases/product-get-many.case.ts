@@ -1,22 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
-
 import { PaginationHelper, type IPage, type Maybe } from '@acme-libs/toolkit';
 
-import { ProductGetManyModel } from '../../domain';
-import {
-  PRODUCT_GET_MANY_REPOSITORY_PORT,
-  PRODUCT_TAG_PORT,
-  type IProductGetManyRepositoryPort,
-  type IProductTagPort,
-} from '../../outbound';
-import type { IProductGetManyCommand, IProductView } from '../types';
+import type { IProductReadRepositoryPort, IProductTagPort, IProductView } from '../../outbound';
+import type { IProductGetManyCommand } from '../types';
 
-@Injectable()
 export class ProductGetManyCase {
   constructor(
-    @Inject(PRODUCT_GET_MANY_REPOSITORY_PORT)
-    private readonly repository: IProductGetManyRepositoryPort,
-    @Inject(PRODUCT_TAG_PORT)
+    private readonly readRepository: IProductReadRepositoryPort,
     private readonly tag: IProductTagPort,
   ) {}
 
@@ -29,8 +18,7 @@ export class ProductGetManyCase {
       return PaginationHelper.toPage({ data: [], page, limit, total: 0 });
     }
 
-    const [records, total] = await this.repository.list({ limit, offset, productIds });
-    const data = ProductGetManyModel.toViewData(records);
+    const [data, total] = await this.readRepository.list({ limit, offset, productIds });
 
     return PaginationHelper.toPage({ data, page, limit, total });
   }

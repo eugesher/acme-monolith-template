@@ -31,15 +31,16 @@ describe('core domain (@acme-core/domain/<topic>)', () => {
   it.each([
     'apps/staff-app/src/features/product/domain/__fixture__.ts',
     'apps/staff-app/src/features/product/application/cases/__fixture__.ts',
-    'apps/staff-app/src/features/product/outbound/types/commands/__fixture__.ts',
+    'apps/staff-app/src/features/product/outbound/types/views/__fixture__.ts',
     'apps/staff-app/src/features/product/infrastructure/core-adapters/__fixture__.ts',
     'apps/staff-app/src/features/product/infrastructure/persistence/__fixture__.ts',
     'apps/staff-app/src/features/product/presentation/dto/__fixture__.ts',
-    'apps/processor-app/src/processors/purge/application/__fixture__.ts',
+    'apps/processor-app/src/processors/purge/presentation/__fixture__.processor.ts',
     'core/contracts/src/__ledger-fixture__/__fixture__.ts',
     'core/entities/src/__fixture__.ts',
     'core/modules/src/__ledger-fixture__/application/__fixture__.ts',
     'core/modules/src/__ledger-fixture__/domain/__fixture__.ts',
+    'core/modules/src/__ledger-fixture__/outbound/types/commands/__fixture__.ts',
     'core/modules/src/__ledger-fixture__/infrastructure/persistence/__fixture__.ts',
   ])('%s MAY speak the words of the core domain', async (file) => {
     await expect({

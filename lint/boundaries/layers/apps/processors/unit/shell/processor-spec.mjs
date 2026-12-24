@@ -10,7 +10,6 @@ export const appsProcessorsUnitShellProcessorSpec = {
     '@acme-libs/observability',
     '@acme-libs/toolkit',
 
-    '@acme-core/domain',
     '@acme-core/contracts',
 
     '@acme-<app>/processors/<unit>/application',

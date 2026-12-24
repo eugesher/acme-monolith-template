@@ -7,8 +7,6 @@ export const appsFeaturesUnitOutboundTypesCommands = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
-    '@acme-core/domain',
-
     '@acme-<app>/features/<unit>/domain',
     '@acme-<app>/features/<unit>/outbound/**',
   ],

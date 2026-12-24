@@ -2,12 +2,20 @@ import type { PortToken } from '@acme-libs/toolkit';
 
 import type {
   IProductCoreArchiveCommand,
-  IProductCoreArchiveView,
+  IProductCoreArchiveSoldOutCommand,
+  IProductCoreCreateCommand,
   IProductCoreLockOnSaleCommand,
+  IProductCorePublishCommand,
+  IProductCoreUpdateCommand,
+  IProductCoreView,
 } from '../types';
 
 export interface IProductCorePort {
-  archive(command: IProductCoreArchiveCommand): Promise<IProductCoreArchiveView>;
+  create(command: IProductCoreCreateCommand): Promise<IProductCoreView>;
+  update(command: IProductCoreUpdateCommand): Promise<IProductCoreView>;
+  publish(command: IProductCorePublishCommand): Promise<IProductCoreView>;
+  archive(command: IProductCoreArchiveCommand): Promise<IProductCoreView>;
+  archiveSoldOut(command: IProductCoreArchiveSoldOutCommand): Promise<void>;
   lockOnSale(command: IProductCoreLockOnSaleCommand): Promise<string[]>;
 }
 

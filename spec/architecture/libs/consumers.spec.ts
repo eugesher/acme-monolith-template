@@ -247,7 +247,10 @@ describe('lib consumers', () => {
       'apps/__layers-fixture__/src/features/product/shell/__fixture__.module.ts',
       '../../../../../../libs',
     ],
-    ['core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts', '../../../../../libs'],
+    [
+      'core/modules/src/__ledger-fixture__/presentation/ledger-core.facade.ts',
+      '../../../../../libs',
+    ],
     [
       'apps/__layers-fixture__/src/common/modules/idempotency/infrastructure/persistence/__fixture__.ts',
       '../../../../../../../../libs',
@@ -279,16 +282,8 @@ describe('lib consumers', () => {
       '../../../../../../../../libs',
     ],
     [
-      'apps/__layers-fixture__/src/processors/purge/infrastructure/persistence/transaction/__fixture__.ts',
-      '../../../../../../../../libs',
-    ],
-    [
       'apps/__layers-fixture__/src/common/modules/idempotency/infrastructure/persistence/transaction/__fixture__.ts',
       '../../../../../../../../../libs',
-    ],
-    [
-      'core/modules/src/__ledger-fixture__/infrastructure/persistence/transaction/__fixture__.ts',
-      '../../../../../../../libs',
     ],
   ])('%s MAY reach the transaction port in the local-storage contracts', async (file, libs) => {
     await expect({
@@ -318,9 +313,16 @@ describe('lib consumers', () => {
       'apps/__layers-fixture__/src/common/modules/idempotency/application/__fixture__.ts',
       '../../../../../../../libs',
     ],
-    ['core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts', '../../../../../libs'],
+    [
+      'core/modules/src/__ledger-fixture__/infrastructure/persistence/__fixture__.ts',
+      '../../../../../../libs',
+    ],
+    [
+      'core/modules/src/__ledger-fixture__/presentation/ledger-core.facade.ts',
+      '../../../../../libs',
+    ],
   ])(
-    '%s may NOT reach the local-storage contracts, the transaction adapter of the module wraps them',
+    '%s may NOT reach the local-storage contracts, a case opens the transaction',
     async (file, libs) => {
       await expect({
         file,
@@ -444,7 +446,7 @@ describe('lib consumers', () => {
     'apps/__layers-fixture__/src/features/product/infrastructure/persistence/__fixture__.ts',
     'apps/__layers-fixture__/src/features/product/shell/__fixture__.controller.ts',
     'core/modules/src/__ledger-fixture__/application/__fixture__.ts',
-    'core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts',
+    'core/modules/src/__ledger-fixture__/presentation/ledger-core.facade.ts',
     'apps/__layers-fixture__/src/features/product/shell/__fixture__.module.ts',
     'apps/__layers-fixture__/src/processors/purge/shell/__fixture__.module.ts',
     'apps/__layers-fixture__/src/common/modules/idempotency/shell/__fixture__.module.ts',
@@ -496,7 +498,6 @@ describe('lib consumers', () => {
     'apps/__layers-fixture__/src/features/product/application/cases/__fixture__.ts',
     'apps/__layers-fixture__/src/processors/purge/application/services/__fixture__.ts',
     'apps/__layers-fixture__/src/common/modules/idempotency/application/__fixture__.ts',
-    'core/modules/src/__ledger-fixture__/application/__fixture__.ts',
   ])('%s MAY log through nestjs-pino', async (file) => {
     await expect({
       file,
@@ -510,7 +511,8 @@ describe('lib consumers', () => {
     'apps/__layers-fixture__/src/features/product/shell/__fixture__.controller.ts',
     'apps/__layers-fixture__/src/processors/purge/shell/__fixture__.processor.ts',
     'apps/__layers-fixture__/src/features/product/shell/__fixture__.module.ts',
-    'core/modules/src/__ledger-fixture__/shell/ledger-core.facade.ts',
+    'core/modules/src/__ledger-fixture__/application/__fixture__.ts',
+    'core/modules/src/__ledger-fixture__/presentation/ledger-core.facade.ts',
   ])(
     '%s may NOT log through nestjs-pino — outcomes are logged by the application',
     async (file) => {

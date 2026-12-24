@@ -313,39 +313,35 @@ A local run and the e2e suites share the database, so both `yarn test:e2e` and t
 
 **[:arrow_up: Tests](#tests)**
 
-A spec lives in a `spec/` folder next to its file and is named after it: `application/cases/product-create.case.ts` → `application/cases/spec/product-create.case.spec.ts`. Jest picks up every `*.spec.ts` from `apps`, `core`, `libs` and the root `spec/`.
+A spec lives in a `spec/` folder next to its file and is named after it: `application/cases/product-core-create.case.ts` → `application/cases/spec/product-core-create.case.spec.ts`. Jest picks up every `*.spec.ts` from `apps`, `core`, `libs` and the root `spec/`.
 
 A case is built with `new`, without Nest: each [port](#terms) is an object of `jest.fn()` with that port's methods, and the logger is `makePinoLoggerMock()` from `@acme-libs/testing`. A case's ports are [narrow](#how-modules-call-each-other), so a mock is two or three methods, not the whole API of another module:
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/application/cases/spec/product-create.case.spec.ts
+// core/modules/src/product/application/cases/spec/product-core-create.case.spec.ts
 import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
+import type { ITransactionPort } from '@acme-libs/contracts/local-storage';
 
-import { ProductCreateCase } from '../product-create.case';
-import type {
-  IProductCreateRepositoryPort,
-  IProductLedgerPort,
-  IProductTransactionPort,
-} from '../../../outbound';
+import { ProductCoreCreateCase } from '../product-core-create.case';
+import type { IProductCoreLedgerPort, IProductCoreRepositoryPort } from '../../../outbound';
 
-describe('ProductCreateCase', () => {
-  let repository: jest.Mocked<IProductCreateRepositoryPort>;
-  let ledger: jest.Mocked<IProductLedgerPort>;
-  let transaction: jest.Mocked<IProductTransactionPort>;
+describe('ProductCoreCreateCase', () => {
   let calls: string[];
+  /*...*/
+  let repository: jest.Mocked<IProductCoreRepositoryPort>;
+  let ledger: jest.Mocked<IProductCoreLedgerPort>;
+  let transaction: jest.Mocked<ITransactionPort>;
   let logger: PinoLoggerMock;
-  let createCase: ProductCreateCase;
+  let createCase: ProductCoreCreateCase;
 
   beforeEach(() => {
-    repository = { insert: jest.fn(), findInserted: jest.fn() };
+    calls = [];
     /*...*/
-    ledger = { appendCreated: jest.fn(), appendPublished: jest.fn() };
+    ledger = { appendCreated: jest.fn(), appendPublished: jest.fn(), appendArchived: jest.fn() };
+    transaction = { run: jest.fn(), afterCommit: jest.fn() };
     /*...*/
     logger = makePinoLoggerMock();
-    calls = [];
-    transaction = { run: jest.fn() };
-    /*...*/
-    createCase = new ProductCreateCase(repository, ledger, transaction, logger);
+    createCase = new ProductCoreCreateCase(repository, ledger, transaction, logger);
   });
   /*...*/
 });
@@ -950,7 +946,7 @@ You can't skip steps 2–4: a [structure spec](#structure-specs) checks that eve
 
 **[:arrow_up: Tests](#tests)**
 
-- Change the `Product created` log text in `ProductCreateCase` and run `yarn test:unit apps/staff-app/src/features/catalog`: the case's spec fails.
+- Change the `Product created` log text in `ProductCoreCreateCase` and run `yarn test:unit core/modules/src/product`: the case's spec fails.
 - Remove the `this.productE2E.archive()` call from `CatalogE2E` and run `yarn test:unit spec/modules/e2e-endpoints`: the structure spec says the `staff-app` suite doesn't run `ProductE2E.archive`.
 - Remove a field from `toSnapshot()` in `ProductAggregate`, for example `updatedAt`, and run `yarn test:e2e:staff`: the product routes' test cases fail with a diff against the `ProductE2EExpected` constants. The response is what `toSnapshot()` returns; `ProductResponseDto` only describes it for the types and OpenAPI, so removing a field from the DTO fails no test case.
 - Change the type in `@ApiOkResponse` of `ProductController.getOne` to an array, `{ type: [ProductResponseDto] }`, and run `yarn test:e2e:staff`: the `arrayResponses()` test case of `app.e2e-spec.ts` names `GET /api/catalog/products/{productId} 200`.
@@ -1214,7 +1210,7 @@ After the rename:
 
 A new project doesn't need the [shop](#reference-domain). The catalog, orders, stock, notes and tags go. Sign-in and sign-up, staff users with roles and permissions, the ledger, queues, idempotency, the cache and health stay.
 
-The order below goes from the code that uses the domain to the shared code under it, so `yarn typecheck` passes after every step. Commit each step separately: about a thousand files are deleted, and about sixty are edited. The [Git hooks](#git-hooks) fix the import order and formatting.
+The order below goes from the code that uses the domain to the shared code under it, so `yarn typecheck` passes after every step. Commit each step separately: about nine hundred files are deleted, and about sixty are edited. The [Git hooks](#git-hooks) fix the import order and formatting.
 
 1. `customer-app`. Delete `catalog` and `order` in `src/features` and `test/features`. Remove them from `features/index.ts` in both places, from `AppModule` and from `test/app/app.e2e-spec.ts`: the routes, the DTOs and the `describe` blocks. In `test/app/start.e2e-spec.ts`, delete the calls of `tracingOfLog()` and `tracingOfFailure()`: they request the catalog.
 2. `processor-app`. Delete `product-sold-out-archive` and `product-stock-post-subtract` in `src/processors` and `test/processors`. Remove them from `processors/index.ts` in both places, from `AppModule`, and from `app.e2e-spec.ts` and `app.e2e-context.ts` in `test/app`.
@@ -1814,15 +1810,18 @@ sequenceDiagram
     Q->>P: ledger-append, order-placed
     P->>DB: INSERT ledger_entry, unless the operation key exists
     Q->>P: product-stock-post-subtract, order products
-    P->>DB: BEGIN, FOR UPDATE on product rows, stock on hand
-    P->>DB: UPDATE product, archived, if active and stock ≤ 0
-    P->>DB: COMMIT
-    P->>K: invalidate the catalog cache
-    P->>Q: ledger-append, product-archived
+    P->>DB: SELECT the order's active products with stock ≤ 0
+    loop each of them
+        P->>DB: BEGIN, FOR UPDATE on the product row, stock on hand
+        P->>DB: UPDATE product, archived, if still active and stock ≤ 0
+        P->>DB: COMMIT
+        P->>K: invalidate the catalog cache
+        P->>Q: ledger-append, product-archived
+    end
 ```
 
 - The ledger entry goes into `ledger_entry` unless an entry with that [operation key](#ledger-entries) is already there.
-- The stock check, in one transaction, locks the rows of the order's products, sums their stock and, through the product core module, archives those that are still active but have zero or less on hand. After the commit, the catalog cache is invalidated and `product-archived` goes to the ledger. That way the last product sold drops out of the catalog by itself, with no staff involved.
+- The stock check goes through the product core module. It finds the order's products that are active but have zero or less on hand, and handles them one by one, each in its own transaction: it locks the product row, sums the stock again and archives the product. After each commit, the catalog cache is invalidated and `product-archived` goes to the ledger. That way the last product sold drops out of the catalog by itself, with no staff involved.
 
 The jobs are added after the commit, so if `customer-app` dies between the commit and the queue, the order stays but its jobs don't: there's no `order-placed` in the ledger and no stock check, and a retry with the same key returns the stored order and adds nothing. The sold-out products of such an order are archived by the [scheduled job](#scheduled-jobs), and the ledger entry stays lost.
 
@@ -1891,10 +1890,10 @@ Staff tools in `staff-app`, shared across different objects:
 | Scenario | Feature | Core modules | `processor-app` processors |
 | --- | --- | --- | --- |
 | Order | `customer-app`: `features/order` | `idempotency`, `product` (what's on sale), `product-stock`, `ledger` | `acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract` |
-| Product | `staff-app`: `features/catalog/modules/product` | `product` (archiving), `product-stock`, `ledger` | `acme:queue:ledger-append` |
+| Product | `staff-app`: `features/catalog/modules/product` | `product`, `product-stock`, `ledger` | `acme:queue:ledger-append` |
 | Restocking | `staff-app`: `features/warehouse/modules/product-stock` | `idempotency`, `product-stock`, `ledger` | `acme:queue:ledger-append` |
 | Key purge | none | none | `acme:queue:idempotency-purge` |
-| Sold-out archiving on a schedule | none | `product-stock`, `product` (archiving), `ledger` | `acme:queue:product-sold-out-archive`, `acme:queue:ledger-append` |
+| Sold-out archiving on a schedule | none | `product`, `product-stock`, `ledger` | `acme:queue:product-sold-out-archive`, `acme:queue:ledger-append` |
 | Notes and tags | `staff-app`: `features/tools/modules/{note,tag}`, the `tag` [common module](#terms) | none | none |
 
 ---
@@ -2111,7 +2110,7 @@ Code lives as close as it can to whoever calls it:
 
 What counts is the callers of each method, not of the whole module. Only `processor-app` writes ledger entries, so that code lives in its processor, while the core ledger module holds only the enqueue that all three apps call. When a method gets a second caller, it moves up a level; until then, it stays next to its case and its tests.
 
-Each module has its own model, even over one table: each takes only what it needs. What's shared is tables, the `core/domain` vocabulary and the `libs/kernel` enums.
+The rules for changing one object live in one module, whoever calls them: the whole product lifecycle is in the `product` core module, because `staff-app` publishes and archives products and `processor-app` archives them too. A module that only reads a shared table takes just the columns it needs. What's shared is tables, the `core/domain` vocabulary and the `libs/kernel` enums.
 
 ---
 
@@ -2176,7 +2175,7 @@ flowchart TD
     OU --> DO
 ```
 
-Dependencies point inward: `application` knows `domain` and `outbound` but not what implements a port; `outbound` describes the ports in the module's own types and may take them from `domain`; `infrastructure` implements those ports and builds aggregates from rows, so it knows `domain` too, but not the cases; `domain` depends on nothing inside the module; `shell` puts it all together. A layer a module doesn't need just isn't there: the core ledger is one queue adapter, with no `domain` and no `application`.
+Dependencies point inward: `application` knows `domain` and `outbound` but not what implements a port; `outbound` describes the ports in the module's own types and may take them from `domain`; `infrastructure` implements those ports and builds aggregates from rows, so it knows `domain` too, but not the cases; `domain` depends on nothing inside the module; `shell` puts it all together. A layer a module doesn't need just isn't there: the core ledger is one queue adapter, with no `domain` and no `application`, and the `product-stock-post-subtract` processor is one class in `presentation` that calls a core module.
 
 When there's nothing to translate, a case takes a core module's port as is: `OrderPlaceCase` takes `IDEMPOTENCY_CORE_PORT` and `PRODUCT_CORE_PORT`. Otherwise the module declares its own port in `outbound`, in its own types, and an adapter in `infrastructure` translates it into a call to that outside API and back. For example, `AuthIdentityCommonAdapter` in the `auth` feature of `staff-app` calls `AUTH_COMMON_PORT.findSubject` and builds its own `IAuthIdentitySubjectView` from the response:
 
@@ -2277,7 +2276,7 @@ The compiler doesn't see a port nobody provides: an adapter missing from `provid
 
 **[:arrow_up: Architecture](#architecture)**
 
-There are two forms of a module. The order in `customer-app`, the restock in `staff-app` and the core modules `idempotency`, `product-stock` and `ledger` have the first one, all the others have the second. Write new modules in the first form.
+There are two forms of a module. The order in `customer-app`, the product and the restock in `staff-app`, the sold-out archiving and the stock check in `processor-app` and the core modules `idempotency`, `product`, `product-stock` and `ledger` have the first one, all the others have the second. Write new modules in the first form.
 
 |  | First form | Second form |
 | --- | --- | --- |
@@ -2302,7 +2301,7 @@ A module's rules live in its `domain` layer, in classes built on `libs/domain`:
 | Class | What it gives |
 | --- | --- |
 | `Entity` | `id` |
-| `VersionedEntity` | `id` and `version`: `isExpectedVersion` checks the [version](#row-version) from `If-Match`, `bumpVersion` raises it after a change |
+| `VersionedEntity` | `id` and `version`: `isExpectedVersion` checks the [version](#row-version) from `If-Match`. In modules of the [second form](#two-module-forms) `bumpVersion` raises it after a change, in the first form the `UPDATE` itself does |
 | `ValueObject` | a value with no id, its `props` frozen; `equals` compares two by value |
 | `DomainException` | a domain error with `code`, `message` and `details` |
 
@@ -2361,117 +2360,102 @@ export class ProductStockAggregate extends Entity {
 
 `subtract` only collects movements in `pendingChanges`, and the repository inserts them as new rows.
 
-**A model per case.** In modules of the [second form](#two-module-forms), one object has several classes. What all product scenarios share lives in `ProductAggregate extends VersionedEntity`: the fields and the checks of the `sku` (the regular expression `^[A-Z0-9][A-Z0-9-]{2,63}$`), the name (spaces at the edges are trimmed, 1 to 255 characters remain) and the version. The checks run in the constructor, so a model with bad data can't exist, even if that data came from the database: a bad version in a row is `PRODUCT_VERSION_INVALID` and a 500. Each case gets its own subclass model with methods for its scenario only: `ProductPublishModel` has `publish()`, `ProductUpdateModel` has `update()`. The model stays small, and a case can't call another scenario.
+**A model per case.** In modules of the [second form](#two-module-forms), one object has several classes. What all note scenarios share lives in `NoteAggregate extends VersionedEntity`: the fields and the checks of the title (spaces at the edges are trimmed, 1 to 100 characters remain), the body and the version. Each case gets its own subclass model with methods for its scenario only: `NoteResolveModel` has `resolve()`, `NoteUpdateModel` has `update()`. The model stays small, and a case can't call another scenario.
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/domain/aggregates/product.aggregate.ts
+// apps/staff-app/src/features/tools/modules/note/domain/aggregates/note.aggregate.ts
 import { VersionedEntity } from '@acme-libs/domain';
 
-import { ProductNameInvalidException, ProductSkuInvalidException } from '../errors';
-import type { IProductReconstitute } from '../types';
+import { NoteTitleInvalidException } from '../errors';
+import type { INoteReconstitute } from '../types';
 
-export abstract class ProductAggregate extends VersionedEntity {
+export abstract class NoteAggregate extends VersionedEntity {
+  protected title: string;
   /*...*/
-  private static readonly SKU_PATTERN = /^[A-Z0-9][A-Z0-9-]{2,63}$/;
-  private static readonly NAME_MAX_LENGTH = 255;
-
-  protected constructor(record: IProductReconstitute) {
-    const { id, sku, name, status, version, createdAt, updatedAt } = record;
-    const validVersion = ProductAggregate.validVersion(version);
+  private static readonly TITLE_MAX_LENGTH = 100;
+  /*...*/
+  protected constructor(record: INoteReconstitute) {
+    /*...*/
+    const validVersion = NoteAggregate.validVersion(version);
 
     super(id, validVersion);
-
-    this.sku = ProductAggregate.validSku(sku);
-    this.name = ProductAggregate.validName(name);
-    this.status = status;
-    this.createdAt = createdAt;
-    this.updatedAt = updatedAt;
+    /*...*/
+    this.title = NoteAggregate.validTitle(title);
+    /*...*/
   }
   /*...*/
-  protected static validSku(sku: string): string {
-    if (!ProductAggregate.SKU_PATTERN.test(sku)) {
-      throw new ProductSkuInvalidException();
+  protected static validTitle(title: string): string {
+    const trimmedTitle = title.trim();
+    const length = Array.from(trimmedTitle).length;
+
+    if (length === 0 || length > NoteAggregate.TITLE_MAX_LENGTH) {
+      throw new NoteTitleInvalidException(NoteAggregate.TITLE_MAX_LENGTH);
     }
 
-    return sku;
-  }
-
-  protected static validName(name: string): string {
-    const trimmedName = name.trim();
-
-    if (trimmedName.length === 0 || trimmedName.length > ProductAggregate.NAME_MAX_LENGTH) {
-      throw new ProductNameInvalidException(ProductAggregate.NAME_MAX_LENGTH);
-    }
-
-    return trimmedName;
+    return trimmedTitle;
   }
   /*...*/
 }
 ```
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/domain/models/product-publish.model.ts
-import { ProductStatusEnum } from '@acme-core/domain/product';
-import type { Maybe } from '@acme-libs/toolkit';
+// apps/staff-app/src/features/tools/modules/note/domain/models/note-resolve.model.ts
+import { NoteAggregate } from '../aggregates/note.aggregate';
+import type { INoteReconstitute } from '../types';
 
-import { ProductAggregate } from '../aggregates/product.aggregate';
-import type { IProductReconstitute } from '../types';
-
-export class ProductPublishModel extends ProductAggregate {
-  public static reconstitute(this: void, record: IProductReconstitute): ProductPublishModel {
-    return new ProductPublishModel(record);
+export class NoteResolveModel extends NoteAggregate {
+  public static reconstitute(this: void, record: INoteReconstitute): NoteResolveModel {
+    return new NoteResolveModel(record);
   }
 
-  public publish(): Maybe<ProductStatusEnum> {
-    if (this.status === ProductStatusEnum.ACTIVE) {
-      return undefined;
+  public resolve(): boolean {
+    if (this.resolved) {
+      return false;
     }
 
-    const previousStatus = this.status;
-
-    this.status = ProductStatusEnum.ACTIVE;
+    this.resolved = true;
     this.bumpVersion();
 
-    return previousStatus;
+    return true;
   }
   /*...*/
 }
 ```
 
-**Where a model comes from.** `reconstitute(record)` builds the model from the record a repository read. A new product isn't in the database yet, so `ProductCreateModel.initCandidate` returns a candidate (checked fields for the insert), and the product becomes a model after the insert, once it has an id and a creation time.
+**Where an object comes from.** `reconstitute(record)` builds an aggregate or a model from the record a repository read. The checks run in the constructor, so an object with bad data can't exist, even if that data came from the database: a bad version in a product row is `PRODUCT_VERSION_INVALID` and a 500. A new product isn't in the database yet, so `ProductAggregate.initCandidate` returns a candidate (checked fields for the insert), and the product becomes an aggregate after the insert, once it has an id and a creation time.
 
 **What a model gives out.** A model's fields are closed, and only its methods can change them. It gives out plain objects: `toSnapshot()` for the response, `toUpdatePayload()` for the repository, `toLedgerPayload()` for the ledger, `toLoggerPayload()` for the log. Their types live in `domain/types/snapshots`, and what a model is built from lives in `domain/types/data`. An aggregate of the first form gives out only `toSnapshot()`, and the case and the adapters build the log line and the ledger entry from it.
 
-**Value object.** A value several modules need lives in `core/domain`. There are two of them. `EmailValue` lowercases the address, trims spaces at the edges and checks its format in `isValid()`. `RestockQuantityValue` accepts only a whole number of units from 1 to 100,000.
+**Value object.** A value several modules need, or one with a rule of its own, lives in `core/domain`. There are four of them. `EmailValue` lowercases the address, trims spaces at the edges and checks its format in `isValid()`. `SkuValue` accepts a code that matches `^[A-Z0-9][A-Z0-9-]{2,63}$`. `ProductNameValue` trims spaces at the edges and accepts 1 to 255 characters. `RestockQuantityValue` accepts only a whole number of units from 1 to 100,000. The limits are public constants, and the request DTOs take them from there, so a rule is written once.
 
-**Errors.** A module has one base exception (`ProductBaseException extends DomainException`), an enum of codes (`ProductExceptionCodeEnum`) and a class per error: `ProductOutOfStockException`, `ProductSkuTakenException` and others. An error gets to HTTP like this:
+**Errors.** A module has one base exception (`ProductCoreBaseException extends DomainException`), an enum of codes (`ProductCoreExceptionCodeEnum`) and a class per error: `ProductCoreOutOfStockException`, `ProductCoreSkuTakenException` and others. An error gets to HTTP like this:
 
 1. The domain or a case throws an exception with a code, for example `PRODUCT_OUT_OF_STOCK`.
 2. The module filter `ProductHttpExceptionFilter`, a subclass of `DomainHttpExceptionFilter`, finds the code in its `STATUS` table and turns the exception into an HTTP response: 409 with `code`, `message` and `details`.
 3. The global filter writes the response in the [common format](#error-format). If the code isn't in the table, the exception reaches the global filter as is and becomes a 500.
 
-The exceptions of a core module lie in its contract. A feature either maps them in its own filter, the way `OrderHttpExceptionFilter` maps `IDEMPOTENCY_KEY_REUSED` to 422, or turns them into its own in the adapter, the way `OrderStockCoreAdapter` turns `ProductStockCoreInsufficientException` into `OrderStockInsufficientException`.
+The exceptions of a core module lie in its contract. A feature either maps them in its own filter, the way `ProductHttpExceptionFilter` maps the product ones and `OrderHttpExceptionFilter` maps `IDEMPOTENCY_KEY_REUSED` to 422, or turns them into its own in the adapter, the way `OrderStockCoreAdapter` turns `ProductStockCoreInsufficientException` into `OrderStockInsufficientException`.
 
 Here's the whole chain for the product: the base exception, one of the errors, the module filter and its base class from `libs/http`.
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/domain/errors/exceptions/base/product-base.exception.ts
+// core/contracts/src/product/errors/exceptions/base/product-core-base.exception.ts
 import { DomainException } from '@acme-libs/domain';
 
-import type { ProductExceptionCodeEnum } from '../../codes/product-exception-code.enum';
+import type { ProductCoreExceptionCodeEnum } from '../../codes/product-core-exception-code.enum';
 
-export abstract class ProductBaseException extends DomainException {
-  public abstract override readonly code: ProductExceptionCodeEnum;
+export abstract class ProductCoreBaseException extends DomainException {
+  public abstract override readonly code: ProductCoreExceptionCodeEnum;
 }
 ```
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/domain/errors/exceptions/product-out-of-stock.exception.ts
-import { ProductExceptionCodeEnum } from '../codes/product-exception-code.enum';
-import { ProductBaseException } from './base/product-base.exception';
+// core/contracts/src/product/errors/exceptions/product-core-out-of-stock.exception.ts
+import { ProductCoreExceptionCodeEnum } from '../codes/product-core-exception-code.enum';
+import { ProductCoreBaseException } from './base/product-core-base.exception';
 
-export class ProductOutOfStockException extends ProductBaseException {
-  public readonly code = ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK;
+export class ProductCoreOutOfStockException extends ProductCoreBaseException {
+  public readonly code = ProductCoreExceptionCodeEnum.PRODUCT_OUT_OF_STOCK;
 
   constructor(
     productId: string,
@@ -2487,27 +2471,32 @@ export class ProductOutOfStockException extends ProductBaseException {
 import { Catch, HttpStatus, type Type } from '@nestjs/common';
 
 import { DomainHttpExceptionFilter, VersionDetailsResponseDto } from '@acme-libs/http';
+import {
+  ProductCoreBaseException,
+  ProductCoreExceptionCodeEnum,
+} from '@acme-core/contracts/product';
 
 import { ProductBaseException, ProductExceptionCodeEnum } from '../../domain';
 import { ProductTagNotFoundDetailsResponseDto } from '../dto';
 
-@Catch(ProductBaseException)
-export class ProductHttpExceptionFilter extends DomainHttpExceptionFilter<ProductBaseException> {
-  public static readonly STATUS: Record<ProductBaseException['code'], HttpStatus> = {
-    [ProductExceptionCodeEnum.PRODUCT_SKU_INVALID]: HttpStatus.BAD_REQUEST,
-    [ProductExceptionCodeEnum.PRODUCT_NAME_INVALID]: HttpStatus.BAD_REQUEST,
-    [ProductExceptionCodeEnum.PRODUCT_NOT_FOUND]: HttpStatus.NOT_FOUND,
-    [ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK]: HttpStatus.CONFLICT,
-    [ProductExceptionCodeEnum.PRODUCT_SKU_TAKEN]: HttpStatus.CONFLICT,
-    [ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT]: HttpStatus.CONFLICT,
-    [ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH]: HttpStatus.PRECONDITION_FAILED,
+type ProductHttpException = ProductBaseException | ProductCoreBaseException;
+
+@Catch(ProductBaseException, ProductCoreBaseException)
+export class ProductHttpExceptionFilter extends DomainHttpExceptionFilter<ProductHttpException> {
+  public static readonly STATUS: Record<ProductHttpException['code'], HttpStatus> = {
+    /*...*/
+    [ProductCoreExceptionCodeEnum.PRODUCT_NOT_FOUND]: HttpStatus.NOT_FOUND,
+    [ProductCoreExceptionCodeEnum.PRODUCT_OUT_OF_STOCK]: HttpStatus.CONFLICT,
+    [ProductCoreExceptionCodeEnum.PRODUCT_SKU_TAKEN]: HttpStatus.CONFLICT,
+    [ProductCoreExceptionCodeEnum.PRODUCT_VERSION_CONFLICT]: HttpStatus.CONFLICT,
+    [ProductCoreExceptionCodeEnum.PRODUCT_VERSION_MISMATCH]: HttpStatus.PRECONDITION_FAILED,
     [ProductExceptionCodeEnum.PRODUCT_TAG_NOT_FOUND]: HttpStatus.UNPROCESSABLE_ENTITY,
-    [ProductExceptionCodeEnum.PRODUCT_VERSION_INVALID]: HttpStatus.INTERNAL_SERVER_ERROR,
+    /*...*/
   };
-  public static readonly DETAILS: Partial<Record<ProductBaseException['code'], Type<unknown>>> = {
+  public static readonly DETAILS: Partial<Record<ProductHttpException['code'], Type<unknown>>> = {
     [ProductExceptionCodeEnum.PRODUCT_TAG_NOT_FOUND]: ProductTagNotFoundDetailsResponseDto,
-    [ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT]: VersionDetailsResponseDto,
-    [ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH]: VersionDetailsResponseDto,
+    [ProductCoreExceptionCodeEnum.PRODUCT_VERSION_CONFLICT]: VersionDetailsResponseDto,
+    [ProductCoreExceptionCodeEnum.PRODUCT_VERSION_MISMATCH]: VersionDetailsResponseDto,
   };
 
   protected readonly status = ProductHttpExceptionFilter.STATUS;
@@ -2558,9 +2547,9 @@ How to add your own error is in [How to return your own error](#how-to-return-yo
 
 A feature doesn't import another feature. Everything it needs from outside it gets through its own port:
 
-1. The feature declares a port in `outbound` in its own terms, like `PRODUCT_LEDGER_PORT` with `appendCreated` and `appendPublished`.
+1. The feature declares a port in `outbound` in its own terms, like `ORDER_LEDGER_PORT` with `appendPlaced`.
 2. The feature's case calls that port.
-3. An adapter in `infrastructure/core-adapters` implements the port and turns the call into a core module command: `ProductLedgerCoreAdapter` calls `LEDGER_CORE_PORT.enqueue` from `@acme-core/contracts`.
+3. An adapter in `infrastructure/core-adapters` implements the port and turns the call into a core module command: `OrderLedgerCoreAdapter` calls `LEDGER_CORE_PORT.enqueue` from `@acme-core/contracts`.
 4. The feature's `shell` module imports `LedgerCoreModule`, which provides `LedgerCoreQueueAdapter` under the `LEDGER_CORE_PORT` token.
 
 ```mermaid
@@ -2571,9 +2560,9 @@ config:
     wrappingWidth: 220
 ---
 flowchart TD
-    subgraph F["product feature, staff-app"]
-        CASE["ProductCreateCase"] -- "appendCreated" --> PORT["feature port<br/>IProductLedgerPort"]
-        PORT -- "implemented by" --> AD["ProductLedgerCoreAdapter"]
+    subgraph F["order feature, customer-app"]
+        CASE["OrderPlaceCase"] -- "appendPlaced" --> PORT["feature port<br/>IOrderLedgerPort"]
+        PORT -- "implemented by" --> AD["OrderLedgerCoreAdapter"]
     end
     subgraph L["ledger core module"]
         FA["queue adapter<br/>LEDGER_CORE_PORT"]
@@ -2582,41 +2571,40 @@ flowchart TD
     FA --> Q[("ledger-append<br/>queue")]
 ```
 
-Here's the port, the adapter and the module of the product feature:
+Here's the port, the adapter and the module of the order feature:
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/outbound/ports/product-ledger.port.ts
-import type {
-  IProductLedgerAppendCreatedCommand,
-  IProductLedgerAppendPublishedCommand,
-} from '../types';
+// apps/customer-app/src/features/order/outbound/ports/order-ledger.port.ts
+import type { PortToken } from '@acme-libs/toolkit';
 
-export interface IProductLedgerPort {
-  appendCreated(command: IProductLedgerAppendCreatedCommand): Promise<void>;
-  appendPublished(command: IProductLedgerAppendPublishedCommand): Promise<void>;
+import type { IOrderLedgerAppendPlacedCommand } from '../types';
+
+export interface IOrderLedgerPort {
+  appendPlaced(command: IOrderLedgerAppendPlacedCommand): Promise<void>;
 }
 
-export const PRODUCT_LEDGER_PORT = Symbol('PRODUCT_LEDGER_PORT');
+export const ORDER_LEDGER_PORT: PortToken<IOrderLedgerPort> = Symbol('ORDER_LEDGER_PORT');
 ```
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/infrastructure/core-adapters/product-ledger-core.adapter.ts
-import { Inject, type ClassProvider } from '@nestjs/common';
+// apps/customer-app/src/features/order/infrastructure/core-adapters/order-ledger-core.adapter.ts
+import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
 import { ActorTypeEnum } from '@acme-core/domain/actor';
 import { LedgerActionEnum, LedgerSubjectTypeEnum } from '@acme-core/domain/ledger';
 import { LEDGER_CORE_PORT, type ILedgerCorePort } from '@acme-core/contracts/ledger';
 
 import {
-  PRODUCT_LEDGER_PORT,
-  type IProductLedgerAppendCreatedCommand,
-  type IProductLedgerPort,
+  ORDER_LEDGER_PORT,
+  type IOrderLedgerAppendPlacedCommand,
+  type IOrderLedgerPort,
 } from '../../outbound';
 
-export class ProductLedgerCoreAdapter implements IProductLedgerPort {
-  public static readonly PROVIDER: ClassProvider<IProductLedgerPort> = {
-    provide: PRODUCT_LEDGER_PORT,
-    useClass: ProductLedgerCoreAdapter,
+@Injectable()
+export class OrderLedgerCoreAdapter implements IOrderLedgerPort {
+  public static readonly PROVIDER: ClassProvider<IOrderLedgerPort> = {
+    provide: ORDER_LEDGER_PORT,
+    useClass: OrderLedgerCoreAdapter,
   };
 
   constructor(
@@ -2624,50 +2612,52 @@ export class ProductLedgerCoreAdapter implements IProductLedgerPort {
     private readonly ledger: ILedgerCorePort,
   ) {}
 
-  public async appendCreated(command: IProductLedgerAppendCreatedCommand): Promise<void> {
-    const { subjectId, actorId, occurredAt, payload } = command;
+  public async appendPlaced(command: IOrderLedgerAppendPlacedCommand): Promise<void> {
+    const { id, customerId, createdAt, lines } = command.order;
 
     await this.ledger.enqueue({
-      operationKey: `product-created:${subjectId}`,
-      subjectType: LedgerSubjectTypeEnum.PRODUCT,
-      subjectId,
-      action: LedgerActionEnum.PRODUCT_CREATED,
-      actorType: ActorTypeEnum.STAFF_USER,
-      actorId,
-      payload,
-      occurredAt,
+      operationKey: `order-placed:${id}`,
+      subjectType: LedgerSubjectTypeEnum.ORDER,
+      subjectId: id,
+      action: LedgerActionEnum.ORDER_PLACED,
+      actorType: ActorTypeEnum.CUSTOMER,
+      actorId: customerId,
+      payload: {
+        customerId,
+        orderProducts: lines.map((line) => ({ id: line.id, product: { id: line.productId } })),
+      },
+      occurredAt: createdAt,
     });
   }
-  /*...*/
 }
 ```
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/shell/product.module.ts
+// apps/customer-app/src/features/order/shell/order.module.ts
 import { Module } from '@nestjs/common';
 
+import { IdempotencyCoreModule } from '@acme-core/modules/idempotency';
 import { LedgerCoreModule } from '@acme-core/modules/ledger';
 import { ProductCoreModule } from '@acme-core/modules/product';
 import { ProductStockCoreModule } from '@acme-core/modules/product-stock';
-import { TagCommonModule } from '@acme-staff/common/modules';
 
-import { ProductLedgerCoreAdapter } from '../infrastructure';
+import { OrderLedgerCoreAdapter } from '../infrastructure';
 
 @Module({
-  imports: [LedgerCoreModule, TagCommonModule, ProductCoreModule, ProductStockCoreModule],
+  imports: [IdempotencyCoreModule, LedgerCoreModule, ProductCoreModule, ProductStockCoreModule],
   /*...*/
   providers: [
     /*...*/
-    ProductLedgerCoreAdapter.PROVIDER,
+    OrderLedgerCoreAdapter.PROVIDER,
     /*...*/
   ],
 })
-export class ProductModule {}
+export class OrderModule {}
 ```
 
 Common modules are reached the same way, through `common-adapters`, and libs through `lib-adapters`. Work that doesn't need to happen in the request goes to a [queue](#queues), and a `processor-app` processor runs it.
 
-So a feature has one spot where it depends on an API it doesn't own: its adapter. If a core module changes a command, the breakage stops at the adapter and doesn't spread into the feature's cases and domain, so there's one place to fix. And a case's unit spec mocks its own narrow port, not the whole ledger API. A port and an adapter that only repeat the core module's own aren't needed: `OrderPlaceCase` calls `IDEMPOTENCY_CORE_PORT.run` itself.
+So a feature has one spot where it depends on an API it doesn't own: its adapter. If a core module changes a command, the breakage stops at the adapter and doesn't spread into the feature's cases and domain, so there's one place to fix. And a case's unit spec mocks its own narrow port, not the whole ledger API. A port and an adapter that only repeat the core module's own aren't needed: `OrderPlaceCase` calls `IDEMPOTENCY_CORE_PORT.run` itself, and `ProductPublishCase` calls `PRODUCT_CORE_PORT.publish`.
 
 ---
 
@@ -2677,48 +2667,51 @@ So a feature has one spot where it depends on an API it doesn't own: its adapter
 
 **[:arrow_up: Architecture](#architecture)**
 
-The product feature in `staff-app` is `apps/staff-app/src/features/catalog/modules/product`. Here are the files that work on publishing, `POST /api/catalog/products/:productId/publish`. The module that wires them comes first, then the rest in request order:
+Publishing, `POST /api/catalog/products/:productId/publish`, goes through two modules. The product feature of `staff-app`, `apps/staff-app/src/features/catalog/modules/product`, takes the request. The product core module, `core/modules/src/product`, holds the lifecycle, because `processor-app` changes products too. Here are the files that work on publishing: for each module, the Nest module that wires it comes first, then the rest in request order:
 
-| Layer | File | What it does |
-| --- | --- | --- |
-| `shell` | `product.module.ts` | the feature's assembly and the only thing it exposes through `index.ts`; the group module `CatalogModule` imports it. It registers the controller, cases and services, puts implementations under port tokens (`ProductWriteRepository.PROVIDER` puts the repository under `PRODUCT_WRITE_REPOSITORY_PORT`) and imports `LedgerCoreModule`, `ProductCoreModule`, `ProductStockCoreModule` and `TagCommonModule`, whose facades the adapters need |
-| `shell` | `product.controller.ts` | the `publish` route: the `product:write` permission, `If-Match` into `expectedVersion`, the case call |
-| `presentation` | `dto/params/product-id.param.dto.ts`, `dto/responses/product.response.dto.ts` | `productId` validation, the response shape |
-| `presentation` | `filters/product-http-exception.filter.ts` | the module's error codes → HTTP statuses |
-| `application` | `cases/product-publish.case.ts` | the scenario: write, check the stock, invalidate the catalog cache, send an entry to the ledger |
-| `application` | `services/product-write.service.ts` | the write shared by updating and publishing: read, version check, `UPDATE` with OCC, the case's check and a reread in one transaction, retries |
-| `domain` | `models/product-publish.model.ts` built on `aggregates/product.aggregate.ts` | the rule: an active product stays as it is, others become `active`, the version goes up |
-| `outbound` | `ports/product-write-repository.port.ts`, `product-transaction.port.ts`, `product-inventory.port.ts`, `product-catalog-cache.port.ts`, `product-ledger.port.ts` | what the case needs from outside, in its own terms |
-| `infrastructure` | `persistence/repositories/product-write.repository.ts` | `UPDATE product ... WHERE id = ? AND version = ?` |
-| `infrastructure` | `persistence/transaction/product-transaction.adapter.ts` | the transaction through `TRANSACTION_PORT` from `libs/local-storage` |
-| `infrastructure` | `core-adapters/product-inventory-core.adapter.ts` | whether the product is in stock, under a lock, through `PRODUCT_STOCK_CORE_PORT.lockIsInStock` |
-| `infrastructure` | `cache/product-catalog-cache.adapter.ts` | invalidating the catalog cache through `CACHE_PORT` from `libs/cache` |
-| `infrastructure` | `core-adapters/product-ledger-core.adapter.ts` | the operation key and the `LEDGER_CORE_PORT.enqueue` command |
+| Module | Layer | File | What it does |
+| --- | --- | --- | --- |
+| feature | `shell` | `product.module.ts` | the feature's assembly and the only thing it exposes through `index.ts`; the group module `CatalogModule` imports it. It registers the controller, [lists the ports of each case](#how-a-module-is-wired) and imports `ProductCoreModule` and `TagCommonModule`, whose facades the cases and the adapter need |
+| feature | `presentation` | `product.controller.ts` | the `publish` route: the `product:write` permission, `If-Match` into `expectedVersion`, the case call |
+| feature | `presentation` | `dto/params/product-id.param.dto.ts`, `dto/responses/product.response.dto.ts` | `productId` validation, the response shape |
+| feature | `presentation` | `filters/product-http-exception.filter.ts` | error codes of the feature and of the core module → HTTP statuses |
+| feature | `application` | `cases/product-publish.case.ts` | says that a staff user is publishing and calls `PRODUCT_CORE_PORT.publish` |
+| core | `shell` | `product-core.module.ts` | the core module's assembly: puts `ProductCoreFacade` under the `PRODUCT_CORE_PORT` token, lists the ports of the cases and services, puts the repositories and adapters under the tokens of their ports |
+| core | `presentation` | `product-core.facade.ts` | the core module's entry point: a method per case |
+| core | `application` | `cases/product-core-publish.case.ts` | the scenario: check the stock, publish, after the commit invalidate the catalog cache and send an entry to the ledger |
+| core | `application` | `services/product-core-write.service.ts` | the write shared by updating, publishing and archiving: read, version check, `UPDATE` and a reread in one transaction, an after-commit hook |
+| core | `domain` | `aggregates/product.aggregate.ts` | the rule: an active product stays as it is, others become `active` if they're in stock |
+| core | `outbound` | `ports/product-core-repository.port.ts`, `product-core-catalog-cache.port.ts`, `product-core-ledger.port.ts` | what the case and the service need from outside, in the module's own terms |
+| core | `infrastructure` | `persistence/repositories/product-core.repository.ts` | `SELECT ... FOR UPDATE` and `UPDATE product ... WHERE id = ? AND version = ?`, builds the aggregate from a row |
+| core | `infrastructure` | `cache/product-core-catalog-cache.adapter.ts` | invalidating the catalog cache through `CACHE_PORT` from `libs/cache` |
+| core | `infrastructure` | `core-adapters/product-core-ledger-core.adapter.ts` | the operation key and the `LEDGER_CORE_PORT.enqueue` command |
 
 How the request goes:
 
 1. Guards check the token and the `product:write` permission, the pipe checks `productId` ([HTTP on a request](#http-on-a-request)).
 2. The controller reads `If-Match` and calls `ProductPublishCase` with `productId`, `expectedVersion` and the id of the current user for the ledger.
-3. The case hands `ProductWriteService` three functions: how to build the model (`ProductPublishModel.reconstitute`), what to do with it (`product.publish()`) and what to check after the write (`assertInStock`). The service reads the product, checks the version, applies the change, then in one transaction writes it through the repository port with a [version check](#row-version), runs the case's check and rereads the product. The check sums the stock under a [lock](#row-locks): with zero or less, the case throws `ProductOutOfStockException` and the write rolls back.
-4. If the product was already active, `publish()` changes nothing: same version, no `UPDATE`, no stock check. The case logs `Product publish was a no-op` and returns the product: the cache and the ledger stay untouched.
-5. If the status changed, the case invalidates the catalog cache through `PRODUCT_CATALOG_CACHE_PORT` and sends `product-published` through `PRODUCT_LEDGER_PORT`.
-6. The controller returns the model's `toSnapshot()` as `ProductResponseDto`. If a module exception is thrown along the way, [`ProductHttpExceptionFilter`](#domain-model) turns it into a status: 404, 409 or 412.
+3. `ProductPublishCase` adds the type of the actor, `staff-user`, and calls `PRODUCT_CORE_PORT.publish`. Behind the token is `ProductCoreFacade`, and it calls `ProductCorePublishCase`.
+4. The core case hands `ProductCoreWriteService.writeLocked` two functions: what to do with the product, and what to do after the commit. In one transaction the service takes the product row under a [lock](#row-locks), compares the [version](#row-version), calls the first function, runs the `UPDATE` and rereads the product. The first function asks the stock core module whether the product is in stock and passes the answer to `product.publish()`: with zero or less, the aggregate throws `ProductCoreOutOfStockException` and nothing is written.
+5. If the product was already active, `publish()` returns `false`: no `UPDATE`, no hook, and the case logs `Product publish was a no-op`. The cache and the ledger stay untouched.
+6. If the status changed, the [hook](#after-commit-hooks) invalidates the catalog cache through `PRODUCT_CORE_CATALOG_CACHE_PORT` and sends `product-published` through `PRODUCT_CORE_LEDGER_PORT`.
+7. The controller returns the stored product as `ProductResponseDto`. If an exception of the feature or of the core module is thrown along the way, [`ProductHttpExceptionFilter`](#domain-model) turns it into a status: 404, 409 or 412.
 
-The controller method and the case:
+The controller method, the feature's case, the core module's case and the aggregate's method:
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/shell/product.controller.ts
+// apps/staff-app/src/features/catalog/modules/product/presentation/product.controller.ts
 import { Controller, HttpCode, HttpStatus, Param, Post, UseFilters } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser, RequiresPermission } from '@acme-libs/auth';
 import { ApiErrorResponses, ApiIfMatchHeader, IfMatch } from '@acme-libs/http';
 import { PermissionCodeEnum } from '@acme-libs/kernel';
+import { ProductCoreExceptionCodeEnum } from '@acme-core/contracts/product';
 import type { Maybe } from '@acme-libs/toolkit';
 import type { IAuthCurrentUserView } from '@acme-libs/contracts/auth';
 
-import { ProductExceptionCodeEnum } from '../domain';
-import { ProductHttpExceptionFilter, ProductIdParamDto, ProductResponseDto } from '../presentation';
+import { ProductIdParamDto, ProductResponseDto } from './dto';
+import { ProductHttpExceptionFilter } from './filters/product-http-exception.filter';
 
 @ApiTags('Catalog/Product')
 @UseFilters(ProductHttpExceptionFilter)
@@ -2737,10 +2730,9 @@ export class ProductController {
     filterStatus: ProductHttpExceptionFilter.STATUS,
     filterDetails: ProductHttpExceptionFilter.DETAILS,
     codes: [
-      ProductExceptionCodeEnum.PRODUCT_NOT_FOUND,
-      ProductExceptionCodeEnum.PRODUCT_OUT_OF_STOCK,
-      ProductExceptionCodeEnum.PRODUCT_VERSION_CONFLICT,
-      ProductExceptionCodeEnum.PRODUCT_VERSION_MISMATCH,
+      ProductCoreExceptionCodeEnum.PRODUCT_NOT_FOUND,
+      ProductCoreExceptionCodeEnum.PRODUCT_OUT_OF_STOCK,
+      ProductCoreExceptionCodeEnum.PRODUCT_VERSION_MISMATCH,
     ],
   })
   public async publish(
@@ -2759,49 +2751,99 @@ export class ProductController {
 
 ```ts
 // apps/staff-app/src/features/catalog/modules/product/application/cases/product-publish.case.ts
-import { ProductOutOfStockException, ProductPublishModel } from '../../domain';
-import type { IProductPublishCommand, IProductView } from '../types';
+import { ActorTypeEnum } from '@acme-core/domain/actor';
+import type { IProductCorePort, IProductCoreView } from '@acme-core/contracts/product';
+
+import type { IProductPublishCommand } from '../types';
 
 export class ProductPublishCase {
-  /*...*/
-  public async execute(command: IProductPublishCommand): Promise<IProductView> {
+  constructor(private readonly product: IProductCorePort) {}
+
+  public async execute(command: IProductPublishCommand): Promise<IProductCoreView> {
     const { productId, expectedVersion, actorId } = command;
-    const writeResult = await this.writeService.write(
-      { productId, expectedVersion },
-      ProductPublishModel.reconstitute,
-      (product) => product.publish(),
-      () => this.assertInStock(productId),
-    );
-    const { product, answer: previousStatus } = writeResult;
-    const productLoggerPayload = product.toLoggerPayload();
 
-    if (previousStatus === undefined) {
-      this.logger.info(productLoggerPayload, 'Product publish was a no-op');
-
-      return product.toSnapshot();
-    }
-
-    const productLedgerPayload = product.toLedgerPayload(previousStatus, actorId);
-
-    await this.catalogCache.invalidate();
-    await this.ledger.appendPublished(productLedgerPayload);
-
-    this.logger.info(productLoggerPayload, 'Product published');
-
-    return product.toSnapshot();
-  }
-
-  private async assertInStock(productId: string): Promise<void> {
-    const isInStock = await this.inventory.lockIsInStock({ productId });
-
-    if (!isInStock) {
-      throw new ProductOutOfStockException(productId);
-    }
+    return await this.product.publish({
+      productId,
+      expectedVersion,
+      actorType: ActorTypeEnum.STAFF_USER,
+      actorId,
+    });
   }
 }
 ```
 
-Neither the case nor the model knows there's TypeORM, Redis and a queue behind the ports: you only see that in `infrastructure` and in the `shell` module.
+```ts
+// core/modules/src/product/application/cases/product-core-publish.case.ts
+import type { IProductCorePublishCommand, IProductCoreView } from '@acme-core/contracts/product';
+
+import type { ProductAggregate } from '../../domain';
+import type { IProductCoreWriteView } from '../types';
+
+export class ProductCorePublishCase {
+  /*...*/
+  public async execute(command: IProductCorePublishCommand): Promise<IProductCoreView> {
+    const { productId, expectedVersion } = command;
+    const { product, isChanged } = await this.writeService.writeLocked(
+      { productId, expectedVersion },
+      (current) => this.publish(current),
+      (writeView) => this.announce(command, writeView),
+    );
+
+    if (!isChanged) {
+      this.logger.info({ id: productId }, 'Product publish was a no-op');
+    }
+
+    return product;
+  }
+
+  private async publish(product: ProductAggregate): Promise<boolean> {
+    const isInStock = await this.productStock.lockIsInStock({ productId: product.id });
+
+    return product.publish(isInStock);
+  }
+
+  private async announce(
+    command: IProductCorePublishCommand,
+    writeView: IProductCoreWriteView,
+  ): Promise<void> {
+    const { actorType, actorId } = command;
+    const { previous, product } = writeView;
+    const { status: previousStatus } = previous;
+
+    await this.catalogCache.invalidate();
+    await this.ledger.appendPublished({ product, previousStatus, actorType, actorId });
+
+    this.logger.info({ id: product.id }, 'Product published');
+  }
+}
+```
+
+```ts
+// core/modules/src/product/domain/aggregates/product.aggregate.ts
+import { VersionedEntity } from '@acme-libs/domain';
+import { ProductStatusEnum } from '@acme-core/domain/product';
+import { ProductCoreOutOfStockException } from '@acme-core/contracts/product';
+
+export class ProductAggregate extends VersionedEntity {
+  /*...*/
+  public publish(isInStock: boolean): boolean {
+    if (this.isOnSale) {
+      return false;
+    }
+
+    if (!isInStock) {
+      throw new ProductCoreOutOfStockException(this.id);
+    }
+
+    this.status = ProductStatusEnum.ACTIVE;
+
+    return true;
+  }
+  /*...*/
+}
+```
+
+Neither the cases nor the aggregate know there's TypeORM, Redis and a queue behind the ports: you only see that in `infrastructure` and in the `shell` modules.
 
 ---
 
@@ -2866,7 +2908,7 @@ There are two exceptions. `EnvHelper`, `TlsHelper`, `RedisConfigHelper` and `Tra
 
 - Common module symbols carry `Common`, core module symbols carry `Core`: `TagCommonModule`, `TAG_COMMON_PORT`, `LedgerCoreModule`, `LEDGER_CORE_PORT`. Features have no infix. So a feature and a core module can share a name (`product`), and the name tells you where it lives.
 - A feature inside a group is named without the group: `RoleModule`, not `AccessRoleModule`.
-- A file is named after its module and role: `product-ledger-core.adapter.ts`, `product-stock-core-subtract.case.ts`.
+- A file is named after its module and role: `order-ledger-core.adapter.ts`, `product-stock-core-subtract.case.ts`.
 
 ---
 
@@ -2904,7 +2946,7 @@ A few more structural lint rules:
 
 - Every file in `apps`, `core` and `libs` falls into exactly one category. A file in a folder the lint doesn't know is an error: a new folder means deciding what it may do. An import that doesn't belong to any category is an error too.
 - A lib is imported by its root: `@acme-libs/cache`, not `@acme-libs/cache/shell/...`. The only deeper imports allowed are the contracts (`@acme-libs/contracts/<lib>`) and `@acme-libs/observability/tracer/tracer-start`. `@acme-core/entities`, `@acme-core/queues` and an app's entities `@acme-<app>/common/entities` are also imported by their root, and `@acme-core/domain` by topic: `@acme-core/domain/product`. Specs and e2e may go deeper.
-- Inside a module, an import from another layer goes through that layer's `index.ts`: `../outbound`, not `../outbound/ports/product-ledger.port`. The `types/` and `errors/` folders are imported through their `index.ts` too.
+- Inside a module, an import from another layer goes through that layer's `index.ts`: `../outbound`, not `../outbound/ports/order-ledger.port`. The `types/` and `errors/` folders are imported through their `index.ts` too.
 - Only the e2e test of a script, `apps/<app>/test/scripts/<script>/<script>.e2e.ts`, may import `child_process`: it runs the script as a separate process. The other e2e tests may not.
 
 ---
@@ -4075,7 +4117,7 @@ describe('ProductStockCorePersistenceProductBuilder', () => {
 
 **[:arrow_up: Database and transactions](#database-and-transactions)**
 
-A case opens a transaction with `TRANSACTION_PORT.run`. Modules of the [second form](#two-module-forms) have their own port for it, for example `PRODUCT_TRANSACTION_PORT`, and its adapter calls `TRANSACTION_PORT.run`. Everything the repositories do inside `run` is one transaction: throw an error and it all rolls back.
+A case opens a transaction with `TRANSACTION_PORT.run`. Modules of the [second form](#two-module-forms) have their own port for it, for example `NOTE_TRANSACTION_PORT`, and its adapter calls `TRANSACTION_PORT.run`. Everything the repositories do inside `run` is one transaction: throw an error and it all rolls back.
 
 The `POST /api/orders` route in `customer-app` writes the order itself (`order`), its `order_product` rows, the stock movements (`product_stock`) and the response for the idempotency key in one transaction. If anything goes wrong at any step (a product isn't active, there isn't enough stock), it all rolls back and the [idempotency key](#when-the-request-fails) is released. The idempotency core module opens this transaction and runs the case's work inside it:
 
@@ -4107,7 +4149,7 @@ export class IdempotencyCoreRunCase {
 }
 ```
 
-A nested `run` doesn't open a new transaction, it joins the one already open. For example, the product core module calls `run` when archiving: from `staff-app` the archive joins the transaction of `ProductArchiveCase`, and from `processor-app` it joins the transaction of the stock check or of the scheduled archiving.
+A nested `run` doesn't open a new transaction, it joins the one already open. For example, the stock core module calls `run` when it writes movements, and in an order this call joins the transaction the idempotency core module opened.
 
 A write that answers with the row it wrote rereads the row in the same transaction: registering a customer or a staff user, creating a role, a product, a tag or a note, updating a tag, and updating, publishing or archiving a product, updating or resolving a note. After `INSERT` or `UPDATE` the row stays locked until the commit, so the reread sees this write and not a later one, and the response and a [ledger entry](#ledger-entries) built from the reread get this write's version.
 
@@ -4367,7 +4409,7 @@ So with any new lock:
 - if a transaction locks rows of different tables, the table order is the same everywhere: the product first, then what depends on it, like `product` → `product_stock` here and `product` → tags below;
 - nothing slow happens between the lock and the commit (see the "When the wait is too long" paragraph below).
 
-**Archiving.** The product core module takes `FOR UPDATE` on the product row, checks the version and the status and updates the row. Until the archive commits, an order for that product waits on its own `FOR UPDATE`, and then sees that the product is no longer active.
+**Publishing and archiving.** The product core module takes `FOR UPDATE` on the product row, checks the version and the status and updates the row. Publishing also sums the stock under the same lock. Until the change commits, an order for that product waits on its own `FOR UPDATE`, and then sees the new status: an archived product is no longer on sale.
 
 **Tags.** Replacing a product's tags locks the product itself (`FOR UPDATE`), so two replacements on one product go one after another, and the chosen tags with a shared lock (`FOR SHARE`). Deleting or renaming a tag waits until the replacement commits, while replacements on different products with the same tag don't get in each other's way.
 
@@ -4387,160 +4429,159 @@ A lock makes others wait. For updates that rarely clash, it's cheaper not to wai
 
 The client app passes the version in the `If-Match` HTTP request header. Where it gets it from: every response with a product or a note (`GET`, create, the last update) has a `version` field, and the client app sends it back with the next update. In standard HTTP the pair works differently: the server sends a version tag in the `ETag` response header, and the client sends it back in `If-Match`. Here the version doesn't travel through `ETag`. Express puts a weak `ETag` (a hash of the response body) into responses on its own, but the app doesn't check it: in `If-Match` it expects the number from the `version` field, optionally in quotes, like `"2"`.
 
-The version lives in the body, not in `ETag`, for three reasons. First, there's one `ETag` per response, and the product list returns many objects, each of which needs its version. The `version` field works the same for one object and for a list. Second, the version is part of the domain: `VersionedEntity` checks and raises it, and the repository writes with a condition on it. A plain number goes along that path without conversions, while an `ETag` would have to be parsed out of a quoted string, with weak and strong tags to keep track of. Third, creation and every update return the object with its new version in the body, so the next update can go out right away without rereading the object. The cost is a departure from the standard: a generic HTTP client won't fill `If-Match` with the version on its own. The client apps here are your own, and the header format is described in the API reference. The header is optional, and in `staff-app` it's accepted by:
+The version lives in the body, not in `ETag`, for three reasons. First, there's one `ETag` per response, and the product list returns many objects, each of which needs its version. The `version` field works the same for one object and for a list. Second, the version is part of the domain: `VersionedEntity` checks it, and the repository writes with a condition on it. A plain number goes along that path without conversions, while an `ETag` would have to be parsed out of a quoted string, with weak and strong tags to keep track of. Third, creation and every update return the object with its new version in the body, so the next update can go out right away without rereading the object. The cost is a departure from the standard: a generic HTTP client won't fill `If-Match` with the version on its own. The client apps here are your own, and the header format is described in the API reference. The header is optional, and in `staff-app` it's accepted by:
 
 - for a product: `PATCH /api/catalog/products/:productId`, `POST .../publish` and `POST .../archive`;
 - for a note: `PATCH /api/tools/notes/:noteId` and `POST .../resolve`.
 
 [In the controller](#product-feature-walkthrough) the `@IfMatch()` decorator of `libs/http` reads the header and passes it to the case as `expectedVersion`: a number if the header came, `undefined` if it didn't.
 
-An update of a product, `PATCH /api/catalog/products/:productId` in `staff-app`, goes differently depending on whether `If-Match` came. `ProductWriteService` runs it.
+An update of a product, `PATCH /api/catalog/products/:productId` in `staff-app`, goes differently depending on whether `If-Match` came. `ProductCoreWriteService.write` in the product core module runs it.
 
 **With `If-Match`** the client app says it's updating a specific version, so its update can't be applied on top of a version it hasn't seen:
 
 1. The service reads the product and compares its version with `If-Match`. If it doesn't match, you get 412 `VERSION_MISMATCH` with the current version in the response, and nothing is written to the database.
-2. The model applies the update. If nothing changed (the same name, already published), the version doesn't grow, the `UPDATE` doesn't run, and the product is returned as is.
-3. `UPDATE product SET ..., version = <read + 1> WHERE id = ? AND version = <read>`. It's one atomic query: if someone changed the row between the read and the `UPDATE`, the `WHERE` doesn't find it and zero rows get updated.
-4. One row updated: the service rereads the product in the same transaction and returns it with the new version. Zero rows: another request changed the row first; no retry, 412 `VERSION_MISMATCH` right away with the current version.
+2. The aggregate applies the update. If nothing changed (the same name), the version doesn't grow, the `UPDATE` doesn't run, and the product is returned as is.
+3. `UPDATE product SET ..., version = version + 1 WHERE id = ? AND version = <read>`. It's one atomic query: if someone changed the row between the read and the `UPDATE`, the `WHERE` doesn't find it and zero rows get updated. TypeORM adds `version + 1` itself, because the entity marks the column with `@VersionColumn`.
+4. One row updated: the repository rereads the product in the same transaction, and the service returns it with the new version. Zero rows: another request changed the row first; no retry, 412 `VERSION_MISMATCH` right away with the current version.
 
 **Without `If-Match`** the client app doesn't care which version it writes over, so the service resolves the conflict itself:
 
 1. The service reads the product and remembers its version.
-2. The model applies the update. If nothing changed, it goes as above: no `UPDATE`.
+2. The aggregate applies the update. If nothing changed, it goes as above: no `UPDATE`.
 3. The same `UPDATE ... WHERE id = ? AND version = <read>`.
-4. One row updated: the service rereads the product in the same transaction and returns it with the new version.
-5. Zero rows: the service starts again from step 1, rereading the product and applying the update to the fresh version. Up to `OCC_RETRY_ATTEMPTS` attempts in total (5 in the examples). Every retry is logged at `info`, and once the attempts run out, a `warn` and 409 `VERSION_CONFLICT`.
+4. One row updated: the repository rereads the product in the same transaction, and the service returns it with the new version.
+5. Zero rows: the service starts again from step 1, rereading the product and applying the update to the fresh version. Up to 5 attempts in total. Every retry is logged at `info`, and once the attempts run out, a `warn` and 409 `VERSION_CONFLICT`.
 
-Both variants are one piece of code: the service gets one attempt when `If-Match` came and `OCC_RETRY_ATTEMPTS` when it didn't, and the repository writes with the version condition.
+Both variants are one piece of code: the service gets one attempt when `If-Match` came and `MAX_ATTEMPTS` when it didn't, and the repository writes with the version condition.
 
-The `UPDATE` and the reread go in one transaction through `PRODUCT_TRANSACTION_PORT`. The `UPDATE` holds the row lock until the commit, so the reread sees exactly this change. Publishing also [checks the stock](#product-feature-walkthrough) between the two, and a refusal rolls the `UPDATE` back. Without the transaction another request could change the product between the two queries, and the response and the [ledger entry](#ledger-entries) would get its version: `product-published` has the operation key `product-published:<id>:<version>`, so two publications could end up with one key, and the ledger would drop one of them.
+The `UPDATE` and the reread go in one transaction. The `UPDATE` holds the row lock until the commit, so the reread sees exactly this change. Without the transaction another request could change the product between the two queries, and the response and the [ledger entry](#ledger-entries) would get its version: `product-published` has the operation key `product-published:<id>:<version>`, so two publications could end up with one key, and the ledger would drop one of them.
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/application/services/product-write.service.ts
-import { OccRetryHelper } from '@acme-libs/toolkit';
-
+// core/modules/src/product/application/services/product-core-write.service.ts
+import { OccRetryHelper, type Nullable } from '@acme-libs/toolkit';
 import {
-  ProductVersionConflictException,
-  ProductVersionMismatchException,
-  type IProductReconstitute,
-  type IProductUpdatePayload,
-  type ProductAggregate,
-} from '../../domain';
-import { ProductWriteConflictError } from '../errors/product-write-conflict.error';
-import type { IProductWriteCommand, IProductWriteView } from '../types';
+  ProductCoreNotFoundException,
+  ProductCoreVersionConflictException,
+  ProductCoreVersionMismatchException,
+} from '@acme-core/contracts/product';
 
-export class ProductWriteService {
+import type { ProductAggregate } from '../../domain';
+import type { IProductCoreWriteCommand, IProductCoreWriteView } from '../types';
+
+type Mutate = (product: ProductAggregate) => boolean | Promise<boolean>;
+type Announce = (writeView: IProductCoreWriteView) => Promise<void>;
+
+class ProductCoreWriteConflictError extends Error {
   /*...*/
-  public async write<TProduct extends ProductAggregate, TAnswer>(
-    command: IProductWriteCommand,
-    reconstitute: (record: IProductReconstitute) => TProduct,
-    mutate: (product: TProduct) => TAnswer,
-    afterUpdate?: (product: TProduct) => Promise<void>,
-  ): Promise<IProductWriteView<TProduct, TAnswer>> {
+}
+
+export class ProductCoreWriteService {
+  private static readonly MAX_ATTEMPTS = 5;
+  /*...*/
+  public async write(
+    command: IProductCoreWriteCommand,
+    mutate: Mutate,
+    announce: Announce,
+  ): Promise<IProductCoreWriteView> {
     const { productId, expectedVersion } = command;
-    const maxAttempts = expectedVersion === undefined ? this.occRetryAttempts : 1;
 
-    return await OccRetryHelper.run(
-      () => this.attempt(command, reconstitute, mutate, afterUpdate),
-      {
-        subject: 'Product',
-        logger: this.logger,
-        maxAttempts,
-        isConflict: (error): error is ProductWriteConflictError =>
-          error instanceof ProductWriteConflictError,
-        retryContext: (conflict) => ({ id: productId, version: conflict.currentVersion }),
-        exhaustedContext: () => ({ id: productId }),
-        onExhausted: (conflict, attempts) => {
-          if (expectedVersion !== undefined) {
-            throw new ProductVersionMismatchException(productId, conflict.currentVersion);
-          }
+    return await OccRetryHelper.run(() => this.attempt(command, mutate, announce), {
+      subject: 'Product',
+      logger: this.logger,
+      maxAttempts: expectedVersion === undefined ? ProductCoreWriteService.MAX_ATTEMPTS : 1,
+      isConflict: (error): error is ProductCoreWriteConflictError =>
+        error instanceof ProductCoreWriteConflictError,
+      retryContext: (conflict) => ({ id: productId, version: conflict.currentVersion }),
+      exhaustedContext: () => ({ id: productId }),
+      onExhausted: ({ currentVersion }, attempts) => {
+        if (expectedVersion !== undefined) {
+          throw new ProductCoreVersionMismatchException(productId, currentVersion);
+        }
 
-          throw new ProductVersionConflictException(productId, attempts, conflict.currentVersion);
-        },
+        throw new ProductCoreVersionConflictException(productId, attempts, currentVersion);
       },
-    );
+    });
   }
-
-  private async attempt<TProduct extends ProductAggregate, TAnswer>(
-    command: IProductWriteCommand,
-    reconstitute: (record: IProductReconstitute) => TProduct,
-    mutate: (product: TProduct) => TAnswer,
-    afterUpdate?: (product: TProduct) => Promise<void>,
-  ): Promise<IProductWriteView<TProduct, TAnswer>> {
-    const { productId, expectedVersion } = command;
-    const product = await this.accessService.load({ productId }, reconstitute);
-
-    product.assertExpectedVersion(expectedVersion);
-
-    const versionAsRead = product.version;
-    const answer = mutate(product);
-
-    if (product.version === versionAsRead) {
-      return { product, answer };
-    }
-
-    const productUpdatePayload = product.toUpdatePayload(versionAsRead);
-    const savedProduct = await this.transaction.run(() =>
-      this.save(
-        command,
-        productUpdatePayload,
-        reconstitute,
-        async () => await afterUpdate?.(product),
-      ),
-    );
-
-    return { product: savedProduct, answer };
-  }
-
-  private async save<TProduct extends ProductAggregate>(
-    command: IProductWriteCommand,
-    productUpdatePayload: IProductUpdatePayload,
-    reconstitute: (record: IProductReconstitute) => TProduct,
-    afterUpdate: () => Promise<void>,
-  ): Promise<TProduct> {
+  /*...*/
+  private async attempt(
+    command: IProductCoreWriteCommand,
+    mutate: Mutate,
+    announce: Announce,
+  ): Promise<IProductCoreWriteView> {
     const { productId } = command;
-    const isUpdated = await this.repository.update(productUpdatePayload);
+    const readProduct = await this.repository.findOne(productId);
+    const product = this.ensureExpected(command, readProduct);
+    const writeView = await this.transaction.run(() => this.change(product, mutate, announce));
 
-    if (!isUpdated) {
-      const currentProduct = await this.accessService.load({ productId }, reconstitute);
-
-      throw new ProductWriteConflictError(productId, currentProduct.version);
+    if (writeView) {
+      return writeView;
     }
 
-    await afterUpdate();
+    const currentProduct = await this.repository.findOne(productId);
 
-    return await this.accessService.load({ productId }, reconstitute);
+    if (!currentProduct) {
+      throw new ProductCoreNotFoundException(productId);
+    }
+
+    throw new ProductCoreWriteConflictError(currentProduct.version);
   }
+  /*...*/
+  private async change(
+    product: ProductAggregate,
+    mutate: Mutate,
+    announce: Announce,
+  ): Promise<Nullable<IProductCoreWriteView>> {
+    const previous = product.toSnapshot();
+    const isChanged = await mutate(product);
+
+    if (!isChanged) {
+      return { previous, product: previous, isChanged };
+    }
+
+    const storedProduct = await this.repository.update(product);
+
+    if (!storedProduct) {
+      return null;
+    }
+
+    const writeView = { previous, product: storedProduct.toSnapshot(), isChanged };
+
+    this.transaction.afterCommit(() => announce(writeView));
+
+    return writeView;
+  }
+  /*...*/
 }
 ```
 
 ```ts
-// apps/staff-app/src/features/catalog/modules/product/infrastructure/persistence/repositories/product-write.repository.ts
-import { ProductPersistenceHost } from '../host/product-persistence.host';
-import type { IProductWriteRepositoryPort, IProductWriteUpdateQuery } from '../../../outbound';
+// core/modules/src/product/infrastructure/persistence/repositories/product-core.repository.ts
+import type { Nullable } from '@acme-libs/toolkit';
 
-export class ProductWriteRepository
-  extends ProductPersistenceHost
-  implements IProductWriteRepositoryPort
+import { ProductAggregate } from '../../../domain';
+import type { IProductCoreRepositoryPort } from '../../../outbound';
+import { ProductCorePersistenceHost } from '../host/product-core-persistence.host';
+
+export class ProductCoreRepository
+  extends ProductCorePersistenceHost
+  implements IProductCoreRepositoryPort
 {
   /*...*/
-  public async update(query: IProductWriteUpdateQuery): Promise<boolean> {
-    const { id, versionAsRead, name, status, version } = query;
-    const updateResult = await this.productRepository.update(
-      { id, version: versionAsRead },
-      { name, status, version },
-    );
+  public async update(product: ProductAggregate): Promise<Nullable<ProductAggregate>> {
+    const { id, name, status, version } = product.toSnapshot();
+    const updateResult = await this.productRepository.update({ id, version }, { name, status });
 
-    return updateResult.affected === 1;
+    return updateResult.affected === 1 ? await this.findOne(id) : null;
   }
 }
 ```
 
 `If-Match` takes the number as is or in quotes (`3` or `"3"`). An empty header counts as missing, and anything else, weak ETags like `W/"3"` included, gets 400 `IF_MATCH_INVALID`.
 
-Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, and a note's update writes its revision row in that transaction, through the same `afterUpdate` function that checks the stock when publishing.
+Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, with the number of attempts from `OCC_RETRY_ATTEMPTS`. A note's update writes its revision row in that transaction too, through the `afterUpdate` function.
 
-**OCC and a lock together.** Archiving a product takes `If-Match` too, but it doesn't catch a conflict by zero rows, it rules it out: first it takes `FOR UPDATE` on the row, then it compares the version. While the lock is held the version can't change, so there are no retries there.
+**OCC and a lock together.** Publishing and archiving a product take `If-Match` too, but they don't catch a conflict by zero rows, they rule it out: `writeLocked` first takes `FOR UPDATE` on the row, then compares the version. While the lock is held the version can't change, so there are no retries and no 409 `VERSION_CONFLICT` there: a request without `If-Match` waits its turn and applies to the fresh version. These actions have to decide by the status and the stock, and those must not change before the commit.
 
 ---
 
@@ -4557,7 +4598,7 @@ Notes work the same way through `NoteWriteService` and `NOTE_TRANSACTION_PORT`, 
 | `DATABASE_LOGGING` | apps | whether to log SQL, `false` in the examples |
 | `DATABASE_POOL_SIZE` | apps | how many connections the pool has, `10` in the examples |
 | `DATABASE_POOL_QUEUE_LIMIT` | apps | how many queries can wait for a free connection, `100` in the examples |
-| `OCC_RETRY_ATTEMPTS` | `staff-app` | how many times to retry an update without `If-Match`, `5` in the examples |
+| `OCC_RETRY_ATTEMPTS` | `staff-app` | how many times to try a note's update without `If-Match`, `5` in the examples |
 
 When every connection in the pool is busy, new queries wait in a queue. If that's full too (`DATABASE_POOL_QUEUE_LIMIT`), the query fails right away instead of hanging.
 
@@ -4901,7 +4942,7 @@ The cache lives in Redis, and all three apps share one Redis. The scheme is simp
 
 - `libs/cache` is the library itself. It provides `CACHE_PORT` with three methods: `wrap` (take it from the cache, or compute and store it), `get` (just take it) and `delByPrefix` (delete every key with a prefix).
 - `libs/contracts/src/cache` holds `CACHE_PORT` and the `CACHE_KEYS`. The keys live in a shared contract because one app stores them and another one deletes them.
-- Module ports. Features don't touch `CACHE_PORT` directly: each one has its own port (`CATALOG_CACHE_PORT`, `PRODUCT_CATALOG_CACHE_PORT`, `PRODUCT_CORE_CATALOG_CACHE_PORT`), and an adapter in `infrastructure/cache` builds the key and calls `CACHE_PORT`.
+- Module ports. Modules don't touch `CACHE_PORT` directly: each one has its own port (`CATALOG_CACHE_PORT` in the `customer-app` catalog, `PRODUCT_CORE_CATALOG_CACHE_PORT` in the product core module), and an adapter in `infrastructure/cache` builds the key and calls `CACHE_PORT`.
 
 Keys look like this: `acme:catalog:v2:page:<page>:limit:<limit>`. The shared prefix lets one `delByPrefix('acme:catalog:v2:')` delete every page of the catalog. The keys are built in one file:
 
@@ -5088,13 +5129,12 @@ The catalog is read in `customer-app` but changed in other apps, so they're the 
 
 | What changes | Where | When it's invalidated |
 | --- | --- | --- |
-| updating and publishing a product | the catalog feature in `staff-app` | after the write |
-| archiving a product | the `product` core module (`staff-app`) | after the commit |
+| updating, publishing and archiving a product | the `product` core module (`staff-app`) | after the commit |
 | archiving by stock, after an order or on a schedule | the `product` core module (`processor-app`) | after the commit |
 
 Every page goes at once, not just the changed ones: one write can shift products across all pages and change the `total` of each. If the write fails or changes nothing, the cache is left alone.
 
-Invalidation runs through the same chain from anywhere. The case calls `invalidate()` on its catalog cache port, the adapter takes the prefix `CACHE_KEYS.catalogPrefix()`, which is `acme:catalog:v2:`, and calls `CACHE_PORT.delByPrefix`. From there `libs/cache` takes over:
+Invalidation runs through the same chain from anywhere. The hook calls `invalidate()` on the catalog cache port, the adapter takes the prefix `CACHE_KEYS.catalogPrefix()`, which is `acme:catalog:v2:`, and calls `CACHE_PORT.delByPrefix`. From there `libs/cache` takes over:
 
 1. `CacheDelByPrefixCase` opens a [span](#traces) `cache.delByPrefix` with the `cache.prefix` attribute and passes the prefix to `CacheStoreAdapter.unlinkByPrefix`.
 2. The adapter walks the Redis keys with a cursor-based `SCAN`. The first call goes with cursor `0`, each call passes `MATCH acme:catalog:v2:*` and `COUNT 100` and gets back the next cursor and a batch of matching keys.
@@ -5360,10 +5400,10 @@ export class LedgerCoreQueueAdapter implements ILedgerCorePort {
 
 **[:arrow_up: Queues](#queues)**
 
-`processor-app` takes a job, opens a context with its [`correlationId`](#correlation-id) and calls its case:
+`processor-app` takes a job, opens a context with its [`correlationId`](#correlation-id) and calls its case or a core module:
 
 - a job from `acme:queue:ledger-append`: the processor writes an entry to the `ledger_entry` table in MySQL. If an entry with that operation key already exists, it writes nothing and logs that the entry was already there;
-- a job from `acme:queue:product-stock-post-subtract`: the processor takes the products of the job that are still active and handles them one by one, each in its own transaction: it locks the product's stock and archives the product if it has zero or less in stock. Archiving goes through the product core module, so it also invalidates the catalog cache and sends `product-archived` to the ledger.
+- a job from `acme:queue:product-stock-post-subtract`: the processor hands the products of the job to the product core module. It finds the ones that are active with zero or less in stock and handles them one by one, each in its own transaction: it locks the product, sums the stock again and archives the product. After each commit it invalidates the catalog cache and sends `product-archived` to the ledger.
 
 Jobs aren't validated: the template's own apps add them, typed by the contract. If you change the shape of a job, the jobs already in Redis keep the old shape until they've all run, so for a while the processor gets both.
 
@@ -5497,7 +5537,7 @@ Returning a job gives it one more attempt, not three new ones: if it fails again
 
 **[:arrow_up: Queues](#queues)**
 
-Two jobs run on a schedule: the idempotency key purge and the archiving of sold-out products. They're started by BullMQ, not by a timer in the process. At startup every copy of `processor-app` registers the schedule `*/5 * * * *` of each job under the same id, so Redis holds one schedule per job no matter how many copies there are, and every 5 minutes exactly one of them runs the job. Here's how the purge registers its schedule; the archiving does the same in `processors/product-sold-out-archive`:
+Two jobs run on a schedule: the idempotency key purge and the archiving of sold-out products. They're started by BullMQ, not by a timer in the process. At startup every copy of `processor-app` registers the schedule `*/5 * * * *` of each job under the same id, so Redis holds one schedule per job no matter how many copies there are, and every 5 minutes exactly one of them runs the job. Here's how the purge registers its schedule; the archiving does the same in its processor, `ProductSoldOutArchiveProcessor`:
 
 ```ts
 // apps/processor-app/src/processors/idempotency-purge/application/cases/idempotency-purge-schedule.case.ts
@@ -5538,27 +5578,43 @@ export class IdempotencyPurgeScheduleQueueAdapter implements IIdempotencyPurgeSc
 
 The purge deletes keys older than `IDEMPOTENCY_KEY_TTL_HOURS` and keys stuck "in flight" longer than `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` (their holder died before it could release them). If the purge fails, it logs a warning and completes anyway: the next one tries again in 5 minutes.
 
-The archiving finds active products with zero or less in stock, products with no movements at all included, and handles them one by one, each in its own transaction:
+The archiving calls `PRODUCT_CORE_PORT.archiveSoldOut` for the whole catalog. The product core module finds active products with zero or less in stock, products with no movements at all included, and handles them one by one, each in its own transaction:
 
 ```ts
-// apps/processor-app/src/processors/product-sold-out-archive/application/cases/product-sold-out-archive-process.case.ts
-export class ProductSoldOutArchiveProcessCase {
+// core/modules/src/product/application/cases/product-core-archive-sold-out.case.ts
+import type { IProductCoreArchiveSoldOutCommand } from '@acme-core/contracts/product';
+
+import type { ProductAggregate } from '../../domain';
+
+export class ProductCoreArchiveSoldOutCase {
   /*...*/
-  private async archiveOne(productId: string): Promise<boolean> {
-    const isInStock = await this.inventory.lockIsInStock({ productId });
+  public async execute(command: IProductCoreArchiveSoldOutCommand): Promise<void> {
+    const { productIds, actorType, actorId } = command;
+    const soldOutProductIds = await this.readRepository.findSoldOutIds({ productIds });
+    const archivedProductIds: string[] = [];
 
-    if (isInStock) {
-      return false;
+    for (const productId of soldOutProductIds) {
+      const { isChanged } = await this.archiveService.archive(
+        { productId, expectedVersion: undefined, actorType, actorId },
+        (product) => this.archiveSoldOut(product),
+      );
+
+      if (isChanged) {
+        archivedProductIds.push(productId);
+      }
     }
+    /*...*/
+  }
 
-    const archiveResult = await this.lifecycle.archive({ productId });
+  private async archiveSoldOut(product: ProductAggregate): Promise<boolean> {
+    const isInStock = await this.productStock.lockIsInStock({ productId: product.id });
 
-    return archiveResult.archived;
+    return product.archiveSoldOut(isInStock);
   }
 }
 ```
 
-The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. The product core module archives it, invalidates the catalog cache and sends `product-archived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a product whose check job was lost or failed. If a run fails, it logs a warning and completes anyway; products archived before the failure stay archived, and the rest wait for the next run.
+The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. After each commit the module invalidates the catalog cache and sends `product-archived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a product whose check job was lost or failed. If a run fails, it logs a warning and completes anyway; products archived before the failure stay archived, and the rest wait for the next run.
 
 ---
 

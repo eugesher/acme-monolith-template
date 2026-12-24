@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 
-import { LedgerCoreModule } from '@acme-core/modules/ledger';
+import { ApplicationProviderHelper } from '@acme-libs/observability';
+import { TRANSACTION_PORT } from '@acme-libs/contracts/local-storage';
 import { ProductCoreModule } from '@acme-core/modules/product';
-import { ProductStockCoreModule } from '@acme-core/modules/product-stock';
+import { PRODUCT_CORE_PORT } from '@acme-core/contracts/product';
 import { TagCommonModule } from '@acme-staff/common/modules';
 
 import {
-  ProductAccessService,
   ProductArchiveCase,
   ProductCreateCase,
   ProductGetManyCase,
@@ -15,50 +15,35 @@ import {
   ProductPublishCase,
   ProductReplaceTagsCase,
   ProductUpdateCase,
-  ProductWriteService,
 } from '../application';
-import {
-  ProductAccessRepository,
-  ProductCatalogCacheAdapter,
-  ProductConfigOccRetryAttemptsProvider,
-  ProductCreateRepository,
-  ProductGetManyRepository,
-  ProductInventoryCoreAdapter,
-  ProductLedgerCoreAdapter,
-  ProductLifecycleCoreAdapter,
-  ProductReplaceTagsRepository,
-  ProductTagCommonAdapter,
-  ProductTransactionAdapter,
-  ProductWriteRepository,
-} from '../infrastructure';
-import { ProductController } from './product.controller';
+import { ProductReadRepository, ProductTagCommonAdapter } from '../infrastructure';
+import { PRODUCT_READ_REPOSITORY_PORT, PRODUCT_TAG_PORT } from '../outbound';
+import { ProductController } from '../presentation';
 
 @Module({
-  imports: [LedgerCoreModule, TagCommonModule, ProductCoreModule, ProductStockCoreModule],
+  imports: [ProductCoreModule, TagCommonModule],
   controllers: [ProductController],
   providers: [
-    ProductArchiveCase,
-    ProductCreateCase,
-    ProductGetManyCase,
-    ProductGetOneCase,
-    ProductGetTagsCase,
-    ProductPublishCase,
-    ProductReplaceTagsCase,
-    ProductUpdateCase,
-    ProductAccessService,
-    ProductWriteService,
-    ProductAccessRepository.PROVIDER,
-    ProductCreateRepository.PROVIDER,
-    ProductGetManyRepository.PROVIDER,
-    ProductReplaceTagsRepository.PROVIDER,
-    ProductWriteRepository.PROVIDER,
-    ProductCatalogCacheAdapter.PROVIDER,
+    ApplicationProviderHelper.create(ProductArchiveCase, [PRODUCT_CORE_PORT]),
+    ApplicationProviderHelper.create(ProductCreateCase, [PRODUCT_CORE_PORT]),
+    ApplicationProviderHelper.create(ProductGetManyCase, [
+      PRODUCT_READ_REPOSITORY_PORT,
+      PRODUCT_TAG_PORT,
+    ]),
+    ApplicationProviderHelper.create(ProductGetOneCase, [PRODUCT_READ_REPOSITORY_PORT]),
+    ApplicationProviderHelper.create(ProductGetTagsCase, [
+      PRODUCT_READ_REPOSITORY_PORT,
+      PRODUCT_TAG_PORT,
+    ]),
+    ApplicationProviderHelper.create(ProductPublishCase, [PRODUCT_CORE_PORT]),
+    ApplicationProviderHelper.create(ProductReplaceTagsCase, [
+      PRODUCT_READ_REPOSITORY_PORT,
+      PRODUCT_TAG_PORT,
+      TRANSACTION_PORT,
+    ]),
+    ApplicationProviderHelper.create(ProductUpdateCase, [PRODUCT_CORE_PORT]),
+    ProductReadRepository.PROVIDER,
     ProductTagCommonAdapter.PROVIDER,
-    ProductInventoryCoreAdapter.PROVIDER,
-    ProductLedgerCoreAdapter.PROVIDER,
-    ProductLifecycleCoreAdapter.PROVIDER,
-    ProductTransactionAdapter.PROVIDER,
-    ProductConfigOccRetryAttemptsProvider,
   ],
 })
 export class ProductModule {}
