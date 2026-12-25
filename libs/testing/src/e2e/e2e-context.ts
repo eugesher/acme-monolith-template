@@ -23,7 +23,6 @@ import {
   AuthTokenAlgorithmEnum,
   type AppNameEnum,
   type AuthAudienceEnum,
-  type QueueNameEnum,
 } from '@acme-libs/kernel';
 import { ApiDocument } from '@acme-libs/openapi';
 import type { Maybe } from '@acme-libs/toolkit';
@@ -135,7 +134,7 @@ export class E2EContext {
     return E2EStateHelper.changes(state, currentState);
   }
 
-  public async extractQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
+  public async extractQueueData<TPayload>(name: string): Promise<TPayload[]> {
     const queue = this.moduleFixture.get<Queue<Job<TPayload>>>(getQueueToken(name));
     const jobs = await queue.getWaiting();
 
@@ -144,7 +143,7 @@ export class E2EContext {
     return jobs.map((job) => job.data);
   }
 
-  public async drainQueue(name: QueueNameEnum): Promise<void> {
+  public async drainQueue(name: string): Promise<void> {
     const queue = this.moduleFixture.get<Queue>(getQueueToken(name));
 
     await queue.drain();

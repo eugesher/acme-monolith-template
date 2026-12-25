@@ -1,29 +1,21 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { PaginationHelper, type IPage } from '@acme-libs/toolkit';
 
-import { PaginationHelper } from '@acme-libs/toolkit';
+import type { ILedgerEntryView, ILedgerReadRepositoryPort } from '../../outbound';
+import type { ILedgerGetManyCommand } from '../types';
 
-import { LedgerGetManyModel } from '../../domain';
-import { LEDGER_GET_MANY_REPOSITORY_PORT, type ILedgerGetManyRepositoryPort } from '../../outbound';
-import type { ILedgerGetManyCommand, ILedgerGetManyView } from '../types';
-
-@Injectable()
 export class LedgerGetManyCase {
-  constructor(
-    @Inject(LEDGER_GET_MANY_REPOSITORY_PORT)
-    private readonly repository: ILedgerGetManyRepositoryPort,
-  ) {}
+  constructor(private readonly readRepository: ILedgerReadRepositoryPort) {}
 
-  public async execute(command: ILedgerGetManyCommand): Promise<ILedgerGetManyView> {
+  public async execute(command: ILedgerGetManyCommand): Promise<IPage<ILedgerEntryView>> {
     const { subjectType, subjectId, correlationId } = command;
     const { limit, offset, page } = PaginationHelper.clampPageWindow({ query: command });
-    const [records, total] = await this.repository.list({
+    const [data, total] = await this.readRepository.list({
       limit,
       offset,
       subjectType,
       subjectId,
       correlationId,
     });
-    const data = LedgerGetManyModel.toViewData(records);
 
     return PaginationHelper.toPage({ data, page, limit, total });
   }

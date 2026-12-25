@@ -7,6 +7,8 @@ export const coreModulesUnitOutboundTypesQueries = {
     '@acme-libs/kernel',
     '@acme-libs/toolkit',
 
+    '@acme-core/domain',
+
     '@acme-core/modules/<unit>/outbound/**',
   ],
 };

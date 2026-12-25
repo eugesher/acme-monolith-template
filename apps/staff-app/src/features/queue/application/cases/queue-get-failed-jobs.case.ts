@@ -1,20 +1,18 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { PaginationHelper, type IPage } from '@acme-libs/toolkit';
 
-import { PaginationHelper } from '@acme-libs/toolkit';
+import type { IQueueRegistryFailedJobView, IQueueRegistryPort } from '../../outbound';
+import type { QueueAccessService } from '../services/queue-access.service';
+import type { IQueueGetFailedJobsCommand } from '../types';
 
-import { QUEUE_REGISTRY_PORT, type IQueueRegistryPort } from '../../outbound';
-import { QueueAccessService } from '../services/queue-access.service';
-import type { IQueueGetFailedJobsCommand, IQueueGetFailedJobsView } from '../types';
-
-@Injectable()
 export class QueueGetFailedJobsCase {
   constructor(
     private readonly accessService: QueueAccessService,
-    @Inject(QUEUE_REGISTRY_PORT)
     private readonly registry: IQueueRegistryPort,
   ) {}
 
-  public async execute(command: IQueueGetFailedJobsCommand): Promise<IQueueGetFailedJobsView> {
+  public async execute(
+    command: IQueueGetFailedJobsCommand,
+  ): Promise<IPage<IQueueRegistryFailedJobView>> {
     const { queueName } = command;
 
     this.accessService.assertExists({ queueName });

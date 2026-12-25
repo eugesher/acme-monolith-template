@@ -105,21 +105,21 @@ describe('lib consumers', () => {
 
   it('presentation MAY reach the HTTP lib', async () => {
     await expect({
-      file: 'apps/__layers-fixture__/src/features/product/shell/__fixture__.controller.ts',
+      file: 'apps/__layers-fixture__/src/features/product/presentation/__fixture__.controller.ts',
       code: 'import { x } from "../../../../../../libs/http/src";',
     }).toPassArchitectureLint();
   });
 
   it('presentation MAY reach the auth lib for its route decorators', async () => {
     await expect({
-      file: 'apps/__layers-fixture__/src/features/product/shell/__fixture__.controller.ts',
+      file: 'apps/__layers-fixture__/src/features/product/presentation/__fixture__.controller.ts',
       code: 'import { x } from "../../../../../../libs/auth/src";',
     }).toPassArchitectureLint();
   });
 
   it('presentation MAY reach the auth lib contract for the type of the current user', async () => {
     await expect({
-      file: 'apps/__layers-fixture__/src/features/product/shell/__fixture__.controller.ts',
+      file: 'apps/__layers-fixture__/src/features/product/presentation/__fixture__.controller.ts',
       code: 'import type { x } from "../../../../../../libs/contracts/src/auth";',
     }).toPassArchitectureLint();
   });
@@ -130,7 +130,7 @@ describe('lib consumers', () => {
     'import type { IAuthCurrentUserView } from "@acme-libs/contracts/auth";',
   ])('presentation MAY take %s', async (code) => {
     await expect({
-      file: 'apps/__layers-fixture__/src/features/auth/shell/__fixture__.controller.ts',
+      file: 'apps/__layers-fixture__/src/features/auth/presentation/__fixture__.controller.ts',
       code,
     }).toPassArchitectureLint();
   });
@@ -159,7 +159,7 @@ describe('lib consumers', () => {
       '../../../../../../../libs',
     ],
     [
-      'apps/__layers-fixture__/src/processors/purge/shell/__fixture__.processor.ts',
+      'apps/__layers-fixture__/src/processors/purge/presentation/__fixture__.processor.ts',
       '../../../../../../libs',
     ],
   ])('%s may NOT reach the auth lib', async (file, libs) => {
@@ -240,7 +240,7 @@ describe('lib consumers', () => {
       '../../../../../../../libs',
     ],
     [
-      'apps/__layers-fixture__/src/features/product/shell/__fixture__.controller.ts',
+      'apps/__layers-fixture__/src/features/product/presentation/__fixture__.controller.ts',
       '../../../../../../libs',
     ],
     [
@@ -302,7 +302,7 @@ describe('lib consumers', () => {
       '../../../../../../../libs',
     ],
     [
-      'apps/__layers-fixture__/src/features/product/shell/__fixture__.controller.ts',
+      'apps/__layers-fixture__/src/features/product/presentation/__fixture__.controller.ts',
       '../../../../../../libs',
     ],
     [
@@ -448,7 +448,7 @@ describe('lib consumers', () => {
     'apps/__layers-fixture__/src/features/product/domain/__fixture__.ts',
     'apps/__layers-fixture__/src/features/product/application/cases/__fixture__.ts',
     'apps/__layers-fixture__/src/features/product/infrastructure/persistence/__fixture__.ts',
-    'apps/__layers-fixture__/src/features/product/shell/__fixture__.controller.ts',
+    'apps/__layers-fixture__/src/features/product/presentation/__fixture__.controller.ts',
     'core/modules/src/__ledger-fixture__/application/__fixture__.ts',
     'core/modules/src/__ledger-fixture__/presentation/ledger-core.facade.ts',
     'apps/__layers-fixture__/src/features/product/shell/__fixture__.module.ts',
@@ -493,7 +493,7 @@ describe('lib consumers', () => {
 
   it('a feature may NOT import joi — validation of env is the app bootstrap job', async () => {
     await expect({
-      file: 'apps/__layers-fixture__/src/features/product/shell/__fixture__.controller.ts',
+      file: 'apps/__layers-fixture__/src/features/product/presentation/__fixture__.controller.ts',
       code: 'import Joi from "joi";',
     }).toBreakRule('boundaries/dependencies');
   });
@@ -501,31 +501,19 @@ describe('lib consumers', () => {
   it.each([
     'apps/__layers-fixture__/src/features/product/application/cases/__fixture__.ts',
     'apps/__layers-fixture__/src/processors/purge/application/services/__fixture__.ts',
-  ])('%s MAY log through nestjs-pino', async (file) => {
-    await expect({
-      file,
-      code: 'import { InjectPinoLogger, PinoLogger } from "nestjs-pino";',
-    }).toPassArchitectureLint();
-  });
-
-  it.each([
     'apps/__layers-fixture__/src/features/product/domain/__fixture__.ts',
     'apps/__layers-fixture__/src/features/product/infrastructure/persistence/__fixture__.ts',
-    'apps/__layers-fixture__/src/features/product/shell/__fixture__.controller.ts',
-    'apps/__layers-fixture__/src/processors/purge/shell/__fixture__.processor.ts',
+    'apps/__layers-fixture__/src/features/product/presentation/__fixture__.controller.ts',
     'apps/__layers-fixture__/src/features/product/shell/__fixture__.module.ts',
     'apps/__layers-fixture__/src/common/modules/idempotency/application/__fixture__.ts',
     'core/modules/src/__ledger-fixture__/application/__fixture__.ts',
     'core/modules/src/__ledger-fixture__/presentation/ledger-core.facade.ts',
-  ])(
-    '%s may NOT log through nestjs-pino — outcomes are logged by the application',
-    async (file) => {
-      await expect({
-        file,
-        code: 'import { PinoLogger } from "nestjs-pino";',
-      }).toBreakRule('boundaries/dependencies');
-    },
-  );
+  ])('%s may NOT log through nestjs-pino — a case logs through the logger port', async (file) => {
+    await expect({
+      file,
+      code: 'import { PinoLogger } from "nestjs-pino";',
+    }).toBreakRule('boundaries/dependencies');
+  });
 
   it.each([
     'apps/__layers-fixture__/src/features/product/application/cases/__fixture__.ts',
@@ -540,7 +528,7 @@ describe('lib consumers', () => {
 
   it('a processor MAY read the correlation context from the observability lib', async () => {
     await expect({
-      file: 'apps/__layers-fixture__/src/processors/purge/shell/__fixture__.processor.ts',
+      file: 'apps/__layers-fixture__/src/processors/purge/presentation/__fixture__.processor.ts',
       code: 'import { CorrelationContextHelper } from "@acme-libs/observability";',
     }).toPassArchitectureLint();
   });

@@ -139,7 +139,7 @@ describe('lib entry points', () => {
     'apps/staff-app/src/features/product/infrastructure/persistence/__fixture__.ts',
     'apps/processor-app/src/processors/purge/application/services/__fixture__.ts',
     'apps/staff-app/src/common/modules/idempotency/infrastructure/persistence/__fixture__.ts',
-    'apps/staff-app/src/features/product/shell/__fixture__.controller.ts',
+    'apps/staff-app/src/features/product/presentation/__fixture__.controller.ts',
     'apps/staff-app/src/app/setup/config/__fixture__.ts',
   ])(
     '%s may NOT import the transaction port by its alias, a case opens the transaction',
@@ -244,7 +244,7 @@ describe('lib entry points', () => {
 
   it('a controller may NOT import the health lib root, only the AppModule mounts it', async () => {
     await expect({
-      file: 'apps/staff-app/src/features/product/shell/__fixture__.controller.ts',
+      file: 'apps/staff-app/src/features/product/presentation/__fixture__.controller.ts',
       code: 'import { HealthModule } from "@acme-libs/health";',
     }).toBreakRule('boundaries/dependencies');
   });
@@ -262,7 +262,7 @@ describe('lib entry points', () => {
   it.each([
     'apps/staff-app/src/main.ts',
     'apps/staff-app/src/app/shell/app.module.ts',
-    'apps/staff-app/src/features/product/shell/__fixture__.controller.ts',
+    'apps/staff-app/src/features/product/presentation/__fixture__.controller.ts',
   ])('%s may NOT import the openapi lib, the document is built at startup only', async (file) => {
     await expect({
       file,

@@ -73,7 +73,7 @@ describe('app entities (@acme-<app>/common/entities)', () => {
       '../../../../common/entities',
     ],
     [
-      'apps/__entities-fixture__/src/features/product/shell/__fixture__.controller.ts',
+      'apps/__entities-fixture__/src/features/product/presentation/__fixture__.controller.ts',
       '../../../common/entities',
     ],
     [

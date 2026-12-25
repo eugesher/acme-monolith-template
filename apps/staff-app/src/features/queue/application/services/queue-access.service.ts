@@ -1,21 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
-
-import {
-  QueueJobNotFailedException,
-  QueueJobNotFoundException,
-  QueueNotFoundException,
-} from '../../domain';
-import { QUEUE_REGISTRY_PORT, type IQueueRegistryPort } from '../../outbound';
+import { QueueJobNotFoundException, QueueJobPolicy, QueueNotFoundException } from '../../domain';
+import type { IQueueRegistryPort } from '../../outbound';
 import type { IQueueAccessAssertExistsCommand, IQueueAccessAssertJobFailedCommand } from '../types';
 
-@Injectable()
 export class QueueAccessService {
-  private static readonly FAILED_STATE = 'failed';
-
-  constructor(
-    @Inject(QUEUE_REGISTRY_PORT)
-    private readonly registry: IQueueRegistryPort,
-  ) {}
+  constructor(private readonly registry: IQueueRegistryPort) {}
 
   public assertExists(command: IQueueAccessAssertExistsCommand): void {
     const { queueName } = command;
@@ -36,8 +24,6 @@ export class QueueAccessService {
       throw new QueueJobNotFoundException(queueName, jobId);
     }
 
-    if (state !== QueueAccessService.FAILED_STATE) {
-      throw new QueueJobNotFailedException(queueName, jobId, state);
-    }
+    QueueJobPolicy.assertFailed(queueName, jobId, state);
   }
 }

@@ -1,13 +1,15 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
 import { CACHE_KEYS, CACHE_PORT, type ICachePort } from '@acme-libs/contracts/cache';
+import type { IPage } from '@acme-libs/toolkit';
 
 import {
   CATALOG_CACHE_PORT,
   type ICatalogCachePort,
   type ICatalogCacheReadCommand,
-  type ICatalogCacheReadView,
+  type ICatalogProductView,
 } from '../../outbound';
+import { CATALOG_CACHE_TTL_MS_DEFAULT_TOKEN } from '../config/tokens/catalog-cache-ttl-ms-default.token';
 
 @Injectable()
 export class CatalogCacheAdapter implements ICatalogCachePort {
@@ -19,10 +21,13 @@ export class CatalogCacheAdapter implements ICatalogCachePort {
   constructor(
     @Inject(CACHE_PORT)
     private readonly cache: ICachePort,
+    @Inject(CATALOG_CACHE_TTL_MS_DEFAULT_TOKEN)
+    private readonly ttlMs: number,
   ) {}
 
-  public async read(command: ICatalogCacheReadCommand): Promise<ICatalogCacheReadView> {
-    const { page, limit, ttlMs, compute } = command;
+  public async read(command: ICatalogCacheReadCommand): Promise<IPage<ICatalogProductView>> {
+    const { page, limit, compute } = command;
+    const { ttlMs } = this;
     const key = CACHE_KEYS.catalogPage(page, limit);
 
     return await this.cache.wrap({ key, ttlMs, compute });

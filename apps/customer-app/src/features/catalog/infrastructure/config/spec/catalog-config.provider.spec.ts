@@ -1,5 +1,5 @@
-import { CATALOG_CACHE_TTL_MS_DEFAULT_TOKEN } from '../../../outbound';
 import { CatalogConfigCacheTtlMsDefaultProvider } from '../catalog-config.provider';
+import { CATALOG_CACHE_TTL_MS_DEFAULT_TOKEN } from '../tokens/catalog-cache-ttl-ms-default.token';
 
 describe('catalog config providers', () => {
   let getOrThrow: jest.Mock;

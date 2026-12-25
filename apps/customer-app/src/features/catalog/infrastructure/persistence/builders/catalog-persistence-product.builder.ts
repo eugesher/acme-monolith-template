@@ -3,10 +3,10 @@ import { SelectQueryBuilder } from 'typeorm';
 import { ProductStatusEnum } from '@acme-core/domain/product';
 import type { Product } from '@acme-core/entities';
 
-import type { ICatalogGetProductsQuery } from '../../../outbound';
+import type { ICatalogListQuery } from '../../../outbound';
 
 export class CatalogPersistenceProductBuilder extends SelectQueryBuilder<Product> {
-  public forList(query: ICatalogGetProductsQuery): this {
+  public forList(query: ICatalogListQuery): this {
     const { limit, offset } = query;
 
     this.select([`${this.alias}.id`, `${this.alias}.sku`, `${this.alias}.name`])

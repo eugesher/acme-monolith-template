@@ -53,12 +53,12 @@ describe('e2e endpoints', () => {
     it.each([
       [
         'a feature',
-        'apps/x/src/features/item/shell/item.controller.ts',
+        'apps/x/src/features/item/presentation/item.controller.ts',
         'apps/x/test/features/item/item.e2e.ts',
       ],
       [
         'a submodule of a feature group',
-        'apps/x/src/features/stock/modules/item/shell/item.controller.ts',
+        'apps/x/src/features/stock/modules/item/presentation/item.controller.ts',
         'apps/x/test/features/stock/modules/item/item.e2e.ts',
       ],
     ])('mirrors the path of %s into the test of its app', (_case, controller, e2eFile) => {
@@ -76,7 +76,7 @@ describe('e2e endpoints', () => {
       [
         'no e2e class',
         {},
-        'apps/x/src/features/item/shell/item.controller.ts has no apps/x/test/features/item/item.e2e.ts or libs/testing/src/item/item.e2e.ts',
+        'apps/x/src/features/item/presentation/item.controller.ts has no apps/x/test/features/item/item.e2e.ts or libs/testing/src/item/item.e2e.ts',
       ],
       [
         'no method for the endpoint',
@@ -84,7 +84,7 @@ describe('e2e endpoints', () => {
           'apps/x/test/features/item/item.e2e.ts':
             'export class ItemE2E { public getMany(): void {} }',
         },
-        'ItemE2E of apps/x/test/features/item/item.e2e.ts has no create, the endpoint of apps/x/src/features/item/shell/item.controller.ts',
+        'ItemE2E of apps/x/test/features/item/item.e2e.ts has no create, the endpoint of apps/x/src/features/item/presentation/item.controller.ts',
       ],
       [
         'a method without a case',
@@ -107,7 +107,7 @@ describe('e2e endpoints', () => {
       const violations = endpointViolations(
         [
           {
-            controller: 'apps/x/src/features/item/shell/item.controller.ts',
+            controller: 'apps/x/src/features/item/presentation/item.controller.ts',
             handler: 'create',
           },
         ],
@@ -134,7 +134,7 @@ describe('e2e endpoints', () => {
       const violations = endpointViolations(
         [
           {
-            controller: 'apps/x/src/features/item/shell/item.controller.ts',
+            controller: 'apps/x/src/features/item/presentation/item.controller.ts',
             handler: 'create',
           },
         ],

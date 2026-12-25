@@ -2,10 +2,10 @@ import { SelectQueryBuilder } from 'typeorm';
 
 import type { LedgerEntry } from '@acme-core/entities';
 
-import type { ILedgerGetManyListQuery } from '../../../outbound';
+import type { ILedgerListQuery } from '../../../outbound';
 
 export class LedgerPersistenceLedgerEntryBuilder extends SelectQueryBuilder<LedgerEntry> {
-  public forList(query: ILedgerGetManyListQuery): this {
+  public forList(query: ILedgerListQuery): this {
     const { limit, offset, subjectType, subjectId, correlationId } = query;
 
     this.select([

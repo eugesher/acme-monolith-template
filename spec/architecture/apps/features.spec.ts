@@ -10,7 +10,6 @@ describe('features', () => {
       'apps/__features-fixture__/src/features/index.ts',
       'apps/__features-fixture__/src/features/product/index.ts',
       'apps/__features-fixture__/src/features/product/shell/product.module.ts',
-      'apps/__features-fixture__/src/features/product/shell/product.controller.ts',
       'apps/__features-fixture__/src/features/product/domain/index.ts',
       'apps/__features-fixture__/src/features/product/domain/errors/index.ts',
       'apps/__features-fixture__/src/features/product/domain/errors/codes/product-exception-code.enum.ts',
@@ -21,6 +20,7 @@ describe('features', () => {
       'apps/__features-fixture__/src/features/product/outbound/index.ts',
       'apps/__features-fixture__/src/features/product/application/index.ts',
       'apps/__features-fixture__/src/features/product/infrastructure/index.ts',
+      'apps/__features-fixture__/src/features/product/infrastructure/config/tokens/product-limit.token.ts',
       'apps/__features-fixture__/src/features/product/infrastructure/persistence/repositories/product.repository.ts',
       'apps/__features-fixture__/src/features/product/presentation/index.ts',
       'apps/__features-fixture__/src/features/product/presentation/product.controller.ts',
@@ -86,7 +86,7 @@ describe('features', () => {
       },
     );
 
-    it.each(['records', 'queries', 'views'])(
+    it.each(['queries', 'views'])(
       'outbound/types/%s may NOT reach domain — a read speaks its own plain types',
       async (folder) => {
         await expect({
@@ -119,16 +119,9 @@ describe('features', () => {
 
     it('the controller may NOT reach its outbound — ports belong to the application', async () => {
       await expect({
-        file: 'apps/__features-fixture__/src/features/product/shell/__fixture__.controller.ts',
+        file: 'apps/__features-fixture__/src/features/product/presentation/__fixture__.controller.ts',
         code: 'import { x } from "../outbound";',
       }).toBreakRule('boundaries/dependencies');
-    });
-
-    it('outbound/types/records MAY reach the entities — they mirror what persistence reads', async () => {
-      await expect({
-        file: 'apps/__features-fixture__/src/features/product/outbound/types/records/__fixture__.ts',
-        code: 'import { x } from "../../../../../../../../core/entities/src";',
-      }).toPassArchitectureLint();
     });
 
     it('outbound/types/queries may NOT reach the core entities — a query speaks the module types', async () => {
@@ -178,7 +171,7 @@ describe('features', () => {
 
     it('the controller may NOT reach infrastructure', async () => {
       await expect({
-        file: 'apps/__features-fixture__/src/features/product/shell/__fixture__.controller.ts',
+        file: 'apps/__features-fixture__/src/features/product/presentation/__fixture__.controller.ts',
         code: 'import { x } from "../infrastructure";',
       }).toBreakRule('boundaries/dependencies');
     });
@@ -186,14 +179,7 @@ describe('features', () => {
     it('the module root MAY see its application, its infrastructure and its controller', async () => {
       await expect({
         file: 'apps/__features-fixture__/src/features/product/shell/__fixture__.module.ts',
-        code: 'import { x } from "../application";\nimport { y } from "../infrastructure";\nimport { z } from "./product.controller";',
-      }).toPassArchitectureLint();
-    });
-
-    it('the module root MAY list the controller its presentation exports', async () => {
-      await expect({
-        file: 'apps/__features-fixture__/src/features/product/shell/__fixture__.module.ts',
-        code: 'import { x } from "../presentation";',
+        code: 'import { x } from "../application";\nimport { y } from "../infrastructure";\nimport { z } from "../presentation";',
       }).toPassArchitectureLint();
     });
 
@@ -235,13 +221,6 @@ describe('features', () => {
       }).toBreakRule('boundaries/no-unknown-files');
     });
 
-    it('the controller MAY reach its application and presentation', async () => {
-      await expect({
-        file: 'apps/__features-fixture__/src/features/product/shell/__fixture__.controller.ts',
-        code: 'import { x } from "../application";\nimport { y } from "../presentation";',
-      }).toPassArchitectureLint();
-    });
-
     it('presentation may NOT reach application — the controller calls the cases', async () => {
       await expect({
         file: 'apps/__features-fixture__/src/features/product/presentation/dto/__fixture__.ts',
@@ -279,7 +258,7 @@ describe('features', () => {
 
     it('the controller MAY import the HTTP and OpenAPI decorators', async () => {
       await expect({
-        file: 'apps/__features-fixture__/src/features/product/shell/__fixture__.controller.ts',
+        file: 'apps/__features-fixture__/src/features/product/presentation/__fixture__.controller.ts',
         code: 'import { Controller, Get } from "@nestjs/common";\nimport { ApiOkResponse } from "@nestjs/swagger";',
       }).toPassArchitectureLint();
     });
@@ -294,11 +273,11 @@ describe('features', () => {
       },
     );
 
-    it('application MAY import the DI decorators of @nestjs/common', async () => {
+    it('application may NOT import @nestjs/common — the module lists the ports of a case', async () => {
       await expect({
         file: 'apps/__features-fixture__/src/features/product/application/cases/__fixture__.ts',
         code: 'import { Inject, Injectable } from "@nestjs/common";',
-      }).toPassArchitectureLint();
+      }).toBreakRule('boundaries/dependencies');
     });
 
     it('a core-adapter MAY import the DI decorators of @nestjs/common', async () => {
@@ -455,7 +434,10 @@ describe('features', () => {
       }).toPassArchitectureLint();
     });
 
-    it.each(['infrastructure/persistence/__fixture__.ts', 'shell/__fixture__.controller.ts'])(
+    it.each([
+      'infrastructure/persistence/__fixture__.ts',
+      'presentation/__fixture__.controller.ts',
+    ])(
       '%s may NOT take the credentials port — a case or infrastructure/lib-adapters does',
       async (file) => {
         await expect({
@@ -472,10 +454,24 @@ describe('features', () => {
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('infrastructure/config MAY take the config lib, the outbound tokens and the provider type', async () => {
+    it('infrastructure/config MAY take the config lib, its own tokens and the provider type', async () => {
       await expect({
         file: 'apps/__features-fixture__/src/features/product/infrastructure/config/__fixture__.ts',
-        code: 'import type { FactoryProvider } from "@nestjs/common";\nimport { ConfigValueProvider } from "@acme-libs/config";\nimport { X_TOKEN } from "../../outbound";',
+        code: 'import type { FactoryProvider } from "@nestjs/common";\nimport { ConfigValueProvider } from "@acme-libs/config";\nimport { X_TOKEN } from "./tokens/product-limit.token";',
+      }).toPassArchitectureLint();
+    });
+
+    it('infrastructure/config may NOT reach the outbound — a setting is no port', async () => {
+      await expect({
+        file: 'apps/__features-fixture__/src/features/product/infrastructure/config/__fixture__.ts',
+        code: 'import { x } from "../../outbound";',
+      }).toBreakRule('boundaries/dependencies');
+    });
+
+    it('infrastructure/cache MAY read its settings from infrastructure/config', async () => {
+      await expect({
+        file: 'apps/__features-fixture__/src/features/product/infrastructure/cache/__fixture__.ts',
+        code: 'import { X_TOKEN } from "../config/tokens/product-limit.token";',
       }).toPassArchitectureLint();
     });
 

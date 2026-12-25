@@ -158,7 +158,7 @@ describe('unused edges', () => {
       ],
       [
         'feature presentation may NOT reach the observability lib: the middleware of the app sets the correlation id',
-        'apps/__unused-fixture__/src/features/product/shell/__fixture__.controller.ts',
+        'apps/__unused-fixture__/src/features/product/presentation/__fixture__.controller.ts',
         '../../../../../../libs/observability/src',
       ],
       [

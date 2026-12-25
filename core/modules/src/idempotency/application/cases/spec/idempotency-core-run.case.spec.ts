@@ -52,6 +52,7 @@ describe('IdempotencyCoreRunCase', () => {
       insert: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      deleteExpired: jest.fn(),
     };
     repository.insert.mockImplementation(() => {
       calls.push('insert');

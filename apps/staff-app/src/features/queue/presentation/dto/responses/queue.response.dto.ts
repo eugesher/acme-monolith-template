@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { QueueNameEnum } from '@acme-libs/kernel';
+import { QueueNameEnum, RETRYABLE_QUEUE_NAMES } from '@acme-core/queues';
 
 class QueueJobCountsResponseDto {
   @ApiProperty({ readOnly: true, type: 'integer', example: 0 })
@@ -20,7 +20,11 @@ class QueueJobCountsResponseDto {
 }
 
 export class QueueResponseDto {
-  @ApiProperty({ readOnly: true, enum: QueueNameEnum, example: QueueNameEnum.LEDGER_APPEND })
+  @ApiProperty({
+    readOnly: true,
+    enum: RETRYABLE_QUEUE_NAMES,
+    example: QueueNameEnum.LEDGER_APPEND,
+  })
   public name: string;
 
   @ApiProperty({ readOnly: true, example: false })

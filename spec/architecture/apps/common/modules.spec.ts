@@ -419,7 +419,7 @@ describe('common modules (common/modules/<module>)', () => {
 
     it.each([
       [
-        'apps/__common-other-fixture__/src/features/product/shell/__fixture__.controller.ts',
+        'apps/__common-other-fixture__/src/features/product/presentation/__fixture__.controller.ts',
         '../../../../../__common-fixture__/src/contracts/idempotency',
       ],
       [

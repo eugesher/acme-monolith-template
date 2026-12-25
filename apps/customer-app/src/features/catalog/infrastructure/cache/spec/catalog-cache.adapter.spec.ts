@@ -8,7 +8,7 @@ describe('CatalogCacheAdapter', () => {
 
   beforeEach(() => {
     cache = { get: jest.fn(), delByPrefix: jest.fn(), wrap: jest.fn() };
-    adapter = new CatalogCacheAdapter(cache);
+    adapter = new CatalogCacheAdapter(cache, 60_000);
   });
 
   describe('read', () => {
@@ -16,7 +16,7 @@ describe('CatalogCacheAdapter', () => {
       const compute = jest.fn();
       cache.wrap.mockResolvedValue({ page: 2, count: 0, pageCount: 0, total: 0, data: [] });
 
-      const page = await adapter.read({ page: 2, limit: 10, ttlMs: 60_000, compute });
+      const page = await adapter.read({ page: 2, limit: 10, compute });
 
       expect(page).toEqual({ page: 2, count: 0, pageCount: 0, total: 0, data: [] });
       expect(cache.wrap).toHaveBeenCalledWith({

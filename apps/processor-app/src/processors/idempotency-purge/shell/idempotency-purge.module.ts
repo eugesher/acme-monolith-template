@@ -1,23 +1,18 @@
 import { Module } from '@nestjs/common';
 
-import { IdempotencyPurgeProcessCase, IdempotencyPurgeScheduleCase } from '../application';
+import { IdempotencyCoreModule } from '@acme-core/modules/idempotency';
+
 import {
   IdempotencyPurgeConfigIdempotencyInFlightTtlMinutesProvider,
   IdempotencyPurgeConfigIdempotencyKeyTtlHoursProvider,
-  IdempotencyPurgeProcessRepository,
-  IdempotencyPurgeScheduleQueueAdapter,
-} from '../infrastructure';
+  IdempotencyPurgeProcessor,
+} from '../presentation';
 import { IdempotencyPurgeQueue } from '../queues';
-import { IdempotencyPurgeProcessor } from './idempotency-purge.processor';
 
 @Module({
-  imports: [IdempotencyPurgeQueue.register()],
+  imports: [IdempotencyPurgeQueue.register(), IdempotencyCoreModule],
   providers: [
     IdempotencyPurgeProcessor,
-    IdempotencyPurgeProcessCase,
-    IdempotencyPurgeScheduleCase,
-    IdempotencyPurgeProcessRepository.PROVIDER,
-    IdempotencyPurgeScheduleQueueAdapter.PROVIDER,
     IdempotencyPurgeConfigIdempotencyInFlightTtlMinutesProvider,
     IdempotencyPurgeConfigIdempotencyKeyTtlHoursProvider,
   ],

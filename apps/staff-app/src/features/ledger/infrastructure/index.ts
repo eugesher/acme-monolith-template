@@ -1,1 +1,1 @@
-export * from './persistence/repositories/ledger-get-many.repository';
+export * from './persistence/repositories/ledger-read.repository';

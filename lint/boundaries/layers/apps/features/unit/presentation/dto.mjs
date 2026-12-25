@@ -13,6 +13,7 @@ export const appsFeaturesUnitPresentationDto = {
     '@acme-libs/toolkit',
 
     '@acme-core/domain',
+    '@acme-core/queues',
 
     '@acme-<app>/contracts',
 

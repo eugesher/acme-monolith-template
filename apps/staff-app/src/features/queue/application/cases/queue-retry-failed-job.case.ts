@@ -1,18 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import { QUEUE_REGISTRY_PORT, type IQueueRegistryPort } from '../../outbound';
-import { QueueAccessService } from '../services/queue-access.service';
+import type { IQueueRegistryPort } from '../../outbound';
+import type { QueueAccessService } from '../services/queue-access.service';
 import type { IQueueRetryFailedJobCommand } from '../types';
 
-@Injectable()
 export class QueueRetryFailedJobCase {
   constructor(
     private readonly accessService: QueueAccessService,
-    @Inject(QUEUE_REGISTRY_PORT)
     private readonly registry: IQueueRegistryPort,
-    @InjectPinoLogger(QueueRetryFailedJobCase.name)
-    private readonly logger: PinoLogger,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(command: IQueueRetryFailedJobCommand): Promise<void> {

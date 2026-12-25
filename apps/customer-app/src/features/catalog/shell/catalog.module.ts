@@ -1,18 +1,24 @@
 import { Module } from '@nestjs/common';
 
+import { ApplicationProviderHelper } from '@acme-libs/observability';
+
 import { CatalogGetProductsCase } from '../application';
 import {
   CatalogCacheAdapter,
   CatalogConfigCacheTtlMsDefaultProvider,
-  CatalogGetProductsRepository,
+  CatalogReadRepository,
 } from '../infrastructure';
-import { CatalogController } from './catalog.controller';
+import { CATALOG_CACHE_PORT, CATALOG_READ_REPOSITORY_PORT } from '../outbound';
+import { CatalogController } from '../presentation';
 
 @Module({
   controllers: [CatalogController],
   providers: [
-    CatalogGetProductsCase,
-    CatalogGetProductsRepository.PROVIDER,
+    ApplicationProviderHelper.create(CatalogGetProductsCase, [
+      CATALOG_READ_REPOSITORY_PORT,
+      CATALOG_CACHE_PORT,
+    ]),
+    CatalogReadRepository.PROVIDER,
     CatalogCacheAdapter.PROVIDER,
     CatalogConfigCacheTtlMsDefaultProvider,
   ],

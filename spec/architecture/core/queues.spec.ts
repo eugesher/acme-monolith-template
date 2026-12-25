@@ -43,7 +43,9 @@ describe('core queues (@acme-core/queues)', () => {
   it.each([
     'apps/staff-app/src/features/queue/infrastructure/queue/queue-registry.adapter.ts',
     'core/modules/src/ledger/infrastructure/queue/ledger-core-append-queue.adapter.ts',
-    'apps/processor-app/src/processors/ledger-append/shell/ledger-append.processor.ts',
+    'apps/processor-app/src/processors/ledger-append/presentation/ledger-append.processor.ts',
+    'apps/processor-app/src/processors/idempotency-purge/queues/definitions/idempotency-purge.queue.ts',
+    'apps/staff-app/src/features/queue/presentation/dto/params/queue-job.param.dto.ts',
     'apps/staff-app/test/app/app.e2e-context.ts',
     'test/system/apps/staff-app/app/app.e2e-context.ts',
   ])('%s MAY take the name of a queue of the core queues', async (file) => {
@@ -59,7 +61,7 @@ describe('core queues (@acme-core/queues)', () => {
     'core/contracts/src/__ledger-fixture__/__fixture__.ts',
     'libs/queue/src/__fixture__.ts',
   ])(
-    '%s may NOT import the core queues — a queue adapter, a processor or a module root does',
+    '%s may NOT import the core queues — a queue adapter, a processor, a DTO or a module root does',
     async (file) => {
       await expect({
         file,

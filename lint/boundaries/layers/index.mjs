@@ -15,9 +15,7 @@ import { appsCommonModulesUnitInfrastructureIndex } from './apps/common/modules/
 import { appsCommonModulesUnitInfrastructurePersistence } from './apps/common/modules/unit/infrastructure/persistence.mjs';
 import { appsCommonModulesUnitOutboundIndex } from './apps/common/modules/unit/outbound/outbound-index.mjs';
 import { appsCommonModulesUnitOutboundPorts } from './apps/common/modules/unit/outbound/ports.mjs';
-import { appsCommonModulesUnitOutboundTokens } from './apps/common/modules/unit/outbound/tokens.mjs';
 import { appsCommonModulesUnitOutboundTypesCommands } from './apps/common/modules/unit/outbound/types/commands.mjs';
-import { appsCommonModulesUnitOutboundTypesEnums } from './apps/common/modules/unit/outbound/types/enums.mjs';
 import { appsCommonModulesUnitOutboundTypesQueries } from './apps/common/modules/unit/outbound/types/queries.mjs';
 import { appsCommonModulesUnitOutboundTypesIndex } from './apps/common/modules/unit/outbound/types/types-index.mjs';
 import { appsCommonModulesUnitOutboundTypesViews } from './apps/common/modules/unit/outbound/types/views.mjs';
@@ -32,7 +30,6 @@ import { appsFeaturesUnitDomain } from './apps/features/unit/domain.mjs';
 import { appsFeaturesUnitInfrastructureCache } from './apps/features/unit/infrastructure/cache.mjs';
 import { appsFeaturesUnitInfrastructureCommonAdaptersSpec } from './apps/features/unit/infrastructure/common-adapters-spec.mjs';
 import { appsFeaturesUnitInfrastructureCommonAdapters } from './apps/features/unit/infrastructure/common-adapters.mjs';
-import { appsFeaturesUnitInfrastructureConfigSpec } from './apps/features/unit/infrastructure/config-spec.mjs';
 import { appsFeaturesUnitInfrastructureConfig } from './apps/features/unit/infrastructure/config.mjs';
 import { appsFeaturesUnitInfrastructureCoreAdaptersSpec } from './apps/features/unit/infrastructure/core-adapters-spec.mjs';
 import { appsFeaturesUnitInfrastructureCoreAdapters } from './apps/features/unit/infrastructure/core-adapters.mjs';
@@ -44,18 +41,14 @@ import { appsFeaturesUnitInfrastructureQueue } from './apps/features/unit/infras
 import { appsFeaturesUnitModulesIndex } from './apps/features/unit/modules-index.mjs';
 import { appsFeaturesUnitOutboundIndex } from './apps/features/unit/outbound/outbound-index.mjs';
 import { appsFeaturesUnitOutboundPorts } from './apps/features/unit/outbound/ports.mjs';
-import { appsFeaturesUnitOutboundTokens } from './apps/features/unit/outbound/tokens.mjs';
 import { appsFeaturesUnitOutboundTypesCommands } from './apps/features/unit/outbound/types/commands.mjs';
-import { appsFeaturesUnitOutboundTypesEnums } from './apps/features/unit/outbound/types/enums.mjs';
 import { appsFeaturesUnitOutboundTypesQueries } from './apps/features/unit/outbound/types/queries.mjs';
-import { appsFeaturesUnitOutboundTypesRecords } from './apps/features/unit/outbound/types/records.mjs';
 import { appsFeaturesUnitOutboundTypesIndex } from './apps/features/unit/outbound/types/types-index.mjs';
 import { appsFeaturesUnitOutboundTypesViews } from './apps/features/unit/outbound/types/views.mjs';
 import { appsFeaturesUnitPresentationController } from './apps/features/unit/presentation/controller.mjs';
 import { appsFeaturesUnitPresentationDto } from './apps/features/unit/presentation/dto.mjs';
 import { appsFeaturesUnitPresentationFilters } from './apps/features/unit/presentation/filters.mjs';
 import { appsFeaturesUnitPresentationIndex } from './apps/features/unit/presentation/presentation-index.mjs';
-import { appsFeaturesUnitShellController } from './apps/features/unit/shell/controller.mjs';
 import { appsFeaturesUnitShellModule } from './apps/features/unit/shell/module.mjs';
 import { appsFeaturesUnitIndex } from './apps/features/unit/unit-index.mjs';
 import { appsGlobalIndex } from './apps/global/global-index.mjs';
@@ -70,11 +63,8 @@ import { appsGlobalUnitInfrastructureLibAdapters } from './apps/global/unit/infr
 import { appsGlobalUnitInfrastructurePersistence } from './apps/global/unit/infrastructure/persistence.mjs';
 import { appsGlobalUnitOutboundIndex } from './apps/global/unit/outbound/outbound-index.mjs';
 import { appsGlobalUnitOutboundPorts } from './apps/global/unit/outbound/ports.mjs';
-import { appsGlobalUnitOutboundTokens } from './apps/global/unit/outbound/tokens.mjs';
 import { appsGlobalUnitOutboundTypesCommands } from './apps/global/unit/outbound/types/commands.mjs';
-import { appsGlobalUnitOutboundTypesEnums } from './apps/global/unit/outbound/types/enums.mjs';
 import { appsGlobalUnitOutboundTypesQueries } from './apps/global/unit/outbound/types/queries.mjs';
-import { appsGlobalUnitOutboundTypesRecords } from './apps/global/unit/outbound/types/records.mjs';
 import { appsGlobalUnitOutboundTypesIndex } from './apps/global/unit/outbound/types/types-index.mjs';
 import { appsGlobalUnitOutboundTypesViews } from './apps/global/unit/outbound/types/views.mjs';
 import { appsGlobalUnitPresentationFacade } from './apps/global/unit/presentation/facade.mjs';
@@ -87,7 +77,6 @@ import { appsProcessorsUnitApplication } from './apps/processors/unit/applicatio
 import { appsProcessorsUnitDomain } from './apps/processors/unit/domain.mjs';
 import { appsProcessorsUnitInfrastructureCache } from './apps/processors/unit/infrastructure/cache.mjs';
 import { appsProcessorsUnitInfrastructureCommonAdapters } from './apps/processors/unit/infrastructure/common-adapters.mjs';
-import { appsProcessorsUnitInfrastructureConfigSpec } from './apps/processors/unit/infrastructure/config-spec.mjs';
 import { appsProcessorsUnitInfrastructureConfig } from './apps/processors/unit/infrastructure/config.mjs';
 import { appsProcessorsUnitInfrastructureCoreAdapters } from './apps/processors/unit/infrastructure/core-adapters.mjs';
 import { appsProcessorsUnitInfrastructureIndex } from './apps/processors/unit/infrastructure/infrastructure-index.mjs';
@@ -97,20 +86,16 @@ import { appsProcessorsUnitInfrastructureQueue } from './apps/processors/unit/in
 import { appsProcessorsUnitModulesIndex } from './apps/processors/unit/modules-index.mjs';
 import { appsProcessorsUnitOutboundIndex } from './apps/processors/unit/outbound/outbound-index.mjs';
 import { appsProcessorsUnitOutboundPorts } from './apps/processors/unit/outbound/ports.mjs';
-import { appsProcessorsUnitOutboundTokens } from './apps/processors/unit/outbound/tokens.mjs';
 import { appsProcessorsUnitOutboundTypesCommands } from './apps/processors/unit/outbound/types/commands.mjs';
-import { appsProcessorsUnitOutboundTypesEnums } from './apps/processors/unit/outbound/types/enums.mjs';
 import { appsProcessorsUnitOutboundTypesQueries } from './apps/processors/unit/outbound/types/queries.mjs';
-import { appsProcessorsUnitOutboundTypesRecords } from './apps/processors/unit/outbound/types/records.mjs';
 import { appsProcessorsUnitOutboundTypesIndex } from './apps/processors/unit/outbound/types/types-index.mjs';
 import { appsProcessorsUnitOutboundTypesViews } from './apps/processors/unit/outbound/types/views.mjs';
+import { appsProcessorsUnitPresentationConfig } from './apps/processors/unit/presentation/config.mjs';
 import { appsProcessorsUnitPresentationIndex } from './apps/processors/unit/presentation/presentation-index.mjs';
 import { appsProcessorsUnitPresentationProcessorSpec } from './apps/processors/unit/presentation/processor-spec.mjs';
 import { appsProcessorsUnitPresentationProcessor } from './apps/processors/unit/presentation/processor.mjs';
 import { appsProcessorsUnitQueues } from './apps/processors/unit/queues.mjs';
 import { appsProcessorsUnitShellModule } from './apps/processors/unit/shell/module.mjs';
-import { appsProcessorsUnitShellProcessor } from './apps/processors/unit/shell/processor.mjs';
-import { appsProcessorsUnitShellProcessorSpec } from './apps/processors/unit/shell/processor-spec.mjs';
 import { appsProcessorsUnitIndex } from './apps/processors/unit/unit-index.mjs';
 import { appsTestScripts } from './apps/test/scripts.mjs';
 import { appsTest } from './apps/test/test.mjs';
@@ -187,11 +172,8 @@ export const layers = layersOf(import.meta.dirname, [
   appsGlobalUnitInfrastructureLibAdapters,
   appsGlobalUnitApplication,
   appsGlobalUnitOutboundPorts,
-  appsGlobalUnitOutboundTokens,
   appsGlobalUnitOutboundTypesCommands,
-  appsGlobalUnitOutboundTypesEnums,
   appsGlobalUnitOutboundTypesQueries,
-  appsGlobalUnitOutboundTypesRecords,
   appsGlobalUnitOutboundTypesViews,
   appsGlobalUnitOutboundTypesIndex,
   appsGlobalUnitOutboundIndex,
@@ -208,9 +190,7 @@ export const layers = layersOf(import.meta.dirname, [
   appsAppSetupModule,
   appsCommonModulesUnitDomain,
   appsCommonModulesUnitOutboundPorts,
-  appsCommonModulesUnitOutboundTokens,
   appsCommonModulesUnitOutboundTypesCommands,
-  appsCommonModulesUnitOutboundTypesEnums,
   appsCommonModulesUnitOutboundTypesQueries,
   appsCommonModulesUnitOutboundTypesViews,
   appsCommonModulesUnitOutboundTypesIndex,
@@ -235,11 +215,8 @@ export const layers = layersOf(import.meta.dirname, [
   appsFeaturesUnitShellModule,
   appsFeaturesUnitDomain,
   appsFeaturesUnitOutboundPorts,
-  appsFeaturesUnitOutboundTokens,
   appsFeaturesUnitOutboundTypesCommands,
-  appsFeaturesUnitOutboundTypesEnums,
   appsFeaturesUnitOutboundTypesQueries,
-  appsFeaturesUnitOutboundTypesRecords,
   appsFeaturesUnitOutboundTypesViews,
   appsFeaturesUnitOutboundTypesIndex,
   appsFeaturesUnitOutboundIndex,
@@ -256,18 +233,14 @@ export const layers = layersOf(import.meta.dirname, [
   appsFeaturesUnitPresentationFilters,
   appsFeaturesUnitPresentationController,
   appsFeaturesUnitPresentationIndex,
-  appsFeaturesUnitShellController,
   appsFeaturesUnitIndex,
   appsProcessorsIndex,
   appsProcessorsUnitModulesIndex,
   appsProcessorsUnitShellModule,
   appsProcessorsUnitDomain,
   appsProcessorsUnitOutboundPorts,
-  appsProcessorsUnitOutboundTokens,
   appsProcessorsUnitOutboundTypesCommands,
-  appsProcessorsUnitOutboundTypesEnums,
   appsProcessorsUnitOutboundTypesQueries,
-  appsProcessorsUnitOutboundTypesRecords,
   appsProcessorsUnitOutboundTypesViews,
   appsProcessorsUnitOutboundTypesIndex,
   appsProcessorsUnitOutboundIndex,
@@ -282,9 +255,8 @@ export const layers = layersOf(import.meta.dirname, [
   appsProcessorsUnitInfrastructureIndex,
   appsProcessorsUnitPresentationProcessor,
   appsProcessorsUnitPresentationProcessorSpec,
+  appsProcessorsUnitPresentationConfig,
   appsProcessorsUnitPresentationIndex,
-  appsProcessorsUnitShellProcessor,
-  appsProcessorsUnitShellProcessorSpec,
   appsProcessorsUnitQueues,
   appsProcessorsUnitIndex,
   coreModulesUnitDomain,
@@ -320,8 +292,6 @@ export const layers = layersOf(import.meta.dirname, [
   appsFeaturesUnitInfrastructureCoreAdaptersSpec,
   appsFeaturesUnitInfrastructureCommonAdaptersSpec,
   appsFeaturesUnitInfrastructureLibAdaptersSpec,
-  appsFeaturesUnitInfrastructureConfigSpec,
-  appsProcessorsUnitInfrastructureConfigSpec,
   appsGlobalUnitInfrastructureCommonAdaptersSpec,
   appsGlobalUnitInfrastructureLibAdaptersSpec,
   coreModulesUnitInfrastructureCoreAdaptersSpec,

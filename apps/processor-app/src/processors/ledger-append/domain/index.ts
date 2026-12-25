@@ -1,6 +1,6 @@
-export * from './errors';
+export * from './aggregates/ledger-entry.aggregate';
 
-export * from './models/ledger-append-candidate.model';
+export * from './errors';
 
 export * from './types';
 

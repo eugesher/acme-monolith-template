@@ -1,18 +1,18 @@
 import { LedgerGetManyCase } from '../ledger-get-many.case';
-import type { ILedgerGetManyRepositoryPort } from '../../../outbound';
+import type { ILedgerReadRepositoryPort } from '../../../outbound';
 
 describe('LedgerGetManyCase', () => {
-  let repository: jest.Mocked<ILedgerGetManyRepositoryPort>;
+  let readRepository: jest.Mocked<ILedgerReadRepositoryPort>;
   let getManyCase: LedgerGetManyCase;
 
   beforeEach(() => {
-    repository = { list: jest.fn() };
-    getManyCase = new LedgerGetManyCase(repository);
+    readRepository = { list: jest.fn() };
+    getManyCase = new LedgerGetManyCase(readRepository);
   });
 
   describe('execute', () => {
     it('asks the ledger for the page and the filters of the query', async () => {
-      repository.list.mockResolvedValue([[], 0]);
+      readRepository.list.mockResolvedValue([[], 0]);
 
       await getManyCase.execute({
         page: 2,
@@ -22,7 +22,7 @@ describe('LedgerGetManyCase', () => {
         correlationId: 'c0ffee00-0000-4000-8000-000000000001',
       });
 
-      expect(repository.list).toHaveBeenCalledWith({
+      expect(readRepository.list).toHaveBeenCalledWith({
         limit: 10,
         offset: 10,
         subjectType: 'product',
@@ -32,7 +32,7 @@ describe('LedgerGetManyCase', () => {
     });
 
     it('reads the first page of 20 when the query names no window', async () => {
-      repository.list.mockResolvedValue([[], 0]);
+      readRepository.list.mockResolvedValue([[], 0]);
 
       await getManyCase.execute({
         page: undefined,
@@ -42,7 +42,7 @@ describe('LedgerGetManyCase', () => {
         correlationId: undefined,
       });
 
-      expect(repository.list).toHaveBeenCalledWith({
+      expect(readRepository.list).toHaveBeenCalledWith({
         limit: 20,
         offset: 0,
         subjectType: 'product',
@@ -52,7 +52,7 @@ describe('LedgerGetManyCase', () => {
     });
 
     it('caps the page limit at 100', async () => {
-      repository.list.mockResolvedValue([[], 0]);
+      readRepository.list.mockResolvedValue([[], 0]);
 
       await getManyCase.execute({
         page: undefined,
@@ -62,7 +62,7 @@ describe('LedgerGetManyCase', () => {
         correlationId: undefined,
       });
 
-      expect(repository.list).toHaveBeenCalledWith({
+      expect(readRepository.list).toHaveBeenCalledWith({
         limit: 100,
         offset: 0,
         subjectType: undefined,
@@ -72,7 +72,7 @@ describe('LedgerGetManyCase', () => {
     });
 
     it('answers the page of the ledger', async () => {
-      repository.list.mockResolvedValue([
+      readRepository.list.mockResolvedValue([
         [
           {
             id: '7',
@@ -84,8 +84,8 @@ describe('LedgerGetManyCase', () => {
             actorId: '2',
             payload: { title: 'Lamp' },
             correlationId: 'c0ffee00-0000-4000-8000-000000000001',
-            occurredAt: new Date('2026-01-01T00:00:00.000Z'),
-            recordedAt: new Date('2026-01-01T00:00:01.000Z'),
+            occurredAt: '2026-01-01T00:00:00.000Z',
+            recordedAt: '2026-01-01T00:00:01.000Z',
           },
         ],
         1,

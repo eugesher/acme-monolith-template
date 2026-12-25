@@ -1,7 +1,5 @@
-export * from './commands/catalog-cache.command';
+export * from './commands/catalog-cache-read.command';
 
-export * from './queries/catalog-get-products.query';
+export * from './queries/catalog-list.query';
 
-export * from './records/catalog-get-products.record';
-
-export * from './views/catalog-cache.view';
+export * from './views/catalog-product.view';

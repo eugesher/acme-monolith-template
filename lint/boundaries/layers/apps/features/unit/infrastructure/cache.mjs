@@ -13,5 +13,6 @@ export const appsFeaturesUnitInfrastructureCache = {
     '@acme-<app>/features/<unit>/outbound/**',
 
     '@acme-<app>/features/<unit>/infrastructure/cache',
+    '@acme-<app>/features/<unit>/infrastructure/config',
   ],
 };

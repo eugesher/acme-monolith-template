@@ -9,7 +9,8 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
       'apps/__processors-fixture__/src/processors/index.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/index.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/shell/ledger-append.module.ts',
-      'apps/__processors-fixture__/src/processors/ledger-append/shell/ledger-append.processor.ts',
+      'apps/__processors-fixture__/src/processors/ledger-append/presentation/config/ledger-append-config.provider.ts',
+      'apps/__processors-fixture__/src/processors/ledger-append/presentation/config/tokens/ledger-append-limit.token.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/presentation/index.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/presentation/ledger-append.processor.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/domain/index.ts',
@@ -87,7 +88,7 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
     it('MAY reach its layers and core modules', async () => {
       await expect({
         file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.module.ts',
-        code: 'import { x } from "../application";\nimport { y } from "./ledger-append.processor";\nimport { z } from "../../../../../../core/modules/src/__ledger-fixture__";',
+        code: 'import { x } from "../application";\nimport { y } from "../presentation";\nimport { z } from "../../../../../../core/modules/src/__ledger-fixture__";',
       }).toPassArchitectureLint();
     });
 
@@ -118,20 +119,13 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
         code: 'export * from "./application";',
       }).toBreakRule('boundaries/dependencies');
     });
-
-    it('MAY list the processor its presentation exports', async () => {
-      await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.module.ts',
-        code: 'import { x } from "../presentation";',
-      }).toPassArchitectureLint();
-    });
   });
 
   describe('processors (presentation)', () => {
-    it('a processor MAY take its job, its queue, the logger, the correlation helper and the port of a core module', async () => {
+    it('a processor MAY take its job, its queue, its cases, its settings, the logger, the correlation helper and the port of a core module', async () => {
       await expect({
         file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/__fixture__.processor.ts',
-        code: 'import { Processor } from "@nestjs/bullmq";\nimport { Inject } from "@nestjs/common";\nimport type { Job } from "bullmq";\nimport { PinoLogger } from "nestjs-pino";\nimport { a } from "@acme-libs/observability";\nimport { b } from "@acme-core/contracts/__ledger-fixture__";\nimport { c } from "../queues";',
+        code: 'import { Processor } from "@nestjs/bullmq";\nimport { Inject } from "@nestjs/common";\nimport type { Job } from "bullmq";\nimport { PinoLogger } from "nestjs-pino";\nimport { a } from "@acme-libs/observability";\nimport { b } from "@acme-core/contracts/__ledger-fixture__";\nimport { c } from "../queues";\nimport { d } from "../application";\nimport { e } from "./config/tokens/ledger-append-limit.token";',
       }).toPassArchitectureLint();
     });
 
@@ -149,16 +143,33 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('the presentation barrel MAY export the processor and nothing else', async () => {
+    it('the presentation barrel MAY export the processor and its settings and nothing else', async () => {
       await expect({
         file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/index.ts',
-        code: 'export * from "./ledger-append.processor";',
+        code: 'export * from "./ledger-append.processor";\nexport * from "./config/ledger-append-config.provider";',
       }).toPassArchitectureLint();
       await expect({
         file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/index.ts',
         code: 'export * from "../application";',
       }).toBreakRule('boundaries/dependencies');
     });
+
+    it('presentation/config MAY take the config lib, its own tokens and the provider type', async () => {
+      await expect({
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/config/__fixture__.ts',
+        code: 'import type { FactoryProvider } from "@nestjs/common";\nimport { ConfigValueProvider } from "@acme-libs/config";\nimport { X_TOKEN } from "./tokens/ledger-append-limit.token";',
+      }).toPassArchitectureLint();
+    });
+
+    it.each(['../../application', '../../outbound', '../../infrastructure', '../../queues'])(
+      'presentation/config may NOT reach %s — it only binds config values',
+      async (source) => {
+        await expect({
+          file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/config/__fixture__.ts',
+          code: `import { x } from "${source}";`,
+        }).toBreakRule('boundaries/dependencies');
+      },
+    );
 
     it('a file of another kind next to the processor is an unknown file', async () => {
       await expect({
@@ -254,44 +265,16 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
     });
   });
 
-  describe('processors (shell)', () => {
-    it('a processor MAY reach its application and the observability lib', async () => {
-      await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
-        code: 'import { x } from "../application";\nimport { z } from "../../../../../../libs/observability/src";',
-      }).toPassArchitectureLint();
-    });
-
+  describe('queues and jobs', () => {
     it('a processor may NOT import crypto — the correlation id comes from the observability lib', async () => {
       await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/__fixture__.processor.ts',
         code: 'import { randomUUID } from "crypto";',
       }).toBreakRule('boundaries/dependencies');
     });
 
-    it('a processor may NOT reach the http lib', async () => {
-      await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
-        code: 'import { x } from "../../../../../../libs/http/src";',
-      }).toBreakRule('boundaries/dependencies');
-    });
-
-    it('a processor may NOT take a port from its outbound — ports belong to the application', async () => {
-      await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
-        code: 'import { X_PORT } from "../outbound";',
-      }).toBreakRule('boundaries/dependencies');
-    });
-
-    it('a processor may NOT take anything from its outbound — its queue lives in queues/', async () => {
-      await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
-        code: 'import { X_QUEUE } from "../outbound";',
-      }).toBreakRule('boundaries/dependencies');
-    });
-
     it.each([
-      'apps/__processors-fixture__/src/processors/ledger-append/shell/ledger-append.processor.ts',
+      'apps/__processors-fixture__/src/processors/ledger-append/presentation/ledger-append.processor.ts',
       'apps/__processors-fixture__/src/processors/ledger-append/shell/ledger-append.module.ts',
     ])('%s MAY take the queue of its module from queues/', async (file) => {
       await expect({
@@ -300,23 +283,16 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
       }).toPassArchitectureLint();
     });
 
-    it('a processor MAY take @nestjs/common', async () => {
-      await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
-        code: 'import { Injectable } from "@nestjs/common";',
-      }).toPassArchitectureLint();
-    });
-
     it('a processor MAY take OnApplicationBootstrap — the start of the app is one of its entries', async () => {
       await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/__fixture__.processor.ts',
         code: 'import type { OnApplicationBootstrap } from "@nestjs/common";',
       }).toPassArchitectureLint();
     });
 
     it('a processor MAY process a queue with Processor, WorkerHost, OnWorkerEvent and the Job type', async () => {
       await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/__fixture__.processor.ts',
         code: 'import { OnWorkerEvent, Processor, WorkerHost } from "@nestjs/bullmq";\nimport type { Job } from "bullmq";',
       }).toPassArchitectureLint();
     });
@@ -350,7 +326,7 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
 
     it('a processor MAY take the name of a core queue for Processor', async () => {
       await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/__fixture__.processor.ts',
         code: 'import { LedgerAppendQueue } from "@acme-core/queues";',
       }).toPassArchitectureLint();
     });
@@ -413,7 +389,7 @@ describe('processors (processors/<module>) — modules entered by queues', () =>
 
     it('a processor may NOT import the HTTP platform', async () => {
       await expect({
-        file: 'apps/__processors-fixture__/src/processors/ledger-append/shell/__fixture__.processor.ts',
+        file: 'apps/__processors-fixture__/src/processors/ledger-append/presentation/__fixture__.processor.ts',
         code: 'import { x } from "@nestjs/platform-node";',
       }).toBreakRule('boundaries/dependencies');
     });

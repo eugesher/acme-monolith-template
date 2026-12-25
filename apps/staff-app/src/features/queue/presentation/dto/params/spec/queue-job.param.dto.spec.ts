@@ -19,7 +19,7 @@ describe('QueueJobParamDto', () => {
   });
 
   it.each([
-    ['an unknown queue', { queueName: 'unknown', jobId: '42' }, 'queueName', ['isEnum']],
+    ['an unknown queue', { queueName: 'unknown', jobId: '42' }, 'queueName', ['isIn']],
     [
       'an id of 129 characters',
       { queueName: 'ledger-append', jobId: '4'.repeat(129) },

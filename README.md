@@ -768,11 +768,9 @@ The OpenTelemetry instrumentations don't work in Jest: it has no [module hooks](
 import { getQueueToken } from '@nestjs/bullmq';
 import type { Job, Queue } from 'bullmq';
 
-import type { QueueNameEnum } from '@acme-libs/kernel';
-
 export class E2EContext {
   /*...*/
-  public async extractQueueData<TPayload>(name: QueueNameEnum): Promise<TPayload[]> {
+  public async extractQueueData<TPayload>(name: string): Promise<TPayload[]> {
     const queue = this.moduleFixture.get<Queue<Job<TPayload>>>(getQueueToken(name));
     const jobs = await queue.getWaiting();
 
@@ -781,7 +779,7 @@ export class E2EContext {
     return jobs.map((job) => job.data);
   }
 
-  public async drainQueue(name: QueueNameEnum): Promise<void> {
+  public async drainQueue(name: string): Promise<void> {
     const queue = this.moduleFixture.get<Queue>(getQueueToken(name));
 
     await queue.drain();
@@ -1222,7 +1220,7 @@ The order below goes from the code that uses the domain to the shared code under
    - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema` and `CreateTagSchema`;
    - delete the seed files of the eight tables in `test/infra/seed/data`: `product`, `product_stock`, `order`, `order_product`, `note`, `note_revision`, `tag` and `tag_subject`.
 7. Shared values:
-   - delete the `PRODUCT_*`, `ORDER_*` and `TAG_*` values in `PermissionCodeEnum`, the `PRODUCT` and `ORDER` values in `LedgerActionEnum` and `LedgerSubjectTypeEnum`, `PRODUCT_STOCK_POST_SUBTRACT` in `QueueNameEnum`, the catalog keys in `CACHE_KEYS`, and `product` and `product-stock` in `core/domain/src` with their two projects in `nest-cli.json`;
+   - delete the `PRODUCT_*`, `ORDER_*` and `TAG_*` values in `PermissionCodeEnum`, the `PRODUCT` and `ORDER` values in `LedgerActionEnum` and `LedgerSubjectTypeEnum`, the `PRODUCT_*` values in `QueueNameEnum` and `RETRYABLE_QUEUE_NAMES`, the catalog keys in `CACHE_KEYS`, and `product` and `product-stock` in `core/domain/src` with their two projects in `nest-cli.json`;
    - `yarn typecheck` lists the DTO examples and specs that used them: put in the values that are left;
    - `yarn typecheck` doesn't see codes written as strings. Replace them in `staff_role_permissions.sql`, in `role-create.request.dto.spec.ts` and in the `permission` and `role` e2e tests of `staff-app`;
    - rewrite the app descriptions in `libs/openapi/src/api-reference/api-reference.ts`.
@@ -1892,7 +1890,7 @@ Staff tools in `staff-app`, shared across different objects:
 | Order | `customer-app`: `features/order` | `idempotency`, `product` (what's on sale), `product-stock`, `ledger` | `acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract` |
 | Product | `staff-app`: `features/catalog/modules/product` | `product`, `product-stock`, `ledger` | `acme:queue:ledger-append` |
 | Restocking | `staff-app`: `features/warehouse/modules/product-stock` | `idempotency`, `product-stock`, `ledger` | `acme:queue:ledger-append` |
-| Key purge | none | none | `acme:queue:idempotency-purge` |
+| Key purge | none | `idempotency` | `acme:queue:idempotency-purge` |
 | Sold-out archiving on a schedule | none | `product`, `product-stock`, `ledger` | `acme:queue:product-sold-out-archive`, `acme:queue:ledger-append` |
 | Notes and tags | `staff-app`: `features/tools/modules/{note,tag}`, the `tag` [common module](#terms) | none | none |
 
@@ -1981,16 +1979,15 @@ The code is split into three areas, a module is split into layers, and the lint 
 5. [What's inside an app](#whats-inside-an-app)
 6. [Module layers](#module-layers)
 7. [How a module is wired](#how-a-module-is-wired)
-8. [Two module forms](#two-module-forms)
-9. [Domain model](#domain-model)
-10. [How modules call each other](#how-modules-call-each-other)
-11. [Product feature walkthrough](#product-feature-walkthrough)
-12. [Shared libs](#shared-libs)
-13. [Names](#names)
-14. [Architecture lint](#architecture-lint)
-15. [Structure specs](#structure-specs)
-16. [How to add a feature](#how-to-add-a-feature)
-17. [How to check the architecture](#how-to-check-the-architecture)
+8. [Domain model](#domain-model)
+9. [How modules call each other](#how-modules-call-each-other)
+10. [Product feature walkthrough](#product-feature-walkthrough)
+11. [Shared libs](#shared-libs)
+12. [Names](#names)
+13. [Architecture lint](#architecture-lint)
+14. [Structure specs](#structure-specs)
+15. [How to add a feature](#how-to-add-a-feature)
+16. [How to check the architecture](#how-to-check-the-architecture)
 
 ---
 
@@ -2011,13 +2008,13 @@ The code is split into three areas, a module is split into layers, and the lint 
 | lib | tech with no business logic, `libs` | [Shared libs](#shared-libs) |
 | layer | a module folder with one role: `domain`, `outbound`, `application`, `infrastructure`, `presentation`, `shell` | [Module layers](#module-layers) |
 | case | one scenario, one class with `execute` in `application/cases` | [Module layers](#module-layers) |
-| aggregate | a domain class with the rules of one object, one for all its scenarios; modules of the [second form](#two-module-forms) have a model per case instead | [Domain model](#domain-model) |
+| aggregate | a domain class with the rules of one object, one for all its scenarios | [Domain model](#domain-model) |
 | port | an interface for what a module needs from outside, and its token, in `outbound` | [How modules call each other](#how-modules-call-each-other) |
 | adapter | a port implementation in `infrastructure` | [How modules call each other](#how-modules-call-each-other) |
 | helper | a class with static methods only, with no state and no dependencies of its own | [Shared libs](#shared-libs) |
 | contract | the ports and types of core modules and libs in `contracts`: their callers depend on them | [Areas](#areas) |
 | facade | a common or core module's entry point under a port token from a contract | [Module layers](#module-layers) |
-| repository | table access, `infrastructure/persistence/repositories`: one for writes and one for reads per module, or [one per case](#two-module-forms) | [Database on a request](#database-on-a-request) |
+| repository | table access, `infrastructure/persistence/repositories`: one for writes and one for reads per module | [Database on a request](#database-on-a-request) |
 | persistence host | `<Module>PersistenceHost`: hands a module's repositories the TypeORM tables, in a transaction or outside one | [Database on a request](#database-on-a-request) |
 | entity | a TypeORM class for one table, `core/entities` or `apps/staff-app/src/common/entities`; not to be confused with a domain model | [Where things live](#where-things-live) |
 | value object | a value with no id, like `EmailValue` from `core/domain` | [Domain model](#domain-model) |
@@ -2110,7 +2107,7 @@ Code lives as close as it can to whoever calls it:
 
 What counts is the callers of each method, not of the whole module. Only `processor-app` writes ledger entries, so that code lives in its processor, while the core ledger module holds only the enqueue that all three apps call. When a method gets a second caller, it moves up a level; until then, it stays next to its case and its tests.
 
-The rules for changing one object live in one module, whoever calls them: the whole product lifecycle is in the `product` core module, because `staff-app` publishes and archives products and `processor-app` archives them too. A module that only reads a shared table takes just the columns it needs. What's shared is tables, the `core/domain` vocabulary and the `libs/kernel` enums.
+The rules for changing one object live in one module, whoever calls them: the whole product lifecycle is in the `product` core module, because `staff-app` publishes and archives products and `processor-app` archives them too. The keys of `idempotency` are purged by the same core module that claims them, even though only `processor-app` asks for it. A module that only reads a shared table takes just the columns it needs. What's shared is tables, the `core/domain` vocabulary and the `libs/kernel` enums.
 
 ---
 
@@ -2143,13 +2140,13 @@ Features, processors, global, common and core modules are all built from the sam
 
 | Layer | What's there |
 | --- | --- |
-| `domain` | the module's aggregates or models, rules and exceptions, with no Nest and no database |
+| `domain` | the module's aggregates, rules and exceptions, with no Nest and no database |
 | `outbound` | ports (interfaces for what the module needs from outside), their tokens and the command, query and response types |
 | `application` | cases: one scenario, one class with `execute`. It calls the domain and the ports |
 | `infrastructure` | port implementations: `persistence` (TypeORM repositories), `core-adapters`, `common-adapters`, `lib-adapters`, `queue`, `cache`, `config` |
-| `presentation` | what the module is called through: a feature's controller with its DTOs and error filter, a processor, a common or core module's facade |
+| `presentation` | what the module is called through: a feature's controller with its DTOs and error filter, a processor with its settings, a common or core module's facade |
 | `queues` | the processor's own queue, when no other app uses it: its definition and the job type. Processors only |
-| `shell` | the Nest module that [wires it all together](#how-a-module-is-wired). In modules of the [second form](#two-module-forms) the controller, processor or facade is here too |
+| `shell` | the Nest module that [wires it all together](#how-a-module-is-wired). Nothing else is here |
 
 Who imports whom inside a feature is set by the [architecture lint](#architecture-lint):
 
@@ -2269,24 +2266,6 @@ TS2322: Type 'PortToken<IOrderStockPort>' is not assignable to type 'Dependency<
 The compiler doesn't see a port nobody provides: an adapter missing from `providers`, or a core module missing from `imports`. Nest finds that at startup, and the app doesn't start either.
 
 `create` also gives the case's logger its context, the name of the class, so a case takes the plain `LOGGER_PORT`.
-
----
-
-### Two module forms
-
-**[:arrow_up: Architecture](#architecture)**
-
-There are two forms of a module. Five modules have the second one: `catalog` in `customer-app`, `ledger` and `queue` in `staff-app`, `idempotency-purge` and `ledger-append` in `processor-app`. All the others have the first. Write new modules in the first form.
-
-|  | First form | Second form |
-| --- | --- | --- |
-| controller, processor, facade | in `presentation` | in `shell`, next to the Nest module |
-| a case's dependencies | [a list in the module](#how-a-module-is-wired), no decorators in the case | `@Inject()` and `@InjectPinoLogger()` in the case's constructor |
-| transaction and log | the shared `TRANSACTION_PORT` and `LOGGER_PORT` | `PinoLogger`; these modules open no transactions |
-| domain | one [aggregate](#domain-model) with all the object's rules | a model per case that checks the data or puts together the response |
-| repositories | one for writes, which takes and returns the aggregate, and one for reads, which returns the response | one per case, returns records |
-| a core module's port | the case takes it as is when there's nothing to translate | through the module's own port and an adapter |
-| [setting](#how-code-reads-the-values) tokens | in `infrastructure/config/tokens`, an adapter reads them | in `outbound/tokens`, a case reads them |
 
 ---
 
@@ -2857,7 +2836,7 @@ Neither the cases nor the aggregate know there's TypeORM, Redis and a queue behi
 | `domain` | base domain classes: `Entity`, `VersionedEntity`, `ValueObject`, `DomainException` |
 | `health` | [liveness and readiness](#health): the checks and the controller all three apps share |
 | `http` | everything [HTTP](#http): the error filter, input validation, limits, CORS, `If-Match`, `Idempotency-Key`, pagination |
-| `kernel` | the vocabulary that isn't about the shop: enums for apps, token audiences, health, queue names |
+| `kernel` | the vocabulary that isn't about the shop: enums for apps, token audiences, health |
 | `local-storage` | the request context on `nestjs-cls`: [`correlationId`](#correlation-id) and transaction |
 | `observability` | logs, traces, `correlationId`, [a case's dependency list](#how-a-module-is-wired) ([Observability](#observability)) |
 | `openapi` | the [API reference](#api-reference) |
@@ -2888,7 +2867,7 @@ What a lib gives cases and services is either a port or a helper. It's a port if
 
 Otherwise it's a helper, like `OccRetryHelper` or `PaginationHelper`: a class with static methods only, no constructor and no `@Injectable()`. Everything it needs comes as arguments, and in a case spec it runs for real, without a mock.
 
-There are two exceptions. `EnvHelper`, `TlsHelper`, `RedisConfigHelper` and `TracerHelper` work while the app is still being put together, when there's nothing to inject yet. And `CorrelationContextHelper` is used without a port, and so is `PinoLogger` in adapters and in cases of the [second form](#two-module-forms). Cases of the first form write logs through `LOGGER_PORT`.
+There are two exceptions. `EnvHelper`, `TlsHelper`, `RedisConfigHelper` and `TracerHelper` work while the app is still being put together, when there's nothing to inject yet. And `CorrelationContextHelper` is used without a port, and so is `PinoLogger` in adapters. Cases write logs through `LOGGER_PORT`.
 
 ---
 
@@ -2969,7 +2948,7 @@ What the lint can't check, the specs in `spec/` do. They run with the unit tests
 
 **[:arrow_up: Architecture](#architecture)**
 
-1. Create `apps/<app>/src/features/<feature>` (in `staff-app`, inside a group: `features/<group>/modules/<feature>`) with the layers you need, in the [first form](#two-module-forms), and an `index.ts` that exports only the Nest module.
+1. Create `apps/<app>/src/features/<feature>` (in `staff-app`, inside a group: `features/<group>/modules/<feature>`) with the [layers](#module-layers) you need and an `index.ts` that exports only the Nest module.
 2. Add the module to `features/index.ts` (or to the group's `modules/index.ts`), and the group to `AppModule`.
 3. For everything the feature takes from outside, declare a [port](#how-modules-call-each-other) in `outbound` and an adapter in `infrastructure`, and list the case's ports in the `shell` module with [`ApplicationProviderHelper.create`](#how-a-module-is-wired). If the method already exists in a core or common module, import that module into the feature's `shell` module.
 4. If a method is needed by a second app or a second module, move it up into a core or common module.
@@ -4152,7 +4131,7 @@ A write that answers with the row it wrote rereads the row in the same transacti
 
 The stock movement calls `run` too. An order and a restock call it inside the transaction of their key, and it joins that one. Without an outer transaction it opens its own, so locking the products, writing the movements and summing the stock still go in one transaction, and the `FOR UPDATE` locks hold until it commits.
 
-In the [first form](#two-module-forms), a transaction changes one [aggregate](#domain-model). Two cases change several, each for its own reason:
+A transaction changes one [aggregate](#domain-model). Two cases change several, each for its own reason:
 
 - `OrderPlaceCase`: the order, the subtraction from stock and the response for the key are committed together. An order without its subtraction would sell units that aren't there, and without the stored response a retry would place a second order;
 - `ProductStockAddCase`: the restock and the response for the key are committed together. Otherwise a retry would restock twice.
@@ -5022,7 +5001,7 @@ On shutdown the app [closes its Redis connection](#stopping-an-app).
 
 What happens on `GET /api/catalog/products?page=1&limit=2` in `customer-app`:
 
-1. `CatalogGetProductsCase` [fixes up](#pagination) `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function: it calls the case's private method `listPage`, which reads the page from the database through the repository. The case doesn't call `compute` itself. `CacheWrapCase` from `libs/cache` calls it inside `wrap`, and only on a miss: in the same process, inside the [span](#traces) `cache.wrap` of the request that missed the key first. The case knows nothing about keys or hits.
+1. `CatalogGetProductsCase` [fixes up](#pagination) `page` and `limit` (at most 1000 and 100, 1 and 20 by default) and hands the cache port a `compute` function: it calls the case's private method `listPage`, which reads the page from the database through the repository. The case doesn't call `compute` itself. `CacheWrapCase` from `libs/cache` calls it inside `wrap`, and only on a miss: in the same process, inside the [span](#traces) `cache.wrap` of the request that missed the key first. The case knows nothing about keys, hits or the TTL.
 2. `CatalogCacheAdapter` builds the key `acme:catalog:v2:page:1:limit:2` and calls `CACHE_PORT.wrap`.
 3. `wrap` looks the key up in Redis. If it's there, it returns it and the database isn't read. If not, it calls `compute` and stores the result with the TTL. An empty result (`null` or `undefined`) doesn't go into the cache.
 
@@ -5030,29 +5009,23 @@ The case and the adapter:
 
 ```ts
 // apps/customer-app/src/features/catalog/application/cases/catalog-get-products.case.ts
-import { PaginationHelper, type IPageWindow } from '@acme-libs/toolkit';
+import { PaginationHelper, type IPage, type IPageWindow } from '@acme-libs/toolkit';
 
-import { CatalogGetProductsModel } from '../../domain';
-import type { ICatalogGetProductsCommand, ICatalogGetProductsView } from '../types';
+import type { ICatalogProductView } from '../../outbound';
+import type { ICatalogGetProductsCommand } from '../types';
 
 export class CatalogGetProductsCase {
   /*...*/
-  public async execute(command: ICatalogGetProductsCommand): Promise<ICatalogGetProductsView> {
+  public async execute(command: ICatalogGetProductsCommand): Promise<IPage<ICatalogProductView>> {
     const pageWindow = PaginationHelper.clampPageWindow({ query: command });
     const { page, limit } = pageWindow;
 
-    return await this.cache.read({
-      page,
-      limit,
-      ttlMs: this.cacheTtlMs,
-      compute: () => this.listPage(pageWindow),
-    });
+    return await this.cache.read({ page, limit, compute: () => this.listPage(pageWindow) });
   }
 
-  private async listPage(pageWindow: IPageWindow): Promise<ICatalogGetProductsView> {
+  private async listPage(pageWindow: IPageWindow): Promise<IPage<ICatalogProductView>> {
     const { page, limit, offset } = pageWindow;
-    const [records, total] = await this.repository.list({ limit, offset });
-    const data = CatalogGetProductsModel.toViewData(records);
+    const [data, total] = await this.readRepository.list({ limit, offset });
 
     return PaginationHelper.toPage({ data, page, limit, total });
   }
@@ -5062,17 +5035,19 @@ export class CatalogGetProductsCase {
 ```ts
 // apps/customer-app/src/features/catalog/infrastructure/cache/catalog-cache.adapter.ts
 import { CACHE_KEYS } from '@acme-libs/contracts/cache';
+import type { IPage } from '@acme-libs/toolkit';
 
 import type {
   ICatalogCachePort,
   ICatalogCacheReadCommand,
-  ICatalogCacheReadView,
+  ICatalogProductView,
 } from '../../outbound';
 
 export class CatalogCacheAdapter implements ICatalogCachePort {
   /*...*/
-  public async read(command: ICatalogCacheReadCommand): Promise<ICatalogCacheReadView> {
-    const { page, limit, ttlMs, compute } = command;
+  public async read(command: ICatalogCacheReadCommand): Promise<IPage<ICatalogProductView>> {
+    const { page, limit, compute } = command;
+    const { ttlMs } = this;
     const key = CACHE_KEYS.catalogPage(page, limit);
 
     return await this.cache.wrap({ key, ttlMs, compute });
@@ -5299,7 +5274,7 @@ Queues are BullMQ on top of the same Redis as the cache. The apps use them to ha
 
 The ledger gets customer registrations, orders, product creation, publishing and archiving, and restocks. Archiving a product that ran out of stock after an order (`processor-app` does it through the product core module) lands in the ledger as a regular `product-archived` with the order's [`correlationId`](#correlation-id). The scheduled archiving writes the same entry with the `correlationId` of its own run.
 
-The shared queues (`acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract`) are defined in `core/queues`, and the shape of their jobs in `@acme-core/contracts`, where every app can see them. A queue that only one processor knows about lives in that processor's `queues/` folder, like `acme:queue:idempotency-purge` and `acme:queue:product-sold-out-archive`.
+The shared queues (`acme:queue:ledger-append`, `acme:queue:product-stock-post-subtract`) are defined in `core/queues`, and the shape of their jobs in `@acme-core/contracts`, where every app can see them. A queue that only one processor knows about lives in that processor's `queues/` folder, like `acme:queue:idempotency-purge` and `acme:queue:product-sold-out-archive`. The names of all four are in `QueueNameEnum` from `core/queues`.
 
 ---
 
@@ -5408,21 +5383,24 @@ Jobs aren't validated: the template's own apps add them, typed by the contract. 
 Here's the ledger processor:
 
 ```ts
-// apps/processor-app/src/processors/ledger-append/shell/ledger-append.processor.ts
+// apps/processor-app/src/processors/ledger-append/presentation/ledger-append.processor.ts
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { Job, JobsOptions } from 'bullmq';
 
 import { CorrelationContextHelper } from '@acme-libs/observability';
+import { JobFailureHelper } from '@acme-libs/toolkit';
 import { LedgerAppendQueue } from '@acme-core/queues';
 import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
-import { LedgerAppendProcessCase, LedgerAppendReportWorkerFailedCase } from '../application';
+import { LedgerAppendProcessCase } from '../application';
 
 @Processor(LedgerAppendQueue.NAME)
 export class LedgerAppendProcessor extends WorkerHost {
   constructor(
     private readonly processCase: LedgerAppendProcessCase,
-    private readonly reportWorkerFailedCase: LedgerAppendReportWorkerFailedCase,
+    @InjectPinoLogger(LedgerAppendProcessor.name)
+    private readonly logger: PinoLogger,
   ) {
     super();
   }
@@ -5464,7 +5442,14 @@ export class LedgerAppendProcessor extends WorkerHost {
     const { attempts } = opts as Required<Pick<JobsOptions, 'attempts'>>;
 
     await CorrelationContextHelper.run(() => {
-      this.reportWorkerFailedCase.execute({ operationKey, attempt: attemptsMade, attempts, error });
+      JobFailureHelper.report({
+        logger: this.logger,
+        label: 'Ledger record',
+        context: { operationKey },
+        attempt: attemptsMade,
+        attempts,
+        error,
+      });
 
       return Promise.resolve();
     }, correlationId);
@@ -5538,43 +5523,38 @@ Returning a job gives it one more attempt, not three new ones: if it fails again
 Two jobs run on a schedule: the idempotency key purge and the archiving of sold-out products. They're started by BullMQ, not by a timer in the process. At startup every copy of `processor-app` registers the schedule `*/5 * * * *` of each job under the same id, so Redis holds one schedule per job no matter how many copies there are, and every 5 minutes exactly one of them runs the job. Here's how the purge registers its schedule; the archiving does the same in its processor, `ProductSoldOutArchiveProcessor`:
 
 ```ts
-// apps/processor-app/src/processors/idempotency-purge/application/cases/idempotency-purge-schedule.case.ts
-export class IdempotencyPurgeScheduleCase {
+// apps/processor-app/src/processors/idempotency-purge/presentation/idempotency-purge.processor.ts
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import type { OnApplicationBootstrap } from '@nestjs/common';
+
+import { CorrelationContextHelper } from '@acme-libs/observability';
+
+import { IdempotencyPurgeQueue } from '../queues';
+
+@Processor(IdempotencyPurgeQueue.NAME)
+export class IdempotencyPurgeProcessor extends WorkerHost implements OnApplicationBootstrap {
   private static readonly PATTERN = '*/5 * * * *';
   /*...*/
-  public async execute(): Promise<void> {
-    const pattern = IdempotencyPurgeScheduleCase.PATTERN;
-
-    await this.schedule.register({ pattern });
-
-    this.logger.info({ pattern }, 'Idempotency purge scheduled');
+  public async onApplicationBootstrap(): Promise<void> {
+    await CorrelationContextHelper.run(() => this.schedule());
   }
-}
-```
-
-```ts
-// apps/processor-app/src/processors/idempotency-purge/infrastructure/queue/idempotency-purge-schedule-queue.adapter.ts
-import { IdempotencyPurgeQueue } from '../../queues';
-import type {
-  IIdempotencyPurgeSchedulePort,
-  IIdempotencyPurgeScheduleRegisterCommand,
-} from '../../outbound';
-
-export class IdempotencyPurgeScheduleQueueAdapter implements IIdempotencyPurgeSchedulePort {
   /*...*/
-  public async register(command: IIdempotencyPurgeScheduleRegisterCommand): Promise<void> {
-    const { pattern } = command;
+  private async schedule(): Promise<void> {
+    const pattern = IdempotencyPurgeProcessor.PATTERN;
 
     await this.queue.upsertJobScheduler(
       IdempotencyPurgeQueue.NAME,
       { pattern },
       { name: IdempotencyPurgeQueue.NAME },
     );
+
+    this.logger.info({ pattern }, 'Idempotency purge scheduled');
   }
+  /*...*/
 }
 ```
 
-The purge deletes keys older than `IDEMPOTENCY_KEY_TTL_HOURS` and keys stuck "in flight" longer than `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` (their holder died before it could release them). If the purge fails, it logs a warning and completes anyway: the next one tries again in 5 minutes.
+The purge calls `IDEMPOTENCY_CORE_PORT.purge`: the idempotency core module deletes keys older than `IDEMPOTENCY_KEY_TTL_HOURS` and keys stuck "in flight" longer than `IDEMPOTENCY_IN_FLIGHT_TTL_MINUTES` (their holder died before it could release them). If the purge fails, it logs a warning and completes anyway: the next one tries again in 5 minutes.
 
 The archiving calls `PRODUCT_CORE_PORT.archiveSoldOut` for the whole catalog. The product core module finds active products with zero or less in stock, products with no movements at all included, and handles them one by one, each in its own transaction:
 
@@ -5638,12 +5618,12 @@ The number of attempts (3) and the delays between them aren't variables but a co
 
 **[:arrow_up: Queues](#queues)**
 
-1. If the queue is shared, add its class to `core/queues/src/definitions` (the name and `register()`) and the job type to `@acme-core/contracts`; if it's only needed in `processor-app`, put it in its processor's `queues/`.
+1. Add the queue's name to `QueueNameEnum` in `core/queues`. If the queue is shared, add its class to `core/queues/src/definitions` (`NAME` and `register()`) and the job type to `@acme-core/contracts`; if it's only needed in `processor-app`, put it in its processor's `queues/`.
 2. In the module that adds jobs, write an [adapter](#how-a-job-gets-into-a-queue) in `infrastructure/queue`: it injects the queue with `@InjectQueue` and adds the job with a time limit. Register the queue in the module root, next to the adapter.
 3. In the adapter, add the job through `ReplayRetryHelper.run` from `@acme-libs/toolkit`, the way the ledger does, and call the adapter after the commit. The helper calls the add up to `ENQUEUE_RETRY_ATTEMPTS` times in a row, with no pause between attempts. Every failed attempt except the last one logs a `warn`, and after the last one it logs an `error` with the [`correlationId`](#correlation-id), the context, and your `replayMessage`, which says what got lost and what to replay by hand. The helper doesn't throw: the data is already committed, so the request still answers with success. The adapter caps how long one attempt takes, not the helper. The response waits for all attempts, so in the worst case the request gets longer by `ENQUEUE_RETRY_ATTEMPTS × REDIS_COMMAND_TIMEOUT_MS`.
 4. In `processor-app`, add a [processor](#how-a-job-runs): a class extending `WorkerHost` with `@Processor(<queue name>)` that opens a context with the job's `correlationId` and calls the case. For failed attempts, use `@OnWorkerEvent('failed')`.
 5. Make the processing safe to repeat: the same job can arrive twice.
-6. If failed jobs need handling by hand, register the queue in the `queue` module of `staff-app` and add it to `QueueRegistryAdapter`.
+6. If failed jobs need handling by hand, register the queue in the `queue` module of `staff-app`, add it to `QueueRegistryAdapter`, and add its name to `RETRYABLE_QUEUE_NAMES` in `core/queues`: the routes take only names from that list.
 
 **[:grey_question: Task index](#task-index)**
 
@@ -6392,8 +6372,8 @@ There's one optional variable, `OTEL_DIAG_LOG_LEVEL`. An empty string is a value
 **[:arrow_up: Configuration](#configuration)**
 
 - Shared libs (`libs/database`, `libs/cache`, `libs/http` and others) take their variables from `ConfigService` with `getOrThrow`.
-- App modules and core modules don't see `ConfigService`, and the architecture lint forbids it. A module declares its own token in `infrastructure/config/tokens` (like `LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN`; in modules of the [second form](#two-module-forms), in `outbound/tokens`), and `infrastructure/config/<module>-config.provider.ts` binds it to the variable with `ConfigValueProvider.provide`.
-- The adapter that needs the value injects the token, so the cases know nothing about settings. In modules of the second form, the case injects the token and passes the value in the port's command, like `ttlMs` for a cache read. Either way, no part of the module except the provider knows the variable's name.
+- App modules and core modules don't see `ConfigService`, and the architecture lint forbids it. A module declares its own token in `infrastructure/config/tokens` (like `LEDGER_CORE_REDIS_COMMAND_TIMEOUT_MS_TOKEN`), and `infrastructure/config/<module>-config.provider.ts` binds it to the variable with `ConfigValueProvider.provide`. The settings of a processor lie next to it, in `presentation/config`: that's how the key purge gets its lifetimes.
+- The adapter that needs the value injects the token, so the cases know nothing about settings. No part of the module except the provider knows the variable's name.
 - `ConfigValueProvider` only takes variables from `IConfigValueProperties` (`libs/config`), which lists each one with its type. A typo in the name won't pass `typecheck`.
 
 Here's the whole path of `REDIS_COMMAND_TIMEOUT_MS` in the ledger core module: the token, the provider, the adapter, and the list of variables the provider can take.
@@ -6640,7 +6620,7 @@ A new route, a dropped permission or a forgotten DTO breaks this suite until the
 
 **[:arrow_up: API](#api)**
 
-1. In the module's controller (`presentation/<module>.controller.ts`, in the [second form](#two-module-forms) `shell/<module>.controller.ts`), add a method with `@Get`, `@Post` and so on, like `ProductController.publish` in [Product feature walkthrough](#product-feature-walkthrough). The controller already has `@ApiTags`, which puts the route in the right group of the reference.
+1. In the module's controller (`presentation/<module>.controller.ts`), add a method with `@Get`, `@Post` and so on, like `ProductController.publish` in [Product feature walkthrough](#product-feature-walkthrough). The controller already has `@ApiTags`, which puts the route in the right group of the reference.
 2. [Lock it down](#how-to-protect-a-route): `@RequiresPermission(<code>)` in `staff-app`, nothing in `customer-app` (a token is needed by default), or `@Public()`.
 3. Describe the [input](#input-validation) with DTOs in `presentation/dto` using `class-validator` and `@ApiProperty`, and the response with a DTO using `@ApiProperty({ readOnly: true })`. Every array of a response is `readonly`.
 4. Describe the route for the reference: `@ApiOperation({ summary })`, `@ApiOkResponse` or `@ApiCreatedResponse` with the response type, and `@ApiErrorResponses` with the [module's codes](#how-to-return-your-own-error). The summary starts with one verb: `List`, `Read`, `Create`, `Update`, `Replace`, `Delete`, or the action of the path. If the route reads `If-Match` or `Idempotency-Key`, add `@ApiIfMatchHeader()` or `@ApiIdempotencyKeyHeader()`.

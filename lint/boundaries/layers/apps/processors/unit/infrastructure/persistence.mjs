@@ -9,12 +9,13 @@ export const appsProcessorsUnitInfrastructurePersistence = {
     '@acme-libs/database',
     '@acme-libs/domain',
     '@acme-libs/kernel',
+    '@acme-libs/observability',
     '@acme-libs/toolkit',
     '@acme-libs/contracts/database',
 
-    '@acme-core/domain',
     '@acme-core/entities',
 
+    '@acme-<app>/processors/<unit>/domain',
     '@acme-<app>/processors/<unit>/outbound/**',
 
     '@acme-<app>/processors/<unit>/infrastructure/persistence',

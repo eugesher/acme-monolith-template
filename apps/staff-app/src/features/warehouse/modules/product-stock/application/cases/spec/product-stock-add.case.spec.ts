@@ -14,7 +14,7 @@ describe('ProductStockAddCase', () => {
 
   beforeEach(() => {
     command = { productId: '12', quantity: 5, actorId: 'staff-1', idempotencyKey: 'key-1' };
-    idempotency = { run: jest.fn() };
+    idempotency = { run: jest.fn(), purge: jest.fn() };
     idempotency.run.mockImplementation(async (_command, work) => ({
       response: await work(),
       isReplayed: false,

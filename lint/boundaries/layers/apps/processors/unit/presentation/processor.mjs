@@ -17,6 +17,8 @@ export const appsProcessorsUnitPresentationProcessor = {
     '@acme-core/queues',
     '@acme-core/contracts',
 
+    '@acme-<app>/processors/<unit>/application',
+    '@acme-<app>/processors/<unit>/presentation/config',
     '@acme-<app>/processors/<unit>/queues',
   ],
 };
