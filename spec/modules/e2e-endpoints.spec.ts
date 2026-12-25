@@ -23,7 +23,7 @@ describe('e2e endpoints', () => {
           handler: 'place',
         },
         {
-          controller: 'libs/health/src/shell/health.controller.ts',
+          controller: 'libs/health/src/presentation/health.controller.ts',
           handler: 'liveness',
         },
       ]),
@@ -65,12 +65,12 @@ describe('e2e endpoints', () => {
       expect(e2eFilesOf(controller)).toEqual([e2eFile, 'libs/testing/src/item/item.e2e.ts']);
     });
 
-    it.each(['libs/item/src/shell/item.controller.ts', 'libs/x/src/part/shell/item.controller.ts'])(
-      'takes the shared section alone for a controller of a lib: %s',
-      (controller) => {
-        expect(e2eFilesOf(controller)).toEqual(['libs/testing/src/item/item.e2e.ts']);
-      },
-    );
+    it.each([
+      'libs/item/src/presentation/item.controller.ts',
+      'libs/x/src/part/presentation/item.controller.ts',
+    ])('takes the shared section alone for a controller of a lib: %s', (controller) => {
+      expect(e2eFilesOf(controller)).toEqual(['libs/testing/src/item/item.e2e.ts']);
+    });
 
     it.each([
       [
@@ -149,7 +149,10 @@ describe('e2e endpoints', () => {
     });
 
     describe('a controller of a lib', () => {
-      const endpoint = { controller: 'libs/item/src/shell/item.controller.ts', handler: 'create' };
+      const endpoint = {
+        controller: 'libs/item/src/presentation/item.controller.ts',
+        handler: 'create',
+      };
       const files: Record<string, string> = {
         'libs/testing/src/item/item.e2e.ts':
           'export class ItemE2E { public create(): void { it("creates", () => {}); } }',
@@ -177,7 +180,9 @@ describe('e2e endpoints', () => {
       it('is rejected when no app mounts it', () => {
         const violations = endpointViolations([endpoint], sourcesOf([]));
 
-        expect(violations).toEqual(['libs/item/src/shell/item.controller.ts is mounted by no app']);
+        expect(violations).toEqual([
+          'libs/item/src/presentation/item.controller.ts is mounted by no app',
+        ]);
       });
     });
   });

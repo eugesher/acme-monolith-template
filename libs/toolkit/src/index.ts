@@ -19,6 +19,5 @@ export * from './replay-retry/replay-retry.options';
 export * from './semaphore/semaphore';
 export * from './semaphore/semaphore.options';
 
-export * from './types/helper-logger.interface';
 export * from './types/port-token.type';
 export * from './types/utility.type';

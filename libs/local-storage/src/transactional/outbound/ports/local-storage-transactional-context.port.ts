@@ -1,4 +1,4 @@
-import type { Maybe } from '@acme-libs/toolkit';
+import type { Maybe, PortToken } from '@acme-libs/toolkit';
 
 export interface ILocalStorageTransactionalContextPort {
   run<T>(work: () => Promise<T>): Promise<T>;
@@ -6,6 +6,5 @@ export interface ILocalStorageTransactionalContextPort {
   getHooks(): Maybe<(() => Promise<void>)[]>;
 }
 
-export const LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT = Symbol(
-  'LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT',
-);
+export const LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT: PortToken<ILocalStorageTransactionalContextPort> =
+  Symbol('LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT');

@@ -3,6 +3,7 @@ export { classes } from './configs/classes.mjs';
 export { e2e } from './configs/e2e.mjs';
 export { exports } from './configs/exports.mjs';
 export { imports } from './configs/imports.mjs';
+export { innerLayers } from './configs/inner-layers.mjs';
 export { modules } from './configs/modules.mjs';
 export { plainNode } from './configs/plain-node.mjs';
 export { restrictedImports } from './configs/restricted-imports.mjs';

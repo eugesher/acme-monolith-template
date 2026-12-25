@@ -1,5 +1,7 @@
 import type { EntityTarget, ObjectLiteral, QueryDeepPartialEntity, Repository } from 'typeorm';
 
+import type { PortToken } from '@acme-libs/toolkit';
+
 import type { IHostedInsertedRowView } from '../types';
 
 export interface IHostedRepository<Entity extends ObjectLiteral> extends Pick<
@@ -16,4 +18,4 @@ export interface IOrmPort {
   ): IHostedRepository<Entity>;
 }
 
-export const ORM_PORT = Symbol('ORM_PORT');
+export const ORM_PORT: PortToken<IOrmPort> = Symbol('ORM_PORT');

@@ -19,7 +19,7 @@ describe('LocalStorageTransactionalRunCase', () => {
     context = { run: jest.fn(), setHooks: jest.fn(), getHooks: jest.fn() };
     context.run.mockImplementation((work) => work());
     logger = makePinoLoggerMock();
-    runCase = new LocalStorageTransactionalRunCase(host, context, logger);
+    runCase = new LocalStorageTransactionalRunCase(context, host, logger);
   });
 
   describe('execute', () => {

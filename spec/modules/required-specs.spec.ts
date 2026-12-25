@@ -75,7 +75,7 @@ describe('specs the coverage cannot ask for', () => {
       const unwanted = unwantedSpecs([
         'apps/x/src/features/item/presentation/spec/item.controller.spec.ts',
         'core/modules/src/item/presentation/spec/item-core.facade.spec.ts',
-        'libs/x/src/shell/spec/x.controller.spec.ts',
+        'libs/x/src/presentation/spec/x.controller.spec.ts',
         'apps/x/src/processors/item/presentation/spec/item.processor.spec.ts',
         'libs/x/src/shell/spec/x.module.spec.ts',
         'apps/x/src/features/item/application/cases/spec/item-create.case.spec.ts',
@@ -84,7 +84,7 @@ describe('specs the coverage cannot ask for', () => {
       expect(unwanted).toEqual([
         'apps/x/src/features/item/presentation/spec/item.controller.spec.ts',
         'core/modules/src/item/presentation/spec/item-core.facade.spec.ts',
-        'libs/x/src/shell/spec/x.controller.spec.ts',
+        'libs/x/src/presentation/spec/x.controller.spec.ts',
       ]);
     });
   });

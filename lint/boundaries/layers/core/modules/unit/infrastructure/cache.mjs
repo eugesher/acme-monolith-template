@@ -10,6 +10,8 @@ export const coreModulesUnitInfrastructureCache = {
     '@acme-libs/toolkit',
     '@acme-libs/contracts/cache',
 
+    '@acme-core/contracts',
+
     '@acme-core/modules/<unit>/outbound/**',
 
     '@acme-core/modules/<unit>/infrastructure/cache',

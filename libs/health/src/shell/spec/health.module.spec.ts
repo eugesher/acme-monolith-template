@@ -4,9 +4,10 @@ import { LoggerModule, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 
 import { AppNameEnum } from '@acme-libs/kernel';
+import { LoggerPortModule } from '@acme-libs/observability';
 import { CACHE_PORT } from '@acme-libs/contracts/cache';
 
-import { HealthController } from '../health.controller';
+import { HealthController } from '../../presentation';
 import { HealthModule } from '../health.module';
 
 describe('HealthModule', () => {
@@ -30,6 +31,7 @@ describe('HealthModule', () => {
     @Module({
       imports: [
         LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
+        LoggerPortModule,
         DependenciesModule,
         HealthModule.forRoot(AppNameEnum.STAFF_APP),
       ],

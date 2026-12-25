@@ -45,7 +45,7 @@ describe('awaited arguments', () => {
 
   it('a spec keeps the selectors of the root config without the awaited arguments', async () => {
     const source = (await lintConfigFor(
-      'apps/staff-app/src/features/product/application/cases/__fixture__.ts',
+      'apps/staff-app/src/features/product/infrastructure/persistence/__fixture__.ts',
     )) as { rules: Record<string, [unknown, ...object[]]> };
     const spec = (await lintConfigFor(
       'apps/staff-app/src/features/product/application/cases/spec/__fixture__.spec.ts',

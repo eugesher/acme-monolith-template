@@ -1,14 +1,16 @@
 import { Injectable, type ClassProvider } from '@nestjs/common';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import type { EntityTarget, ObjectLiteral, Repository } from 'typeorm';
+import type { EntityTarget, ObjectLiteral } from 'typeorm';
 
-import { ORM_HOST_PORT, type IOrmHostPort } from '../../outbound';
+import { ORM_PORT, type IHostedRepository, type IOrmPort } from '@acme-libs/contracts/database';
+
+import { HostedRepository } from '../../../repository/hosted.repository';
 
 @Injectable()
-export class OrmHostAdapter implements IOrmHostPort {
-  public static readonly PROVIDER: ClassProvider<IOrmHostPort> = {
-    provide: ORM_HOST_PORT,
+export class OrmHostAdapter implements IOrmPort {
+  public static readonly PROVIDER: ClassProvider<IOrmPort> = {
+    provide: ORM_PORT,
     useClass: OrmHostAdapter,
   };
 
@@ -16,7 +18,9 @@ export class OrmHostAdapter implements IOrmHostPort {
 
   public getRepository<Entity extends ObjectLiteral>(
     entity: EntityTarget<Entity>,
-  ): Repository<Entity> {
-    return this.transactionHost.tx.getRepository(entity);
+  ): IHostedRepository<Entity> {
+    const repository = this.transactionHost.tx.getRepository(entity);
+
+    return new HostedRepository(repository.target, repository.manager, repository.queryRunner);
   }
 }

@@ -1,28 +1,16 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-
 import type { Maybe } from '@acme-libs/toolkit';
 import type { ICacheWrapCommand } from '@acme-libs/contracts/cache';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import {
-  CACHE_STORE_PORT,
-  CACHE_TRACER_PORT,
-  type ICacheStorePort,
-  type ICacheTracerPort,
-  type ICacheTracerSpanCommand,
-} from '../../outbound';
+import type { ICacheStorePort, ICacheTracerPort, ICacheTracerSpanCommand } from '../../outbound';
 
-@Injectable()
 export class CacheWrapCase {
   private readonly inFlight = new Map<string, Promise<unknown>>();
 
   constructor(
-    @Inject(CACHE_STORE_PORT)
     private readonly store: ICacheStorePort,
-    @Inject(CACHE_TRACER_PORT)
     private readonly tracer: ICacheTracerPort,
-    @InjectPinoLogger(CacheWrapCase.name)
-    private readonly logger: PinoLogger,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute<T>(command: ICacheWrapCommand<T>): Promise<T> {

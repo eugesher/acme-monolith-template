@@ -180,7 +180,7 @@ describe('lib entry points', () => {
     async (file) => {
       await expect({
         file,
-        code: 'import { CACHE_KEYS, CACHE_PORT } from "@acme-libs/contracts/cache";',
+        code: 'import { CACHE_PORT } from "@acme-libs/contracts/cache";',
       }).toPassArchitectureLint();
     },
   );
@@ -231,7 +231,7 @@ describe('lib entry points', () => {
   it('the health probes MAY import the cache contracts by their alias', async () => {
     await expect({
       file: 'libs/health/src/infrastructure/dependency-probe/__fixture__.ts',
-      code: 'import { CACHE_KEYS, CACHE_PORT } from "@acme-libs/contracts/cache";',
+      code: 'import { CACHE_PORT } from "@acme-libs/contracts/cache";',
     }).toPassArchitectureLint();
   });
 

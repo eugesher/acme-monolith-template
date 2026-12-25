@@ -1,5 +1,5 @@
 export const libsToolkit = {
   category: 'libs',
   lib: 'toolkit',
-  allow: ['crypto'],
+  allow: ['crypto', '@acme-libs/contracts/observability'],
 };

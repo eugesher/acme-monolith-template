@@ -14,7 +14,7 @@ describe('LocalStorageTransactionalAfterCommitCase', () => {
     host.isActive.mockReturnValue(true);
     context = { run: jest.fn(), setHooks: jest.fn(), getHooks: jest.fn() };
     context.getHooks.mockReturnValue([]);
-    afterCommitCase = new LocalStorageTransactionalAfterCommitCase(host, context);
+    afterCommitCase = new LocalStorageTransactionalAfterCommitCase(context, host);
   });
 
   describe('execute', () => {

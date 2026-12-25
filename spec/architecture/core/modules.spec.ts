@@ -394,7 +394,7 @@ describe('core modules', () => {
     it('infrastructure MAY take the cache port to drop the keys a write makes stale', async () => {
       await expect({
         file: 'core/modules/src/__ledger-fixture__/infrastructure/cache/__fixture__.ts',
-        code: 'import { CACHE_KEYS, CACHE_PORT } from "@acme-libs/contracts/cache";',
+        code: 'import { CACHE_PORT } from "@acme-libs/contracts/cache";',
       }).toPassArchitectureLint();
     });
 

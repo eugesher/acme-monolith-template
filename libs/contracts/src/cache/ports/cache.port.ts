@@ -1,4 +1,4 @@
-import type { Maybe } from '@acme-libs/toolkit';
+import type { Maybe, PortToken } from '@acme-libs/toolkit';
 
 import type { ICacheWrapCommand } from '../types';
 
@@ -8,4 +8,4 @@ export interface ICachePort {
   wrap<T>(command: ICacheWrapCommand<T>): Promise<T>;
 }
 
-export const CACHE_PORT = Symbol('CACHE_PORT');
+export const CACHE_PORT: PortToken<ICachePort> = Symbol('CACHE_PORT');

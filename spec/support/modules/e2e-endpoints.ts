@@ -6,9 +6,8 @@ const ROOT: string = path.resolve(__dirname, '../../..');
 const APPS = 'apps';
 const LIBS = 'libs';
 const SHARED_SECTIONS = 'libs/testing/src';
-const APP_CONTROLLER =
-  /^apps\/([^/]+)\/src\/(.+)\/(?:presentation|shell)\/([^/]+)\.controller\.ts$/;
-const LIB_CONTROLLER = /^libs\/([^/]+)\/src\/(?:.+\/)?shell\/([^/]+)\.controller\.ts$/;
+const APP_CONTROLLER = /^apps\/([^/]+)\/src\/(.+)\/presentation\/([^/]+)\.controller\.ts$/;
+const LIB_CONTROLLER = /^libs\/([^/]+)\/src\/(?:.+\/)?presentation\/([^/]+)\.controller\.ts$/;
 const MODULE = /\/shell\/[^/]+\.module\.ts$/;
 const CASE = /\bit(\.each\([\s\S]*?\))?\(/;
 

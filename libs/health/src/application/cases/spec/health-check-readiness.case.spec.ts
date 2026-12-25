@@ -13,7 +13,6 @@ describe('HealthCheckReadinessCase', () => {
   describe('execute', () => {
     it('is ready when every dependency is ok, and logs nothing', async () => {
       const checkReadinessCase = new HealthCheckReadinessCase(
-        AppNameEnum.CUSTOMER_APP,
         {
           probeAll: () =>
             Promise.resolve({
@@ -24,7 +23,7 @@ describe('HealthCheckReadinessCase', () => {
         logger,
       );
 
-      const view = await checkReadinessCase.execute();
+      const view = await checkReadinessCase.execute(AppNameEnum.CUSTOMER_APP);
 
       expect(view).toEqual({
         status: 'ready',
@@ -39,7 +38,6 @@ describe('HealthCheckReadinessCase', () => {
 
     it('is not ready when ANY dependency fails, and names the failures in the log', async () => {
       const checkReadinessCase = new HealthCheckReadinessCase(
-        AppNameEnum.CUSTOMER_APP,
         {
           probeAll: () =>
             Promise.resolve({
@@ -50,7 +48,7 @@ describe('HealthCheckReadinessCase', () => {
         logger,
       );
 
-      const view = await checkReadinessCase.execute();
+      const view = await checkReadinessCase.execute(AppNameEnum.CUSTOMER_APP);
 
       expect(view).toEqual({
         status: 'not-ready',

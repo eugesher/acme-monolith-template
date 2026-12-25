@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 
 import { HealthDependencyStatusEnum } from '@acme-libs/kernel';
 import { DeadlineHelper } from '@acme-libs/toolkit';
-import { CACHE_KEYS, CACHE_PORT, type ICachePort } from '@acme-libs/contracts/cache';
+import { CACHE_PORT, type ICachePort } from '@acme-libs/contracts/cache';
 
 import {
   HEALTH_DEPENDENCY_PROBE_PORT,
@@ -19,6 +19,7 @@ export class HealthDependencyProbeAdapter implements IHealthDependencyProbePort 
     useClass: HealthDependencyProbeAdapter,
   };
 
+  private static readonly CACHE_KEY = 'acme:health:probe';
   private static readonly TIMEOUT_MS = 1000;
 
   constructor(
@@ -30,7 +31,9 @@ export class HealthDependencyProbeAdapter implements IHealthDependencyProbePort 
   public async probeAll(): Promise<IHealthDependenciesView> {
     const [database, cache] = await Promise.all([
       HealthDependencyProbeAdapter.timed(() => this.dataSource.query('SELECT 1')),
-      HealthDependencyProbeAdapter.timed(() => this.cache.get(CACHE_KEYS.healthProbe())),
+      HealthDependencyProbeAdapter.timed(() =>
+        this.cache.get(HealthDependencyProbeAdapter.CACHE_KEY),
+      ),
     ]);
 
     return { database, cache };

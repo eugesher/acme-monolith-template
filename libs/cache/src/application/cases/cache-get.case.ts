@@ -1,20 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
-
 import type { Maybe } from '@acme-libs/toolkit';
 
-import {
-  CACHE_STORE_PORT,
-  CACHE_TRACER_PORT,
-  type ICacheStorePort,
-  type ICacheTracerPort,
-} from '../../outbound';
+import type { ICacheStorePort, ICacheTracerPort } from '../../outbound';
 
-@Injectable()
 export class CacheGetCase {
   constructor(
-    @Inject(CACHE_STORE_PORT)
     private readonly store: ICacheStorePort,
-    @Inject(CACHE_TRACER_PORT)
     private readonly tracer: ICacheTracerPort,
   ) {}
 

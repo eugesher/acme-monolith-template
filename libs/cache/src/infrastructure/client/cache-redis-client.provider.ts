@@ -5,7 +5,7 @@ import type { FactoryProvider } from '@nestjs/common';
 
 import { RedisConfigHelper } from '@acme-libs/config';
 
-import { CACHE_REDIS_CLIENT_TOKEN } from '../../outbound';
+import { CACHE_REDIS_CLIENT_TOKEN } from './tokens/cache-redis-client.token';
 
 export class CacheRedisClientProvider {
   public static readonly PROVIDER: FactoryProvider<Redis> = {

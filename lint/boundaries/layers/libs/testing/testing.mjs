@@ -23,7 +23,7 @@ export const libsTesting = {
     'typeorm',
 
     '@acme-libs/app',
-    '@acme-libs/cache/outbound',
+    '@acme-libs/cache/infrastructure/client/tokens',
     '@acme-libs/domain',
     '@acme-libs/kernel',
     '@acme-libs/openapi',

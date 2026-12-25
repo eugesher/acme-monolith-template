@@ -1,6 +1,7 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
-import { CACHE_KEYS, CACHE_PORT, type ICachePort } from '@acme-libs/contracts/cache';
+import { CACHE_PORT, type ICachePort } from '@acme-libs/contracts/cache';
+import { PRODUCT_CORE_CATALOG_CACHE_KEYS } from '@acme-core/contracts/product';
 import type { IPage } from '@acme-libs/toolkit';
 
 import {
@@ -28,7 +29,7 @@ export class CatalogCacheAdapter implements ICatalogCachePort {
   public async read(command: ICatalogCacheReadCommand): Promise<IPage<ICatalogProductView>> {
     const { page, limit, compute } = command;
     const { ttlMs } = this;
-    const key = CACHE_KEYS.catalogPage(page, limit);
+    const key = PRODUCT_CORE_CATALOG_CACHE_KEYS.page(page, limit);
 
     return await this.cache.wrap({ key, ttlMs, compute });
   }

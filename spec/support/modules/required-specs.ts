@@ -7,7 +7,7 @@ const TOPS = ['apps', 'core', 'libs'];
 const SKIPPED = new Set(['node_modules', 'dist', 'spec', 'test']);
 const INPUT_DTO = /\.(request|query|param)\.dto\.ts$/;
 const LIB_MODULE = /^libs\/.+\/shell\/[^/]+\.module\.ts$/;
-const UNWANTED_SPEC = /\/(presentation|shell)\/spec\/[^/]+\.(controller|facade)\.spec\.ts$/;
+const UNWANTED_SPEC = /\/presentation\/spec\/[^/]+\.(controller|facade)\.spec\.ts$/;
 
 function* sourceFiles(relPath: string, skipped: Set<string> = SKIPPED): Generator<string> {
   const entries = readdirSync(path.join(ROOT, relPath), { withFileTypes: true });

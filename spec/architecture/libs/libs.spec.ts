@@ -27,6 +27,7 @@ describe('libs', () => {
       'libs/contracts/src/credentials/index.ts',
       'libs/contracts/src/database/index.ts',
       'libs/contracts/src/local-storage/index.ts',
+      'libs/contracts/src/observability/index.ts',
       'core/modules/src/__ledger-fixture__/index.ts',
       'apps/__libs-fixture__/src/features/product/index.ts',
     ]);
@@ -62,13 +63,24 @@ describe('libs', () => {
     ['toolkit', []],
     ['domain', []],
     ['auth', ['kernel', 'toolkit', 'domain']],
-    ['cache', ['kernel', 'toolkit', 'domain', 'config']],
+    ['cache/application', ['kernel', 'toolkit', 'domain']],
+    ['cache/infrastructure', ['kernel', 'toolkit', 'domain', 'config']],
+    ['cache/shell', ['kernel', 'toolkit', 'domain', 'observability']],
     ['config', ['kernel', 'toolkit', 'domain']],
-    ['credentials', ['kernel', 'toolkit', 'domain']],
-    ['database', ['kernel', 'toolkit', 'domain', 'config', 'local-storage']],
-    ['health', ['kernel', 'toolkit', 'domain']],
+    ['credentials/infrastructure', ['kernel', 'toolkit', 'domain']],
+    ['credentials/shell', ['kernel', 'toolkit', 'domain', 'observability']],
+    ['database/repository', ['kernel', 'toolkit', 'domain']],
+    ['database/orm/infrastructure', ['kernel', 'toolkit', 'domain']],
+    [
+      'database/orm/shell',
+      ['kernel', 'toolkit', 'domain', 'config', 'local-storage', 'observability'],
+    ],
+    ['health/infrastructure', ['kernel', 'toolkit', 'domain']],
+    ['health/shell', ['kernel', 'toolkit', 'domain', 'observability']],
     ['http', ['kernel', 'toolkit', 'domain', 'config', 'database', 'observability']],
-    ['local-storage', ['kernel', 'toolkit', 'domain', 'observability']],
+    ['local-storage/setup', ['kernel', 'toolkit', 'domain', 'observability']],
+    ['local-storage/transactional/infrastructure', ['kernel', 'toolkit', 'domain']],
+    ['local-storage/transactional/shell', ['kernel', 'toolkit', 'domain', 'observability']],
     ['observability', ['kernel', 'toolkit', 'domain', 'config']],
     ['openapi', ['kernel', 'toolkit', 'domain', 'http']],
     ['queue', ['kernel', 'toolkit', 'domain', 'config']],
@@ -92,22 +104,23 @@ describe('libs', () => {
       'toolkit',
     ];
 
-    const others = libs.filter((lib) => lib !== from);
+    const [own, ...folder] = from.split('/');
+    const file = ['libs', own, 'src', ...folder, '__fixture__.ts'].join('/');
+    const others = libs.filter((lib) => lib !== own);
     const reachable = others.filter((lib) => allowed.includes(lib));
     const unreachable = others.filter((lib) => !allowed.includes(lib));
 
     for (const to of reachable) {
       await expect({
-        file: `libs/${from}/src/__fixture__.ts`,
-        code: `import { x } from "../../${to}/src";`,
+        file,
+        code: `import { x } from "@acme-libs/${to}";`,
       }).toPassArchitectureLint();
     }
 
     for (const to of unreachable) {
-      await expect({
-        file: `libs/${from}/src/__fixture__.ts`,
-        code: `import { x } from "../../${to}/src";`,
-      }).toBreakRule('boundaries/dependencies');
+      await expect({ file, code: `import { x } from "@acme-libs/${to}";` }).toBreakRule(
+        'boundaries/dependencies',
+      );
     }
   });
 
@@ -144,13 +157,20 @@ describe('libs', () => {
     ['http', []],
     ['kernel', []],
     ['local-storage', ['local-storage']],
-    ['observability', []],
+    ['observability', ['observability']],
     ['openapi', []],
     ['queue', []],
     ['testing', []],
-    ['toolkit', []],
+    ['toolkit', ['observability']],
   ])('%s may import only the contracts of %j', async (from, allowed) => {
-    const contracts = ['auth', 'cache', 'credentials', 'database', 'local-storage'];
+    const contracts = [
+      'auth',
+      'cache',
+      'credentials',
+      'database',
+      'local-storage',
+      'observability',
+    ];
 
     const reachable = contracts.filter((contract) => allowed.includes(contract));
     const unreachable = contracts.filter((contract) => !allowed.includes(contract));
