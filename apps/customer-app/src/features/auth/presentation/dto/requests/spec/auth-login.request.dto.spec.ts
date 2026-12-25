@@ -15,6 +15,17 @@ describe('AuthLoginRequestDto', () => {
     expect(errors).toEqual([]);
   });
 
+  it('accepts an email with a quoted name', () => {
+    const dto = plainToInstance(AuthLoginRequestDto, {
+      email: '"ann smith"@example.com',
+      password: 'secret',
+    });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toEqual([]);
+  });
+
   it('trims the email before it checks it and keeps the password as sent', () => {
     const dto = plainToInstance(AuthLoginRequestDto, {
       email: ' ann@example.com ',

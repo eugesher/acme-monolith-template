@@ -50,6 +50,12 @@ describe('CacheStoreAdapter', () => {
 
       expect(value).toBeUndefined();
     });
+
+    it('lets a stored value that is not JSON reject', async () => {
+      redis.get.mockResolvedValue('{"a":');
+
+      await expect(store.get('k')).rejects.toThrow(SyntaxError);
+    });
   });
 
   describe('set', () => {

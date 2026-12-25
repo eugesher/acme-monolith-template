@@ -60,6 +60,12 @@ describe('LedgerGetManyQueryDto', () => {
       'subjectId',
       'maxLength',
     ],
+    [
+      'a list of subject ids',
+      { subjectType: 'product', subjectId: ['1', '2'] },
+      'subjectId',
+      'isString',
+    ],
     ['a subject id without its type', { subjectId: '12' }, 'subjectId', 'requiresField'],
     [
       'a correlation id that is not a UUID',

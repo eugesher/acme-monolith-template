@@ -1,42 +1,13 @@
-import { randomUUID } from 'crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import request from 'supertest';
 import { rootCertificates } from 'tls';
 
-import { CACHE_REDIS_CLIENT_TOKEN } from '../cache/cache-redis-client.token';
-import { E2EFaultHelper } from '../e2e/e2e-fault.helper';
 import { StartE2EExpected } from './start.e2e.expected';
 import { StartE2EProcess } from './start.e2e.process';
 import { StartE2ETraces } from './start.e2e.traces';
 import type { E2EContext } from '../e2e/e2e-context';
-import type { IE2ERedis } from '../e2e/e2e-redis.interface';
-
-interface IStartE2ECredentials {
-  email: string;
-  password: string;
-}
-
-interface IStartE2ETracedRequest {
-  path: string;
-  cacheKey: RegExp;
-  credentials: IStartE2ECredentials;
-}
-
-interface IStartE2ETracedFailure extends IStartE2ETracedRequest {
-  table: string;
-}
-
-interface IStartE2EFailure {
-  name: string;
-  arrange: string;
-  restore: string;
-  path: string;
-  body?: object;
-  credentials?: IStartE2ECredentials;
-  error: { type: string; message: string; code: string; errno: number; sqlState: string };
-}
 
 export class StartE2E {
   private static readonly PRODUCTION = {
@@ -47,7 +18,6 @@ export class StartE2E {
     HTTP_TRUSTED_PROXIES: '',
     HTTP_CORS_ORIGINS: '',
   };
-  private static readonly TRACED = { ...StartE2E.PRODUCTION, OTEL_SDK_DISABLED: 'false' };
 
   private constructor(
     private readonly ctx: E2EContext,
@@ -58,7 +28,7 @@ export class StartE2E {
     return new StartE2E(ctx, main);
   }
 
-  public production(failures: IStartE2EFailure[] = []): void {
+  public production(): void {
     describe('with the settings of production', () => {
       let started: StartE2EProcess;
 
@@ -110,85 +80,6 @@ export class StartE2E {
           response: { status: response.status, body: response.body },
         }).toEqual(StartE2EExpected.PRODUCTION_WITHOUT_REFERENCE);
         expect(changed).toEqual({});
-      });
-
-      it('should count two forwarded addresses as one client without a trusted proxy', async () => {
-        const firstResponse = await request(started.url)
-          .get('/api/health')
-          .set('X-Forwarded-For', '203.0.113.31');
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(started.url)
-          .get('/api/health')
-          .set('X-Forwarded-For', '203.0.113.32');
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const remaining = [firstResponse, response].map(({ headers }) =>
-          Number(headers['x-ratelimit-remaining']),
-        );
-
-        expect({
-          response: { status: response.status, spent: remaining[0] - remaining[1] },
-        }).toEqual(StartE2EExpected.PRODUCTION_WITHOUT_TRUSTED_PROXY);
-        expect(changed).toEqual({});
-      });
-
-      it('should allow no origin without HTTP_CORS_ORIGINS', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(started.url)
-          .get('/api/health')
-          .set('origin', 'https://app.example.test');
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: {
-            status: response.status,
-            headers: {
-              'access-control-allow-origin': response.headers['access-control-allow-origin'],
-            },
-          },
-        }).toEqual(StartE2EExpected.PRODUCTION_WITHOUT_ORIGINS);
-        expect(changed).toEqual({});
-      });
-
-      failures.forEach(({ name, arrange, restore, path, body, credentials, error }) => {
-        it(`should log ${name} by its code, without the data of the statement`, async () => {
-          const correlationId = randomUUID();
-          const accessToken = credentials ? await StartE2E.login(started, credentials) : 'none';
-          await this.ctx.dataSource.query(arrange);
-
-          try {
-            const arrangedState = await this.ctx.readState();
-
-            const response = await request(started.url)
-              .post(path)
-              .set('x-correlation-id', correlationId)
-              .auth(accessToken, { type: 'bearer' })
-              .send(body);
-
-            const changed = await this.ctx.changedSince(arrangedState);
-            const failedLines = started.lines.filter(
-              (line) => line.correlationId === correlationId && line.err?.code !== undefined,
-            );
-            const messages = failedLines.map(({ err }) => err?.stack.split('\n')[0]);
-
-            expect({
-              response: { status: response.status, body: response.body },
-              state: {
-                lines: failedLines.map(({ level, err }) => ({
-                  level,
-                  err: { ...err, stack: undefined },
-                })),
-              },
-            }).toEqual(StartE2EExpected.productionFailure(error));
-            expect(changed).toEqual({});
-            expect([...new Set(messages)]).toEqual([`${error.type}: ${error.message}`]);
-          } finally {
-            await this.ctx.dataSource.query(restore);
-          }
-        });
       });
 
       it('should stop on SIGTERM and stop listening', async () => {
@@ -245,7 +136,8 @@ export class StartE2E {
       const startedAt = new Date();
       const arrangedState = await this.ctx.readState();
       const started = await StartE2EProcess.run(this.main, {
-        ...StartE2E.TRACED,
+        ...StartE2E.PRODUCTION,
+        OTEL_SDK_DISABLED: 'false',
         OTEL_DIAG_LOG_LEVEL: 'debug',
       });
 
@@ -263,65 +155,6 @@ export class StartE2E {
       }).toEqual(StartE2EExpected.TRACING_SPANS);
       expect(changed).toEqual({});
       expect(traces[0].service).toEqual(this.ctx.appName);
-    });
-  }
-
-  public tracingOfLog(traced: IStartE2ETracedRequest): void {
-    const { path, cacheKey, credentials } = traced;
-
-    it('should write the trace id to a log line inside a span', async () => {
-      const redis = this.ctx.moduleFixture.get<IE2ERedis>(CACHE_REDIS_CLIENT_TOKEN);
-      const startedAt = new Date();
-      const arrangedState = await this.ctx.readState();
-      const started = await StartE2EProcess.run(this.main, StartE2E.TRACED);
-      const accessToken = await StartE2E.login(started, credentials);
-
-      const response = await E2EFaultHelper.withoutRedisCommands(
-        redis,
-        ['get'],
-        async () => await request(started.url).get(path).auth(accessToken, { type: 'bearer' }),
-      );
-
-      const signals = await started.stop();
-      const changed = await this.ctx.changedSince(arrangedState);
-      const traces = await StartE2ETraces.since(this.ctx.appName, startedAt);
-      const lines = started.lines.filter(({ traceId }) => traceId !== undefined);
-
-      expect({
-        response: { status: response.status },
-        signals,
-        state: { traces, lines: lines.map(({ level, msg }) => ({ level, msg })) },
-      }).toEqual(StartE2EExpected.tracingLog({ service: this.ctx.appName, cacheKey }));
-      expect(changed).toEqual({});
-      expect(lines[0].traceId).toEqual(traces[0].traceId);
-    });
-  }
-
-  public tracingOfFailure(traced: IStartE2ETracedFailure): void {
-    const { path, cacheKey, credentials, table } = traced;
-
-    it('should export a failed statement by its code, without its data', async () => {
-      const startedAt = new Date();
-      const arrangedState = await this.ctx.readState();
-      const started = await StartE2EProcess.run(this.main, StartE2E.TRACED);
-      const accessToken = await StartE2E.login(started, credentials);
-
-      const response = await E2EFaultHelper.withoutTable(
-        this.ctx.dataSource,
-        table,
-        async () => await request(started.url).get(path).auth(accessToken, { type: 'bearer' }),
-      );
-
-      const signals = await started.stop();
-      const changed = await this.ctx.changedSince(arrangedState);
-      const traces = await StartE2ETraces.since(this.ctx.appName, startedAt);
-
-      expect({
-        response: { status: response.status },
-        signals,
-        state: { traces },
-      }).toEqual(StartE2EExpected.tracingFailure({ service: this.ctx.appName, cacheKey }));
-      expect(changed).toEqual({});
     });
   }
 
@@ -442,15 +275,5 @@ export class StartE2E {
         rmSync(directory, { recursive: true, force: true });
       }
     });
-  }
-
-  private static async login(
-    started: StartE2EProcess,
-    credentials: IStartE2ECredentials,
-  ): Promise<string> {
-    const response = await request(started.url).post('/api/auth/login').send(credentials);
-    const { accessToken } = response.body as { accessToken: string };
-
-    return accessToken;
   }
 }

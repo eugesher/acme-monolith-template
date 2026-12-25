@@ -27,6 +27,21 @@ describe('LedgerEntryAggregate', () => {
       });
     });
 
+    it('keeps an entry of the system without an actor', () => {
+      const candidate = LedgerEntryAggregate.initCandidate({
+        operationKey: 'product-archived:12',
+        subjectType: 'product',
+        subjectId: '12',
+        action: 'product-archived',
+        actorType: 'system',
+        actorId: null,
+        payload: { previousStatus: 'active' },
+        occurredAt: '2026-01-01T00:00:00.000Z',
+      });
+
+      expect(candidate).toMatchObject({ actorType: 'system', actorId: null });
+    });
+
     it.each([
       [
         'a blank operation key',

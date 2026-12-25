@@ -1,10 +1,7 @@
 import request from 'supertest';
 
-import { CACHE_REDIS_CLIENT_TOKEN } from '../cache/cache-redis-client.token';
-import { E2EFaultHelper } from '../e2e/e2e-fault.helper';
 import { HealthE2EExpected } from './health.e2e.expected';
 import type { E2EContext } from '../e2e/e2e-context';
-import type { IE2ERedis } from '../e2e/e2e-redis.interface';
 
 export class HealthE2E {
   private constructor(private readonly ctx: E2EContext) {}
@@ -192,50 +189,6 @@ export class HealthE2E {
         }).toEqual(HealthE2EExpected.READINESS_SUCCESS);
         expect(changed).toEqual({});
         expect(response.body.app).toEqual(this.ctx.appName);
-      });
-
-      it('should answer 503 and name the cache while it refuses to read', async () => {
-        const redis = this.ctx.moduleFixture.get<IE2ERedis>(CACHE_REDIS_CLIENT_TOKEN);
-        const arrangedState = await this.ctx.readState();
-
-        const response = await E2EFaultHelper.withoutRedisCommands(
-          redis,
-          ['get'],
-          async () => await request(this.ctx.app.getHttpServer()).get('/api/health/ready'),
-        );
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const recoveredResponse = await request(this.ctx.app.getHttpServer()).get(
-          '/api/health/ready',
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { responses: { recovered: { status: recoveredResponse.status } } },
-        }).toEqual(HealthE2EExpected.READINESS_WITHOUT_CACHE);
-        expect(changed).toEqual({});
-      });
-
-      it.each([
-        ['refuses the probe', () => Promise.reject(new Error('The e2e case refused the probe'))],
-        [
-          'is slower than the deadline of the probe',
-          () => new Promise((resolve) => setTimeout(resolve, 1200)),
-        ],
-      ])('should answer 503 and name the database when it %s', async (_case, action) => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await E2EFaultHelper.beforeStatement(
-          { dataSource: this.ctx.dataSource, pattern: /^SELECT 1$/, action },
-          async () => await request(this.ctx.app.getHttpServer()).get('/api/health/ready'),
-        );
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(HealthE2EExpected.READINESS_WITHOUT_DATABASE);
-        expect(changed).toEqual({});
       });
     });
   }

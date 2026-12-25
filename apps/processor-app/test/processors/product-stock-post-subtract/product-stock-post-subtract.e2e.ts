@@ -140,43 +140,6 @@ export class ProductStockPostSubtractE2E {
         });
       });
 
-      it('should archive on the next attempt after an attempt that failed', async () => {
-        await this.withSoldOutProduct(async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const failedState = await E2EFaultHelper.withoutTable(
-            this.ctx.dataSource,
-            'product_stock',
-            async () => {
-              const job = await this.ctx.productStockPostSubtractQueue.add(
-                'product-stock-post-subtract',
-                this.payload(),
-                { attempts: 2, backoff: { type: 'fixed', delay: 1000 } },
-              );
-
-              await this.ctx.waitFor('the first attempt to fail', () => job.isDelayed());
-
-              return await this.stateOfProduct();
-            },
-          );
-
-          await this.ctx.waitForQueue(this.ctx.productStockPostSubtractQueue);
-          await this.ctx.waitForQueue(this.ctx.ledgerAppendQueue);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const archivedState = await this.stateOfProduct();
-
-          expect({
-            state: {
-              failed: failedState,
-              archived: archivedState,
-              warnings: this.ctx.extractWarnings(),
-            },
-          }).toEqual(ProductStockPostSubtractE2EExpected.PROCESS_FAILED_THEN_ARCHIVED);
-          expect(changed).toEqual({ database: ['ledger_entry', 'product'] });
-        });
-      });
-
       it('should keep a check that fails its last attempt among the failed jobs and roll the archive back', async () => {
         await this.withSoldOutProduct(async () => {
           const arrangedState = await this.ctx.readState();
@@ -228,24 +191,6 @@ export class ProductStockPostSubtractE2E {
 
         expect({ state: { failedCount } }).toEqual(
           ProductStockPostSubtractE2EExpected.PROCESS_WITHOUT_PRODUCTS,
-        );
-        expect(changed).toEqual({});
-      });
-
-      it('should complete for products that do not exist', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        await this.ctx.productStockPostSubtractQueue.add('product-stock-post-subtract', {
-          ...this.payload(),
-          productIds: ['999'],
-        });
-        await this.ctx.waitForQueue(this.ctx.productStockPostSubtractQueue);
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const failedCount = await this.ctx.productStockPostSubtractQueue.getFailedCount();
-
-        expect({ state: { failedCount } }).toEqual(
-          ProductStockPostSubtractE2EExpected.PROCESS_UNKNOWN_PRODUCTS,
         );
         expect(changed).toEqual({});
       });

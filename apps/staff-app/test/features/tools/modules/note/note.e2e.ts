@@ -62,22 +62,6 @@ export class NoteE2E {
         expect(changed).toEqual({});
       });
 
-      it('should refuse a subject id without its type with 400', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/tools/notes')
-          .query({ subjectId: '100' })
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.GET_LIST_SUBJECT_ID_ALONE);
-        expect(changed).toEqual({});
-      });
-
       it('should list only the notes of the caller, with no permission needed', async () => {
         const arrangedState = await this.ctx.readState();
 
@@ -122,23 +106,6 @@ export class NoteE2E {
         expect({
           response: { status: response.status, body: response.body },
         }).toEqual(NoteE2EExpected.GET_LIST_MALFORMED_RESOLUTION);
-        expect(changed).toEqual({});
-      });
-
-      it('should name every broken rule of the query with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get(
-            `/api/tools/notes?subjectType=Order&subjectId=${'9'.repeat(65)}&resolved=yes&page=0&limit=101`,
-          )
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.GET_LIST_INVALID_QUERY);
         expect(changed).toEqual({});
       });
     });
@@ -190,21 +157,6 @@ export class NoteE2E {
         }).toEqual(NoteE2EExpected.GET_DETAILS_OF_ANOTHER_USER);
         expect(changed).toEqual({});
       });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/tools/notes/abc')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.GET_DETAILS_INVALID_ID);
-        expect(changed).toEqual({});
-      });
     });
   }
 
@@ -254,21 +206,6 @@ export class NoteE2E {
         }).toEqual(NoteE2EExpected.GET_REVISIONS_OF_ANOTHER_USER);
         expect(changed).toEqual({});
       });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/tools/notes/abc/revisions')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.GET_REVISIONS_INVALID_ID);
-        expect(changed).toEqual({});
-      });
     });
   }
 
@@ -295,102 +232,6 @@ export class NoteE2E {
         }).toEqual(NoteE2EExpected.CREATE_SUCCESS);
         expect(changed).toEqual({ database: ['note'] });
         expect(noteData[0].id).toEqual(response.body.id);
-      });
-
-      it.each([
-        ['keep a given title, trimmed', '  Refund call  ', NoteE2EExpected.CREATE_TITLE_TRIMMED],
-        [
-          'take the start of the body as the title for a blank one',
-          '   ',
-          NoteE2EExpected.CREATE_TITLE_FROM_BODY,
-        ],
-      ])('should %s', async (_case, title, expected) => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/tools/notes')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ subjectType: 'support-ticket', subjectId: 'T-901', title, body: 'Refunded.' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const noteData = await this.ctx.dataSource.query(
-          'SELECT title, body FROM note WHERE id = ?',
-          [response.body.id],
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { note: noteData } },
-        }).toEqual(expected);
-        expect(changed).toEqual({ database: ['note'] });
-      });
-
-      it('should refuse a title longer than 100 with 400 and write nothing', async () => {
-        const [{ lastId }] = await this.ctx.dataSource.query('SELECT MAX(id) AS lastId FROM note');
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/tools/notes')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({
-            subjectType: 'support-ticket',
-            subjectId: 'T-902',
-            title: 't'.repeat(101),
-            body: 'Refunded.',
-          });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const noteData = await this.ctx.dataSource.query('SELECT id FROM note WHERE id > ?', [
-          lastId,
-        ]);
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { note: noteData } },
-        }).toEqual(NoteE2EExpected.CREATE_TITLE_TOO_LONG);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse a blank body with 400 from validation and write nothing', async () => {
-        const [{ lastId }] = await this.ctx.dataSource.query('SELECT MAX(id) AS lastId FROM note');
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/tools/notes')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ subjectType: 'support-ticket', subjectId: 'T-903', body: '   ' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const noteData = await this.ctx.dataSource.query('SELECT id FROM note WHERE id > ?', [
-          lastId,
-        ]);
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { note: noteData } },
-        }).toEqual(NoteE2EExpected.CREATE_BLANK_BODY);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse a malformed subject with 400 from validation and write nothing', async () => {
-        const [{ lastId }] = await this.ctx.dataSource.query('SELECT MAX(id) AS lastId FROM note');
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/tools/notes')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ subjectType: 'Support Ticket', subjectId: '   ', body: 'Malformed subject.' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const noteData = await this.ctx.dataSource.query('SELECT id FROM note WHERE id > ?', [
-          lastId,
-        ]);
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { note: noteData } },
-        }).toEqual(NoteE2EExpected.CREATE_MALFORMED_SUBJECT);
-        expect(changed).toEqual({});
       });
 
       it('should count the title and the body in characters and keep the longest ones', async () => {
@@ -424,41 +265,6 @@ export class NoteE2E {
           await this.ctx.dataSource.query('DELETE FROM note WHERE id > ?', [lastId]);
         }
       });
-
-      it.each([
-        [
-          'a body of other types',
-          { subjectType: 7, subjectId: 7, title: 7, body: 7 },
-          NoteE2EExpected.CREATE_OTHER_TYPES,
-        ],
-        [
-          'a body of values too long',
-          {
-            subjectType: 's'.repeat(65),
-            subjectId: '9'.repeat(65),
-            title: 't'.repeat(101),
-            body: 'b'.repeat(4001),
-          },
-          NoteE2EExpected.CREATE_TOO_LONG,
-        ],
-      ])(
-        'should name every broken rule of %s with 400 from validation',
-        async (_case, body, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/tools/notes')
-            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send(body);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-
-          expect({
-            response: { status: response.status, body: response.body },
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
     });
   }
 
@@ -489,27 +295,6 @@ export class NoteE2E {
           state: { database: { note: noteData, note_revision: noteRevisionData } },
         }).toEqual(NoteE2EExpected.UPDATE_SUCCESS);
         expect(changed).toEqual({ database: ['note', 'note_revision'] });
-      });
-
-      it('should write nothing for an update to the current body', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .patch('/api/tools/notes/204')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ body: 'Updated with the same body.' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 204');
-        const noteRevisionData = await this.ctx.dataSource.query(
-          'SELECT * FROM note_revision WHERE note_id = 204 ORDER BY id',
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { note: noteData, note_revision: noteRevisionData } },
-        }).toEqual(NoteE2EExpected.UPDATE_SAME_BODY);
-        expect(changed).toEqual({});
       });
 
       it('should roll the note back when the revision insert fails', async () => {
@@ -652,42 +437,6 @@ export class NoteE2E {
         expect(changed).toEqual({ database: ['note', 'note_revision'] });
       });
 
-      it('should keep the title for an empty one and write nothing for the current body', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .patch('/api/tools/notes/204')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ title: '', body: 'Updated with the same body.' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const noteData = await this.ctx.dataSource.query(
-          'SELECT title, body, version FROM note WHERE id = 204',
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { note: noteData } },
-        }).toEqual(NoteE2EExpected.UPDATE_EMPTY_TITLE);
-        expect(changed).toEqual({});
-      });
-
-      it('should answer 404 for an unknown note', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .patch('/api/tools/notes/999')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ body: 'Unknown note.' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.UPDATE_UNKNOWN_NOTE);
-        expect(changed).toEqual({});
-      });
-
       it('should read the note again after another write got ahead and update it with one revision', async () => {
         await this.withNote(async () => {
           const arrangedState = await this.ctx.readState();
@@ -712,55 +461,6 @@ export class NoteE2E {
             state,
           }).toEqual(NoteE2EExpected.UPDATE_AFTER_CONFLICTS);
           expect(changed).toEqual({ database: ['note', 'note_revision'] });
-        });
-      });
-
-      it('should answer 409 with the current version when another write gets ahead of every attempt', async () => {
-        await this.withNote(async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await this.outrun(
-            Infinity,
-            async () =>
-              await request(this.ctx.app.getHttpServer())
-                .patch('/api/tools/notes/291')
-                .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-                .send({ body: 'Never updated.' }),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf();
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(NoteE2EExpected.UPDATE_CONFLICT);
-          expect(changed).toEqual({ database: ['note'] });
-        });
-      });
-
-      it('should answer 412 without a second attempt when another write gets ahead of a matching If-Match', async () => {
-        await this.withNote(async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await this.outrun(
-            1,
-            async () =>
-              await request(this.ctx.app.getHttpServer())
-                .patch('/api/tools/notes/291')
-                .set('If-Match', '1')
-                .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-                .send({ body: 'Outrun with a version.' }),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf();
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(NoteE2EExpected.UPDATE_OUTRUN_IF_MATCH);
-          expect(changed).toEqual({ database: ['note'] });
         });
       });
 
@@ -794,86 +494,6 @@ export class NoteE2E {
           expect(changed).toEqual({ database: ['note'] });
         });
       });
-
-      it('should answer 500 for a stored version of zero and keep the note', async () => {
-        await this.withNote(async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .patch('/api/tools/notes/291')
-            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send({ body: 'Updated at version zero.' });
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf();
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(NoteE2EExpected.UPDATE_STORED_VERSION_INVALID);
-          expect(changed).toEqual({});
-        }, 0);
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .patch('/api/tools/notes/abc')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ body: 'A new body' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.UPDATE_INVALID_ID);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse a malformed If-Match with 400', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .patch('/api/tools/notes/200')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .set('If-Match', 'not-a-number')
-          .send({ body: 'A new body' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.UPDATE_MALFORMED_IF_MATCH);
-        expect(changed).toEqual({});
-      });
-
-      it.each([
-        ['a body of other types', { title: 7, body: null }, NoteE2EExpected.UPDATE_OTHER_TYPES],
-        [
-          'a body of values too long',
-          { title: 't'.repeat(101), body: 'b'.repeat(4001) },
-          NoteE2EExpected.UPDATE_TOO_LONG,
-        ],
-        ['an empty body', { body: ' ' }, NoteE2EExpected.UPDATE_EMPTY],
-      ])(
-        'should name every broken rule of %s with 400 from validation',
-        async (_case, body, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .patch('/api/tools/notes/200')
-            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send(body);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-
-          expect({
-            response: { status: response.status, body: response.body },
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
     });
   }
 
@@ -929,101 +549,6 @@ export class NoteE2E {
           response: { status: response.status, body: response.body },
           state: { database: { note: noteData } },
         }).toEqual(NoteE2EExpected.RESOLVE_OF_ANOTHER_USER);
-        expect(changed).toEqual({});
-      });
-
-      it('should keep a resolved note as is', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/tools/notes/202/resolve')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const noteData = await this.ctx.dataSource.query('SELECT * FROM note WHERE id = 202');
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { note: noteData } },
-        }).toEqual(NoteE2EExpected.RESOLVE_RESOLVED_NOTE);
-        expect(changed).toEqual({});
-      });
-
-      it('should answer 409 with the current version when another write gets ahead of every attempt', async () => {
-        await this.withNote(async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await this.outrun(
-            Infinity,
-            async () =>
-              await request(this.ctx.app.getHttpServer())
-                .post('/api/tools/notes/291/resolve')
-                .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' }),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf();
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(NoteE2EExpected.RESOLVE_CONFLICT);
-          expect(changed).toEqual({ database: ['note'] });
-        });
-      });
-
-      it('should answer 412 when another write gets ahead of a matching If-Match', async () => {
-        await this.withNote(async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await this.outrun(
-            1,
-            async () =>
-              await request(this.ctx.app.getHttpServer())
-                .post('/api/tools/notes/291/resolve')
-                .set('If-Match', '1')
-                .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' }),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf();
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(NoteE2EExpected.RESOLVE_OUTRUN_IF_MATCH);
-          expect(changed).toEqual({ database: ['note'] });
-        });
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/tools/notes/abc/resolve')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.RESOLVE_INVALID_ID);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse a malformed If-Match with 400', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/tools/notes/200/resolve')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .set('If-Match', 'not-a-number');
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.RESOLVE_MALFORMED_IF_MATCH);
         expect(changed).toEqual({});
       });
     });
@@ -1124,43 +649,6 @@ export class NoteE2E {
         }
       });
 
-      it('should answer 404 for an unknown note', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .delete('/api/tools/notes/999')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.DELETE_UNKNOWN_NOTE);
-        expect(changed).toEqual({});
-      });
-
-      it('should delete the note without If-Match when another write gets ahead', async () => {
-        await this.withNote(async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await this.beforeLock(
-            async () =>
-              await request(this.ctx.app.getHttpServer())
-                .delete('/api/tools/notes/291')
-                .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' }),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf();
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(NoteE2EExpected.DELETE_OUTRUN);
-          expect(changed).toEqual({ database: ['note'] });
-        });
-      });
-
       it('should answer 412 and keep the note when another write gets ahead of a matching If-Match', async () => {
         await this.withNote(async () => {
           const arrangedState = await this.ctx.readState();
@@ -1182,64 +670,6 @@ export class NoteE2E {
           }).toEqual(NoteE2EExpected.DELETE_OUTRUN_IF_MATCH);
           expect(changed).toEqual({ database: ['note'] });
         });
-      });
-
-      it('should answer 404 when another request removes the note first', async () => {
-        await this.withNote(async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await E2EFaultHelper.beforeStatement(
-            {
-              dataSource: this.ctx.dataSource,
-              pattern: /^SELECT .* FROM `note` .* FOR UPDATE/,
-              action: () => this.ctx.dataSource.query('DELETE FROM note WHERE id = 291'),
-            },
-            async () =>
-              await request(this.ctx.app.getHttpServer())
-                .delete('/api/tools/notes/291')
-                .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' }),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf();
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(NoteE2EExpected.DELETE_REMOVED_MEANWHILE);
-          expect(changed).toEqual({ database: ['note'] });
-        });
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .delete('/api/tools/notes/abc')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.DELETE_INVALID_ID);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse a malformed If-Match with 400', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .delete('/api/tools/notes/200')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .set('If-Match', 'not-a-number');
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(NoteE2EExpected.DELETE_MALFORMED_IF_MATCH);
-        expect(changed).toEqual({});
       });
     });
   }

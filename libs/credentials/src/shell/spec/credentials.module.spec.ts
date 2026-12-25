@@ -77,6 +77,11 @@ describe('CredentialsModule', () => {
       'access-secret-of-at-least-thirty-two-chars',
       { audience: 'staff', algorithm: 'HS512' as const },
     ],
+    [
+      'an expiry in the past',
+      'access-secret-of-at-least-thirty-two-chars',
+      { audience: 'staff', expiresIn: -1 },
+    ],
   ])('answers no subject for a token signed with %s', async (_case, secret, options) => {
     const credentials = app.get<ICredentialsPort>(CREDENTIALS_PORT);
     const token = await new JwtService({ secret }).signAsync({ sub: 'user-1' }, options);

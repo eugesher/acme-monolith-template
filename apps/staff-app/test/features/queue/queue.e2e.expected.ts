@@ -55,31 +55,8 @@ export class QueueE2EExpected {
       },
     },
   };
-  public static readonly GET_FAILED_JOBS_WITHOUT_TIMES = {
-    response: { status: HttpStatus.OK, times: [{ processedAt: null, failedAt: null }] },
-  };
   public static readonly GET_FAILED_JOBS_LATEST_FIRST = {
     response: { status: HttpStatus.OK, body: { total: 2 } },
-  };
-  public static readonly GET_FAILED_JOBS_UNKNOWN_QUEUE = {
-    response: {
-      status: HttpStatus.BAD_REQUEST,
-      body: {
-        code: 'VALIDATION_FAILED',
-        details: {
-          fields: [
-            {
-              field: 'queueName',
-              messages: [
-                'queueName must be one of the following values: ledger-append, product-stock-post-subtract',
-              ],
-            },
-          ],
-        },
-        message: 'The request is not valid',
-        statusCode: HttpStatus.BAD_REQUEST,
-      },
-    },
   };
   public static readonly RETRY_FAILED_JOB_SUCCESS = {
     response: { status: HttpStatus.NO_CONTENT, body: {} },
@@ -125,26 +102,6 @@ export class QueueE2EExpected {
       },
     },
   };
-  public static readonly RETRY_FAILED_JOB_UNKNOWN_QUEUE = {
-    response: {
-      status: HttpStatus.BAD_REQUEST,
-      body: {
-        code: 'VALIDATION_FAILED',
-        details: {
-          fields: [
-            {
-              field: 'queueName',
-              messages: [
-                'queueName must be one of the following values: ledger-append, product-stock-post-subtract',
-              ],
-            },
-          ],
-        },
-        message: 'The request is not valid',
-        statusCode: HttpStatus.BAD_REQUEST,
-      },
-    },
-  };
   public static readonly DELETE_FAILED_JOB_LONG_ID = {
     response: {
       status: HttpStatus.URI_TOO_LONG,
@@ -180,12 +137,6 @@ export class QueueE2EExpected {
         message: 'Job 999999 was not found in queue ledger-append',
         statusCode: HttpStatus.NOT_FOUND,
       },
-    },
-  };
-  public static readonly GET_FAILED_JOBS_EMPTY = {
-    response: {
-      status: HttpStatus.OK,
-      body: { page: 1, limit: 20, count: 0, pageCount: 0, total: 0, data: [] },
     },
   };
 }

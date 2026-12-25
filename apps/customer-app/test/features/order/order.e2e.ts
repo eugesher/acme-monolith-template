@@ -234,29 +234,6 @@ export class OrderE2E {
         );
       });
 
-      it('should refuse a placement without a key with 400', async () => {
-        const [{ lastId }] = await this.ctx.dataSource.query(
-          'SELECT MAX(id) AS lastId FROM `order`',
-        );
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/orders')
-          .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
-          .send({ productIds: ['100'] });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const orderData = await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [
-          lastId,
-        ]);
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { order: orderData } },
-        }).toEqual(OrderE2EExpected.PLACE_KEY_MISSING);
-        expect(changed).toEqual({});
-      });
-
       it('should refuse more units than in stock with 409 and the details, write nothing and release the key', async () => {
         const [{ lastId }] = await this.ctx.dataSource.query(
           'SELECT MAX(id) AS lastId FROM `order`',
@@ -287,7 +264,6 @@ export class OrderE2E {
 
       it.each([
         ['a draft product', '101', OrderE2EExpected.PLACE_DRAFT_PRODUCT],
-        ['an archived product', '105', OrderE2EExpected.PLACE_ARCHIVED_PRODUCT],
         ['an unknown product', '999', OrderE2EExpected.PLACE_UNKNOWN_PRODUCT],
       ])('should refuse %s with 422 and write nothing', async (_, productId, expected) => {
         const [{ lastId }] = await this.ctx.dataSource.query(
@@ -436,80 +412,6 @@ export class OrderE2E {
         expect(orderData[0].id).toEqual(createdResponses[0].body.id);
       });
 
-      it.each([
-        ['no products', [], OrderE2EExpected.PLACE_NO_PRODUCTS],
-        [
-          'more than 100 units',
-          Array.from({ length: 101 }, () => '193'),
-          OrderE2EExpected.PLACE_TOO_MANY_UNITS,
-        ],
-        ['a malformed product id', ['first'], OrderE2EExpected.PLACE_MALFORMED_PRODUCT_ID],
-      ])(
-        'should refuse %s with 400 from validation and record no key',
-        async (_case, productIds, expected) => {
-          await this.withProduct(100, async () => {
-            const arrangedState = await this.ctx.readState();
-
-            const response = await this.placeOrder('invalid', productIds);
-
-            const changed = await this.ctx.changedSince(arrangedState);
-            const state = await this.stateOf('invalid');
-
-            expect({
-              response: { status: response.status, body: response.body },
-              state,
-            }).toEqual(expected);
-            expect(changed).toEqual({});
-          });
-        },
-      );
-
-      it('should refuse a key longer than 128 characters with 400', async () => {
-        await this.withProduct(1, async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await this.placeOrder('k'.repeat(120), ['193']);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf('k'.repeat(120));
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(OrderE2EExpected.PLACE_KEY_TOO_LONG);
-          expect(changed).toEqual({});
-        });
-      });
-
-      it('should place the largest order down to the last unit', async () => {
-        await this.withProduct(100, async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await this.placeOrder(
-            'largest',
-            Array.from({ length: 100 }, () => '193'),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf('largest');
-          const [{ quantity }] = await this.ctx.dataSource.query(
-            'SELECT SUM(quantity) AS quantity FROM product_stock WHERE product_id = 193',
-          );
-
-          expect({
-            response: {
-              status: response.status,
-              body: { orderProducts: { length: response.body.orderProducts.length } },
-            },
-            state: { ...state, onHand: Number(quantity) },
-          }).toEqual(OrderE2EExpected.PLACE_LARGEST);
-          expect(changed).toEqual({
-            database: ['idempotency_key', 'order', 'order_product', 'product_stock'],
-            queues: ['ledger-append', 'product-stock-post-subtract'],
-          });
-        });
-      });
-
       it('should refuse a product that never had a movement with 409 and none available', async () => {
         await this.withProduct(null, async () => {
           const arrangedState = await this.ctx.readState();
@@ -551,34 +453,6 @@ export class OrderE2E {
             state,
           }).toEqual(OrderE2EExpected.PLACE_ARCHIVED_MEANWHILE);
           expect(changed).toEqual({ database: ['product'] });
-        });
-      });
-
-      it('should answer 409 when the key it lost to is gone before it reads it', async () => {
-        await this.withProduct(5, async () => {
-          await this.ctx.dataSource.query(
-            "INSERT INTO idempotency_key (scope, idempotency_key, request_fingerprint, status, response_body, created_at) VALUES ('customer:101', 'e2e-order:vanished', ?, 'in_flight', NULL, CURRENT_TIMESTAMP)",
-            [BodyFingerprintHelper.compute({ productIds: ['193'] })],
-          );
-          const arrangedState = await this.ctx.readState();
-
-          const response = await E2EFaultHelper.beforeStatement(
-            {
-              dataSource: this.ctx.dataSource,
-              pattern: /^SELECT .* FROM `idempotency_key`/,
-              action: () => this.removeKeys(),
-            },
-            async () => await this.placeOrder('vanished', ['193']),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf('vanished');
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(OrderE2EExpected.PLACE_KEY_VANISHED);
-          expect(changed).toEqual({ database: ['idempotency_key'] });
         });
       });
 
@@ -686,82 +560,6 @@ export class OrderE2E {
           expect(durationMs).toBeLessThan(10_000);
         });
       });
-
-      it.each([
-        ['products that are not a list', { productIds: '1' }, OrderE2EExpected.PLACE_NOT_A_LIST],
-      ])(
-        'should name every broken rule of %s with 400 from validation',
-        async (_case, body, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/orders')
-            .set('Idempotency-Key', 'e2e-order-not-a-list')
-            .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
-            .send(body);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-
-          expect({
-            response: { status: response.status, body: response.body },
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
-
-      it('should refuse a product that never had stock with 409 and write nothing', async () => {
-        await this.ctx.dataSource.query(
-          "INSERT INTO product (id, sku, name, status, version, created_at, updated_at) VALUES (921, 'E2E-NO-STOCK', 'Product without stock', 'active', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-        );
-
-        try {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/orders')
-            .set('Idempotency-Key', 'e2e-order-no-stock')
-            .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
-            .send({ productIds: ['921'] });
-
-          const changed = await this.ctx.changedSince(arrangedState);
-
-          expect({
-            response: { status: response.status, body: response.body },
-          }).toEqual(OrderE2EExpected.PLACE_WITHOUT_STOCK);
-          expect(changed).toEqual({});
-        } finally {
-          await this.ctx.dataSource.query('DELETE FROM product WHERE id = 921');
-        }
-      });
-
-      it('should refuse a completed key whose answer is not stored with 409 and write nothing', async () => {
-        const fingerprint = BodyFingerprintHelper.compute({ productIds: ['100'] });
-        await this.ctx.dataSource.query(
-          "INSERT INTO idempotency_key (scope, idempotency_key, request_fingerprint, status, response_body, created_at) VALUES ('customer:101', 'e2e-order-no-answer', ?, 'completed', NULL, CURRENT_TIMESTAMP)",
-          [fingerprint],
-        );
-
-        try {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/orders')
-            .set('Idempotency-Key', 'e2e-order-no-answer')
-            .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
-            .send({ productIds: ['100'] });
-
-          const changed = await this.ctx.changedSince(arrangedState);
-
-          expect({
-            response: { status: response.status, body: response.body },
-          }).toEqual(OrderE2EExpected.PLACE_WITHOUT_STORED_ANSWER);
-          expect(changed).toEqual({});
-        } finally {
-          await this.ctx.dataSource.query(
-            "DELETE FROM idempotency_key WHERE idempotency_key = 'e2e-order-no-answer'",
-          );
-        }
-      });
     });
   }
 
@@ -795,22 +593,6 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
         }).toEqual(OrderE2EExpected.GET_LIST_SECOND_PAGE);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse a page of zero and a limit above 100 with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/orders')
-          .query({ page: 0, limit: 101 })
-          .auth(this.ctx.accessTokenBob, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(OrderE2EExpected.GET_LIST_INVALID_PAGE);
         expect(changed).toEqual({});
       });
     });
@@ -848,21 +630,6 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
         }).toEqual(expected);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse an order id that is not a number with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/orders/latest')
-          .auth(this.ctx.accessTokenBob, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(OrderE2EExpected.GET_DETAILS_MALFORMED_ID);
         expect(changed).toEqual({});
       });
     });

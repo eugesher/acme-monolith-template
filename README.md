@@ -511,7 +511,7 @@ export class ProductE2EExpected {
 }
 ```
 
-`ProductE2EExpected` has one constant per test case, named after the method and what the test case checks (`ARCHIVE_SUCCESS`, `ARCHIVE_ARCHIVED_PRODUCT`), in the order of the test cases. Test cases that expect the same thing share a constant. Statuses are `HttpStatus` values. A field that changes from run to run is a matcher, and the rest is matched exactly: a time is `expect.any(String)` in a body and `expect.any(Date)` in a row, and a generated id is `expect.stringMatching(/^\d+$/)`.
+`ProductE2EExpected` has one constant per test case, named after the method and what the test case checks (`ARCHIVE_SUCCESS`, `ARCHIVE_UNKNOWN_BODY`), in the order of the test cases. Test cases that expect the same thing share a constant. Statuses are `HttpStatus` values. A field that changes from run to run is a matcher, and the rest is matched exactly: a time is `expect.any(String)` in a body and `expect.any(Date)` in a row, and a generated id is `expect.stringMatching(/^\d+$/)`.
 
 A matcher checks only the format, so after `toEqual` a generated value gets exact checks, one `expect` each, with the value from the response on the right. Creating a product reads `MAX(id)` before the request, finds the new row by a greater `id` and compares the row and the queue job with the response:
 
@@ -936,6 +936,11 @@ export class AppE2EContext extends E2EContext {
 
 You can't skip steps 2–4: a [structure spec](#structure-specs) checks that every handler has a method with a test case in the e2e class and that the suite calls that method.
 
+What to check in e2e and what in a unit spec:
+
+- e2e: the success of the route and everything a mock can't show. That's locks and rollbacks, a unique index, the rows, order and pages of a query, repeated jobs, response headers, and the branches of the files that [coverage leaves out](#how-unit-tests-are-built): repositories, persistence hosts, controllers, facades and Nest modules;
+- a unit spec: every rule of a DTO, every refusal of the domain, and what a case or an adapter does when a port or a client fails. The route table already shows which DTOs a route takes, so a separate e2e test case per rule isn't needed.
+
 **[:grey_question: Task index](#task-index)**
 
 ---
@@ -1210,9 +1215,9 @@ A new project doesn't need the [shop](#reference-domain). The catalog, orders, s
 
 The order below goes from the code that uses the domain to the shared code under it, so `yarn typecheck` passes after every step. Commit each step separately: about nine hundred files are deleted, and about sixty are edited. The [Git hooks](#git-hooks) fix the import order and formatting.
 
-1. `customer-app`. Delete `catalog` and `order` in `src/features` and `test/features`. Remove them from `features/index.ts` in both places, from `AppModule` and from `test/app/app.e2e-spec.ts`: the routes, the DTOs and the `describe` blocks. In `test/app/start.e2e-spec.ts`, delete the calls of `tracingOfLog()` and `tracingOfFailure()`: they request the catalog.
+1. `customer-app`. Delete `catalog` and `order` in `src/features` and `test/features`. Remove them from `features/index.ts` in both places, from `AppModule` and from `test/app/app.e2e-spec.ts`: the routes, the DTOs and the `describe` blocks.
 2. `processor-app`. Delete `product-sold-out-archive` and `product-stock-post-subtract` in `src/processors` and `test/processors`. Remove them from `processors/index.ts` in both places, from `AppModule`, and from `app.e2e-spec.ts` and `app.e2e-context.ts` in `test/app`.
-3. `staff-app`. Delete the groups `catalog`, `sales`, `tools` and `warehouse` in `src/features` and `test/features`, and `tag` in `src/common/modules` and `src/contracts`. Remove them from the same places as in `customer-app` and from `common/modules/index.ts`. In the `queue` feature, remove `ProductStockPostSubtractQueue` from `QueueModule`, `QueueRegistryAdapter`, its spec and the e2e test. In `start.e2e-spec.ts`, delete the failure that archives a product.
+3. `staff-app`. Delete the groups `catalog`, `sales`, `tools` and `warehouse` in `src/features` and `test/features`, and `tag` in `src/common/modules` and `src/contracts`. Remove them from the same places as in `customer-app` and from `common/modules/index.ts`. In the `queue` feature, remove `ProductStockPostSubtractQueue` from `QueueModule`, `QueueRegistryAdapter`, its spec and the e2e test.
 4. System suites. In `test/system/apps`, delete `order` in `customer-app/features`, and `catalog` and `warehouse` in `staff-app/features`. Remove them from `features/index.ts` and `app-system.e2e-spec.ts`.
 5. `core`. Delete `product` and `product-stock` in `core/modules/src` and `core/contracts/src`, and `product-stock-post-subtract.queue.ts` in `core/queues/src/definitions` with its line in `index.ts`. Delete their four projects from `nest-cli.json`.
 6. Tables:

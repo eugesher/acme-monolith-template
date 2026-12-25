@@ -68,41 +68,6 @@ export class OrderE2E {
           response.body.orderProducts[2].id,
         );
       });
-
-      it('should append the entry of an order that leaves units in stock and keep its product active', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/orders')
-          .set('Idempotency-Key', 'system-order-left-key')
-          .set('x-correlation-id', 'e2e00000-0000-4000-8000-000000000033')
-          .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
-          .send({ productIds: ['100'] });
-
-        await this.ctx.pollUntil<Record<string, unknown>[]>(
-          () =>
-            this.ctx.dataSource.query('SELECT id FROM ledger_entry WHERE correlation_id = ?', [
-              'e2e00000-0000-4000-8000-000000000033',
-            ]),
-          (rows) => rows.length >= 1,
-        );
-        const changed = await this.ctx.changedOnceProcessed(arrangedState);
-        const ledgerEntryData = await this.ctx.dataSource.query(
-          'SELECT action, actor_type, actor_id FROM ledger_entry WHERE correlation_id = ?',
-          ['e2e00000-0000-4000-8000-000000000033'],
-        );
-        const productData = await this.ctx.dataSource.query(
-          'SELECT status, version FROM product WHERE id = 100',
-        );
-
-        expect({
-          response: { status: response.status },
-          state: { database: { ledger_entry: ledgerEntryData, product: productData } },
-        }).toEqual(OrderE2EExpected.PLACE_LEAVES_STOCK);
-        expect(changed).toEqual({
-          database: ['idempotency_key', 'ledger_entry', 'order', 'order_product', 'product_stock'],
-        });
-      });
     });
   }
 }

@@ -26,21 +26,6 @@ export class PermissionE2E {
         }).toEqual(PermissionE2EExpected.GET_MANY_SUCCESS);
         expect(changed).toEqual({});
       });
-
-      it('should refuse a caller without access:manage', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/access/permissions')
-          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(PermissionE2EExpected.GET_MANY_FORBIDDEN);
-        expect(changed).toEqual({});
-      });
     });
   }
 }

@@ -54,6 +54,12 @@ describe('NoteGetListQueryDto', () => {
     ['page zero', { page: '0' }, 'page', ['isPositive']],
     ['a fractional limit', { limit: '1.5' }, 'limit', ['isInt']],
     ['an uppercase subject type', { subjectType: 'Product' }, 'subjectType', ['matches']],
+    [
+      'a list of subject types',
+      { subjectType: ['product', 'order'] },
+      'subjectType',
+      ['matches', 'isString'],
+    ],
     ['a subject id alone', { subjectId: '42' }, 'subjectId', ['requiresField']],
     ['an empty subject id', { subjectType: 'product', subjectId: '' }, 'subjectId', ['minLength']],
     [
@@ -61,6 +67,12 @@ describe('NoteGetListQueryDto', () => {
       { subjectType: 'product', subjectId: 's'.repeat(65) },
       'subjectId',
       ['maxLength'],
+    ],
+    [
+      'a list of subject ids',
+      { subjectType: 'product', subjectId: ['1', '2'] },
+      'subjectId',
+      ['maxLength', 'minLength', 'isString'],
     ],
     ['resolved=yes', { resolved: 'yes' }, 'resolved', ['isBoolean']],
     ['resolved=1', { resolved: '1' }, 'resolved', ['isBoolean']],

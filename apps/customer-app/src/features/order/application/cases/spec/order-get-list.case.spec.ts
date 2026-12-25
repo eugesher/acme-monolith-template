@@ -9,7 +9,7 @@ describe('OrderGetListCase', () => {
     readRepository = { list: jest.fn(), findOne: jest.fn() };
     readRepository.list.mockResolvedValue([
       [{ id: '600', createdAt: '2026-01-03T00:00:00.000Z' }],
-      1,
+      21,
     ]);
     getListCase = new OrderGetListCase(readRepository);
   });
@@ -31,8 +31,8 @@ describe('OrderGetListCase', () => {
         page: 1,
         limit: 20,
         count: 1,
-        pageCount: 1,
-        total: 1,
+        pageCount: 2,
+        total: 21,
         data: [{ id: '600', createdAt: '2026-01-03T00:00:00.000Z' }],
       });
     });

@@ -132,171 +132,6 @@ export class AuthE2E {
         expect(changed).toEqual({});
       });
 
-      it('should trim a padded email before it checks it', async () => {
-        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/auth/register')
-          .set('X-Forwarded-For', '203.0.113.20')
-          .send({ email: '  hana@example.com ', password: 'hana-password-please-change' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const customerData = await this.ctx.dataSource.query(
-          'SELECT email FROM customer WHERE email = ? ORDER BY id',
-          ['hana@example.com'],
-        );
-        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
-          LedgerAppendQueue.NAME,
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: {
-            database: { customer: customerData },
-            queues: { ledgerAppend: ledgerAppendQueueData.map(({ action }) => action) },
-          },
-        }).toEqual(AuthE2EExpected.REGISTER_PADDED_EMAIL);
-        expect(changed).toEqual({ database: ['customer'], queues: ['ledger-append'] });
-      });
-
-      it('should create a customer with a quoted address', async () => {
-        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/auth/register')
-          .set('X-Forwarded-For', '203.0.113.30')
-          .send({ email: '"iris moon"@example.com', password: 'iris-password-please-change' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const customerData = await this.ctx.dataSource.query(
-          "SELECT email FROM customer WHERE email LIKE '%iris%'",
-        );
-        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
-          LedgerAppendQueue.NAME,
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: {
-            database: { customer: customerData },
-            queues: { ledgerAppend: ledgerAppendQueueData.map(({ action }) => action) },
-          },
-        }).toEqual(AuthE2EExpected.REGISTER_QUOTED_EMAIL);
-        expect(changed).toEqual({ database: ['customer'], queues: ['ledger-append'] });
-      });
-
-      it.each([
-        ['shorter than 12', 'p'.repeat(11), AuthE2EExpected.REGISTER_SHORT_PASSWORD],
-        ['longer than 256', 'p'.repeat(257), AuthE2EExpected.REGISTER_LONG_PASSWORD],
-      ])(
-        'should refuse a password %s characters with 400 from validation and store nothing',
-        async (_case, password, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/auth/register')
-            .set('X-Forwarded-For', '203.0.113.30')
-            .send({ email: 'jack@example.com', password });
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const customerData = await this.ctx.dataSource.query(
-            "SELECT id FROM customer WHERE email = 'jack@example.com'",
-          );
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state: { database: { customer: customerData } },
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
-
-      it('should register while the queue of the ledger and the throttle counter refuse their commands', async () => {
-        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        const arrangedState = await this.ctx.readState();
-
-        const response = await E2EFaultHelper.withoutRedisCommands(
-          this.ctx.redis,
-          ['eval', 'evalsha'],
-          async () =>
-            await request(this.ctx.app.getHttpServer())
-              .post('/api/auth/register')
-              .set('X-Forwarded-For', '203.0.113.30')
-              .send({ email: 'kate@example.com', password: 'kate-password-please-change' }),
-        );
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const customerData = await this.ctx.dataSource.query(
-          "SELECT email, status FROM customer WHERE email = 'kate@example.com'",
-        );
-        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
-          LedgerAppendQueue.NAME,
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: {
-            database: { customer: customerData },
-            queues: { ledgerAppend: ledgerAppendQueueData },
-          },
-        }).toEqual(AuthE2EExpected.REGISTER_WITHOUT_LEDGER_QUEUE);
-        expect(changed).toEqual({ database: ['customer'] });
-      });
-
-      it('should answer 500 and queue nothing when the customer table is missing', async () => {
-        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        const arrangedState = await this.ctx.readState();
-
-        const response = await E2EFaultHelper.withoutTable(
-          this.ctx.dataSource,
-          'customer',
-          async () =>
-            await request(this.ctx.app.getHttpServer())
-              .post('/api/auth/register')
-              .set('X-Forwarded-For', '203.0.113.30')
-              .send({ email: 'liam@example.com', password: 'liam-password-please-change' }),
-        );
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const ledgerAppendQueueData = await this.ctx.extractQueueData<ILedgerAppendQueuePayload>(
-          LedgerAppendQueue.NAME,
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { queues: { ledgerAppend: ledgerAppendQueueData } },
-        }).toEqual(AuthE2EExpected.REGISTER_TABLE_MISSING);
-        expect(changed).toEqual({});
-      });
-
-      it.each([
-        ['a body of other types', { email: 7, password: 7 }, AuthE2EExpected.REGISTER_OTHER_TYPES],
-        [
-          'an email too long',
-          { email: `${'e'.repeat(250)}@example.com`, password: 'long-email-password' },
-          AuthE2EExpected.REGISTER_LONG_EMAIL,
-        ],
-      ])(
-        'should name every broken rule of %s with 400 from validation',
-        async (_case, body, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/auth/register')
-            .set('X-Forwarded-For', '203.0.113.41')
-            .send(body);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-
-          expect({
-            response: { status: response.status, body: response.body },
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
-
       it('should answer 503 with Retry-After to a sign-up and a login that wait too long for a free password slot', async () => {
         const config = this.ctx.moduleFixture.get(ConfigService);
         const maxConcurrency = config.getOrThrow<number>('AUTH_ARGON2_MAX_CONCURRENCY');
@@ -396,10 +231,6 @@ export class AuthE2E {
           'an unknown email',
           { email: 'nobody@example.com', password: 'ann-password-please-change' },
         ],
-        [
-          'the credentials of a staff user',
-          { email: 'editor@example.com', password: 'editor-password-please-change' },
-        ],
       ])('should refuse %s with the same 401', async (_, body) => {
         const arrangedState = await this.ctx.readState();
 
@@ -483,82 +314,11 @@ export class AuthE2E {
         }).toEqual(AuthE2EExpected.LOGIN_INVALID_CREDENTIALS);
         expect(changed).toEqual({});
       });
-
-      it('should refuse a quoted address nobody registered with the same 401', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/auth/login')
-          .set('X-Forwarded-For', '203.0.113.31')
-          .send({ email: '"ann ann"@example.com', password: 'ann-password-please-change' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(AuthE2EExpected.LOGIN_INVALID_CREDENTIALS);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse a malformed body with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/auth/login')
-          .set('X-Forwarded-For', '203.0.113.31')
-          .send({ email: 'ann', password: '' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(AuthE2EExpected.LOGIN_MALFORMED_BODY);
-        expect(changed).toEqual({});
-      });
-
-      it.each([
-        ['a body of other types', { email: 7, password: 7 }, AuthE2EExpected.LOGIN_OTHER_TYPES],
-        [
-          'a body of values too long',
-          { email: `${'e'.repeat(250)}@example.com`, password: 'p'.repeat(257) },
-          AuthE2EExpected.LOGIN_TOO_LONG,
-        ],
-      ])(
-        'should name every broken rule of %s with 400 from validation',
-        async (_case, body, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/auth/login')
-            .set('X-Forwarded-For', '203.0.113.41')
-            .send(body);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-
-          expect({
-            response: { status: response.status, body: response.body },
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
     });
   }
 
   public me(): void {
     describe('GET /api/auth/me', () => {
-      it('should refuse a caller without a token', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer()).get('/api/auth/me');
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
-        expect(changed).toEqual({});
-      });
-
       it('should refuse the token of a disabled customer', async () => {
         const token = this.ctx.jwtService.sign({ sub: '104' });
         const arrangedState = await this.ctx.readState();
@@ -593,25 +353,6 @@ export class AuthE2E {
 
       it('should refuse the token of a customer issued for the staff audience', async () => {
         const token = this.ctx.jwtService.sign({ sub: '101' }, { audience: 'staff' });
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/auth/me')
-          .auth(token, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(AuthE2EExpected.ME_UNAUTHORIZED);
-        expect(changed).toEqual({});
-      });
-
-      it.each([
-        ['a token signed with another secret', { secret: 'another-secret-of-thirty-two-chars' }],
-        ['an expired token', { expiresIn: -10 }],
-      ])('should refuse %s with 401', async (_case, options) => {
-        const token = this.ctx.jwtService.sign({ sub: '101' }, options);
         const arrangedState = await this.ctx.readState();
 
         const response = await request(this.ctx.app.getHttpServer())

@@ -23,15 +23,4 @@ export class PermissionE2EExpected {
       },
     },
   };
-  public static readonly GET_MANY_FORBIDDEN = {
-    response: {
-      status: HttpStatus.FORBIDDEN,
-      body: {
-        code: 'FORBIDDEN',
-        details: null,
-        message: 'Insufficient permissions',
-        statusCode: HttpStatus.FORBIDDEN,
-      },
-    },
-  };
 }

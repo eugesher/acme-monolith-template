@@ -47,6 +47,20 @@ describe('NoteCreateRequestDto', () => {
     });
   });
 
+  it('rejects a number as the subject type', () => {
+    const dto = plainToInstance(NoteCreateRequestDto, {
+      subjectType: 42,
+      subjectId: '42',
+      body: 'Refunded',
+    });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0].property).toBe('subjectType');
+    expect(Object.keys(errors[0].constraints ?? {})).toEqual(['matches', 'isString']);
+  });
+
   it.each([
     ['an empty subject id', '', ['minLength']],
     ['a blank subject id', '  ', ['minLength']],

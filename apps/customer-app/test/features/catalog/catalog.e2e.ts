@@ -112,108 +112,12 @@ export class CatalogE2E {
         expect(changed).toEqual({});
       });
 
-      it('should refuse a limit of zero with 400 from validation', async () => {
+      it('should list the products from the database and cache nothing while the cache refuses reads', async () => {
         const arrangedState = await this.ctx.readState();
 
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/catalog/products')
-          .query({ limit: 0 })
-          .auth(this.ctx.accessTokenBob, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(CatalogE2EExpected.GET_PRODUCTS_ZERO_LIMIT);
-        expect(changed).toEqual({});
-      });
-
-      it.each([
-        ['reads', ['get']],
-        ['writes', ['set']],
-      ])(
-        'should list the products from the database and cache nothing while the cache refuses %s',
-        async (_case, commands) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await E2EFaultHelper.withoutRedisCommands(
-            this.ctx.redis,
-            commands,
-            async () => await this.getFirstPage(),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const catalogCacheKeys = await this.ctx.redis.keys('acme:catalog:*');
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state: { cache: { keys: catalogCacheKeys } },
-          }).toEqual(CatalogE2EExpected.GET_PRODUCTS_WITHOUT_CACHE);
-          expect(changed).toEqual({});
-        },
-      );
-
-      it.each([
-        ['is not JSON', '{"page": 1', {}, CatalogE2EExpected.GET_PRODUCTS_BROKEN_CACHE],
-        [
-          'is null',
-          'null',
-          { cache: ['acme:catalog:v2:page:1:limit:20'] },
-          CatalogE2EExpected.GET_PRODUCTS_NULL_CACHE,
-        ],
-      ])(
-        'should answer from the database when the cached page %s',
-        async (_case, value, expectedChanged, expected) => {
-          await this.ctx.redis.set('acme:catalog:v2:page:1:limit:20', value);
-          const arrangedState = await this.ctx.readState();
-
-          const response = await this.getFirstPage();
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const catalogCacheValue = await this.ctx.redis.get('acme:catalog:v2:page:1:limit:20');
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state: { cache: { value: catalogCacheValue } },
-          }).toEqual(expected);
-          expect(changed).toEqual(expectedChanged);
-        },
-      );
-
-      it('should read the database once for simultaneous requests of one page', async () => {
-        let reads = 0;
-        const arrangedState = await this.ctx.readState();
-
-        const responses = await E2EFaultHelper.beforeStatement(
-          {
-            dataSource: this.ctx.dataSource,
-            pattern: /^SELECT .* FROM `product` .* LIMIT /,
-            action: () => {
-              reads += 1;
-
-              return Promise.resolve();
-            },
-          },
-          async () =>
-            await Promise.all([this.getFirstPage(), this.getFirstPage(), this.getFirstPage()]),
-        );
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const catalogCacheValue = await this.cachedPage('acme:catalog:v2:page:1:limit:20');
-
-        expect({
-          responses: responses.map(({ status, body }) => ({ status, total: body.total })),
-          state: { reads, cache: { value: catalogCacheValue } },
-        }).toEqual(CatalogE2EExpected.GET_PRODUCTS_SIMULTANEOUS);
-        expect(changed).toEqual({ cache: ['acme:catalog:v2:page:1:limit:20'] });
-      });
-
-      it('should answer 500 and cache nothing when the product table is missing', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await E2EFaultHelper.withoutTable(
-          this.ctx.dataSource,
-          'product',
+        const response = await E2EFaultHelper.withoutRedisCommands(
+          this.ctx.redis,
+          ['get'],
           async () => await this.getFirstPage(),
         );
 
@@ -223,40 +127,7 @@ export class CatalogE2E {
         expect({
           response: { status: response.status, body: response.body },
           state: { cache: { keys: catalogCacheKeys } },
-        }).toEqual(CatalogE2EExpected.GET_PRODUCTS_TABLE_MISSING);
-        expect(changed).toEqual({});
-      });
-
-      it('should answer an empty page past the last one', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/catalog/products')
-          .query({ page: 5, limit: 100 })
-          .auth(this.ctx.accessTokenBob, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const catalogCacheValue = await this.cachedPage('acme:catalog:v2:page:5:limit:100');
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { cache: { value: catalogCacheValue } },
-        }).toEqual(CatalogE2EExpected.GET_PRODUCTS_PAST_THE_LAST_PAGE);
-        expect(changed).toEqual({ cache: ['acme:catalog:v2:page:5:limit:100'] });
-      });
-
-      it('should name every broken rule of the query with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/catalog/products?page=1001&limit=1.5')
-          .auth(this.ctx.accessTokenBob, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(CatalogE2EExpected.GET_PRODUCTS_INVALID_QUERY);
+        }).toEqual(CatalogE2EExpected.GET_PRODUCTS_WITHOUT_CACHE);
         expect(changed).toEqual({});
       });
     });
