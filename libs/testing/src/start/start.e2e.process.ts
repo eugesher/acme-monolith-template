@@ -12,15 +12,7 @@ export interface IStartE2ELine {
   context?: string;
   correlationId?: string;
   req?: { method: string; url: string; headers: Record<string, string> };
-  traceId?: string;
-  err?: {
-    type: string;
-    message: string;
-    stack: string;
-    code?: string;
-    errno?: number;
-    sqlState?: string;
-  };
+  err?: { code?: string };
 }
 
 interface IStartE2ERedisModule {

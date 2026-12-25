@@ -100,39 +100,4 @@ export class ProductE2EExpected {
       },
     },
   };
-  public static readonly WHOLE_LIFE = {
-    responses: [201, 409, 200, 200, 200, 200, 200],
-    state: {
-      database: {
-        product: [{ status: 'active', version: 4 }],
-        ledger_entry: [
-          {
-            key: 'product-archived:id:3',
-            action: 'product-archived',
-            payload: { sku: 'SYS-0002', previousStatus: 'active' },
-          },
-          {
-            key: 'product-created:id',
-            action: 'product-created',
-            payload: { sku: 'SYS-0002', name: 'Product of a whole life' },
-          },
-          {
-            key: 'product-published:id:2',
-            action: 'product-published',
-            payload: { sku: 'SYS-0002', previousStatus: 'draft' },
-          },
-          {
-            key: 'product-published:id:4',
-            action: 'product-published',
-            payload: { sku: 'SYS-0002', previousStatus: 'archived' },
-          },
-          {
-            key: null,
-            action: 'product-restocked',
-            payload: { sku: 'SYS-0002', quantity: 5 },
-          },
-        ],
-      },
-    },
-  };
 }

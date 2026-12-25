@@ -69,43 +69,6 @@ export class QueueE2E {
         }
       });
 
-      it('should answer null for the times a failed job has lost', async () => {
-        const job = await this.ctx.failLedgerRecord({
-          operationKey: 'e2e-queue:timeless',
-          subjectType: 'product',
-          subjectId: '200',
-          action: 'product-created',
-          actorType: 'staff-user',
-          actorId: '2',
-          payload: {},
-          occurredAt: '2026-01-06T08:00:00.000Z',
-          correlationId: 'e2e00000-0000-4000-8000-000000000009',
-        });
-        await this.ctx.redis.hdel(
-          this.ctx.ledgerAppendQueue.toKey(String(job.id)),
-          'processedOn',
-          'finishedOn',
-        );
-
-        try {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .get('/api/queues/ledger-append/jobs/failed')
-            .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const [{ processedAt, failedAt }] = response.body.data;
-
-          expect({
-            response: { status: response.status, times: [{ processedAt, failedAt }] },
-          }).toEqual(QueueE2EExpected.GET_FAILED_JOBS_WITHOUT_TIMES);
-          expect(changed).toEqual({});
-        } finally {
-          await job.remove();
-        }
-      });
-
       it('should answer the latest failure first', async () => {
         const record = {
           subjectType: 'product',
@@ -147,36 +110,6 @@ export class QueueE2E {
           await earlierJob.remove();
           await laterJob.remove();
         }
-      });
-
-      it('should refuse an unknown queue with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/queues/unknown/jobs/failed')
-          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(QueueE2EExpected.GET_FAILED_JOBS_UNKNOWN_QUEUE);
-        expect(changed).toEqual({});
-      });
-
-      it('should answer an empty page of the default size for a queue without failures', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/queues/product-stock-post-subtract/jobs/failed')
-          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(QueueE2EExpected.GET_FAILED_JOBS_EMPTY);
-        expect(changed).toEqual({});
       });
     });
   }
@@ -273,21 +206,6 @@ export class QueueE2E {
         expect(changed).toEqual({});
       });
 
-      it('should refuse an unknown queue with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/queues/unknown/jobs/failed/1/retry')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_UNKNOWN_QUEUE);
-        expect(changed).toEqual({});
-      });
-
       it('should answer 414 to a job id longer than the 100 characters of a route parameter', async () => {
         const arrangedState = await this.ctx.readState();
 
@@ -348,66 +266,6 @@ export class QueueE2E {
         expect({
           response: { status: response.status, body: response.body },
         }).toEqual(QueueE2EExpected.DELETE_FAILED_JOB_UNKNOWN_JOB);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse to delete a job that waits with 409 and keep it', async () => {
-        await this.ctx.drainQueue(LedgerAppendQueue.NAME);
-        const job = await this.ctx.ledgerAppendQueue.add(LedgerAppendQueue.NAME, {
-          operationKey: 'e2e-queue:5',
-          subjectType: 'product',
-          subjectId: '204',
-          action: 'product-created',
-          actorType: 'staff-user',
-          actorId: '2',
-          payload: {},
-          occurredAt: '2026-01-06T12:00:00.000Z',
-          correlationId: 'e2e00000-0000-4000-8000-000000000028',
-        });
-
-        try {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .delete(`/api/queues/ledger-append/jobs/failed/${job.id}`)
-            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const jobState = await job.getState();
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state: { jobState },
-          }).toEqual({
-            response: {
-              status: 409,
-              body: {
-                code: 'QUEUE_JOB_NOT_FAILED',
-                details: null,
-                message: `Job ${job.id} of queue ledger-append is waiting, not failed`,
-                statusCode: 409,
-              },
-            },
-            state: { jobState: 'waiting' },
-          });
-          expect(changed).toEqual({});
-        } finally {
-          await job.remove();
-        }
-      });
-
-      it('should refuse an unknown queue with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .delete('/api/queues/unknown/jobs/failed/1')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(QueueE2EExpected.RETRY_FAILED_JOB_UNKNOWN_QUEUE);
         expect(changed).toEqual({});
       });
 

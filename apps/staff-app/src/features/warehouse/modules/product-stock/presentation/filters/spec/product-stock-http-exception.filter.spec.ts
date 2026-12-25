@@ -1,12 +1,15 @@
 import { HttpException, type ArgumentsHost } from '@nestjs/common';
+import { FILTER_CATCH_EXCEPTIONS } from '@nestjs/common/constants';
 
 import { HttpExceptionFilter } from '@acme-libs/http';
 import { makePinoLoggerMock } from '@acme-libs/testing';
 import {
+  IdempotencyCoreBaseException,
   IdempotencyCoreKeyInFlightException,
   IdempotencyCoreKeyReusedException,
 } from '@acme-core/contracts/idempotency';
 import {
+  ProductStockCoreBaseException,
   ProductStockCoreInsufficientException,
   ProductStockCoreProductNotFoundException,
   ProductStockCoreQuantityInvalidException,
@@ -29,6 +32,15 @@ describe('ProductStockHttpExceptionFilter', () => {
       {} as ConstructorParameters<typeof ProductStockHttpExceptionFilter>[0],
       makePinoLoggerMock(),
     );
+  });
+
+  it('catches the refusals of the key and of the stock', () => {
+    const exceptions: unknown = Reflect.getMetadata(
+      FILTER_CATCH_EXCEPTIONS,
+      ProductStockHttpExceptionFilter,
+    );
+
+    expect(exceptions).toEqual([IdempotencyCoreBaseException, ProductStockCoreBaseException]);
   });
 
   it('hands the HttpException over together with the same host', () => {

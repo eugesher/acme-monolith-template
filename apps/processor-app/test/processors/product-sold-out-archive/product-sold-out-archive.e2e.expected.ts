@@ -47,44 +47,4 @@ export class ProductSoldOutArchiveE2EExpected {
       ledgerEntryCount: 2,
     },
   };
-  public static readonly PROCESS_RESTOCKED_MEANWHILE = {
-    state: {
-      database: { product: [{ status: 'active', version: 1 }], ledger_entry: [] },
-      failedCount: 0,
-    },
-  };
-  public static readonly PROCESS_ARCHIVED_MEANWHILE = {
-    state: {
-      database: { product: [{ status: 'archived', version: 2 }], ledger_entry: [] },
-      failedCount: 0,
-    },
-  };
-  public static readonly PROCESS_FAILED_THEN_ARCHIVED = {
-    state: {
-      failed: {
-        database: { product: [{ status: 'active', version: 1 }], ledger_entry: [] },
-        failedCount: 0,
-      },
-      archived: {
-        database: {
-          product: [{ status: 'archived', version: 2 }],
-          ledger_entry: [
-            {
-              operation_key: 'product-archived:194:2',
-              action: 'product-archived',
-              actor_type: 'system',
-              actor_id: null,
-            },
-          ],
-        },
-        failedCount: 0,
-      },
-      warnings: [
-        {
-          message: 'Sold-out archive failed, the next tick retries',
-          error: "Table 'acme_db.product_stock' doesn't exist",
-        },
-      ],
-    },
-  };
 }

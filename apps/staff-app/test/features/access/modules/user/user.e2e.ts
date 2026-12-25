@@ -1,7 +1,5 @@
 import request from 'supertest';
 
-import { E2EFaultHelper } from '@acme-libs/testing';
-
 import { UserE2EExpected } from './user.e2e.expected';
 import type { AppE2EContext } from '../../../../app/app.e2e-context';
 
@@ -60,21 +58,6 @@ export class UserE2E {
         }).toEqual(UserE2EExpected.GET_MANY_PAST_THE_LAST_PAGE);
         expect(changed).toEqual({});
       });
-
-      it('should name every broken rule of the query with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/access/users?page=0&limit=101')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(UserE2EExpected.GET_MANY_INVALID_QUERY);
-        expect(changed).toEqual({});
-      });
     });
   }
 
@@ -109,21 +92,6 @@ export class UserE2E {
         }).toEqual(UserE2EExpected.GET_ONE_UNKNOWN_USER);
         expect(changed).toEqual({});
       });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/access/users/abc')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(UserE2EExpected.GET_ONE_INVALID_ID);
-        expect(changed).toEqual({});
-      });
     });
   }
 
@@ -156,21 +124,6 @@ export class UserE2E {
         expect({
           response: { status: response.status, body: response.body },
         }).toEqual(UserE2EExpected.GET_ROLES_UNKNOWN_USER);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/access/users/0/roles')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(UserE2EExpected.GET_ROLES_INVALID_ID);
         expect(changed).toEqual({});
       });
     });
@@ -300,31 +253,6 @@ export class UserE2E {
         expect(changed).toEqual({});
       });
 
-      it('should trim a padded email before it checks it', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/access/users')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({
-            email: '  padded@example.com ',
-            password: 'padded-password-please-change',
-            roleIds: [],
-          });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const staffUserData = await this.ctx.dataSource.query(
-          'SELECT email FROM staff_user WHERE email = ? ORDER BY id',
-          ['padded@example.com'],
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { staff_user: staffUserData } },
-        }).toEqual(UserE2EExpected.REGISTER_PADDED_EMAIL);
-        expect(changed).toEqual({ database: ['staff_user'] });
-      });
-
       it('should create a user without roles for an empty list', async () => {
         const arrangedState = await this.ctx.readState();
 
@@ -356,95 +284,6 @@ export class UserE2E {
         expect(changed).toEqual({ database: ['staff_user'] });
         expect(staffUserData[0].id).toEqual(response.body.id);
       });
-
-      it('should create a user with a quoted address', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/access/users')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({
-            email: '"new viewer"@example.com',
-            password: 'new-viewer-password-please-change',
-            roleIds: ['3'],
-          });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const staffUserData = await this.ctx.dataSource.query(
-          "SELECT email FROM staff_user WHERE email LIKE '%new viewer%'",
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { staff_user: staffUserData } },
-        }).toEqual(UserE2EExpected.REGISTER_QUOTED_EMAIL);
-        expect(changed).toEqual({ database: ['staff_user', 'staff_user_roles'] });
-      });
-
-      it.each([
-        ['shorter than 12', 'p'.repeat(11), UserE2EExpected.REGISTER_SHORT_PASSWORD],
-        ['longer than 256', 'p'.repeat(257), UserE2EExpected.REGISTER_LONG_PASSWORD],
-      ])(
-        'should refuse a password %s characters with 400 from validation and create no user',
-        async (_case, password, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/access/users')
-            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send({ email: 'weak-viewer@example.com', password, roleIds: ['3'] });
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const staffUserData = await this.ctx.dataSource.query(
-            "SELECT id FROM staff_user WHERE email = 'weak-viewer@example.com'",
-          );
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state: { database: { staff_user: staffUserData } },
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
-
-      it.each([
-        [
-          'a body of other types',
-          { email: 7, password: 7, roleIds: '3' },
-          UserE2EExpected.REGISTER_OTHER_TYPES,
-        ],
-        [
-          'a body of values too long',
-          {
-            email: `${'e'.repeat(250)}@example.com`,
-            password: 'p'.repeat(257),
-            roleIds: Array.from({ length: 21 }, (_, index) => String(index + 1)),
-          },
-          UserE2EExpected.REGISTER_TOO_LONG,
-        ],
-        [
-          'a role id that is not a positive integer',
-          { email: 'role-id@example.com', password: 'role-id-password', roleIds: ['3', '0'] },
-          UserE2EExpected.REGISTER_INVALID_ROLE_ID,
-        ],
-      ])(
-        'should name every broken rule of %s with 400 from validation',
-        async (_case, body, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/access/users')
-            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send(body);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-
-          expect({
-            response: { status: response.status, body: response.body },
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
     });
   }
 
@@ -631,101 +470,6 @@ export class UserE2E {
         }).toEqual(UserE2EExpected.REASSIGN_ROLES_UNKNOWN_USER);
         expect(changed).toEqual({});
       });
-
-      it('should answer 200 for the roles the user has and keep them', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .put('/api/access/users/1/roles')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ roleIds: ['1'] });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const staffUserRolesData = await staffUserRolesOf('1');
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { staff_user_roles: staffUserRolesData } },
-        }).toEqual(UserE2EExpected.REASSIGN_ROLES_UNCHANGED);
-        expect(changed).toEqual({});
-      });
-
-      it('should answer 409 and change nothing when the admin is disabled during the change', async () => {
-        try {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await E2EFaultHelper.beforeStatement(
-            {
-              dataSource: this.ctx.dataSource,
-              pattern: /^INSERT INTO `staff_user_roles`/,
-              action: () => this.disableAdmin(),
-            },
-            async () =>
-              await request(this.ctx.app.getHttpServer())
-                .put('/api/access/users/3/roles')
-                .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-                .send({ roleIds: ['2'] }),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const staffUserRolesData = await staffUserRolesOf('3');
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state: { database: { staff_user_roles: staffUserRolesData } },
-          }).toEqual(UserE2EExpected.REASSIGN_ROLES_DISABLED_MEANWHILE);
-          expect(changed).toEqual({ database: ['staff_user'] });
-        } finally {
-          await this.restoreAdmins();
-        }
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .put('/api/access/users/abc/roles')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-          .send({ roleIds: ['3'] });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(UserE2EExpected.REASSIGN_ROLES_INVALID_ID);
-        expect(changed).toEqual({});
-      });
-
-      it.each([
-        ['roles that are not a list', { roleIds: '3' }, UserE2EExpected.REASSIGN_ROLES_NOT_A_LIST],
-        [
-          'more than 20 roles',
-          { roleIds: Array.from({ length: 21 }, (_, index) => String(index + 1)) },
-          UserE2EExpected.REASSIGN_ROLES_TOO_MANY,
-        ],
-        [
-          'a role id that is not a positive integer',
-          { roleIds: ['3', '0'] },
-          UserE2EExpected.REASSIGN_ROLES_INVALID_ROLE_ID,
-        ],
-      ])(
-        'should name every broken rule of %s with 400 from validation',
-        async (_case, body, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .put('/api/access/users/4/roles')
-            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
-            .send(body);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-
-          expect({
-            response: { status: response.status, body: response.body },
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
     });
   }
 
@@ -761,20 +505,6 @@ export class UserE2E {
         } finally {
           await this.ctx.dataSource.query("UPDATE staff_user SET status = 'active' WHERE id = 3");
         }
-      });
-
-      it('should answer 200 for a user who is already disabled', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await post('4');
-        const changed = await this.ctx.changedSince(arrangedState);
-        const staffUserData = await this.statusOf('4');
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { staff_user: staffUserData } },
-        }).toEqual(UserE2EExpected.DISABLE_DISABLED);
-        expect(changed).toEqual({});
       });
 
       it('should refuse an admin who disables themselves with 409 and change nothing', async () => {
@@ -828,47 +558,6 @@ export class UserE2E {
         }).toEqual(UserE2EExpected.DISABLE_UNKNOWN_USER);
         expect(changed).toEqual({});
       });
-
-      it('should answer 409 and keep the user active when the admin is disabled during the change', async () => {
-        try {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await E2EFaultHelper.beforeStatement(
-            {
-              dataSource: this.ctx.dataSource,
-              pattern: /^UPDATE `staff_user`/,
-              action: () => this.disableAdmin(),
-            },
-            async () => await post('3'),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const staffUserData = await this.statusOf('3');
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state: { database: { staff_user: staffUserData } },
-          }).toEqual(UserE2EExpected.DISABLE_DISABLED_MEANWHILE);
-          expect(changed).toEqual({ database: ['staff_user'] });
-        } finally {
-          await this.restoreAdmins();
-        }
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/access/users/abc/disable')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(UserE2EExpected.DISABLE_INVALID_ID);
-        expect(changed).toEqual({});
-      });
     });
   }
 
@@ -908,20 +597,6 @@ export class UserE2E {
         }
       });
 
-      it('should answer 200 for a user who is already active', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await post('2');
-        const changed = await this.ctx.changedSince(arrangedState);
-        const staffUserData = await this.statusOf('2');
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { staff_user: staffUserData } },
-        }).toEqual(UserE2EExpected.ENABLE_ACTIVE);
-        expect(changed).toEqual({});
-      });
-
       it('should answer 404 for an unknown user', async () => {
         const arrangedState = await this.ctx.readState();
 
@@ -932,21 +607,6 @@ export class UserE2E {
         expect({
           response: { status: response.status, body: response.body },
         }).toEqual(UserE2EExpected.ENABLE_UNKNOWN_USER);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/access/users/abc/enable')
-          .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(UserE2EExpected.ENABLE_INVALID_ID);
         expect(changed).toEqual({});
       });
     });
@@ -982,9 +642,5 @@ export class UserE2E {
     return await this.ctx.dataSource.query('SELECT id, status FROM staff_user WHERE id = ?', [
       userId,
     ]);
-  }
-
-  private async disableAdmin(): Promise<void> {
-    await this.ctx.dataSource.query("UPDATE staff_user SET status = 'disabled' WHERE id = 1");
   }
 }

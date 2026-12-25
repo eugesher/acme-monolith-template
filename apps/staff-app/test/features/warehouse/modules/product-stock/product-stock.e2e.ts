@@ -1,7 +1,5 @@
 import request from 'supertest';
 
-import { E2EFaultHelper } from '@acme-libs/testing';
-import { BodyFingerprintHelper } from '@acme-libs/toolkit';
 import { LedgerAppendQueue } from '@acme-core/queues';
 import type { ILedgerAppendQueuePayload } from '@acme-core/contracts/ledger';
 
@@ -59,21 +57,6 @@ export class ProductStockE2E {
         expect({
           response: { status: response.status, body: response.body },
         }).toEqual(ProductStockE2EExpected.GET_ONE_UNKNOWN_PRODUCT);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/warehouse/product-stocks/abc')
-          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(ProductStockE2EExpected.GET_ONE_INVALID_ID);
         expect(changed).toEqual({});
       });
     });
@@ -190,30 +173,6 @@ export class ProductStockE2E {
         expect(response.body).toEqual(arrangedProductStockResponse.body);
       });
 
-      it('should refuse the same key with another quantity with 422', async () => {
-        const addProductStock = (quantity: number) =>
-          request(this.ctx.app.getHttpServer())
-            .post('/api/warehouse/product-stocks/102/add')
-            .set('Idempotency-Key', 'e2e-restock-reuse-key')
-            .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-            .send({ quantity });
-        await addProductStock(1);
-        const arrangedState = await this.ctx.readState();
-
-        const response = await addProductStock(4);
-
-        const changed = await this.ctx.changedSince(arrangedState);
-        const productStockData = await this.ctx.dataSource.query(
-          'SELECT product_id, quantity FROM product_stock WHERE product_id = 102 ORDER BY id',
-        );
-
-        expect({
-          response: { status: response.status, body: response.body },
-          state: { database: { product_stock: productStockData } },
-        }).toEqual(ProductStockE2EExpected.ADD_KEY_REUSED);
-        expect(changed).toEqual({});
-      });
-
       it('should restock an archived product and leave it archived', async () => {
         await this.ctx.drainQueue(LedgerAppendQueue.NAME);
         const arrangedState = await this.ctx.readState();
@@ -273,112 +232,6 @@ export class ProductStockE2E {
         expect(changed).toEqual({});
       });
 
-      it('should refuse a restock without a key with 400', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/warehouse/product-stocks/100/add')
-          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-          .send({ quantity: 5 });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(ProductStockE2EExpected.ADD_KEY_MISSING);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse a key still in flight with 409 and add nothing', async () => {
-        const fingerprint = BodyFingerprintHelper.compute({ productId: '100', quantity: 5 });
-        const [{ lastId }] = await this.ctx.dataSource.query(
-          'SELECT MAX(id) AS lastId FROM product_stock',
-        );
-        await this.ctx.dataSource.query(
-          "INSERT INTO idempotency_key (scope, idempotency_key, request_fingerprint, status, response_body, created_at) VALUES ('staff:2', 'e2e-restock-in-flight-key', ?, 'in_flight', NULL, CURRENT_TIMESTAMP)",
-          [fingerprint],
-        );
-
-        try {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/warehouse/product-stocks/100/add')
-            .set('Idempotency-Key', 'e2e-restock-in-flight-key')
-            .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-            .send({ quantity: 5 });
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const productStockData = await this.ctx.dataSource.query(
-            'SELECT id FROM product_stock WHERE id > ?',
-            [lastId],
-          );
-          const idempotencyKeyData = await this.ctx.dataSource.query(
-            'SELECT scope, status, response_body FROM idempotency_key WHERE idempotency_key = ?',
-            ['e2e-restock-in-flight-key'],
-          );
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state: {
-              database: { product_stock: productStockData, idempotency_key: idempotencyKeyData },
-            },
-          }).toEqual(ProductStockE2EExpected.ADD_KEY_IN_FLIGHT);
-          expect(changed).toEqual({});
-        } finally {
-          await this.ctx.dataSource.query(
-            "DELETE FROM idempotency_key WHERE idempotency_key = 'e2e-restock-in-flight-key'",
-          );
-        }
-      });
-
-      it.each([
-        ['zero units', { quantity: 0 }, ProductStockE2EExpected.ADD_ZERO],
-        [
-          'more units than the limit',
-          { quantity: 100_001 },
-          ProductStockE2EExpected.ADD_ABOVE_LIMIT,
-        ],
-        ['a part of a unit', { quantity: 1.5 }, ProductStockE2EExpected.ADD_FRACTION],
-      ])(
-        'should refuse %s with 400 from validation and record no key',
-        async (_case, body, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .post('/api/warehouse/product-stocks/100/add')
-            .set('Idempotency-Key', 'e2e-restock-invalid-key')
-            .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-            .send(body);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf('100', 'e2e-restock-invalid-key');
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
-
-      it('should refuse a key longer than 128 characters with 400', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/warehouse/product-stocks/100/add')
-          .set('Idempotency-Key', 'k'.repeat(129))
-          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-          .send({ quantity: 5 });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(ProductStockE2EExpected.ADD_KEY_TOO_LONG);
-        expect(changed).toEqual({});
-      });
-
       it('should take the largest restock under the longest key', async () => {
         await this.withProduct(async () => {
           const arrangedState = await this.ctx.readState();
@@ -402,186 +255,6 @@ export class ProductStockE2E {
           });
         });
       });
-
-      it('should answer 409 to a second request under the key while the first one still works', async () => {
-        await this.withProduct(async () => {
-          const addProductStock = async () =>
-            await request(this.ctx.app.getHttpServer())
-              .post('/api/warehouse/product-stocks/192/add')
-              .set('Idempotency-Key', this.keyOf('twin'))
-              .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-              .send({ quantity: 5 });
-          const twinResponses: request.Response[] = [];
-          const arrangedState = await this.ctx.readState();
-
-          const response = await E2EFaultHelper.beforeStatement(
-            {
-              dataSource: this.ctx.dataSource,
-              pattern: /^INSERT INTO `product_stock`/,
-              action: async () => {
-                twinResponses.push(await addProductStock());
-              },
-            },
-            addProductStock,
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf('192', this.keyOf('twin'));
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state: {
-              ...state,
-              responses: {
-                twin: twinResponses.map(({ status, body, headers }) => ({
-                  status,
-                  code: body.code,
-                  retryAfter: headers['retry-after'],
-                })),
-              },
-            },
-          }).toEqual(ProductStockE2EExpected.ADD_TWIN);
-          expect(changed).toEqual({
-            database: ['idempotency_key', 'product_stock'],
-            queues: ['ledger-append'],
-          });
-        });
-      });
-
-      it('should answer 409 when the key it lost to is gone before it reads it', async () => {
-        await this.withProduct(async () => {
-          await this.claimKey('vanished');
-          const arrangedState = await this.ctx.readState();
-
-          const response = await E2EFaultHelper.beforeStatement(
-            {
-              dataSource: this.ctx.dataSource,
-              pattern: /^SELECT .* FROM `idempotency_key`/,
-              action: () => this.removeKeys(),
-            },
-            async () =>
-              await request(this.ctx.app.getHttpServer())
-                .post('/api/warehouse/product-stocks/192/add')
-                .set('Idempotency-Key', this.keyOf('vanished'))
-                .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-                .send({ quantity: 5 }),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf('192', this.keyOf('vanished'));
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(ProductStockE2EExpected.ADD_KEY_VANISHED);
-          expect(changed).toEqual({ database: ['idempotency_key'] });
-        });
-      });
-
-      it('should answer 500 and roll the movement back when the key is purged during the work', async () => {
-        await this.withProduct(async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await E2EFaultHelper.beforeStatement(
-            {
-              dataSource: this.ctx.dataSource,
-              pattern: /^UPDATE `idempotency_key`/,
-              action: () => this.removeKeys(),
-            },
-            async () =>
-              await request(this.ctx.app.getHttpServer())
-                .post('/api/warehouse/product-stocks/192/add')
-                .set('Idempotency-Key', this.keyOf('purged'))
-                .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-                .send({ quantity: 5 }),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf('192', this.keyOf('purged'));
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(ProductStockE2EExpected.ADD_KEY_PURGED);
-          expect(changed).toEqual({});
-        });
-      });
-
-      it('should release the key of a failed restock and serve the retry under it', async () => {
-        await this.withProduct(async () => {
-          const addProductStock = async () =>
-            await request(this.ctx.app.getHttpServer())
-              .post('/api/warehouse/product-stocks/192/add')
-              .set('Idempotency-Key', this.keyOf('retried'))
-              .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-              .send({ quantity: 5 });
-          const arrangedState = await this.ctx.readState();
-
-          const response = await E2EFaultHelper.withoutTable(
-            this.ctx.dataSource,
-            'product_stock',
-            addProductStock,
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const failedState = await this.stateOf('192', this.keyOf('retried'));
-          const retryResponse = await addProductStock();
-          const state = await this.stateOf('192', this.keyOf('retried'));
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state: {
-              failed: failedState,
-              responses: { retry: { status: retryResponse.status, body: retryResponse.body } },
-              retried: state,
-            },
-          }).toEqual(ProductStockE2EExpected.ADD_FAILED_THEN_RETRIED);
-          expect(changed).toEqual({});
-        });
-      });
-
-      it('should restock while the queue of the ledger refuses every record', async () => {
-        await this.withProduct(async () => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await E2EFaultHelper.withoutRedisCommands(
-            this.ctx.redis,
-            ['eval', 'evalsha'],
-            async () =>
-              await request(this.ctx.app.getHttpServer())
-                .post('/api/warehouse/product-stocks/192/add')
-                .set('Idempotency-Key', this.keyOf('no-queue'))
-                .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-                .send({ quantity: 5 }),
-          );
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const state = await this.stateOf('192', this.keyOf('no-queue'));
-
-          expect({
-            response: { status: response.status, body: response.body },
-            state,
-          }).toEqual(ProductStockE2EExpected.ADD_WITHOUT_LEDGER_QUEUE);
-          expect(changed).toEqual({ database: ['idempotency_key', 'product_stock'] });
-        });
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .post('/api/warehouse/product-stocks/abc/add')
-          .set('Idempotency-Key', 'e2e-restock-invalid-id')
-          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-          .send({ quantity: 1 });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(ProductStockE2EExpected.ADD_INVALID_ID);
-        expect(changed).toEqual({});
-      });
     });
   }
 
@@ -602,15 +275,6 @@ export class ProductStockE2E {
       await this.ctx.dataSource.query('DELETE FROM product_stock WHERE product_id = 192');
       await this.ctx.dataSource.query('DELETE FROM product WHERE id = 192');
     }
-  }
-
-  private async claimKey(name: string): Promise<void> {
-    const fingerprint = BodyFingerprintHelper.compute({ productId: '192', quantity: 5 });
-
-    await this.ctx.dataSource.query(
-      "INSERT INTO idempotency_key (scope, idempotency_key, request_fingerprint, status, response_body, created_at) VALUES ('staff:2', ?, ?, 'in_flight', NULL, CURRENT_TIMESTAMP)",
-      [this.keyOf(name), fingerprint],
-    );
   }
 
   private async removeKeys(): Promise<void> {

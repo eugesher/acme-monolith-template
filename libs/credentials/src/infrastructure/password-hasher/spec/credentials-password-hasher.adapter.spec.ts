@@ -1,4 +1,3 @@
-import { ServiceUnavailableException } from '@nestjs/common';
 import { verify } from 'argon2';
 import type { ConfigService } from '@nestjs/config';
 import type * as Argon2 from 'argon2';
@@ -112,9 +111,10 @@ describe('CredentialsPasswordHasherAdapter', () => {
 
       jest.advanceTimersByTime(1000);
 
-      await expect(queued).rejects.toEqual(
-        new ServiceUnavailableException('Too many password checks at once, retry later'),
-      );
+      await expect(queued).rejects.toMatchObject({
+        status: 503,
+        message: 'Too many password checks at once, retry later',
+      });
 
       finishHeld(true);
 

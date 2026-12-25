@@ -11,7 +11,6 @@ export const libsTesting = {
     '@nestjs/testing',
     '@opentelemetry/api',
     'bullmq',
-    'crypto',
     'fs',
     'http',
     'ioredis',

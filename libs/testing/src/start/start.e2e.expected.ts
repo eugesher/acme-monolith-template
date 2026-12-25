@@ -1,12 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
 
-import { HealthE2EExpected } from '../health/health.e2e.expected';
-
-interface IStartE2EExpectedTrace {
-  service: string;
-  cacheKey: RegExp;
-}
-
 export class StartE2EExpected {
   public static readonly PRODUCTION_REQUEST_LINE = {
     response: { status: HttpStatus.OK },
@@ -35,12 +28,6 @@ export class StartE2EExpected {
         details: null,
       },
     },
-  };
-  public static readonly PRODUCTION_WITHOUT_TRUSTED_PROXY = {
-    response: { status: HttpStatus.OK, spent: 1 },
-  };
-  public static readonly PRODUCTION_WITHOUT_ORIGINS = {
-    response: { status: HttpStatus.OK, headers: { 'access-control-allow-origin': undefined } },
   };
   public static readonly LIMIT_SPENT = {
     response: {
@@ -78,8 +65,20 @@ export class StartE2EExpected {
     exitCode: 1,
     reasons: ['self-signed certificate in certificate chain'],
   };
+
+  private static readonly NOT_READY_RESPONSE = {
+    status: HttpStatus.SERVICE_UNAVAILABLE,
+    body: {
+      status: 'not-ready',
+      app: expect.stringMatching(/^[a-z]+-app$/),
+      dependencies: {
+        database: { status: 'ok', latencyMs: expect.any(Number) },
+        cache: { status: 'error', latencyMs: null },
+      },
+    },
+  };
   public static readonly WITHOUT_REDIS = {
-    response: HealthE2EExpected.READINESS_WITHOUT_CACHE.response,
+    response: StartE2EExpected.NOT_READY_RESPONSE,
     signals: ['SIGTERM'],
     state: {
       warnings: [
@@ -99,7 +98,7 @@ export class StartE2EExpected {
     },
   };
   public static readonly REDIS_WITHOUT_TLS = {
-    response: HealthE2EExpected.READINESS_WITHOUT_CACHE.response,
+    response: StartE2EExpected.NOT_READY_RESPONSE,
     signals: ['SIGTERM'],
   };
   public static readonly TRACING_SPANS = {
@@ -119,74 +118,4 @@ export class StartE2EExpected {
       ],
     },
   };
-
-  public static productionFailure(error: object): object {
-    return {
-      response: {
-        status: HttpStatus.INTERNAL_SERVER_ERROR,
-        body: {
-          statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Internal Server Error',
-          details: null,
-        },
-      },
-      state: {
-        lines: [{ level: 50, err: error }],
-      },
-    };
-  }
-
-  public static tracingLog(trace: IStartE2EExpectedTrace): object {
-    const { service, cacheKey } = trace;
-
-    return {
-      response: { status: HttpStatus.OK },
-      signals: ['SIGTERM'],
-      state: {
-        traces: [
-          {
-            service,
-            environment: 'production',
-            traceId: expect.stringMatching(/^[0-9a-f]{32}$/),
-            name: 'cache.wrap',
-            attributes: {
-              'cache.key': expect.stringMatching(cacheKey),
-              'cache.hit': false,
-              'cache.error': 'read',
-            },
-            events: [],
-          },
-        ],
-        lines: [{ level: 40, msg: 'Cache read failed, computing the value without caching it' }],
-      },
-    };
-  }
-
-  public static tracingFailure(trace: IStartE2EExpectedTrace): object {
-    const { service, cacheKey } = trace;
-
-    return {
-      response: { status: HttpStatus.INTERNAL_SERVER_ERROR },
-      signals: ['SIGTERM'],
-      state: {
-        traces: [
-          {
-            service,
-            environment: 'production',
-            traceId: expect.stringMatching(/^[0-9a-f]{32}$/),
-            name: 'cache.wrap',
-            attributes: { 'cache.key': expect.stringMatching(cacheKey), 'cache.hit': false },
-            events: [
-              {
-                'exception.type': 'ER_NO_SUCH_TABLE',
-                'exception.message': 'ER_NO_SUCH_TABLE',
-                'exception.stacktrace': expect.stringMatching(/^(?!.*doesn't exist)/s),
-              },
-            ],
-          },
-        ],
-      },
-    };
-  }
 }

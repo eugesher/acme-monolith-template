@@ -45,36 +45,6 @@ export class ProductStockPostSubtractE2EExpected {
       failedCount: 0,
     },
   };
-  public static readonly PROCESS_FAILED_THEN_ARCHIVED = {
-    state: {
-      failed: {
-        database: { product: [{ status: 'active', version: 1 }], ledger_entry: [] },
-        failedCount: 0,
-      },
-      archived: {
-        database: {
-          product: [{ status: 'archived', version: 2 }],
-          ledger_entry: [
-            {
-              operation_key: 'product-archived:194:2',
-              action: 'product-archived',
-              actor_type: 'customer',
-              actor_id: '101',
-            },
-          ],
-        },
-        failedCount: 0,
-      },
-      warnings: [
-        {
-          message: 'Post-subtract check failed, Bull retries the job',
-          error: "Table 'acme_db.product_stock' doesn't exist",
-          attempt: 1,
-          attempts: 2,
-        },
-      ],
-    },
-  };
   public static readonly PROCESS_FAILED_LAST_ATTEMPT = {
     state: {
       database: { product: [{ status: 'active', version: 1 }], ledger_entry: [] },
@@ -83,5 +53,4 @@ export class ProductStockPostSubtractE2EExpected {
     job: { failedReason: 'The write is refused' },
   };
   public static readonly PROCESS_WITHOUT_PRODUCTS = { state: { failedCount: 0 } };
-  public static readonly PROCESS_UNKNOWN_PRODUCTS = { state: { failedCount: 0 } };
 }

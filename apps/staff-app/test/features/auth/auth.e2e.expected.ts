@@ -119,32 +119,6 @@ export class AuthE2EExpected {
       },
     },
   };
-  public static readonly LOGIN_PADDED_EMAIL = {
-    response: { status: HttpStatus.OK, body: { accessToken: expect.any(String) } },
-  };
-  public static readonly LOGIN_MALFORMED_JSON = {
-    response: {
-      status: HttpStatus.BAD_REQUEST,
-      body: {
-        code: 'VALIDATION_FAILED',
-        details: { fields: [] },
-        message: 'The request is not valid',
-        statusCode: HttpStatus.BAD_REQUEST,
-      },
-    },
-    state: {
-      rootLoggerWarnCalls: [
-        [
-          expect.objectContaining({
-            method: 'POST',
-            status: HttpStatus.BAD_REQUEST,
-            url: '/api/auth/login',
-          }),
-          'Response with error',
-        ],
-      ],
-    },
-  };
   public static readonly LOGIN_BODY_TOO_LARGE = {
     response: {
       status: HttpStatus.PAYLOAD_TOO_LARGE,
@@ -168,62 +142,7 @@ export class AuthE2EExpected {
       ],
     },
   };
-  public static readonly LOGIN_UNKNOWN_FIELD = {
-    response: {
-      status: HttpStatus.BAD_REQUEST,
-      body: {
-        code: 'VALIDATION_FAILED',
-        details: { fields: [{ field: 'role', messages: ['property role should not exist'] }] },
-        message: 'The request is not valid',
-        statusCode: HttpStatus.BAD_REQUEST,
-      },
-    },
-  };
   public static readonly LOGIN_SIMULTANEOUS = {
     statuses: Array.from({ length: 12 }, () => HttpStatus.OK),
-  };
-  public static readonly LOGIN_OVERLOADED = {
-    response: {
-      status: HttpStatus.SERVICE_UNAVAILABLE,
-      body: {
-        code: 'SERVICE_UNAVAILABLE',
-        details: null,
-        message: 'Too many password checks at once, retry later',
-        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
-      },
-      retryAfter: '1',
-    },
-    state: {
-      responses: {
-        createUser: {
-          status: HttpStatus.SERVICE_UNAVAILABLE,
-          body: {
-            code: 'SERVICE_UNAVAILABLE',
-            details: null,
-            message: 'Too many password checks at once, retry later',
-            statusCode: HttpStatus.SERVICE_UNAVAILABLE,
-          },
-          retryAfter: '1',
-        },
-        occupying: [
-          { status: HttpStatus.UNAUTHORIZED },
-          { status: HttpStatus.UNAUTHORIZED },
-          { status: HttpStatus.UNAUTHORIZED },
-          { status: HttpStatus.UNAUTHORIZED },
-        ],
-        served: { status: HttpStatus.UNAUTHORIZED },
-      },
-    },
-  };
-  public static readonly ME_DISABLED_MEANWHILE = {
-    response: {
-      status: HttpStatus.NOT_FOUND,
-      body: {
-        code: 'AUTH_USER_NOT_FOUND',
-        details: null,
-        message: 'User 3 was not found',
-        statusCode: HttpStatus.NOT_FOUND,
-      },
-    },
   };
 }

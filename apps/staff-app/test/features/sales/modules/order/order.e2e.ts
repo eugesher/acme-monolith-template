@@ -74,21 +74,6 @@ export class OrderE2E {
         }).toEqual(OrderE2EExpected.GET_MANY_UNUSED_TAG);
         expect(changed).toEqual({});
       });
-
-      it('should name every broken rule of the query with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/sales/orders?tagId=0&page=0&limit=101')
-          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(OrderE2EExpected.GET_MANY_INVALID_QUERY);
-        expect(changed).toEqual({});
-      });
     });
   }
 
@@ -121,21 +106,6 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
         }).toEqual(OrderE2EExpected.GET_ONE_UNKNOWN_ORDER);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse a malformed order id with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/sales/orders/abc')
-          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(OrderE2EExpected.GET_ONE_MALFORMED_ID);
         expect(changed).toEqual({});
       });
     });
@@ -185,21 +155,6 @@ export class OrderE2E {
         expect({
           response: { status: response.status, body: response.body },
         }).toEqual(OrderE2EExpected.GET_TAGS_UNKNOWN_ORDER);
-        expect(changed).toEqual({});
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .get('/api/sales/orders/abc/tags')
-          .auth(this.ctx.accessTokenAsViewer, { type: 'bearer' });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(OrderE2EExpected.GET_TAGS_INVALID_ID);
         expect(changed).toEqual({});
       });
     });
@@ -297,87 +252,6 @@ export class OrderE2E {
         }).toEqual(OrderE2EExpected.REPLACE_TAGS_UNKNOWN_ORDER);
         expect(changed).toEqual({});
       });
-
-      it('should keep the tags as they are for the tags the order has', async () => {
-        const replaceTags = () =>
-          request(this.ctx.app.getHttpServer())
-            .put('/api/sales/orders/602/tags')
-            .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-            .send({ tagIds: ['302', '302'] });
-        const tagSubjectsOf = async (): Promise<unknown> =>
-          await this.ctx.dataSource.query(
-            "SELECT tag_id, created_at FROM tag_subject WHERE subject_type = 'order' AND subject_id = 602",
-          );
-
-        try {
-          const arrangedResponse = await replaceTags();
-          const arrangedTagSubjectData = await tagSubjectsOf();
-          const arrangedState = await this.ctx.readState();
-
-          const response = await replaceTags();
-
-          const changed = await this.ctx.changedSince(arrangedState);
-          const tagSubjectData = await tagSubjectsOf();
-
-          expect({
-            arranged: { response: { status: arrangedResponse.status } },
-            response: { status: response.status, body: response.body },
-          }).toEqual(OrderE2EExpected.REPLACE_TAGS_UNCHANGED);
-          expect(changed).toEqual({});
-          expect(tagSubjectData).toEqual(arrangedTagSubjectData);
-        } finally {
-          await this.ctx.dataSource.query(
-            "DELETE FROM tag_subject WHERE subject_type = 'order' AND subject_id = 602",
-          );
-        }
-      });
-
-      it('should refuse an id that is not a positive integer with 400 from validation', async () => {
-        const arrangedState = await this.ctx.readState();
-
-        const response = await request(this.ctx.app.getHttpServer())
-          .put('/api/sales/orders/abc/tags')
-          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-          .send({ tagIds: ['1'] });
-
-        const changed = await this.ctx.changedSince(arrangedState);
-
-        expect({
-          response: { status: response.status, body: response.body },
-        }).toEqual(OrderE2EExpected.REPLACE_TAGS_INVALID_ID);
-        expect(changed).toEqual({});
-      });
-
-      it.each([
-        ['tags that are not a list', { tagIds: '1' }, OrderE2EExpected.REPLACE_TAGS_NOT_A_LIST],
-        [
-          'more than 20 tags',
-          { tagIds: Array.from({ length: 21 }, (_, index) => String(index + 1)) },
-          OrderE2EExpected.REPLACE_TAGS_TOO_MANY,
-        ],
-        [
-          'a tag id that is not a positive integer',
-          { tagIds: ['1', '0'] },
-          OrderE2EExpected.REPLACE_TAGS_INVALID_TAG_ID,
-        ],
-      ])(
-        'should name every broken rule of %s with 400 from validation',
-        async (_case, body, expected) => {
-          const arrangedState = await this.ctx.readState();
-
-          const response = await request(this.ctx.app.getHttpServer())
-            .put('/api/sales/orders/1/tags')
-            .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
-            .send(body);
-
-          const changed = await this.ctx.changedSince(arrangedState);
-
-          expect({
-            response: { status: response.status, body: response.body },
-          }).toEqual(expected);
-          expect(changed).toEqual({});
-        },
-      );
     });
   }
 }

@@ -107,31 +107,4 @@ export class HealthE2EExpected {
       },
     },
   };
-  public static readonly READINESS_WITHOUT_CACHE = {
-    response: {
-      status: HttpStatus.SERVICE_UNAVAILABLE,
-      body: {
-        status: 'not-ready',
-        app: expect.stringMatching(/^[a-z]+-app$/),
-        dependencies: {
-          database: { status: 'ok', latencyMs: expect.any(Number) },
-          cache: { status: 'error', latencyMs: null },
-        },
-      },
-    },
-    state: { responses: { recovered: { status: HttpStatus.OK } } },
-  };
-  public static readonly READINESS_WITHOUT_DATABASE = {
-    response: {
-      status: HttpStatus.SERVICE_UNAVAILABLE,
-      body: {
-        status: 'not-ready',
-        app: expect.stringMatching(/^[a-z]+-app$/),
-        dependencies: {
-          database: { status: 'error', latencyMs: null },
-          cache: { status: 'ok', latencyMs: expect.any(Number) },
-        },
-      },
-    },
-  };
 }

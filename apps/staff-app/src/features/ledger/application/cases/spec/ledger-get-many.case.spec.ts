@@ -88,7 +88,7 @@ describe('LedgerGetManyCase', () => {
             recordedAt: '2026-01-01T00:00:01.000Z',
           },
         ],
-        1,
+        21,
       ]);
 
       const page = await getManyCase.execute({
@@ -103,8 +103,8 @@ describe('LedgerGetManyCase', () => {
         page: 1,
         limit: 20,
         count: 1,
-        pageCount: 1,
-        total: 1,
+        pageCount: 2,
+        total: 21,
         data: [
           {
             id: '7',

@@ -34,6 +34,7 @@ describe('ProductUpdateRequestDto', () => {
     ['a blank name', '  ', ['minLength']],
     ['a name of 256 characters', 'n'.repeat(256), ['maxLength']],
     ['a number', 7, ['maxLength', 'minLength', 'isString']],
+    ['null', null, ['maxLength', 'minLength', 'isString']],
   ])('rejects %s', (_case, name, constraints) => {
     const dto = plainToInstance(ProductUpdateRequestDto, { name });
 

@@ -45,6 +45,12 @@ describe('RoleCreateRequestDto', () => {
       'minLength',
     ],
     [
+      'a number as the description',
+      { name: 'auditor', description: 7, permissionCodes: [] },
+      'description',
+      'isString',
+    ],
+    [
       'a description longer than 255',
       { name: 'auditor', description: 'a'.repeat(256), permissionCodes: [] },
       'description',

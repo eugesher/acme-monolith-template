@@ -32,7 +32,7 @@ describe('NoteGetRevisionsCase', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-02T00:00:00.000Z',
     });
-    readRepository.listRevisions.mockResolvedValue([[revision], 1]);
+    readRepository.listRevisions.mockResolvedValue([[revision], 21]);
     getRevisionsCase = new NoteGetRevisionsCase(readRepository);
   });
 
@@ -55,8 +55,8 @@ describe('NoteGetRevisionsCase', () => {
         page: 1,
         limit: 20,
         count: 1,
-        pageCount: 1,
-        total: 1,
+        pageCount: 2,
+        total: 21,
         data: [revision],
       });
     });

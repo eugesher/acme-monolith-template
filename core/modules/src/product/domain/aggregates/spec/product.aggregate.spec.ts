@@ -129,17 +129,20 @@ describe('ProductAggregate', () => {
       expect(product.publish(false)).toBe(false);
     });
 
-    it('refuses a product out of stock with PRODUCT_OUT_OF_STOCK and keeps its status', () => {
-      const product = ProductAggregate.reconstitute({ ...record, status: ProductStatusEnum.DRAFT });
+    it.each([ProductStatusEnum.DRAFT, ProductStatusEnum.ARCHIVED])(
+      'refuses a product in status %s out of stock with PRODUCT_OUT_OF_STOCK and keeps its status',
+      (status) => {
+        const product = ProductAggregate.reconstitute({ ...record, status });
 
-      expect(() => product.publish(false)).toThrow(
-        expect.objectContaining({
-          code: 'PRODUCT_OUT_OF_STOCK',
-          message: 'Product 12 has no stock, restock it before publishing',
-        }) as Error,
-      );
-      expect(product.toSnapshot().status).toBe('draft');
-    });
+        expect(() => product.publish(false)).toThrow(
+          expect.objectContaining({
+            code: 'PRODUCT_OUT_OF_STOCK',
+            message: 'Product 12 has no stock, restock it before publishing',
+          }) as Error,
+        );
+        expect(product.toSnapshot().status).toBe(status);
+      },
+    );
   });
 
   describe('archive', () => {

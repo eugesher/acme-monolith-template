@@ -30,6 +30,16 @@ describe('ProductCreateRequestDto', () => {
     });
   });
 
+  it('rejects a number as the sku', () => {
+    const dto = plainToInstance(ProductCreateRequestDto, { sku: 1001, name: 'Lamp' });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0].property).toBe('sku');
+    expect(Object.keys(errors[0].constraints ?? {})).toEqual(['matches', 'isString']);
+  });
+
   it('trims a padded name', () => {
     const dto = plainToInstance(ProductCreateRequestDto, { sku: 'SKU-1001', name: '  Lamp ' });
 
