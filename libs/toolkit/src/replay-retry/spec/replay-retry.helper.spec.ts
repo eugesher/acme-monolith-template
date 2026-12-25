@@ -1,9 +1,10 @@
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
+
 import { ReplayRetryHelper } from '../replay-retry.helper';
-import type { IHelperLogger } from '../../types/helper-logger.interface';
 
 describe('ReplayRetryHelper', () => {
   describe('run', () => {
-    let logger: jest.Mocked<IHelperLogger>;
+    let logger: jest.Mocked<ILoggerPort>;
 
     beforeEach(() => {
       logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };

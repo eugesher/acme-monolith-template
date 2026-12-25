@@ -1,9 +1,10 @@
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
+
 import { JobFailureHelper } from '../job-failure.helper';
-import type { IHelperLogger } from '../../types/helper-logger.interface';
 
 describe('JobFailureHelper', () => {
   describe('report', () => {
-    let logger: jest.Mocked<IHelperLogger>;
+    let logger: jest.Mocked<ILoggerPort>;
 
     beforeEach(() => {
       logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };

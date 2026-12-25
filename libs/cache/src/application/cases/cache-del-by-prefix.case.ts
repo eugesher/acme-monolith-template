@@ -1,22 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import {
-  CACHE_STORE_PORT,
-  CACHE_TRACER_PORT,
-  type ICacheStorePort,
-  type ICacheTracerPort,
-} from '../../outbound';
+import type { ICacheStorePort, ICacheTracerPort } from '../../outbound';
 
-@Injectable()
 export class CacheDelByPrefixCase {
   constructor(
-    @Inject(CACHE_STORE_PORT)
     private readonly store: ICacheStorePort,
-    @Inject(CACHE_TRACER_PORT)
     private readonly tracer: ICacheTracerPort,
-    @InjectPinoLogger(CacheDelByPrefixCase.name)
-    private readonly logger: PinoLogger,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute(prefix: string): Promise<number> {

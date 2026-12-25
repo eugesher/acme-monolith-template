@@ -6,6 +6,7 @@ import { Column, DataSource, Entity, PrimaryColumn, type Driver } from 'typeorm'
 
 import { TlsHelper } from '@acme-libs/config';
 import { LocalStorageSetupModule } from '@acme-libs/local-storage';
+import { LoggerPortModule } from '@acme-libs/observability';
 import { ORM_PORT, type IOrmPort } from '@acme-libs/contracts/database';
 
 import { SnakeNamingStrategy } from '../../../naming/snake-naming.strategy';
@@ -65,6 +66,7 @@ describe('OrmModule', () => {
     @Module({
       imports: [
         LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
+        LoggerPortModule,
         LocalStorageSetupModule.forRoot(),
         ConfigStubModule,
         OrmModule.forRoot([StockItem]),

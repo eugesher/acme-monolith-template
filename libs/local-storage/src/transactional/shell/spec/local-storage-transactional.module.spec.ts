@@ -6,6 +6,7 @@ import { LoggerModule, PinoLogger } from 'nestjs-pino';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 
+import { LoggerPortModule } from '@acme-libs/observability';
 import { TRANSACTION_PORT, type ITransactionPort } from '@acme-libs/contracts/local-storage';
 
 import { LocalStorageTransactionalModule } from '../local-storage-transactional.module';
@@ -50,6 +51,7 @@ describe('LocalStorageTransactionalModule', () => {
     @Module({
       imports: [
         LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
+        LoggerPortModule,
         ClsModule.forRoot({ global: true }),
         DataSourceModule,
         LocalStorageTransactionalModule.forRoot(),

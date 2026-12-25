@@ -10,6 +10,8 @@ export const appsFeaturesUnitInfrastructureCache = {
     '@acme-libs/toolkit',
     '@acme-libs/contracts/cache',
 
+    '@acme-core/contracts',
+
     '@acme-<app>/features/<unit>/outbound/**',
 
     '@acme-<app>/features/<unit>/infrastructure/cache',

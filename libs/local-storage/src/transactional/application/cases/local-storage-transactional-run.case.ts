@@ -1,22 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
-import {
-  LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT,
-  LOCAL_STORAGE_TRANSACTIONAL_HOST_PORT,
-  type ILocalStorageTransactionalContextPort,
-  type ILocalStorageTransactionalHostPort,
+import type {
+  ILocalStorageTransactionalContextPort,
+  ILocalStorageTransactionalHostPort,
 } from '../../outbound';
 
-@Injectable()
 export class LocalStorageTransactionalRunCase {
   constructor(
-    @Inject(LOCAL_STORAGE_TRANSACTIONAL_HOST_PORT)
-    private readonly host: ILocalStorageTransactionalHostPort,
-    @Inject(LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT)
     private readonly context: ILocalStorageTransactionalContextPort,
-    @InjectPinoLogger(LocalStorageTransactionalRunCase.name)
-    private readonly logger: PinoLogger,
+    private readonly host: ILocalStorageTransactionalHostPort,
+    private readonly logger: ILoggerPort,
   ) {}
 
   public async execute<T>(work: () => Promise<T>): Promise<T> {

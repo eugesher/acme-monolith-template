@@ -1,17 +1,17 @@
 import '../../support/lint';
 
 describe('the health lib', () => {
-  it('the health lib MAY import the packages its probes and cases need', async () => {
+  it('the probes of the health lib MAY import the packages they need', async () => {
     await expect({
       file: 'libs/health/src/infrastructure/dependency-probe/__fixture__.ts',
-      code: 'import { Injectable } from "@nestjs/common";\nimport { PinoLogger } from "nestjs-pino";\nimport { DataSource } from "typeorm";',
+      code: 'import { Injectable } from "@nestjs/common";\nimport { DataSource } from "typeorm";\nimport { CACHE_PORT } from "@acme-libs/contracts/cache";',
     }).toPassArchitectureLint();
   });
 
-  it('the shell of the health lib MAY import what its controller needs: the Nest packages and the public route decorator', async () => {
+  it('the controller of the health lib MAY import the Nest packages and the public route decorator', async () => {
     await expect({
-      file: 'libs/health/src/shell/__fixture__.controller.ts',
-      code: 'import { Controller, Get } from "@nestjs/common";\nimport { ApiTags } from "@nestjs/swagger";\nimport { Public } from "../../../auth/src";',
+      file: 'libs/health/src/presentation/__fixture__.controller.ts',
+      code: 'import { Controller, Get } from "@nestjs/common";\nimport { ApiTags } from "@nestjs/swagger";\nimport { Public } from "@acme-libs/auth";',
     }).toPassArchitectureLint();
   });
 
@@ -27,6 +27,7 @@ describe('the health lib', () => {
     ['infrastructure/dependency-probe', '@nestjs/swagger'],
     ['application/cases', '@acme-libs/auth'],
     ['presentation/dto', '@acme-libs/auth'],
+    ['shell', '@acme-libs/auth'],
   ])('the %s of the health lib may NOT import %s', async (folder, source) => {
     await expect({
       file: `libs/health/src/${folder}/__fixture__.ts`,

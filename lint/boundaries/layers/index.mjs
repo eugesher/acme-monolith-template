@@ -135,13 +135,24 @@ import { libsContracts } from './libs/contracts/contracts.mjs';
 import { libsContractsDatabase } from './libs/contracts/database.mjs';
 import { libsCredentials } from './libs/credentials/credentials.mjs';
 import { libsDatabase } from './libs/database/database.mjs';
-import { libsDatabaseOrmApplication } from './libs/database/orm-application.mjs';
 import { libsDatabaseOrmShell } from './libs/database/orm-shell.mjs';
-import { libsDatabaseSpec } from './libs/database/spec.mjs';
 import { libsHealth } from './libs/health/health.mjs';
 import { libsHealthPresentation } from './libs/health/presentation.mjs';
-import { libsHealthShell } from './libs/health/shell.mjs';
 import { libsHttp } from './libs/http/http.mjs';
+import { libsCacheInfrastructure } from './libs/cache/infrastructure.mjs';
+import { libsCacheShellSpec } from './libs/cache/shell-spec.mjs';
+import { libsCredentialsInfrastructure } from './libs/credentials/infrastructure.mjs';
+import { libsCredentialsShell } from './libs/credentials/shell.mjs';
+import { libsDatabaseOrmInfrastructure } from './libs/database/orm-infrastructure.mjs';
+import { libsDatabaseOrmShellSpec } from './libs/database/orm-shell-spec.mjs';
+import { libsDatabaseTypeorm } from './libs/database/typeorm.mjs';
+import { libsHealthController } from './libs/health/controller.mjs';
+import { libsHealthInfrastructure } from './libs/health/infrastructure.mjs';
+import { libsHealthShellSpec } from './libs/health/shell-spec.mjs';
+import { libsLayersPresentationDriver } from './libs/layers/presentation-driver.mjs';
+import { libsLocalStorageSetup } from './libs/local-storage/setup.mjs';
+import { libsLocalStorageTransactionalInfrastructure } from './libs/local-storage/transactional-infrastructure.mjs';
+import { libsLocalStorageTransactionalShell } from './libs/local-storage/transactional-shell.mjs';
 import { libsLayersApplication } from './libs/layers/application.mjs';
 import { libsLayersInfrastructure } from './libs/layers/infrastructure.mjs';
 import { libsLayersOutbound } from './libs/layers/outbound.mjs';
@@ -314,11 +325,23 @@ export const layers = layersOf(import.meta.dirname, [
   libsAppSetup,
   libsAppBootstrap,
   libsHealthPresentation,
-  libsHealthShell,
   rootSpec,
-  libsDatabaseSpec,
   libsQueueSpec,
   libsToolkit,
+  libsCacheInfrastructure,
+  libsCacheShellSpec,
+  libsCredentialsInfrastructure,
+  libsCredentialsShell,
+  libsDatabaseOrmInfrastructure,
+  libsDatabaseOrmShellSpec,
+  libsDatabaseTypeorm,
+  libsHealthController,
+  libsHealthInfrastructure,
+  libsHealthShellSpec,
+  libsLayersPresentationDriver,
+  libsLocalStorageSetup,
+  libsLocalStorageTransactionalInfrastructure,
+  libsLocalStorageTransactionalShell,
   libsLayersShell,
   libsLayersApplication,
   libsLayersInfrastructure,
@@ -326,5 +349,4 @@ export const layers = layersOf(import.meta.dirname, [
   libsLayersPresentation,
   libsLayersShellSpec,
   libsDatabaseOrmShell,
-  libsDatabaseOrmApplication,
 ]);

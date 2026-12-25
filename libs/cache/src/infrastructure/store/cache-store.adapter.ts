@@ -3,12 +3,8 @@ import type { Redis } from 'ioredis';
 
 import type { Maybe } from '@acme-libs/toolkit';
 
-import {
-  CACHE_REDIS_CLIENT_TOKEN,
-  CACHE_STORE_PORT,
-  type ICacheStorePort,
-  type ICacheStoreSetCommand,
-} from '../../outbound';
+import { CACHE_STORE_PORT, type ICacheStorePort, type ICacheStoreSetCommand } from '../../outbound';
+import { CACHE_REDIS_CLIENT_TOKEN } from '../client/tokens/cache-redis-client.token';
 
 @Injectable()
 export class CacheStoreAdapter implements ICacheStorePort, OnApplicationShutdown {

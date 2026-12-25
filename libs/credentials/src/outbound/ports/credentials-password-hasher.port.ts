@@ -1,3 +1,4 @@
+import type { PortToken } from '@acme-libs/toolkit';
 import type { ICredentialsVerifyPasswordCommand } from '@acme-libs/contracts/credentials';
 
 export interface ICredentialsPasswordHasherPort {
@@ -5,4 +6,6 @@ export interface ICredentialsPasswordHasherPort {
   verify(command: ICredentialsVerifyPasswordCommand): Promise<boolean>;
 }
 
-export const CREDENTIALS_PASSWORD_HASHER_PORT = Symbol('CREDENTIALS_PASSWORD_HASHER_PORT');
+export const CREDENTIALS_PASSWORD_HASHER_PORT: PortToken<ICredentialsPasswordHasherPort> = Symbol(
+  'CREDENTIALS_PASSWORD_HASHER_PORT',
+);

@@ -649,7 +649,7 @@ describe('features', () => {
     it('a folder of types without subfolders MAY be reached by a file path', async () => {
       await expect({
         file: 'libs/toolkit/src/replay-retry/__fixture__.ts',
-        code: 'import type { x } from "../types/helper-logger.interface";',
+        code: 'import type { Nullable } from "../types/utility.type";',
       }).toPassArchitectureLint();
     });
   });

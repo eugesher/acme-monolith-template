@@ -1,7 +1,7 @@
-import type { IHelperLogger } from '../types/helper-logger.interface';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
 export interface IJobFailureOptions {
-  logger: IHelperLogger;
+  logger: ILoggerPort;
   label: string;
   context: object;
   attempt: number;

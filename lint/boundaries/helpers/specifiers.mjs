@@ -71,7 +71,10 @@ const fixed = {
   '@acme-core/queues': to('core:queues'),
   '@acme-libs/<lib>': to('libs', own('lib')),
   '@acme-libs/contracts/<lib>': to('libs:contracts', own('lib')),
-  '@acme-libs/cache/outbound': to('libs', { lib: 'cache', file: 'outbound/**' }),
+  '@acme-libs/cache/infrastructure/client/tokens': to('libs', {
+    lib: 'cache',
+    file: 'infrastructure/client/tokens/**',
+  }),
   'spec/**': to('repo:spec'),
   'scripts/**': to('repo:scripts'),
   'migrations/**': to('repo:migrations'),

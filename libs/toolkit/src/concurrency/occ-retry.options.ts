@@ -1,8 +1,8 @@
-import type { IHelperLogger } from '../types/helper-logger.interface';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
 export interface IOccRetryOptions<TConflict> {
   subject: string;
-  logger: IHelperLogger;
+  logger: ILoggerPort;
   maxAttempts: number;
   isConflict: (error: unknown) => error is TConflict;
   retryContext: (conflict: TConflict) => object;

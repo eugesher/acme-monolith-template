@@ -1,12 +1,22 @@
 import '../../support/lint';
 
 describe('the testing lib', () => {
-  it('the testing lib MAY reach the outbound of the cache lib for its redis token', async () => {
+  it('the testing lib MAY reach the token of the Redis client of the cache lib', async () => {
     await expect({
       file: 'libs/testing/src/cache/__fixture__.ts',
-      code: 'import { x } from "../../../cache/src/outbound";',
+      code: 'import { x } from "@acme-libs/cache/infrastructure/client/tokens/cache-redis-client.token";',
     }).toPassArchitectureLint();
   });
+
+  it.each(['infrastructure', 'outbound'])(
+    'the testing lib may NOT reach the %s of the cache lib',
+    async (layer) => {
+      await expect({
+        file: 'libs/testing/src/cache/__fixture__.ts',
+        code: `import { x } from "@acme-libs/cache/${layer}";`,
+      }).toBreakRule('boundaries/dependencies');
+    },
+  );
 
   it('the testing lib MAY import the Nest packages an e2e context compiles an app with and reads its routes from', async () => {
     await expect({

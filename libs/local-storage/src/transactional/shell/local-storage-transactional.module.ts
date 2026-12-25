@@ -4,7 +4,9 @@ import { ClsModule } from 'nestjs-cls';
 import { DataSource } from 'typeorm';
 import type { ClassProvider, DynamicModule } from '@nestjs/common';
 
+import { ApplicationProviderHelper } from '@acme-libs/observability';
 import { TRANSACTION_PORT, type ITransactionPort } from '@acme-libs/contracts/local-storage';
+import { LOGGER_PORT } from '@acme-libs/contracts/observability';
 
 import {
   LocalStorageTransactionalAfterCommitCase,
@@ -14,7 +16,11 @@ import {
   LocalStorageTransactionalContextAdapter,
   LocalStorageTransactionalHostAdapter,
 } from '../infrastructure';
-import { LocalStorageTransactionalFacade } from './local-storage-transactional.facade';
+import {
+  LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT,
+  LOCAL_STORAGE_TRANSACTIONAL_HOST_PORT,
+} from '../outbound';
+import { LocalStorageTransactionalFacade } from '../presentation';
 
 export class LocalStorageTransactionalModule {
   public static forRoot(): DynamicModule {
@@ -31,10 +37,17 @@ export class LocalStorageTransactionalModule {
           provide: TRANSACTION_PORT,
           useClass: LocalStorageTransactionalFacade,
         } satisfies ClassProvider<ITransactionPort>,
-        LocalStorageTransactionalRunCase,
-        LocalStorageTransactionalAfterCommitCase,
-        LocalStorageTransactionalHostAdapter.PROVIDER,
+        ApplicationProviderHelper.create(LocalStorageTransactionalAfterCommitCase, [
+          LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT,
+          LOCAL_STORAGE_TRANSACTIONAL_HOST_PORT,
+        ]),
+        ApplicationProviderHelper.create(LocalStorageTransactionalRunCase, [
+          LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT,
+          LOCAL_STORAGE_TRANSACTIONAL_HOST_PORT,
+          LOGGER_PORT,
+        ]),
         LocalStorageTransactionalContextAdapter.PROVIDER,
+        LocalStorageTransactionalHostAdapter.PROVIDER,
       ],
     };
   }

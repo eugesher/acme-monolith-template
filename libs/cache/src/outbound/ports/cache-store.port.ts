@@ -1,4 +1,4 @@
-import type { Maybe } from '@acme-libs/toolkit';
+import type { Maybe, PortToken } from '@acme-libs/toolkit';
 
 import type { ICacheStoreSetCommand } from '../types';
 
@@ -8,4 +8,4 @@ export interface ICacheStorePort {
   unlinkByPrefix(prefix: string): Promise<number>;
 }
 
-export const CACHE_STORE_PORT = Symbol('CACHE_STORE_PORT');
+export const CACHE_STORE_PORT: PortToken<ICacheStorePort> = Symbol('CACHE_STORE_PORT');

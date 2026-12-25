@@ -8,6 +8,13 @@ describe('the toolkit lib', () => {
     }).toPassArchitectureLint();
   });
 
+  it('the toolkit lib MAY name the port of the logger its helpers write to', async () => {
+    await expect({
+      file: 'libs/toolkit/src/__fixture__.ts',
+      code: 'import type { ILoggerPort } from "@acme-libs/contracts/observability";',
+    }).toPassArchitectureLint();
+  });
+
   it.each(['typeorm', 'bullmq', '@nestjs/bullmq', '@nestjs/common', '@nestjs/swagger'])(
     'the toolkit lib may NOT import %s — loading a helper loads no driver and no framework',
     async (source) => {

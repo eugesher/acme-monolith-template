@@ -4,9 +4,10 @@ import { NestFactory } from '@nestjs/core';
 import { LoggerModule, PinoLogger } from 'nestjs-pino';
 import type { Redis } from 'ioredis';
 
+import { LoggerPortModule } from '@acme-libs/observability';
 import { CACHE_PORT, type ICachePort } from '@acme-libs/contracts/cache';
 
-import { CACHE_REDIS_CLIENT_TOKEN } from '../../outbound';
+import { CACHE_REDIS_CLIENT_TOKEN } from '../../infrastructure';
 import { CacheModule } from '../cache.module';
 
 describe('CacheModule', () => {
@@ -51,6 +52,7 @@ describe('CacheModule', () => {
     @Module({
       imports: [
         LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
+        LoggerPortModule,
         ConfigStubModule,
         CacheModule.forRoot(),
       ],

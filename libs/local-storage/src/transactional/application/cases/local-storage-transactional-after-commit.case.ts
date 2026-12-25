@@ -1,19 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
-
-import {
-  LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT,
-  LOCAL_STORAGE_TRANSACTIONAL_HOST_PORT,
-  type ILocalStorageTransactionalContextPort,
-  type ILocalStorageTransactionalHostPort,
+import type {
+  ILocalStorageTransactionalContextPort,
+  ILocalStorageTransactionalHostPort,
 } from '../../outbound';
 
-@Injectable()
 export class LocalStorageTransactionalAfterCommitCase {
   constructor(
-    @Inject(LOCAL_STORAGE_TRANSACTIONAL_HOST_PORT)
-    private readonly host: ILocalStorageTransactionalHostPort,
-    @Inject(LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT)
     private readonly context: ILocalStorageTransactionalContextPort,
+    private readonly host: ILocalStorageTransactionalHostPort,
   ) {}
 
   public execute(hook: () => Promise<void>): void {

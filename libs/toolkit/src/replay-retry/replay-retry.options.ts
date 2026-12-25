@@ -1,8 +1,8 @@
-import type { IHelperLogger } from '../types/helper-logger.interface';
+import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
 export interface IReplayRetryOptions {
   maxAttempts: number;
-  logger: IHelperLogger;
+  logger: ILoggerPort;
   correlationId: string;
   label: string;
   context: object;

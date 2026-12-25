@@ -1,6 +1,7 @@
 import { Inject, Injectable, type ClassProvider } from '@nestjs/common';
 
-import { CACHE_KEYS, CACHE_PORT, type ICachePort } from '@acme-libs/contracts/cache';
+import { CACHE_PORT, type ICachePort } from '@acme-libs/contracts/cache';
+import { PRODUCT_CORE_CATALOG_CACHE_KEYS } from '@acme-core/contracts/product';
 
 import { PRODUCT_CORE_CATALOG_CACHE_PORT, type IProductCoreCatalogCachePort } from '../../outbound';
 
@@ -17,7 +18,7 @@ export class ProductCoreCatalogCacheAdapter implements IProductCoreCatalogCacheP
   ) {}
 
   public async invalidate(): Promise<void> {
-    const prefix = CACHE_KEYS.catalogPrefix();
+    const prefix = PRODUCT_CORE_CATALOG_CACHE_KEYS.prefix();
 
     await this.cache.delByPrefix(prefix);
   }

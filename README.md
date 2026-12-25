@@ -1220,10 +1220,10 @@ The order below goes from the code that uses the domain to the shared code under
    - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema` and `CreateTagSchema`;
    - delete the seed files of the eight tables in `test/infra/seed/data`: `product`, `product_stock`, `order`, `order_product`, `note`, `note_revision`, `tag` and `tag_subject`.
 7. Shared values:
-   - delete the `PRODUCT_*`, `ORDER_*` and `TAG_*` values in `PermissionCodeEnum`, the `PRODUCT` and `ORDER` values in `LedgerActionEnum` and `LedgerSubjectTypeEnum`, the `PRODUCT_*` values in `QueueNameEnum` and `RETRYABLE_QUEUE_NAMES`, the catalog keys in `CACHE_KEYS`, and `product` and `product-stock` in `core/domain/src` with their two projects in `nest-cli.json`;
+   - delete the `PRODUCT_*`, `ORDER_*` and `TAG_*` values in `PermissionCodeEnum`, the `PRODUCT` and `ORDER` values in `LedgerActionEnum` and `LedgerSubjectTypeEnum`, the `PRODUCT_*` values in `QueueNameEnum` and `RETRYABLE_QUEUE_NAMES`, and `product` and `product-stock` in `core/domain/src` with their two projects in `nest-cli.json`;
    - `yarn typecheck` lists the DTO examples and specs that used them: put in the values that are left;
    - `yarn typecheck` doesn't see codes written as strings. Replace them in `staff_role_permissions.sql`, in `role-create.request.dto.spec.ts` and in the `permission` and `role` e2e tests of `staff-app`;
-   - rewrite the app descriptions in `libs/openapi/src/api-reference/api-reference.ts`.
+   - rewrite the app descriptions in `libs/openapi/src/api-document/api-document.ts` and the example in `libs/http/src/errors/error.response.dto.ts`.
 8. `.http/`. Delete `catalog` and `order` in `customer-app`, and `catalog`, `sales`, `tools` and `warehouse` in `staff-app`. Update the permissions and queues in the `access/role` and `queue/get-many` requests.
 9. [Structure specs](#structure-specs). `required-specs.spec.ts` and `e2e-endpoints.spec.ts` in `spec/modules` and `spec/architecture/apps/common/entities.spec.ts` take domain files as examples: put in files that are left, for example those of the `role` module.
 10. This README. Delete [Reference domain](#reference-domain) and this section. The other sections quote the domain code as examples: keep the ones you need and replace the quotes with your own code as it appears.
@@ -1655,13 +1655,14 @@ Every mechanism of the template is shown on a small shop. Staff run the catalog 
 
 1. [Domain entities](#domain-entities)
 2. [Who writes what](#who-writes-what)
-3. [Product lifecycle](#product-lifecycle)
-4. [Customer order](#customer-order)
-5. [Restocking](#restocking)
-6. [Ledger entries](#ledger-entries)
-7. [Notes and tags](#notes-and-tags)
-8. [Where the domain lives in the code](#where-the-domain-lives-in-the-code)
-9. [How to walk through the domain by hand](#how-to-walk-through-the-domain-by-hand)
+3. [Contexts](#contexts)
+4. [Product lifecycle](#product-lifecycle)
+5. [Customer order](#customer-order)
+6. [Restocking](#restocking)
+7. [Ledger entries](#ledger-entries)
+8. [Notes and tags](#notes-and-tags)
+9. [Where the domain lives in the code](#where-the-domain-lives-in-the-code)
+10. [How to walk through the domain by hand](#how-to-walk-through-the-domain-by-hand)
 
 ---
 
@@ -1679,7 +1680,7 @@ erDiagram
     order ||--|{ order_product : "row per unit"
     product ||--o{ order_product : "in orders"
     product ||--o{ product_stock : "movements"
-    order_product ||--o| product_stock : "withdrawal"
+    order_product ||--o| product_stock : "subtraction"
     customer ||..o{ ledger_entry : "subject"
     order ||..o{ ledger_entry : "subject"
     product ||..o{ ledger_entry : "subject"
@@ -1730,6 +1731,83 @@ Each app [lists only its own tables](#where-things-live): `customer-app` doesn't
 | staff tables, notes, tags | everything | no access | no access |
 
 Only `processor-app` writes the ledger: `staff-app` and `customer-app` put an entry [into a queue](#queues), and it inserts the entry into the table.
+
+Behind that split is one rule: a table is changed by one module, through one [aggregate](#domain-model), whoever asks for it. The other modules only read it. If several apps change the object, its module is in `core/modules`, if one app does, it's in that app:
+
+| Table | Aggregate | Module |
+| --- | --- | --- |
+| `product` | `ProductAggregate` | `core/modules/src/product` |
+| `product_stock` | `ProductStockAggregate` | `core/modules/src/product-stock` |
+| `idempotency_key` | `IdempotencyKeyAggregate` | `core/modules/src/idempotency` |
+| `order`, `order_product` | `OrderAggregate` | `customer-app`: `features/order` |
+| `customer` | `CustomerAggregate` | `customer-app`: `features/auth` |
+| `staff_user`, `staff_user_roles` | `UserAggregate` | `staff-app`: `features/access/modules/user` |
+| `staff_role`, `staff_role_permissions` | `RoleAggregate` | `staff-app`: `features/access/modules/role` |
+| `note`, `note_revision` | `NoteAggregate` | `staff-app`: `features/tools/modules/note` |
+| `tag` | `TagAggregate` | `staff-app`: `features/tools/modules/tag` |
+| `tag_subject` | `TagSubjectAggregate` | `staff-app`: `common/modules/tag` |
+| `ledger_entry` | `LedgerEntryAggregate` | `processor-app`: `processors/ledger-append` |
+
+The only writer outside this table is `scripts/node/admin-create.ts`: it creates the [first administrator](#first-administrator) when there's no app to ask yet.
+
+---
+
+---
+
+### Contexts
+
+**[:arrow_up: Reference domain](#reference-domain)**
+
+The shop is made of contexts: groups of modules that speak one language and may look into each other's tables. A context is neither a folder nor a process: Catalog is a core module and two features in different apps.
+
+```mermaid
+---
+config:
+  flowchart:
+    minNodeWidth: 180
+    wrappingWidth: 180
+---
+flowchart LR
+    SALES["Sales<br/>order, order_product"] -- "what's on sale" --> CAT["Catalog<br/>product"]
+    SALES -- "subtract" --> STOCK["Stock<br/>product_stock"]
+    CAT -- "is it in stock" --> STOCK
+    STOCK -. "what was subtracted" .-> CAT
+    CAT & SALES -- "tags" --> TAGS["Tags<br/>tag, tag_subject"]
+    SALES & STOCK -- "key" --> SUP["Technical support<br/>idempotency_key"]
+    CUST["Customers<br/>customer"] -- "entry" --> LED["Ledger<br/>ledger_entry"]
+    CAT & SALES & STOCK -- "entry" --> LED
+    ACC["Staff access<br/>staff_user, staff_role"]
+    NOTES["Notes<br/>note, note_revision"]
+```
+
+A solid arrow is a call through a [port](#how-modules-call-each-other). The dotted one is a message: Stock puts what was subtracted into the `acme:queue:product-stock-post-subtract` [queue](#queues) and doesn't know who listens. `processor-app` listens and asks Catalog to archive what ran out.
+
+| Context | Modules |
+| --- | --- |
+| Catalog | the `product` core module, `catalog/product` in `staff-app`, `catalog` in `customer-app`, the `product-stock-post-subtract` and `product-sold-out-archive` processors |
+| Stock | the `product-stock` core module, `warehouse/product-stock` in `staff-app` |
+| Sales | `order` in `customer-app`, `sales/order` in `staff-app` |
+| Customers | `auth` and `global/auth` in `customer-app` |
+| Staff access | the `access` group, `auth`, `global/auth` and the `auth` common module in `staff-app` |
+| Notes | `tools/note` in `staff-app` |
+| Tags | `tools/tag` and the `tag` common module in `staff-app` |
+| Ledger | the `ledger` core module, the `ledger-append` processor, `ledger` in `staff-app` |
+| Technical support | the `idempotency` core module, the `idempotency-purge` processor, `queue` in `staff-app` |
+
+- **Inside a context** a module may read and lock a table another module writes, and refuse because of what it read: `access/user` reads the roles it assigns.
+- **Between contexts** a table is read only to show something or to see that a row exists, and there are three such pairs: Catalog reads `product_stock`, Stock and Sales read `product`. A refusal that depends on another context is asked for through its port: an order asks Catalog what's on sale.
+- **A lock in another context** is taken in one place: Stock locks the `product` row, because it's there even when the product has no movements yet.
+
+A word means the same thing in every context:
+
+| Word           | What it means                                                                  |
+| -------------- | ------------------------------------------------------------------------------ |
+| subject        | what a ledger entry, a tag or a note is about: a type and an id                |
+| actor          | who did what the ledger entry says: a staff user, a customer or the app itself |
+| identity       | the user behind a token: who they are and, for staff, what they may do         |
+| stock, on hand | how many units of a product there are, the sum of its movements                |
+| add, subtract  | the two ways to change the stock: a restock and an order                       |
+| on sale        | a product customers see and can order: its status is `active`                  |
 
 ---
 
@@ -2008,12 +2086,13 @@ The code is split into three areas, a module is split into layers, and the lint 
 | lib | tech with no business logic, `libs` | [Shared libs](#shared-libs) |
 | layer | a module folder with one role: `domain`, `outbound`, `application`, `infrastructure`, `presentation`, `shell` | [Module layers](#module-layers) |
 | case | one scenario, one class with `execute` in `application/cases` | [Module layers](#module-layers) |
+| context | a group of modules with one language, like Catalog or Stock | [Contexts](#contexts) |
 | aggregate | a domain class with the rules of one object, one for all its scenarios | [Domain model](#domain-model) |
 | port | an interface for what a module needs from outside, and its token, in `outbound` | [How modules call each other](#how-modules-call-each-other) |
 | adapter | a port implementation in `infrastructure` | [How modules call each other](#how-modules-call-each-other) |
 | helper | a class with static methods only, with no state and no dependencies of its own | [Shared libs](#shared-libs) |
 | contract | the ports and types of core modules and libs in `contracts`: their callers depend on them | [Areas](#areas) |
-| facade | a common or core module's entry point under a port token from a contract | [Module layers](#module-layers) |
+| facade | the entry point of a common module, a core module or a lib, under a port token from a contract | [Module layers](#module-layers) |
 | repository | table access, `infrastructure/persistence/repositories`: one for writes and one for reads per module | [Database on a request](#database-on-a-request) |
 | persistence host | `<Module>PersistenceHost`: hands a module's repositories the TypeORM tables, in a transaction or outside one | [Database on a request](#database-on-a-request) |
 | entity | a TypeORM class for one table, `core/entities` or `apps/staff-app/src/common/entities`; not to be confused with a domain model | [Where things live](#where-things-live) |
@@ -2084,7 +2163,7 @@ There are no arrows back: `core` doesn't know about the apps, and `libs` knows a
 Inside `core`:
 
 - `modules`: core modules: the ledger, idempotency, products, stock;
-- `contracts`: their ports and commands, which the apps use to reach them, and the queue job types;
+- `contracts`: their ports and commands, which the apps use to reach them, the queue job types and the keys of a shared cache;
 - `entities`: TypeORM entities of the tables several apps use;
 - `queues`: the definitions of the shared queues;
 - `domain`: the shared vocabulary of the shop, a folder per topic: enums and value objects, like `ProductStatusEnum` in `product` and `EmailValue` in `account`.
@@ -2844,18 +2923,20 @@ Neither the cases nor the aggregate know there's TypeORM, Redis and a queue behi
 | `testing` | e2e and spec helpers |
 | `toolkit` | small helpers for every layer: semaphore, deadline, retries, OCC, pagination, utility types |
 
-Libs know nothing about the apps or core: they may import only other libs.
+Libs know nothing about the apps, core or the shop: they may import only other libs, and the words of the shop are left only in the texts of the [API reference](#api-reference): the app descriptions and an example of an error. So the catalog's cache keys are in `core/contracts/src/product`, not in `libs/cache`.
 
 A lib's folders depend on what the lib is for:
 
 | What the lib is for | Libs | Folders |
 | --- | --- | --- |
 | shared vocabulary and functions | `domain`, `kernel`, `toolkit` | one per topic |
-| contracts of the other libs | `contracts` | one per lib, with `ports`, `types` and `keys` inside |
+| contracts of the other libs | `contracts` | one per lib, with `ports` and `types` inside |
 | implementing a port from `contracts` | `cache`, `credentials`, `database/orm`, `local-storage/transactional` | [module layers](#module-layers). A folder in `infrastructure` is named after its port: the adapter of `cache-store.port.ts` is in `store` |
 | app setup | `app`, `auth`, `config`, `http`, `observability`, `openapi`, `queue` | one per topic. A module with `forRoot()` is called `<Topic>SetupModule` |
 | routes shared by the apps | `health` | module layers |
 | tests | `testing` | one per topic |
+
+A lib with module layers is built by the rules of a module. Its cases know nothing about Nest, and its module lists their ports with [`ApplicationProviderHelper.create`](#how-a-module-is-wired). The facade under a port from `contracts` and the controller are in `presentation`, and `shell` holds only the Nest module. A layer is there when it has work: `credentials` has no `application`, its facade calls the hasher and the token adapter through their ports itself, and in `database/orm` the adapter implements `ORM_PORT` directly.
 
 In a topic folder all files lie side by side, and the file name gives the role: `throttle.guard.ts`, `throttle-redis.storage.ts`. The only subfolder is `spec/`.
 
@@ -2918,6 +2999,8 @@ A few more structural lint rules:
 - Every file in `apps`, `core` and `libs` falls into exactly one category. A file in a folder the lint doesn't know is an error: a new folder means deciding what it may do. An import that doesn't belong to any category is an error too.
 - A lib is imported by its root: `@acme-libs/cache`, not `@acme-libs/cache/shell/...`. The only deeper imports allowed are the contracts (`@acme-libs/contracts/<lib>`) and `@acme-libs/observability/tracer/tracer-start`. `@acme-core/entities`, `@acme-core/queues` and an app's entities `@acme-<app>/common/entities` are also imported by their root, and `@acme-core/domain` by topic: `@acme-core/domain/product`. Specs and e2e may go deeper.
 - Inside a module, an import from another layer goes through that layer's `index.ts`: `../outbound`, not `../outbound/ports/order-ledger.port`. The `types/` and `errors/` folders are imported through their `index.ts` too.
+- The inner layers have a few rules of their own. In `application`, `domain` and `outbound`, no name says how a thing is done: `job`, `queue`, `redis`, `ttl` and the like belong to the adapters. The exceptions are the modules these words are about: the `queue` feature, `idempotency` and `libs/cache`. A case or a service doesn't take a string, a number or a boolean in its constructor: a setting comes in the command or stays in its adapter. And it writes a log line out where it logs it, an object literal and a string, so you can see at a glance what goes to the log.
+- The lint has no right nobody uses: when the last import goes, its line in `allow` goes too.
 - Only the e2e test of a script, `apps/<app>/test/scripts/<script>/<script>.e2e.ts`, may import `child_process`: it runs the script as a separate process. The other e2e tests may not.
 
 ---
@@ -2966,6 +3049,7 @@ What the lint can't check, the specs in `spec/` do. They run with the unit tests
 
 - Import `@nestjs/common` into any feature's domain and run `yarn lint:all`: the lint says the domain can't have it.
 - Import something from one feature into another feature's case: an error too.
+- Take `PinoLogger` instead of `ILoggerPort` in a case, or name a method of a port `enqueueOrder`: the lint refuses both.
 - Put a file in a folder the lint doesn't know, like `features/<feature>/helpers/x.ts`, and run `yarn lint:all`: the lint says the file doesn't fall into any category.
 
 **[:grey_question: Task index](#task-index)**
@@ -3929,7 +4013,9 @@ import { ClsModule } from 'nestjs-cls';
 import { DataSource } from 'typeorm';
 import type { ClassProvider, DynamicModule } from '@nestjs/common';
 
+import { ApplicationProviderHelper } from '@acme-libs/observability';
 import { TRANSACTION_PORT, type ITransactionPort } from '@acme-libs/contracts/local-storage';
+import { LOGGER_PORT } from '@acme-libs/contracts/observability';
 
 import {
   LocalStorageTransactionalAfterCommitCase,
@@ -3939,7 +4025,11 @@ import {
   LocalStorageTransactionalContextAdapter,
   LocalStorageTransactionalHostAdapter,
 } from '../infrastructure';
-import { LocalStorageTransactionalFacade } from './local-storage-transactional.facade';
+import {
+  LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT,
+  LOCAL_STORAGE_TRANSACTIONAL_HOST_PORT,
+} from '../outbound';
+import { LocalStorageTransactionalFacade } from '../presentation';
 
 export class LocalStorageTransactionalModule {
   public static forRoot(): DynamicModule {
@@ -3956,10 +4046,17 @@ export class LocalStorageTransactionalModule {
           provide: TRANSACTION_PORT,
           useClass: LocalStorageTransactionalFacade,
         } satisfies ClassProvider<ITransactionPort>,
-        LocalStorageTransactionalRunCase,
-        LocalStorageTransactionalAfterCommitCase,
-        LocalStorageTransactionalHostAdapter.PROVIDER,
+        ApplicationProviderHelper.create(LocalStorageTransactionalAfterCommitCase, [
+          LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT,
+          LOCAL_STORAGE_TRANSACTIONAL_HOST_PORT,
+        ]),
+        ApplicationProviderHelper.create(LocalStorageTransactionalRunCase, [
+          LOCAL_STORAGE_TRANSACTIONAL_CONTEXT_PORT,
+          LOCAL_STORAGE_TRANSACTIONAL_HOST_PORT,
+          LOGGER_PORT,
+        ]),
         LocalStorageTransactionalContextAdapter.PROVIDER,
+        LocalStorageTransactionalHostAdapter.PROVIDER,
       ],
     };
   }
@@ -4005,18 +4102,22 @@ export abstract class ProductPersistenceHost {
 // libs/database/src/orm/infrastructure/host/orm-host.adapter.ts
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import type { EntityTarget, ObjectLiteral, Repository } from 'typeorm';
+import type { EntityTarget, ObjectLiteral } from 'typeorm';
 
-import type { IOrmHostPort } from '../../outbound';
+import type { IHostedRepository, IOrmPort } from '@acme-libs/contracts/database';
 
-export class OrmHostAdapter implements IOrmHostPort {
+import { HostedRepository } from '../../../repository/hosted.repository';
+
+export class OrmHostAdapter implements IOrmPort {
   /*...*/
   constructor(private readonly transactionHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
 
   public getRepository<Entity extends ObjectLiteral>(
     entity: EntityTarget<Entity>,
-  ): Repository<Entity> {
-    return this.transactionHost.tx.getRepository(entity);
+  ): IHostedRepository<Entity> {
+    const repository = this.transactionHost.tx.getRepository(entity);
+
+    return new HostedRepository(repository.target, repository.manager, repository.queryRunner);
   }
 }
 ```
@@ -4918,25 +5019,25 @@ The cache lives in Redis, and all three apps share one Redis. The scheme is simp
 **[:arrow_up: Caching](#caching)**
 
 - `libs/cache` is the library itself. It provides `CACHE_PORT` with three methods: `wrap` (take it from the cache, or compute and store it), `get` (just take it) and `delByPrefix` (delete every key with a prefix).
-- `libs/contracts/src/cache` holds `CACHE_PORT` and the `CACHE_KEYS`. The keys live in a shared contract because one app stores them and another one deletes them.
+- `libs/contracts/src/cache` holds `CACHE_PORT`.
+- `core/contracts/src/product` holds the catalog's keys, `PRODUCT_CORE_CATALOG_CACHE_KEYS`. They live in a shared contract because one app stores them and another one deletes them.
 - Module ports. Modules don't touch `CACHE_PORT` directly: each one has its own port (`CATALOG_CACHE_PORT` in the `customer-app` catalog, `PRODUCT_CORE_CATALOG_CACHE_PORT` in the product core module), and an adapter in `infrastructure/cache` builds the key and calls `CACHE_PORT`.
 
 Keys look like this: `acme:catalog:v2:page:<page>:limit:<limit>`. The shared prefix lets one `delByPrefix('acme:catalog:v2:')` delete every page of the catalog. The keys are built in one file:
 
 ```ts
-// libs/contracts/src/cache/keys/cache-keys.ts
-const ROOT = 'acme';
-const CATALOG_KEY_VERSION = 'v2';
+// core/contracts/src/product/keys/product-core-catalog-cache-keys.ts
+const ROOT = 'acme:catalog';
+const VERSION = 'v2';
 
-export const CACHE_KEYS = {
-  healthProbe: (): string => `${ROOT}:health:probe`,
-  catalogPrefix: (): string => `${ROOT}:catalog:${CATALOG_KEY_VERSION}:`,
-  catalogPage: (page: number, limit: number): string =>
-    `${CACHE_KEYS.catalogPrefix()}page:${page}:limit:${limit}`,
+export const PRODUCT_CORE_CATALOG_CACHE_KEYS = {
+  prefix: (): string => `${ROOT}:${VERSION}:`,
+  page: (page: number, limit: number): string =>
+    `${PRODUCT_CORE_CATALOG_CACHE_KEYS.prefix()}page:${page}:limit:${limit}`,
 };
 ```
 
-The `v2` is there for when the format of the value changes (say, a product gets a new field). Then you change `CATALOG_KEY_VERSION` in this file to `v3` by hand, and the new code reads and writes only `acme:catalog:v3:...` keys. Nobody deletes the old `v2` entries: they're just never read again and expire on their TTL. It also saves you during a rollout: while old copies are still running, they read their `v2` and new ones read their `v3`, so nobody gets a value in the wrong format.
+The `v2` is there for when the format of the value changes (say, a product gets a new field). Then you change `VERSION` in this file to `v3` by hand, and the new code reads and writes only `acme:catalog:v3:...` keys. Nobody deletes the old `v2` entries: they're just never read again and expire on their TTL. It also saves you during a rollout: while old copies are still running, they read their `v2` and new ones read their `v3`, so nobody gets a value in the wrong format.
 
 ---
 
@@ -5034,7 +5135,7 @@ export class CatalogGetProductsCase {
 
 ```ts
 // apps/customer-app/src/features/catalog/infrastructure/cache/catalog-cache.adapter.ts
-import { CACHE_KEYS } from '@acme-libs/contracts/cache';
+import { PRODUCT_CORE_CATALOG_CACHE_KEYS } from '@acme-core/contracts/product';
 import type { IPage } from '@acme-libs/toolkit';
 
 import type {
@@ -5048,7 +5149,7 @@ export class CatalogCacheAdapter implements ICatalogCachePort {
   public async read(command: ICatalogCacheReadCommand): Promise<IPage<ICatalogProductView>> {
     const { page, limit, compute } = command;
     const { ttlMs } = this;
-    const key = CACHE_KEYS.catalogPage(page, limit);
+    const key = PRODUCT_CORE_CATALOG_CACHE_KEYS.page(page, limit);
 
     return await this.cache.wrap({ key, ttlMs, compute });
   }
@@ -5098,7 +5199,7 @@ The cache is also hit by `GET /api/health/ready`: it reads the key `acme:health:
 
 **[:arrow_up: Caching](#caching)**
 
-The catalog is read in `customer-app` but changed in other apps, so they're the ones that invalidate it, through the shared Redis and the shared prefix from `CACHE_KEYS`:
+The catalog is read in `customer-app` but changed in other apps, so they're the ones that invalidate it, through the shared Redis and the shared prefix from `PRODUCT_CORE_CATALOG_CACHE_KEYS`:
 
 | What changes | Where | When it's invalidated |
 | --- | --- | --- |
@@ -5107,7 +5208,7 @@ The catalog is read in `customer-app` but changed in other apps, so they're the 
 
 Every page goes at once, not just the changed ones: one write can shift products across all pages and change the `total` of each. If the write fails or changes nothing, the cache is left alone.
 
-Invalidation runs through the same chain from anywhere. The hook calls `invalidate()` on the catalog cache port, the adapter takes the prefix `CACHE_KEYS.catalogPrefix()`, which is `acme:catalog:v2:`, and calls `CACHE_PORT.delByPrefix`. From there `libs/cache` takes over:
+Invalidation runs through the same chain from anywhere. The hook calls `invalidate()` on the catalog cache port, the adapter takes the prefix `PRODUCT_CORE_CATALOG_CACHE_KEYS.prefix()`, which is `acme:catalog:v2:`, and calls `CACHE_PORT.delByPrefix`. From there `libs/cache` takes over:
 
 1. `CacheDelByPrefixCase` opens a [span](#traces) `cache.delByPrefix` with the `cache.prefix` attribute and passes the prefix to `CacheStoreAdapter.unlinkByPrefix`.
 2. The adapter walks the Redis keys with a cursor-based `SCAN`. The first call goes with cursor `0`, each call passes `MATCH acme:catalog:v2:*` and `COUNT 100` and gets back the next cursor and a batch of matching keys.
@@ -5203,7 +5304,7 @@ The TypeORM query cache is off. It can be turned on with `cache: { type: 'ioredi
 
 **[:arrow_up: Caching](#caching)**
 
-1. Add a key and a versioned prefix to `libs/contracts/src/cache/keys/cache-keys.ts`, for example `acme:<area>:v1:`.
+1. Put the key and a prefix with a version in one place, for example `acme:<area>:v1:`: in the module's cache adapter, or, when one module stores the value and another one deletes it, in the contract of the core module that owns the data, like `core/contracts/src/product/keys`.
 2. In the module's `outbound`, add a cache port (a command with `compute` and `ttlMs`) and a token for the TTL.
 3. In `infrastructure/cache`, write an [adapter](#cache-on-a-request): it builds the key and calls `CACHE_PORT.wrap`. You don't need to write logs or handle Redis failures: `libs/cache` already does that.
 4. In the module's `infrastructure/config`, bind the TTL token to a variable, and add the variable to the app's Joi schema and env files.
@@ -6026,7 +6127,6 @@ Readiness runs `SELECT 1` in MySQL and reads the `acme:health:probe` key from Re
 // libs/health/src/infrastructure/dependency-probe/health-dependency-probe.adapter.ts
 import { HealthDependencyStatusEnum } from '@acme-libs/kernel';
 import { DeadlineHelper } from '@acme-libs/toolkit';
-import { CACHE_KEYS } from '@acme-libs/contracts/cache';
 
 import type {
   IHealthDependenciesView,
@@ -6036,12 +6136,15 @@ import type {
 
 export class HealthDependencyProbeAdapter implements IHealthDependencyProbePort {
   /*...*/
+  private static readonly CACHE_KEY = 'acme:health:probe';
   private static readonly TIMEOUT_MS = 1000;
   /*...*/
   public async probeAll(): Promise<IHealthDependenciesView> {
     const [database, cache] = await Promise.all([
       HealthDependencyProbeAdapter.timed(() => this.dataSource.query('SELECT 1')),
-      HealthDependencyProbeAdapter.timed(() => this.cache.get(CACHE_KEYS.healthProbe())),
+      HealthDependencyProbeAdapter.timed(() =>
+        this.cache.get(HealthDependencyProbeAdapter.CACHE_KEY),
+      ),
     ]);
 
     return { database, cache };
