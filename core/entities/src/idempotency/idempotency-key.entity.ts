@@ -24,6 +24,6 @@ export class IdempotencyKey {
   public readonly responseBody: string | null;
 
   @Index('idx_idempotency_created_at')
-  @CreateDateColumn({ type: 'timestamp', precision: 0, default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn({ type: 'timestamp', precision: 3, default: () => 'CURRENT_TIMESTAMP(3)' })
   public readonly createdAt: Date;
 }

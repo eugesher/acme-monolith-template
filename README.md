@@ -1217,7 +1217,7 @@ The order below goes from the code that uses the domain to the shared code under
 5. `core`. Delete `product` and `product-stock` in `core/modules/src` and `core/contracts/src`, and `product-stock-post-subtract.queue.ts` in `core/queues/src/definitions` with its line in `index.ts`. Delete their four projects from `nest-cli.json`.
 6. Tables:
    - delete `order` and `product` in `core/entities/src`, and `note` and `tag` in `apps/staff-app/src/common/entities`. Remove them from the `index.ts` of both and from `app/setup/entities/index.ts` of each app;
-   - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema` and `CreateTagSchema`;
+   - delete the migrations `CreateProductSchema`, `CreateOrderSchema`, `CreateNoteSchema` and `CreateTagSchema`. In `StoreTimestampsWithMilliseconds`, delete the `product_stock`, `note` and `tag_subject` queries from `up` and `down`;
    - delete the seed files of the eight tables in `test/infra/seed/data`: `product`, `product_stock`, `order`, `order_product`, `note`, `note_revision`, `tag` and `tag_subject`.
 7. Shared values:
    - delete the `PRODUCT_*`, `ORDER_*` and `TAG_*` values in `PermissionCodeEnum`, the `PRODUCT` and `ORDER` values in `LedgerActionEnum` and `LedgerSubjectTypeEnum`, the `PRODUCT_*` values in `QueueNameEnum` and `RETRYABLE_QUEUE_NAMES`, and `product` and `product-stock` in `core/domain/src` with their two projects in `nest-cli.json`;
@@ -2915,7 +2915,7 @@ Neither the cases nor the aggregate know there's TypeORM, Redis and a queue behi
 | `domain` | base domain classes: `Entity`, `VersionedEntity`, `ValueObject`, `DomainException` |
 | `health` | [liveness and readiness](#health): the checks and the controller all three apps share |
 | `http` | everything [HTTP](#http): the error filter, input validation, limits, CORS, `If-Match`, `Idempotency-Key`, pagination |
-| `kernel` | the vocabulary that isn't about the shop: enums for apps, token audiences, health |
+| `kernel` | the vocabulary that isn't about the shop: enums for apps, token audiences, health; the longest idempotency key |
 | `local-storage` | the request context on `nestjs-cls`: [`correlationId`](#correlation-id) and transaction |
 | `observability` | logs, traces, `correlationId`, [a case's dependency list](#how-a-module-is-wired) ([Observability](#observability)) |
 | `openapi` | the [API reference](#api-reference) |
@@ -3965,7 +3965,7 @@ export const TRANSACTION_PORT: PortToken<ITransactionPort> = Symbol('TRANSACTION
 
 **[:arrow_up: Database and transactions](#database-and-transactions)**
 
-`AppSetupBaseModule` wires `OrmModule` from `libs/database` into every app. At startup TypeORM opens a connection pool to MySQL from `DATABASE_*`, with TLS if `DATABASE_SSL_CA` is set. All dates are written and read in UTC (`timezone: 'Z'`), and the charset is `utf8mb4`. The dates the API answers with are `TIMESTAMP(3)` columns: they keep milliseconds, so two changes within one second keep their order. If the database is unreachable, TypeORM tries to connect a few more times (up to 10 attempts, 3 seconds apart), and then the app crashes.
+`AppSetupBaseModule` wires `OrmModule` from `libs/database` into every app. At startup TypeORM opens a connection pool to MySQL from `DATABASE_*`, with TLS if `DATABASE_SSL_CA` is set. All dates are written and read in UTC (`timezone: 'Z'`), and the charset is `utf8mb4`. Every date is a `TIMESTAMP(3)` column: it keeps milliseconds, so two changes within one second keep their order. If the database is unreachable, TypeORM tries to connect a few more times (up to 10 attempts, 3 seconds apart), and then the app crashes.
 
 ```ts
 // libs/database/src/orm/shell/orm.module.ts
@@ -4688,7 +4688,7 @@ When every connection in the pool is busy, new queries wait in a queue. If that'
 
 1. Describe the entity: in `core/entities` if several apps need the table, or in `apps/staff-app/src/common/entities` if only `staff-app` does. Wrap the type of a `@ManyToOne` field in `Relation<>` from `typeorm`, for example `Relation<StaffUser>`: otherwise entities that import each other can crash the [build](#build) at startup.
 2. Add the entity to `app/setup/entities` of every app that works with it.
-3. Write a migration: `yarn migration:create Create<Name>Schema`, with the SQL by hand.
+3. Write a migration: `yarn migration:create Create<Name>Schema`, with the SQL by hand. A date is `TIMESTAMP(3)` there and `precision: 3` in the entity.
 4. In the module, add a repository getter to `<Module>PersistenceHost`, a builder in `infrastructure/persistence/builders` and a method in the module's repository: the one for writes or the one for reads.
 5. If the write touches several tables or rereads the row it wrote, take `TRANSACTION_PORT` in the case and do the writes inside `run`.
 
@@ -6242,7 +6242,7 @@ export class CacheTracerAdapter implements ICacheTracerPort {
 
 You need the apps and the test infrastructure running. With the [Posting collections](#the-http-collections) in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
-1. `.http/staff-app/health/live/no-correlation-id.posting.yaml`, `uuid-correlation-id` and `correlation-id-that-is-not-a-uuid` show the three `x-correlation-id` cases: no header, a UUID, and some other value. In the third, a warning shows up in the `staff-app` log.
+1. `.http/staff-app/health/liveness/no-correlation-id.posting.yaml`, `uuid-correlation-id` and `correlation-id-that-is-not-a-uuid` show the three `x-correlation-id` cases: no header, a UUID, and some other value. In the third, a warning shows up in the `staff-app` log.
 
    ```bash
    curl -s -D - -o /dev/null "$ACME_STAFF/health"
@@ -6254,7 +6254,7 @@ You need the apps and the test infrastructure running. With the [Posting collect
      -H 'x-correlation-id: not-a-uuid'
    ```
 
-2. `.http/staff-app/health/ready/ready.posting.yaml` returns 200 with the MySQL and Redis statuses.
+2. `.http/staff-app/health/readiness/ready.posting.yaml` returns 200 with the MySQL and Redis statuses.
 
    ```bash
    curl -s "$ACME_STAFF/health/ready"
@@ -6561,7 +6561,7 @@ Migrations and `scripts/node/admin-create.ts` run without Nest. They read `env/m
 **[:arrow_up: Configuration](#configuration)**
 
 1. Add it to the schema: to a `ConfigSchema` fragment if every app needs it, or to the `ConfigSetupModule` of the apps that read it. With `.required()` and no default.
-2. Put it in those apps' `.env.example` and `.env.test`, and in your own `.env`.
+2. Put it in those apps' `.env.example` and `.env.test`, in the same place of both, and in your own `.env`.
 3. If an app module or a core module reads it, add it with its type to `IConfigValueProperties`, declare a [token](#how-code-reads-the-values) in the module's `infrastructure/config/tokens` and a provider in `infrastructure/config`, and list the provider in the module root.
 4. If a shared lib reads it, take it with `ConfigService.getOrThrow`.
 5. Add it to the settings table of the README section it belongs to.
@@ -6664,7 +6664,7 @@ The other two are `.http/customer-app` and `.http/processor-app`.
 
 How a collection is laid out:
 
-- The folder is the route: `staff-app/catalog/product/update` holds the requests of `PATCH /api/catalog/products/:productId`.
+- The folder is the route, named after the module and the controller method: `staff-app/catalog/product/update` holds the requests of `PATCH /api/catalog/products/:productId`.
 - One file is one case. Its name says what it checks, like `Stale If-Match`, and the file name is the same name in kebab case.
 - The description says what the request sends. `Expect:` is the answer on a fresh seed, the lines after it say what a second send or the next request shows, and `User:` is whose token goes with the request.
 - If a request needs another one first, its description names it.
@@ -7452,7 +7452,7 @@ For a client app in the browser served from another origin, list that origin in 
 
 With the [Posting collections](#the-http-collections) in `.http/` or curl (variables from [Requests with curl](#requests-with-curl)):
 
-- `.http/staff-app/health/live/security-headers.posting.yaml` shows the security headers. `cors-preflight` and `origin-outside-http-cors-origins` need `HTTP_CORS_ORIGINS=https://app.example.test` in `env/apps/staff-app/.env`.
+- `.http/staff-app/health/liveness/security-headers.posting.yaml` shows the security headers. `cors-preflight` and `origin-outside-http-cors-origins` need `HTTP_CORS_ORIGINS=https://app.example.test` in `env/apps/staff-app/.env`.
 
   ```bash
   curl -s -D - -o /dev/null "$ACME_STAFF/health"
