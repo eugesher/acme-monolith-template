@@ -33,11 +33,14 @@ export class RoleAggregate extends Entity {
 
   private constructor(record: IRoleReconstitute) {
     const { id, name, description, createdAt, permissionCodes } = record;
+    const row = `Role ${id}`;
 
     super(id);
 
-    this.name = name;
-    this.description = description;
+    this.name = RoleAggregate.stored(row, 'name', RoleAggregate.nameOf(name));
+    this.description =
+      description &&
+      RoleAggregate.stored(row, 'description', RoleAggregate.descriptionOf(description));
     this.createdAt = createdAt;
     this.storedPermissionCodes = [...permissionCodes].sort();
     this.permissionCodes = this.storedPermissionCodes;
@@ -48,7 +51,7 @@ export class RoleAggregate extends Entity {
 
     return {
       name: RoleAggregate.validName(name),
-      description,
+      description: description && RoleAggregate.validDescription(description),
       permissionCodes: [...new Set(permissionCodes)],
     };
   }
@@ -82,14 +85,38 @@ export class RoleAggregate extends Entity {
     };
   }
 
-  private static validName(name: string): string {
-    const trimmedName = name.trim();
-    const { length } = Array.from(trimmedName);
+  private static nameOf(raw: string): Nullable<string> {
+    const name = raw.trim();
+    const { length } = Array.from(name);
 
-    if (length < RoleAggregate.NAME_MIN_LENGTH || length > RoleAggregate.NAME_MAX_LENGTH) {
+    return length >= RoleAggregate.NAME_MIN_LENGTH && length <= RoleAggregate.NAME_MAX_LENGTH
+      ? name
+      : null;
+  }
+
+  private static validName(raw: string): string {
+    const name = RoleAggregate.nameOf(raw);
+
+    if (name === null) {
       throw new RoleNameInvalidException(RoleAggregate.NAME_MAX_LENGTH);
     }
 
-    return trimmedName;
+    return name;
+  }
+
+  private static descriptionOf(raw: string): Nullable<string> {
+    return Array.from(raw).length <= RoleAggregate.DESCRIPTION_MAX_LENGTH ? raw : null;
+  }
+
+  private static validDescription(raw: string): string {
+    const description = RoleAggregate.descriptionOf(raw);
+
+    if (description === null) {
+      throw new Error(
+        `Role.description must be at most ${RoleAggregate.DESCRIPTION_MAX_LENGTH} characters`,
+      );
+    }
+
+    return description;
   }
 }

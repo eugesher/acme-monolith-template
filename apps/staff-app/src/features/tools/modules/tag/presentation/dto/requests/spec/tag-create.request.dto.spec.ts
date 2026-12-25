@@ -7,6 +7,7 @@ describe('TagCreateRequestDto', () => {
   it.each([
     ['a one-character name', 'a'],
     ['a name of 64 characters', 'a'.repeat(64)],
+    ['a name of 64 emoji', '😀'.repeat(64)],
   ])('accepts %s', (_case, name) => {
     const dto = plainToInstance(TagCreateRequestDto, { name });
 

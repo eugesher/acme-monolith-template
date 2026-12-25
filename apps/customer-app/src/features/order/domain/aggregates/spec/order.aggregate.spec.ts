@@ -51,6 +51,23 @@ describe('OrderAggregate', () => {
     });
   });
 
+  describe('reconstitute', () => {
+    it('refuses a stored order without lines with a fault of the server', () => {
+      const reconstitute = () =>
+        OrderAggregate.reconstitute({
+          id: '600',
+          customerId: 'customer-1',
+          createdAt: new Date('2026-01-03T00:00:00.000Z'),
+          lines: [],
+        });
+
+      expect(reconstitute).toThrow('Order 600 is stored with an invalid list of lines');
+      expect(reconstitute).not.toThrow(
+        expect.objectContaining({ code: expect.any(String) as string }) as Error,
+      );
+    });
+  });
+
   describe('toSnapshot', () => {
     it('answers the stored order with its owner and its lines of one unit', () => {
       const order = OrderAggregate.reconstitute({

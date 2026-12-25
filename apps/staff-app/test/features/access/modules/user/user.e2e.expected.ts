@@ -224,6 +224,10 @@ export class UserE2EExpected {
       database: { staff_user: [{ id: '3', status: 'disabled' }] },
     },
   };
+  public static readonly DISABLE_IN_THE_SECOND_OF_THE_CREATION = {
+    response: { status: HttpStatus.OK },
+    state: { database: { staff_user: [{ updated: 'after the creation' }] } },
+  };
   public static readonly DISABLE_SELF = {
     response: {
       status: HttpStatus.CONFLICT,

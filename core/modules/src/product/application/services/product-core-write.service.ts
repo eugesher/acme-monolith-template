@@ -12,7 +12,7 @@ import type { IProductCoreRepositoryPort } from '../../outbound';
 import type { IProductCoreWriteCommand, IProductCoreWriteView } from '../types';
 
 type Mutate = (product: ProductAggregate) => boolean | Promise<boolean>;
-type Announce = (writeView: IProductCoreWriteView) => Promise<void>;
+type Announce = (writeView: IProductCoreWriteView) => void | Promise<void>;
 
 class ProductCoreWriteConflictError extends Error {
   constructor(public readonly currentVersion: number) {

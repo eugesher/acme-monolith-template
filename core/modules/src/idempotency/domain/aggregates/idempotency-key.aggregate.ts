@@ -29,26 +29,26 @@ export class IdempotencyKeyAggregate extends Entity {
 
   private constructor(record: IIdempotencyKeyReconstitute) {
     const { id, scope, key, requestFingerprint, status, responseBody } = record;
+    const row = `Idempotency key ${id}`;
 
     super(id);
 
     this.scope = scope;
-    this.key = key;
+    this.key = IdempotencyKeyAggregate.stored(row, 'key', IdempotencyKeyAggregate.keyOf(key));
     this.requestFingerprint = requestFingerprint;
-    this.status = status;
+    this.status = IdempotencyKeyAggregate.storedOneOf(row, 'status', IdempotencyStatusEnum, status);
     this.responseBody = responseBody;
   }
 
   public static initCandidate(proposal: IIdempotencyKeyCandidateInit): IIdempotencyKeyCandidate {
-    const { scope, key, requestFingerprint } = proposal;
+    const { scope, requestFingerprint } = proposal;
+    const key = IdempotencyKeyAggregate.keyOf(proposal.key);
 
-    if (key.length === 0) {
-      throw new Error('IdempotencyKey.key is required');
-    }
-
-    if (key.length > IDEMPOTENCY_KEY_MAX_LENGTH) {
+    if (key === null) {
       throw new Error(
-        `IdempotencyKey.key must be at most ${IDEMPOTENCY_KEY_MAX_LENGTH} characters`,
+        proposal.key
+          ? `IdempotencyKey.key must be at most ${IDEMPOTENCY_KEY_MAX_LENGTH} characters`
+          : 'IdempotencyKey.key is required',
       );
     }
 
@@ -69,14 +69,24 @@ export class IdempotencyKeyAggregate extends Entity {
     return this.requestFingerprint === requestFingerprint;
   }
 
-  public complete(response: object): void {
+  public complete(response: object): boolean {
+    if (this.status === IdempotencyStatusEnum.COMPLETED) {
+      return false;
+    }
+
     this.status = IdempotencyStatusEnum.COMPLETED;
     this.responseBody = JSON.stringify(response);
+
+    return true;
   }
 
   public toSnapshot(): IIdempotencyKeySnapshot {
     const { id, scope, key, requestFingerprint, status, responseBody } = this;
 
     return { id, scope, key, requestFingerprint, status, responseBody };
+  }
+
+  private static keyOf(raw: string): Nullable<string> {
+    return raw.length > 0 && raw.length <= IDEMPOTENCY_KEY_MAX_LENGTH ? raw : null;
   }
 }

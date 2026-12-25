@@ -21,7 +21,7 @@ export class LocalStorageTransactionalRunCase {
   }
 
   private async runOutermost<T>(work: () => Promise<T>): Promise<T> {
-    const hooks: (() => Promise<void>)[] = [];
+    const hooks: (() => void | Promise<void>)[] = [];
 
     this.context.setHooks(hooks);
 
@@ -34,7 +34,7 @@ export class LocalStorageTransactionalRunCase {
     return workResult;
   }
 
-  private async runHook(hook: () => Promise<void>): Promise<void> {
+  private async runHook(hook: () => void | Promise<void>): Promise<void> {
     try {
       await hook();
     } catch (error) {

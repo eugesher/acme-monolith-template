@@ -743,6 +743,16 @@ export class NoteE2EExpected {
       },
     },
   };
+  public static readonly UPDATE_IN_THE_SECOND_OF_THE_CREATION = {
+    response: { status: HttpStatus.OK },
+    state: { database: { note: [{ updated: 'after the creation' }] } },
+  };
+  public static readonly DELETE_IN_THE_SECOND_OF_THE_CREATION = {
+    response: { status: HttpStatus.NO_CONTENT },
+    state: {
+      database: { note: [{ updated: 'after the creation', deleted: 'after the creation' }] },
+    },
+  };
   public static readonly UPDATE_DELETED_MEANWHILE = {
     response: {
       status: HttpStatus.NOT_FOUND,

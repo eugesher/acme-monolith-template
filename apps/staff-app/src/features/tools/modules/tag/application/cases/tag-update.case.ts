@@ -46,11 +46,9 @@ export class TagUpdateCase {
     return updatedTag;
   }
 
-  private async announce(tag: ITagView): Promise<void> {
+  private announce(tag: ITagView): void {
     const { id, name } = tag;
 
     this.logger.info({ id, name }, 'Tag updated');
-
-    await Promise.resolve();
   }
 }

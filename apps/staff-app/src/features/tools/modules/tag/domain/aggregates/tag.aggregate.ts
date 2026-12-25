@@ -1,4 +1,5 @@
 import { Entity } from '@acme-libs/domain';
+import type { Nullable } from '@acme-libs/toolkit';
 
 import { TagNameInvalidException } from '../errors';
 import type {
@@ -22,7 +23,7 @@ export class TagAggregate extends Entity {
 
     super(id);
 
-    this.name = TagAggregate.validName(name);
+    this.name = TagAggregate.stored(`Tag ${id}`, 'name', TagAggregate.nameOf(name));
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
@@ -56,14 +57,22 @@ export class TagAggregate extends Entity {
     };
   }
 
-  private static validName(name: string): string {
-    const trimmedName = name.trim();
-    const { length } = Array.from(trimmedName);
+  private static nameOf(raw: string): Nullable<string> {
+    const name = raw.trim();
+    const { length } = Array.from(name);
 
-    if (length < TagAggregate.NAME_MIN_LENGTH || length > TagAggregate.NAME_MAX_LENGTH) {
+    return length >= TagAggregate.NAME_MIN_LENGTH && length <= TagAggregate.NAME_MAX_LENGTH
+      ? name
+      : null;
+  }
+
+  private static validName(raw: string): string {
+    const name = TagAggregate.nameOf(raw);
+
+    if (name === null) {
       throw new TagNameInvalidException(TagAggregate.NAME_MAX_LENGTH);
     }
 
-    return trimmedName;
+    return name;
   }
 }

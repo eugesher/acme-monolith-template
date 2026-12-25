@@ -1,21 +1,18 @@
 import { ValueObject } from '@acme-libs/domain';
+import type { Nullable } from '@acme-libs/toolkit';
 
-export class LedgerAppendInstantValue extends ValueObject<{ text: string }> {
-  private static readonly EXPLICIT_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/;
+export class LedgerAppendInstantValue extends ValueObject<{ time: number }> {
+  public static readonly EXPLICIT_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/;
 
-  public static create(instant: string): LedgerAppendInstantValue {
-    return new LedgerAppendInstantValue({ text: instant });
+  public get date(): Date {
+    return new Date(this.props.time);
   }
 
-  public hasExplicitZone(): boolean {
-    return LedgerAppendInstantValue.EXPLICIT_ZONE.test(this.props.text);
-  }
+  public static create(raw: string): Nullable<LedgerAppendInstantValue> {
+    const time = Date.parse(raw);
 
-  public isValid(): boolean {
-    return !Number.isNaN(this.toDate().getTime());
-  }
-
-  public toDate(): Date {
-    return new Date(this.props.text);
+    return LedgerAppendInstantValue.EXPLICIT_ZONE.test(raw) && !Number.isNaN(time)
+      ? new LedgerAppendInstantValue({ time })
+      : null;
   }
 }

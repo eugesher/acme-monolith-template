@@ -43,7 +43,7 @@ describe('awaited arguments', () => {
     }).toPassArchitectureLint();
   });
 
-  it('a spec keeps the selectors of the root config without the awaited arguments', async () => {
+  it('a spec keeps the selectors of the root config, except those about awaited calls', async () => {
     const source = (await lintConfigFor(
       'apps/staff-app/src/features/product/infrastructure/persistence/__fixture__.ts',
     )) as { rules: Record<string, [unknown, ...object[]]> };
@@ -54,7 +54,7 @@ describe('awaited arguments', () => {
     const [, ...specEntries] = spec.rules['no-restricted-syntax'];
 
     expect(specEntries).toEqual(
-      sourceEntries.filter((entry) => !JSON.stringify(entry).includes('awaited')),
+      sourceEntries.filter((entry) => !/awaited|await the call/.test(JSON.stringify(entry))),
     );
     expect(specEntries.length).toBe(9);
   });

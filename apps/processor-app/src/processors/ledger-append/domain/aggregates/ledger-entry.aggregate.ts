@@ -1,4 +1,5 @@
 import { Entity } from '@acme-libs/domain';
+import type { Nullable } from '@acme-libs/toolkit';
 
 import {
   LedgerAppendActionRequiredException,
@@ -21,7 +22,11 @@ export class LedgerEntryAggregate extends Entity {
 
     super(id);
 
-    this.operationKey = operationKey;
+    this.operationKey = LedgerEntryAggregate.stored(
+      `Ledger entry ${id}`,
+      'operationKey',
+      LedgerEntryAggregate.filled(operationKey),
+    );
   }
 
   public static initCandidate(proposal: ILedgerEntryCandidateInit): ILedgerEntryCandidate {
@@ -35,27 +40,27 @@ export class LedgerEntryAggregate extends Entity {
       payload,
       occurredAt,
     } = proposal;
-    const key = operationKey.trim();
-    const verb = action.trim();
+    const key = LedgerEntryAggregate.filled(operationKey);
+    const verb = LedgerEntryAggregate.filled(action);
 
-    if (key.length === 0) {
+    if (key === null) {
       throw new LedgerAppendOperationKeyRequiredException();
     }
 
-    if (verb.length === 0) {
+    if (verb === null) {
       throw new LedgerAppendActionRequiredException();
     }
 
-    const instant = LedgerAppendInstantValue.create(occurredAt);
-
-    if (!instant.hasExplicitZone()) {
+    if (!LedgerAppendInstantValue.EXPLICIT_ZONE.test(occurredAt)) {
       throw new LedgerAppendInstantInvalidException(
         occurredAt,
         `occurredAt must be an ISO-8601 instant with an explicit timezone offset, got ${occurredAt}`,
       );
     }
 
-    if (!instant.isValid()) {
+    const instant = LedgerAppendInstantValue.create(occurredAt);
+
+    if (!instant) {
       throw new LedgerAppendInstantInvalidException(occurredAt);
     }
 
@@ -67,7 +72,7 @@ export class LedgerEntryAggregate extends Entity {
       actorType,
       actorId,
       payload,
-      occurredAt: instant.toDate(),
+      occurredAt: instant.date,
     };
   }
 
@@ -79,5 +84,9 @@ export class LedgerEntryAggregate extends Entity {
     const { id, operationKey } = this;
 
     return { id, operationKey };
+  }
+
+  private static filled(raw: string): Nullable<string> {
+    return raw.trim() || null;
   }
 }

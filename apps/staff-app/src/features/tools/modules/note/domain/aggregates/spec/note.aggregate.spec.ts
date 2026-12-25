@@ -136,6 +136,20 @@ describe('NoteAggregate', () => {
         }) as Error,
       );
     });
+
+    it.each([
+      ['subjectType', { subjectType: 'Order' }],
+      ['subjectId', { subjectId: ' ' }],
+      ['title', { title: ' ' }],
+      ['body', { body: ' ' }],
+    ])('refuses a stored %s the rules refuse with a fault of the server', (field, change) => {
+      const reconstitute = () => NoteAggregate.reconstitute({ ...record, ...change });
+
+      expect(reconstitute).toThrow(`Note 1 is stored with an invalid ${field}`);
+      expect(reconstitute).not.toThrow(
+        expect.objectContaining({ code: expect.any(String) as string }) as Error,
+      );
+    });
   });
 
   describe('update', () => {

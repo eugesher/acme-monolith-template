@@ -1,9 +1,9 @@
-import { QueueAccessService } from '../queue-access.service';
+import { QueueLoadService } from '../queue-load.service';
 import type { IQueueRegistryPort } from '../../../outbound';
 
-describe('QueueAccessService', () => {
+describe('QueueLoadService', () => {
   let registry: jest.Mocked<IQueueRegistryPort>;
-  let service: QueueAccessService;
+  let service: QueueLoadService;
 
   beforeEach(() => {
     registry = {
@@ -16,7 +16,7 @@ describe('QueueAccessService', () => {
     };
     registry.has.mockReturnValue(true);
     registry.findJobState.mockResolvedValue('failed');
-    service = new QueueAccessService(registry);
+    service = new QueueLoadService(registry);
   });
 
   describe('assertExists', () => {

@@ -44,15 +44,21 @@ describe('CacheDelByPrefixCase', () => {
     });
 
     it('logs a failed invalidation and returns 0 instead of failing the caller', async () => {
-      store.unlinkByPrefix.mockRejectedValue(new Error('scan failed'));
+      const error = new Error('scan failed');
+
+      store.unlinkByPrefix.mockRejectedValue(error);
 
       const unlinked = await delByPrefixCase.execute('acme:r:1:');
 
       expect(unlinked).toBe(0);
       expect(logger.warn).toHaveBeenCalledWith(
-        { err: new Error('scan failed'), prefix: 'acme:r:1:' },
+        { err: error, prefix: 'acme:r:1:' },
         'Cache invalidation failed, entries expire on TTL',
       );
+
+      const [[logged]] = logger.warn.mock.calls as unknown as [[{ err: unknown }]];
+
+      expect(logged.err).toBe(error);
       expect(spans).toEqual([
         {
           name: 'cache.delByPrefix',

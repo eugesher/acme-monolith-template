@@ -2,17 +2,17 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { QueueRetryFailedJobCase } from '../queue-retry-failed-job.case';
 import type { IQueueRegistryPort } from '../../../outbound';
-import type { QueueAccessService } from '../../services/queue-access.service';
+import type { QueueLoadService } from '../../services/queue-load.service';
 
 describe('QueueRetryFailedJobCase', () => {
-  let accessService: jest.Mocked<Pick<QueueAccessService, 'assertJobFailed'>>;
+  let loadService: jest.Mocked<Pick<QueueLoadService, 'assertJobFailed'>>;
   let registry: jest.Mocked<IQueueRegistryPort>;
   let logger: PinoLoggerMock;
   let retryFailedJobCase: QueueRetryFailedJobCase;
 
   beforeEach(() => {
-    accessService = { assertJobFailed: jest.fn() };
-    accessService.assertJobFailed.mockResolvedValue(undefined);
+    loadService = { assertJobFailed: jest.fn() };
+    loadService.assertJobFailed.mockResolvedValue(undefined);
     registry = {
       has: jest.fn(),
       listJobCounts: jest.fn(),
@@ -24,7 +24,7 @@ describe('QueueRetryFailedJobCase', () => {
     registry.retryJob.mockResolvedValue(undefined);
     logger = makePinoLoggerMock();
     retryFailedJobCase = new QueueRetryFailedJobCase(
-      accessService as unknown as QueueAccessService,
+      loadService as unknown as QueueLoadService,
       registry,
       logger,
     );
@@ -38,7 +38,7 @@ describe('QueueRetryFailedJobCase', () => {
         actorId: '1',
       });
 
-      expect(accessService.assertJobFailed).toHaveBeenCalledWith({
+      expect(loadService.assertJobFailed).toHaveBeenCalledWith({
         queueName: 'ledger-append',
         jobId: '7',
       });
@@ -50,7 +50,7 @@ describe('QueueRetryFailedJobCase', () => {
     });
 
     it('retries nothing when the check refuses the job', async () => {
-      accessService.assertJobFailed.mockRejectedValue(new Error('not failed'));
+      loadService.assertJobFailed.mockRejectedValue(new Error('not failed'));
 
       await expect(
         retryFailedJobCase.execute({ queueName: 'ledger-append', jobId: '7', actorId: '1' }),

@@ -32,9 +32,7 @@ export class RoleCreateCase {
     return role;
   }
 
-  private async announce(role: IRoleView): Promise<void> {
+  private announce(role: IRoleView): void {
     this.logger.info({ id: role.id }, 'Role created');
-
-    await Promise.resolve();
   }
 }

@@ -69,14 +69,16 @@ describe('LedgerCoreQueueAdapter', () => {
     });
 
     it('retries a failed add and logs each retry', async () => {
-      add.mockRejectedValueOnce(new Error('redis is down'));
+      const error = new Error('redis is down');
+
+      add.mockRejectedValueOnce(error);
 
       await CorrelationContextHelper.run(() => adapter.enqueue(command), correlationId);
 
       expect(add).toHaveBeenCalledTimes(2);
       expect(logger.warn).toHaveBeenCalledWith(
         {
-          err: new Error('redis is down'),
+          err: error,
           correlationId,
           attempt: 1,
           subjectType: 'product',
@@ -87,11 +89,17 @@ describe('LedgerCoreQueueAdapter', () => {
         },
         'Ledger enqueue failed — retrying',
       );
+
+      const [[logged]] = logger.warn.mock.calls as unknown as [[{ err: unknown }]];
+
+      expect(logged.err).toBe(error);
       expect(logger.error).not.toHaveBeenCalled();
     });
 
     it('logs the record for replay after the configured attempts instead of throwing', async () => {
-      add.mockRejectedValue(new Error('redis is down'));
+      const error = new Error('redis is down');
+
+      add.mockRejectedValue(error);
 
       await CorrelationContextHelper.run(() => adapter.enqueue(command), correlationId);
 
@@ -99,7 +107,7 @@ describe('LedgerCoreQueueAdapter', () => {
       expect(logger.info).not.toHaveBeenCalled();
       expect(logger.error).toHaveBeenCalledWith(
         {
-          err: new Error('redis is down'),
+          err: error,
           correlationId,
           subjectType: 'product',
           subjectId: '7',
@@ -109,6 +117,10 @@ describe('LedgerCoreQueueAdapter', () => {
         },
         'Ledger enqueue failed permanently: the record may be absent from the queue and the ledger, replay this record',
       );
+
+      const [[logged]] = logger.error.mock.calls as unknown as [[{ err: unknown }]];
+
+      expect(logged.err).toBe(error);
     });
 
     it('gives up on an add that hangs, as BullMQ does while Redis is down', async () => {

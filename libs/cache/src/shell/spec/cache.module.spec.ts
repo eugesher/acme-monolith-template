@@ -89,7 +89,9 @@ describe('CacheModule', () => {
   it('fails a read at once while Redis is down', async () => {
     await connectionError;
 
-    await expect(port.get('k')).rejects.toThrow();
+    await expect(port.get('k')).rejects.toThrow(
+      "Stream isn't writeable and enableOfflineQueue options is false",
+    );
   });
 
   it('keeps invalidation and read-through working while Redis is down', async () => {

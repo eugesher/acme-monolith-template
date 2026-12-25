@@ -494,6 +494,31 @@ export class NoteE2E {
           expect(changed).toEqual({ database: ['note'] });
         });
       });
+
+      it('should not date an update before a creation in the same second', async () => {
+        await this.withNote(async () => {
+          await this.ctx.dataSource.query(
+            'UPDATE note SET created_at = CURRENT_TIMESTAMP(3) WHERE id = 291',
+          );
+          const arrangedState = await this.ctx.readState();
+
+          const response = await request(this.ctx.app.getHttpServer())
+            .patch('/api/tools/notes/291')
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' })
+            .send({ body: 'Rewritten at once.' });
+
+          const changed = await this.ctx.changedSince(arrangedState);
+          const noteData = await this.ctx.dataSource.query(
+            "SELECT IF(updated_at >= created_at, 'after the creation', 'before the creation') AS updated FROM note WHERE id = 291",
+          );
+
+          expect({
+            response: { status: response.status },
+            state: { database: { note: noteData } },
+          }).toEqual(NoteE2EExpected.UPDATE_IN_THE_SECOND_OF_THE_CREATION);
+          expect(changed).toEqual({ database: ['note', 'note_revision'] });
+        });
+      });
     });
   }
 
@@ -668,6 +693,30 @@ export class NoteE2E {
             response: { status: response.status, body: response.body },
             state,
           }).toEqual(NoteE2EExpected.DELETE_OUTRUN_IF_MATCH);
+          expect(changed).toEqual({ database: ['note'] });
+        });
+      });
+
+      it('should not date a deletion before a creation in the same second', async () => {
+        await this.withNote(async () => {
+          await this.ctx.dataSource.query(
+            'UPDATE note SET created_at = CURRENT_TIMESTAMP(3) WHERE id = 291',
+          );
+          const arrangedState = await this.ctx.readState();
+
+          const response = await request(this.ctx.app.getHttpServer())
+            .delete('/api/tools/notes/291')
+            .auth(this.ctx.accessTokenAsAdmin, { type: 'bearer' });
+
+          const changed = await this.ctx.changedSince(arrangedState);
+          const noteData = await this.ctx.dataSource.query(
+            "SELECT IF(updated_at >= created_at, 'after the creation', 'before the creation') AS updated, IF(deleted_at >= created_at, 'after the creation', 'before the creation') AS deleted FROM note WHERE id = 291",
+          );
+
+          expect({
+            response: { status: response.status },
+            state: { database: { note: noteData } },
+          }).toEqual(NoteE2EExpected.DELETE_IN_THE_SECOND_OF_THE_CREATION);
           expect(changed).toEqual({ database: ['note'] });
         });
       });

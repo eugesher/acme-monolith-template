@@ -42,6 +42,7 @@ describe('Semaphore', () => {
 
     await expect(first).resolves.toBe('first');
     await expect(queued).resolves.toBe('second');
+    expect(jest.getTimerCount()).toBe(0);
   });
 
   it('frees the slot of a task that throws', async () => {

@@ -50,14 +50,16 @@ describe('ProductStockCorePostSubtractQueueAdapter', () => {
     });
 
     it('retries a failed add and logs it for a replay once the attempts are spent', async () => {
-      add.mockRejectedValue(new Error('redis is down'));
+      const error = new Error('redis is down');
+
+      add.mockRejectedValue(error);
 
       await CorrelationContextHelper.run(() => adapter.announce(command), correlationId);
 
       expect(add).toHaveBeenCalledTimes(2);
       expect(logger.error).toHaveBeenCalledWith(
         {
-          err: new Error('redis is down'),
+          err: error,
           correlationId,
           products: [{ id: '100' }, { id: '106' }],
           actorType: 'customer',
@@ -65,6 +67,10 @@ describe('ProductStockCorePostSubtractQueueAdapter', () => {
         },
         'Post-subtract enqueue failed permanently: the out-of-stock check of these products did not run, replay it',
       );
+
+      const [[logged]] = logger.error.mock.calls as unknown as [[{ err: unknown }]];
+
+      expect(logged.err).toBe(error);
     });
 
     it('gives up on an add that hangs, as BullMQ does while Redis is down', async () => {

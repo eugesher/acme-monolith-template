@@ -71,7 +71,9 @@ export class NoteRepository extends NotePersistenceHost implements INoteReposito
   }
 
   public async delete(note: NoteAggregate): Promise<void> {
-    await this.noteRepository.softDelete({ id: note.id });
+    const { id, version } = note;
+
+    await this.noteRepository.update({ id, version }, { deletedAt: () => 'CURRENT_TIMESTAMP(3)' });
   }
 
   private async findStored(noteId: string): Promise<NoteAggregate> {

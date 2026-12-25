@@ -72,6 +72,7 @@ describe('ProductAggregate', () => {
     it.each([
       ['sku', { sku: 'sku' }],
       ['name', { name: ' ' }],
+      ['status', { status: 'Active' as never }],
     ])('refuses a stored %s the rules refuse with a fault of the server', (field, change) => {
       const reconstitute = () => ProductAggregate.reconstitute({ ...record, ...change });
 

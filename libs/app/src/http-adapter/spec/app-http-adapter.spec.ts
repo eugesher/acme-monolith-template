@@ -80,8 +80,19 @@ describe('AppHttpAdapter', () => {
     expect(await ipOf('127.0.0.1')).toBe('203.0.113.7');
   });
 
+  it('takes an empty value of process.env over the env file', async () => {
+    writeFileSync(envFile, 'HTTP_TRUSTED_PROXIES=loopback\n');
+    process.env.HTTP_TRUSTED_PROXIES = '';
+
+    expect(await ipOf('127.0.0.1')).toBe('127.0.0.1');
+  });
+
   it.each([
     ['an invalid list', 'HTTP_TRUSTED_PROXIES=1\n'],
+    [
+      'a list with an invalid address after a valid one',
+      'HTTP_TRUSTED_PROXIES=loopback,nonsense\n',
+    ],
     ['an env file without the variable', 'PORT=3000\n'],
     ['no env file', undefined],
   ])('trusts no proxy with %s', async (_case, content) => {

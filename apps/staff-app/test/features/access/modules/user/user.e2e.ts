@@ -507,6 +507,30 @@ export class UserE2E {
         }
       });
 
+      it('should not date an update before a creation in the same second', async () => {
+        try {
+          await this.ctx.dataSource.query(
+            "INSERT INTO staff_user (id, email, password_hash) VALUES (390, 'dated@example.com', 'hash')",
+          );
+          const arrangedState = await this.ctx.readState();
+
+          const response = await post('390');
+
+          const changed = await this.ctx.changedSince(arrangedState);
+          const staffUserData = await this.ctx.dataSource.query(
+            "SELECT IF(updated_at >= created_at, 'after the creation', 'before the creation') AS updated FROM staff_user WHERE id = 390",
+          );
+
+          expect({
+            response: { status: response.status },
+            state: { database: { staff_user: staffUserData } },
+          }).toEqual(UserE2EExpected.DISABLE_IN_THE_SECOND_OF_THE_CREATION);
+          expect(changed).toEqual({ database: ['staff_user'] });
+        } finally {
+          await this.ctx.dataSource.query('DELETE FROM staff_user WHERE id = 390');
+        }
+      });
+
       it('should refuse an admin who disables themselves with 409 and change nothing', async () => {
         const arrangedState = await this.ctx.readState();
 

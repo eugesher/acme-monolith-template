@@ -25,12 +25,12 @@ export class LocalStorageTransactionalContextAdapter implements ILocalStorageTra
     return await this.cls.run({ ifNested: 'inherit' }, work);
   }
 
-  public setHooks(hooks: (() => Promise<void>)[]): void {
+  public setHooks(hooks: (() => void | Promise<void>)[]): void {
     this.cls.set(LocalStorageTransactionalContextAdapter.AFTER_COMMIT_HOOKS, hooks);
   }
 
-  public getHooks(): Maybe<(() => Promise<void>)[]> {
-    return this.cls.get<Maybe<(() => Promise<void>)[]>>(
+  public getHooks(): Maybe<(() => void | Promise<void>)[]> {
+    return this.cls.get<Maybe<(() => void | Promise<void>)[]>>(
       LocalStorageTransactionalContextAdapter.AFTER_COMMIT_HOOKS,
     );
   }

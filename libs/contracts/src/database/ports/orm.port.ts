@@ -6,7 +6,7 @@ import type { IHostedInsertedRowView } from '../types';
 
 export interface IHostedRepository<Entity extends ObjectLiteral> extends Pick<
   Repository<Entity>,
-  'createQueryBuilder' | 'delete' | 'existsBy' | 'insert' | 'softDelete' | 'update'
+  'createQueryBuilder' | 'delete' | 'existsBy' | 'insert' | 'update'
 > {
   insertOne(entity: QueryDeepPartialEntity<Entity>): Promise<string>;
   insertReturning(entities: QueryDeepPartialEntity<Entity>[]): Promise<IHostedInsertedRowView[]>;

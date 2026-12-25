@@ -18,7 +18,7 @@ import type {
 export class UserAggregate extends Entity {
   private status: AccountStatusEnum;
   private roleIds: readonly string[];
-  private readonly email: string;
+  private readonly email: EmailValue;
   private readonly createdAt: Date;
   private readonly updatedAt: Date;
   private readonly storedStatus: AccountStatusEnum;
@@ -38,14 +38,15 @@ export class UserAggregate extends Entity {
 
   private constructor(record: IUserReconstitute) {
     const { id, email, status, createdAt, updatedAt, roleIds } = record;
+    const row = `User ${id}`;
 
     super(id);
 
-    this.email = email;
+    this.email = UserAggregate.stored(row, 'email', EmailValue.create(email));
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
-    this.storedStatus = status;
-    this.status = status;
+    this.storedStatus = UserAggregate.storedOneOf(row, 'status', AccountStatusEnum, status);
+    this.status = this.storedStatus;
     this.storedRoleIds = roleIds;
     this.roleIds = this.storedRoleIds;
   }
@@ -107,7 +108,7 @@ export class UserAggregate extends Entity {
   public toSnapshot(): IUserSnapshot {
     return {
       id: this.id,
-      email: this.email,
+      email: this.email.address,
       status: this.status,
       roleIds: this.roleIds,
       createdAt: this.createdAt.toISOString(),

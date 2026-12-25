@@ -302,6 +302,28 @@ export class ProductE2E {
           expect(changed).toEqual({ database: ['product'] });
         });
       });
+
+      it('should not date an update before a creation in the same second', async () => {
+        await this.withProduct({ id: '198', status: 'draft' }, async () => {
+          const arrangedState = await this.ctx.readState();
+
+          const response = await request(this.ctx.app.getHttpServer())
+            .patch('/api/catalog/products/198')
+            .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+            .send({ name: 'Renamed at once' });
+
+          const changed = await this.ctx.changedSince(arrangedState);
+          const productData = await this.ctx.dataSource.query(
+            "SELECT IF(updated_at >= created_at, 'after the creation', 'before the creation') AS updated FROM product WHERE id = 198",
+          );
+
+          expect({
+            response: { status: response.status },
+            state: { database: { product: productData } },
+          }).toEqual(ProductE2EExpected.UPDATE_IN_THE_SECOND_OF_THE_CREATION);
+          expect(changed).toEqual({ database: ['product'] });
+        });
+      });
     });
   }
 

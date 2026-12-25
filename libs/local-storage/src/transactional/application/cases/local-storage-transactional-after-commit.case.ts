@@ -9,7 +9,7 @@ export class LocalStorageTransactionalAfterCommitCase {
     private readonly host: ILocalStorageTransactionalHostPort,
   ) {}
 
-  public execute(hook: () => Promise<void>): void {
+  public execute(hook: () => void | Promise<void>): void {
     const hooks = this.context.getHooks();
 
     if (!this.host.isActive() || !hooks) {

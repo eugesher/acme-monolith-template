@@ -82,7 +82,8 @@ describe('OccRetryHelper', () => {
     });
 
     it('warns and calls onExhausted once the budget is spent', async () => {
-      const attempt = jest.fn().mockRejectedValue(new RangeError('version 9'));
+      const conflict = new RangeError('version 9');
+      const attempt = jest.fn().mockRejectedValue(conflict);
       const onExhausted = jest.fn((): never => {
         throw new Error('EXHAUSTED');
       });
@@ -93,7 +94,7 @@ describe('OccRetryHelper', () => {
         maxAttempts: 3,
         isConflict: (error: unknown): error is RangeError => error instanceof RangeError,
         retryContext: () => ({}),
-        exhaustedContext: (conflict) => ({ conflict: conflict.message }),
+        exhaustedContext: ({ message }) => ({ conflict: message }),
         onExhausted,
       });
 
@@ -106,7 +107,11 @@ describe('OccRetryHelper', () => {
           'Item write conflict exhausted retry budget',
         ],
       ]);
-      expect(onExhausted).toHaveBeenCalledWith(new RangeError('version 9'), 3);
+      expect(onExhausted).toHaveBeenCalledWith(conflict, 3);
+
+      const [[reported]] = onExhausted.mock.calls as unknown as [[unknown]];
+
+      expect(reported).toBe(conflict);
     });
 
     it('surfaces the conflict at once when the budget is one attempt (the If-Match posture)', async () => {

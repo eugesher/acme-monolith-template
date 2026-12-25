@@ -66,6 +66,18 @@ describe('RoleCreateRequestDto', () => {
     expect(Object.keys(errors[0].constraints ?? {})).toContain(constraint);
   });
 
+  it('counts characters, not code units', () => {
+    const dto = plainToInstance(RoleCreateRequestDto, {
+      name: '😀'.repeat(64),
+      description: '😀'.repeat(255),
+      permissionCodes: [],
+    });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toEqual([]);
+  });
+
   it('trims the name and the description', () => {
     const dto = plainToInstance(RoleCreateRequestDto, {
       name: ' auditor ',

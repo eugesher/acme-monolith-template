@@ -1,12 +1,12 @@
 import type { ILoggerPort } from '@acme-libs/contracts/observability';
 
 import type { IQueueRegistryPort } from '../../outbound';
-import type { QueueAccessService } from '../services/queue-access.service';
+import type { QueueLoadService } from '../services/queue-load.service';
 import type { IQueueRetryFailedJobCommand } from '../types';
 
 export class QueueRetryFailedJobCase {
   constructor(
-    private readonly accessService: QueueAccessService,
+    private readonly loadService: QueueLoadService,
     private readonly registry: IQueueRegistryPort,
     private readonly logger: ILoggerPort,
   ) {}
@@ -14,7 +14,7 @@ export class QueueRetryFailedJobCase {
   public async execute(command: IQueueRetryFailedJobCommand): Promise<void> {
     const { queueName, jobId, actorId } = command;
 
-    await this.accessService.assertJobFailed({ queueName, jobId });
+    await this.loadService.assertJobFailed({ queueName, jobId });
     await this.registry.retryJob({ queueName, jobId });
 
     this.logger.info({ queueName, jobId, actorId }, 'Failed job returned to the queue');

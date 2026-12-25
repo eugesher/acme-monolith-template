@@ -23,7 +23,11 @@ export class OrderAggregate extends Entity {
 
     this.customerId = customerId;
     this.createdAt = createdAt;
-    this.lines = lines.map((line) => ({
+    this.lines = OrderAggregate.stored(
+      `Order ${id}`,
+      'list of lines',
+      lines.length > 0 ? lines : null,
+    ).map((line) => ({
       id: line.id,
       productId: line.productId,
       quantity: OrderAggregate.UNITS_PER_LINE,
