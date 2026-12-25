@@ -18,7 +18,7 @@ export class LocalStorageTransactionalFacade implements ITransactionPort {
     return await this.runCase.execute(work);
   }
 
-  public afterCommit(hook: () => Promise<void>): void {
+  public afterCommit(hook: () => void | Promise<void>): void {
     this.afterCommitCase.execute(hook);
   }
 }

@@ -27,11 +27,9 @@ export class NoteResolveCase {
     return note;
   }
 
-  private async announce(writeView: INoteWriteView): Promise<void> {
+  private announce(writeView: INoteWriteView): void {
     const { id, version } = writeView.note;
 
     this.logger.info({ id, version }, 'Note resolved');
-
-    await Promise.resolve();
   }
 }

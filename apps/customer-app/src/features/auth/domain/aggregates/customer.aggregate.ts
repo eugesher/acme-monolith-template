@@ -12,7 +12,7 @@ import type {
 export class CustomerAggregate extends Entity {
   public readonly passwordHash: string;
 
-  private readonly email: string;
+  private readonly email: EmailValue;
   private readonly status: AccountStatusEnum;
   private readonly createdAt: Date;
 
@@ -22,12 +22,13 @@ export class CustomerAggregate extends Entity {
 
   private constructor(record: ICustomerReconstitute) {
     const { id, email, passwordHash, status, createdAt } = record;
+    const row = `Customer ${id}`;
 
     super(id);
 
     this.passwordHash = passwordHash;
-    this.email = email;
-    this.status = status;
+    this.email = CustomerAggregate.stored(row, 'email', EmailValue.create(email));
+    this.status = CustomerAggregate.storedOneOf(row, 'status', AccountStatusEnum, status);
     this.createdAt = createdAt;
   }
 
@@ -49,6 +50,6 @@ export class CustomerAggregate extends Entity {
   public toSnapshot(): ICustomerSnapshot {
     const { id, email, status, createdAt } = this;
 
-    return { id, email, status, createdAt: createdAt.toISOString() };
+    return { id, email: email.address, status, createdAt: createdAt.toISOString() };
   }
 }

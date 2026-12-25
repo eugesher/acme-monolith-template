@@ -14,6 +14,7 @@ describe('the inner layers', () => {
     'class X { public run(): void { this.logger.info(this.item.toSnapshot(), "Item created"); } }',
     'class X { public run(): void { this.logger.info({ id: 1 }, this.text); } }',
     'class X { public run(): void { this.logger.error(this.text); } }',
+    'class X { public run(command: object): void { this.logger.info({ ...command }, "Item created"); } }',
   ])('a case may NOT log a line that is put together elsewhere: %s', async (code) => {
     await expect({ file: CASE, code }).toBreakRule('no-restricted-syntax');
   });

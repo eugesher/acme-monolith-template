@@ -1638,6 +1638,8 @@ With Compose, the same `docker compose --env-file env/compose/.env up --build --
 
 Migrations go first because the new code expects the new schema: the `staff-app` e2e suite checks that the schema after migrations matches the entities. While copies are being replaced, the old ones already work with the new schema, so a migration must not break the previous version of the code: for example, a column the old code still reads is dropped in a later release.
 
+A migration can change several tables, and MySQL commits every `ALTER TABLE` at once. If one fails halfway, the tables before it stay changed, and the migration isn't marked as applied: before running it again, check what has already changed. On large tables an `ALTER TABLE` takes time, so run such a migration in a quiet period.
+
 The last migration is rolled back by its `down` with the same migrations image:
 
 ```bash
@@ -2404,7 +2406,7 @@ export class ProductStockAggregate extends Entity {
     return new ProductStockAggregate(record);
   }
   /*...*/
-  public subtract(subtractions: readonly IProductStockSubtraction[]): void {
+  public subtract(subtractions: readonly IProductStockSubtraction[]): boolean {
     const requested = subtractions.reduce((sum, { quantity }) => sum + quantity, 0);
 
     if (requested > this.onHand) {
@@ -2414,6 +2416,8 @@ export class ProductStockAggregate extends Entity {
     for (const { orderProductId, quantity } of subtractions) {
       this.move({ quantity: -quantity, orderProductId });
     }
+
+    return subtractions.length > 0;
   }
   /*...*/
   private move(movement: IProductStockMovement): void {
@@ -2447,9 +2451,11 @@ export class NoteAggregate extends VersionedEntity {
 
   private constructor(record: INoteReconstitute) {
     /*...*/
+    const row = `Note ${id}`;
+
     super(id, NoteAggregate.validVersion(version));
     /*...*/
-    this.title = NoteAggregate.validTitle(title);
+    this.title = NoteAggregate.stored(row, 'title', NoteAggregate.titleOf(title));
     /*...*/
   }
   /*...*/
@@ -2463,15 +2469,21 @@ export class NoteAggregate extends VersionedEntity {
     return true;
   }
   /*...*/
-  private static validTitle(title: string): string {
-    const trimmedTitle = title.trim();
-    const { length } = Array.from(trimmedTitle);
+  private static titleOf(raw: string): Nullable<string> {
+    const title = raw.trim();
+    const { length } = Array.from(title);
 
-    if (length === 0 || length > NoteAggregate.TITLE_MAX_LENGTH) {
+    return length > 0 && length <= NoteAggregate.TITLE_MAX_LENGTH ? title : null;
+  }
+
+  private static validTitle(raw: string): string {
+    const title = NoteAggregate.titleOf(raw);
+
+    if (title === null) {
       throw new NoteTitleInvalidException(NoteAggregate.TITLE_MAX_LENGTH);
     }
 
-    return trimmedTitle;
+    return title;
   }
   /*...*/
 }
@@ -2479,7 +2491,7 @@ export class NoteAggregate extends VersionedEntity {
 
 `update` keeps the title and the text before and after in `pendingChanges`, and the repository writes them as a revision row. The aggregate never raises the version: the repository writes `WHERE id = ? AND version = ?`, and TypeORM adds one to it in the same `UPDATE`.
 
-**Where an object comes from.** `reconstitute(record)` builds an aggregate from the row a repository read. The checks run in the constructor, so an object with bad data can't exist, even if that data came from the database: a bad version in a product row is `PRODUCT_VERSION_INVALID` and a 500, and a bad SKU or name in it is a 500 too, since the client isn't to blame. A new product isn't in the database yet, so `ProductAggregate.initCandidate` returns a candidate (checked fields for the insert), and the product becomes an aggregate after the insert, once it has an id and a creation time.
+**Where an object comes from.** `reconstitute(record)` builds an aggregate from the row a repository read. The constructor checks the row by the same rules as a new object, so an object with bad data can't exist, even if someone edited the row by hand: `titleOf` above serves both, but `validTitle` blames the request and `stored` blames the row. A write to such a row answers 500, since the client isn't to blame, and the log names the row and the field: `Product 7 is stored with an invalid name`. A read doesn't build an aggregate, so it answers with the row as it is. A new product isn't in the database yet, so `ProductAggregate.initCandidate` returns a candidate (checked fields for the insert), and the product becomes an aggregate after the insert, once it has an id and a creation time.
 
 **What an aggregate gives out.** An aggregate's fields are closed, and only its methods can change them. It gives out plain objects: `toSnapshot()` with its fields, and `pendingChanges` with the rows to insert or delete, which only the repository reads. The case and the adapters build the response, the log line and the ledger entry from the snapshot. The snapshot's type lives in `domain/types/snapshots`, and what an aggregate is built from lives in `domain/types/data`.
 
@@ -3960,7 +3972,7 @@ import type { PortToken } from '@acme-libs/toolkit';
 
 export interface ITransactionPort {
   run<T>(work: () => Promise<T>): Promise<T>;
-  afterCommit(hook: () => Promise<void>): void;
+  afterCommit(hook: () => void | Promise<void>): void;
 }
 
 export const TRANSACTION_PORT: PortToken<ITransactionPort> = Symbol('TRANSACTION_PORT');
@@ -4271,7 +4283,7 @@ export class LocalStorageTransactionalRunCase {
   }
 
   private async runOutermost<T>(work: () => Promise<T>): Promise<T> {
-    const hooks: (() => Promise<void>)[] = [];
+    const hooks: (() => void | Promise<void>)[] = [];
 
     this.context.setHooks(hooks);
 
@@ -4284,7 +4296,7 @@ export class LocalStorageTransactionalRunCase {
     return workResult;
   }
 
-  private async runHook(hook: () => Promise<void>): Promise<void> {
+  private async runHook(hook: () => void | Promise<void>): Promise<void> {
     try {
       await hook();
     } catch (error) {
@@ -4298,7 +4310,7 @@ export class LocalStorageTransactionalRunCase {
 // libs/local-storage/src/transactional/application/cases/local-storage-transactional-after-commit.case.ts
 export class LocalStorageTransactionalAfterCommitCase {
   /*...*/
-  public execute(hook: () => Promise<void>): void {
+  public execute(hook: () => void | Promise<void>): void {
     const hooks = this.context.getHooks();
 
     if (!this.host.isActive() || !hooks) {
@@ -4556,7 +4568,7 @@ import type { ProductAggregate } from '../../domain';
 import type { IProductCoreWriteCommand, IProductCoreWriteView } from '../types';
 
 type Mutate = (product: ProductAggregate) => boolean | Promise<boolean>;
-type Announce = (writeView: IProductCoreWriteView) => Promise<void>;
+type Announce = (writeView: IProductCoreWriteView) => void | Promise<void>;
 
 class ProductCoreWriteConflictError extends Error {
   /*...*/
@@ -5390,7 +5402,7 @@ The shared queues (`acme:queue:ledger-append`, `acme:queue:product-stock-post-su
 
 **[:arrow_up: Queues](#queues)**
 
-[`AppSetupBaseModule`](#http-at-startup) wires BullMQ into all three apps: the Redis address and password from `REDIS_*`, the key prefix from `QUEUE_PREFIX` and the shared [retry settings](#when-a-job-fails). Each module that adds jobs registers its queue itself, next to its adapter.
+[`AppSetupBaseModule`](#http-at-startup) wires BullMQ into all three apps: the Redis address and password from `REDIS_*`, the key prefix from `QUEUE_PREFIX` and the shared [retry settings](#when-a-job-fails). Each module that adds jobs registers its queue itself, next to its adapter, and the module of a processor registers the queue it serves.
 
 Only `processor-app` has workers (`@Processor`), so only it takes jobs. `customer-app` only adds jobs, and `staff-app` also reads the queues through [`/api/queues`](#when-a-job-fails), but neither runs jobs. If `processor-app` isn't running, jobs just pile up in Redis and run once it's back.
 
@@ -5735,7 +5747,7 @@ The number of attempts (3) and the delays between them aren't variables but a co
 1. Add the queue's name to `QueueNameEnum` in `core/queues`. If the queue is shared, add its class to `core/queues/src/definitions` (`NAME` and `register()`) and the job type to `@acme-core/contracts`; if it's only needed in `processor-app`, put it in its processor's `queues/`.
 2. In the module that adds jobs, write an [adapter](#how-a-job-gets-into-a-queue) in `infrastructure/queue`: it injects the queue with `@InjectQueue` and adds the job with a time limit. Register the queue in the module root, next to the adapter.
 3. In the adapter, add the job through `ReplayRetryHelper.run` from `@acme-libs/toolkit`, the way the ledger does, and call the adapter after the commit. The helper calls the add up to `ENQUEUE_RETRY_ATTEMPTS` times in a row, with no pause between attempts. Every failed attempt except the last one logs a `warn`, and after the last one it logs an `error` with the [`correlationId`](#correlation-id), the context, and your `replayMessage`, which says what got lost and what to replay by hand. The helper doesn't throw: the data is already committed, so the request still answers with success. The adapter caps how long one attempt takes, not the helper. The response waits for all attempts, so in the worst case the request gets longer by `ENQUEUE_RETRY_ATTEMPTS × REDIS_COMMAND_TIMEOUT_MS`.
-4. In `processor-app`, add a [processor](#how-a-job-runs): a class extending `WorkerHost` with `@Processor(<queue name>)` that opens a context with the job's `correlationId` and calls the case. For failed attempts, use `@OnWorkerEvent('failed')`.
+4. In `processor-app`, add a [processor](#how-a-job-runs): a class extending `WorkerHost` with `@Processor(<queue name>)` that opens a context with the job's `correlationId` and calls the case. Register the queue in the processor's module. For failed attempts, use `@OnWorkerEvent('failed')`.
 5. Make the processing safe to repeat: the same job can arrive twice.
 6. If failed jobs need handling by hand, register the queue in the `queue` module of `staff-app`, add it to `QueueRegistryAdapter`, and add its name to `RETRYABLE_QUEUE_NAMES` in `core/queues`: the routes take only names from that list.
 

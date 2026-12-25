@@ -35,8 +35,9 @@ describe('ProductStockAggregate', () => {
 
   describe('add', () => {
     it('adds the units as one movement', () => {
-      productStock.add(5);
+      const isAdded = productStock.add(5);
 
+      expect(isAdded).toBe(true);
       expect(productStock.toSnapshot().onHand).toBe(8);
       expect(productStock.pendingChanges).toEqual([{ quantity: 5, orderProductId: null }]);
     });
@@ -59,16 +60,24 @@ describe('ProductStockAggregate', () => {
 
   describe('subtract', () => {
     it('subtracts every line as a movement of its order product', () => {
-      productStock.subtract([
+      const isSubtracted = productStock.subtract([
         { orderProductId: '620', quantity: 1 },
         { orderProductId: '621', quantity: 2 },
       ]);
 
+      expect(isSubtracted).toBe(true);
       expect(productStock.toSnapshot().onHand).toBe(0);
       expect(productStock.pendingChanges).toEqual([
         { quantity: -1, orderProductId: '620' },
         { quantity: -2, orderProductId: '621' },
       ]);
+    });
+
+    it('answers false and moves nothing without lines', () => {
+      const isSubtracted = productStock.subtract([]);
+
+      expect(isSubtracted).toBe(false);
+      expect(productStock.pendingChanges).toEqual([]);
     });
 
     it('refuses more units than on hand with PRODUCT_STOCK_INSUFFICIENT and moves nothing', () => {

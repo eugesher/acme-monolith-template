@@ -32,11 +32,9 @@ export class TagCreateCase {
     return tag;
   }
 
-  private async announce(tag: ITagView): Promise<void> {
+  private announce(tag: ITagView): void {
     const { id, name } = tag;
 
     this.logger.info({ id, name }, 'Tag created');
-
-    await Promise.resolve();
   }
 }

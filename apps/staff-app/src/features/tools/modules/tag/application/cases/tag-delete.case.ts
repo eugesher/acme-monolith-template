@@ -29,9 +29,7 @@ export class TagDeleteCase {
     this.transaction.afterCommit(() => this.announce(tagId));
   }
 
-  private async announce(tagId: string): Promise<void> {
+  private announce(tagId: string): void {
     this.logger.info({ id: tagId }, 'Tag deleted');
-
-    await Promise.resolve();
   }
 }

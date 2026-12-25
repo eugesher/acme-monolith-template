@@ -12,7 +12,7 @@ import type { INoteRepositoryPort } from '../../outbound';
 import type { INoteWriteCommand, INoteWriteView } from '../types';
 
 type Mutate = (note: NoteAggregate) => boolean | Promise<boolean>;
-type Announce = (writeView: INoteWriteView) => Promise<void>;
+type Announce = (writeView: INoteWriteView) => void | Promise<void>;
 
 class NoteWriteConflictError extends Error {
   constructor(public readonly currentVersion: number) {

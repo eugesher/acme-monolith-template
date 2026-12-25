@@ -92,6 +92,18 @@ describe('LedgerEntryAggregate', () => {
     });
   });
 
+  describe('reconstitute', () => {
+    it('refuses a stored entry without an operation key with a fault of the server', () => {
+      const reconstitute = () =>
+        LedgerEntryAggregate.reconstitute({ id: '4210', operationKey: ' ' });
+
+      expect(reconstitute).toThrow('Ledger entry 4210 is stored with an invalid operationKey');
+      expect(reconstitute).not.toThrow(
+        expect.objectContaining({ code: expect.any(String) as string }) as Error,
+      );
+    });
+  });
+
   describe('toSnapshot', () => {
     it('answers the id and the operation key of the stored entry', () => {
       const ledgerEntry = LedgerEntryAggregate.reconstitute({

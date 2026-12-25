@@ -4,6 +4,7 @@ import { JobFailureHelper } from '../job-failure.helper';
 
 describe('JobFailureHelper', () => {
   describe('report', () => {
+    const error = new Error('deadlock');
     let logger: jest.Mocked<ILoggerPort>;
 
     beforeEach(() => {
@@ -17,13 +18,17 @@ describe('JobFailureHelper', () => {
         context: { itemId: '7' },
         attempt: 1,
         attempts: 3,
-        error: new Error('deadlock'),
+        error,
       });
 
       expect(logger.warn).toHaveBeenCalledWith(
-        { err: new Error('deadlock'), itemId: '7', attempt: 1, attempts: 3 },
+        { err: error, itemId: '7', attempt: 1, attempts: 3 },
         'Item sync failed, Bull retries the job',
       );
+
+      const [[logged]] = logger.warn.mock.calls as unknown as [[{ err: unknown }]];
+
+      expect(logged.err).toBe(error);
       expect(logger.error).not.toHaveBeenCalled();
     });
 
@@ -34,13 +39,17 @@ describe('JobFailureHelper', () => {
         context: { itemId: '7' },
         attempt: 3,
         attempts: 3,
-        error: new Error('deadlock'),
+        error,
       });
 
       expect(logger.error).toHaveBeenCalledWith(
-        { err: new Error('deadlock'), itemId: '7', attempt: 3, attempts: 3 },
+        { err: error, itemId: '7', attempt: 3, attempts: 3 },
         'Item sync failed permanently: the job stays in the failed set of the queue, replay it',
       );
+
+      const [[logged]] = logger.error.mock.calls as unknown as [[{ err: unknown }]];
+
+      expect(logged.err).toBe(error);
       expect(logger.warn).not.toHaveBeenCalled();
     });
   });

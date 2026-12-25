@@ -70,6 +70,23 @@ describe('IdempotencyKeyAggregate', () => {
     });
   });
 
+  describe('reconstitute', () => {
+    it.each([
+      ['key', { key: '' }],
+      ['key', { key: 'k'.repeat(129) }],
+      ['status', { status: 'Completed' as never }],
+    ])('refuses a stored %s the rules refuse with a fault of the server', (field, change) => {
+      const reconstitute = () => IdempotencyKeyAggregate.reconstitute({ ...record, ...change });
+
+      expect(reconstitute).toThrow(
+        `Idempotency key ${record.id} is stored with an invalid ${field}`,
+      );
+      expect(reconstitute).not.toThrow(
+        expect.objectContaining({ code: expect.any(String) as string }) as Error,
+      );
+    });
+  });
+
   describe('isSameRequest', () => {
     it('is true for the fingerprint the key was claimed with', () => {
       const idempotencyKey = IdempotencyKeyAggregate.reconstitute(record);
@@ -133,14 +150,28 @@ describe('IdempotencyKeyAggregate', () => {
     it('completes the key with the response as JSON', () => {
       const idempotencyKey = IdempotencyKeyAggregate.reconstitute(record);
 
-      idempotencyKey.complete({ id: '12', sku: 'A-1' });
+      const isCompleted = idempotencyKey.complete({ id: '12', sku: 'A-1' });
 
+      expect(isCompleted).toBe(true);
       expect(idempotencyKey.isCompleted).toBe(true);
       expect(idempotencyKey.toSnapshot()).toEqual({
         ...record,
         status: 'completed',
         responseBody: '{"id":"12","sku":"A-1"}',
       });
+    });
+
+    it('answers false for a completed key and keeps its response', () => {
+      const idempotencyKey = IdempotencyKeyAggregate.reconstitute({
+        ...record,
+        status: IdempotencyStatusEnum.COMPLETED,
+        responseBody: '{"id":"12"}',
+      });
+
+      const isCompleted = idempotencyKey.complete({ id: '13' });
+
+      expect(isCompleted).toBe(false);
+      expect(idempotencyKey.response).toEqual({ id: '12' });
     });
   });
 });

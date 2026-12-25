@@ -1,11 +1,11 @@
 import { QueueJobNotFoundException, QueueJobPolicy, QueueNotFoundException } from '../../domain';
 import type { IQueueRegistryPort } from '../../outbound';
-import type { IQueueAccessAssertExistsCommand, IQueueAccessAssertJobFailedCommand } from '../types';
+import type { IQueueLoadAssertExistsCommand, IQueueLoadAssertJobFailedCommand } from '../types';
 
-export class QueueAccessService {
+export class QueueLoadService {
   constructor(private readonly registry: IQueueRegistryPort) {}
 
-  public assertExists(command: IQueueAccessAssertExistsCommand): void {
+  public assertExists(command: IQueueLoadAssertExistsCommand): void {
     const { queueName } = command;
 
     if (!this.registry.has(queueName)) {
@@ -13,7 +13,7 @@ export class QueueAccessService {
     }
   }
 
-  public async assertJobFailed(command: IQueueAccessAssertJobFailedCommand): Promise<void> {
+  public async assertJobFailed(command: IQueueLoadAssertJobFailedCommand): Promise<void> {
     const { queueName, jobId } = command;
 
     this.assertExists({ queueName });

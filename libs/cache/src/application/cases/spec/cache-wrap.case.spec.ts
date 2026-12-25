@@ -93,7 +93,9 @@ describe('CacheWrapCase', () => {
     });
 
     it('computes without writing when the cache cannot be read, so a stalled Redis costs one timeout', async () => {
-      store.get.mockRejectedValue(new Error('read failed'));
+      const error = new Error('read failed');
+
+      store.get.mockRejectedValue(error);
 
       const value = await wrapCase.execute({
         key: 'k',
@@ -104,9 +106,13 @@ describe('CacheWrapCase', () => {
       expect(value).toBe('v');
       expect(store.set).not.toHaveBeenCalled();
       expect(logger.warn).toHaveBeenCalledWith(
-        { err: new Error('read failed'), key: 'k' },
+        { err: error, key: 'k' },
         'Cache read failed, computing the value without caching it',
       );
+
+      const [[logged]] = logger.warn.mock.calls as unknown as [[{ err: unknown }]];
+
+      expect(logged.err).toBe(error);
       expect(spans).toEqual([
         {
           name: 'cache.wrap',
@@ -116,7 +122,9 @@ describe('CacheWrapCase', () => {
     });
 
     it('returns the computed value when the cache cannot be written', async () => {
-      store.set.mockRejectedValue(new Error('write failed'));
+      const error = new Error('write failed');
+
+      store.set.mockRejectedValue(error);
 
       const value = await wrapCase.execute({
         key: 'k',
@@ -125,10 +133,11 @@ describe('CacheWrapCase', () => {
       });
 
       expect(value).toBe('v');
-      expect(logger.warn).toHaveBeenCalledWith(
-        { err: new Error('write failed'), key: 'k' },
-        'Cache write failed',
-      );
+      expect(logger.warn).toHaveBeenCalledWith({ err: error, key: 'k' }, 'Cache write failed');
+
+      const [[logged]] = logger.warn.mock.calls as unknown as [[{ err: unknown }]];
+
+      expect(logged.err).toBe(error);
       expect(spans).toEqual([
         {
           name: 'cache.wrap',

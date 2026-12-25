@@ -82,6 +82,18 @@ describe('UserAggregate', () => {
         removedRoleIds: [],
       });
     });
+
+    it.each([
+      ['email', { email: 'editor@' }],
+      ['status', { status: 'Active' as never }],
+    ])('refuses a stored %s the rules refuse with a fault of the server', (field, change) => {
+      const reconstitute = () => UserAggregate.reconstitute({ ...record, ...change });
+
+      expect(reconstitute).toThrow(`User 4 is stored with an invalid ${field}`);
+      expect(reconstitute).not.toThrow(
+        expect.objectContaining({ code: expect.any(String) as string }) as Error,
+      );
+    });
   });
 
   describe('disable', () => {

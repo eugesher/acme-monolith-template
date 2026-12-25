@@ -38,7 +38,7 @@ export class ProductStockAggregate extends Entity {
     return new ProductStockAggregate(record);
   }
 
-  public add(quantity: number): void {
+  public add(quantity: number): boolean {
     const restockQuantity = RestockQuantityValue.create(quantity);
 
     if (!restockQuantity) {
@@ -46,9 +46,11 @@ export class ProductStockAggregate extends Entity {
     }
 
     this.move({ quantity: restockQuantity.units, orderProductId: null });
+
+    return true;
   }
 
-  public subtract(subtractions: readonly IProductStockSubtraction[]): void {
+  public subtract(subtractions: readonly IProductStockSubtraction[]): boolean {
     const requested = subtractions.reduce((sum, { quantity }) => sum + quantity, 0);
 
     if (requested > this.onHand) {
@@ -58,6 +60,8 @@ export class ProductStockAggregate extends Entity {
     for (const { orderProductId, quantity } of subtractions) {
       this.move({ quantity: -quantity, orderProductId });
     }
+
+    return subtractions.length > 0;
   }
 
   public toSnapshot(): IProductStockSnapshot {

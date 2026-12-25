@@ -154,6 +154,25 @@ export class TagE2EExpected {
       },
     },
   };
+  public static readonly UPDATE_IN_THE_SECOND_OF_THE_CREATION = {
+    response: { status: HttpStatus.OK },
+    state: { database: { tag: [{ updated: 'after the creation' }] } },
+  };
+  public static readonly DELETE_RACE = {
+    responses: [
+      { status: HttpStatus.NO_CONTENT, body: {} },
+      {
+        status: HttpStatus.NOT_FOUND,
+        body: {
+          code: 'TAG_NOT_FOUND',
+          details: null,
+          message: 'Tag 392 was not found',
+          statusCode: HttpStatus.NOT_FOUND,
+        },
+      },
+    ],
+    state: { database: { tag: [] } },
+  };
   public static readonly DELETE_SUCCESS = {
     response: { status: HttpStatus.NO_CONTENT, body: {} },
     state: { database: { tag: [], tag_subject: [] } },

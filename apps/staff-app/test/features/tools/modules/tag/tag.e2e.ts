@@ -154,6 +154,29 @@ export class TagE2E {
         expect(changed).toEqual({ database: ['tag'] });
       });
 
+      it('should not date an update before a creation in the same second', async () => {
+        await this.ctx.dataSource.query(
+          'UPDATE tag SET created_at = CURRENT_TIMESTAMP(3) WHERE id = 390',
+        );
+        const arrangedState = await this.ctx.readState();
+
+        const response = await request(this.ctx.app.getHttpServer())
+          .patch('/api/tools/tags/390')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({ name: 'winter' });
+
+        const changed = await this.ctx.changedSince(arrangedState);
+        const tagData = await this.ctx.dataSource.query(
+          "SELECT IF(updated_at >= created_at, 'after the creation', 'before the creation') AS updated FROM tag WHERE id = 390",
+        );
+
+        expect({
+          response: { status: response.status },
+          state: { database: { tag: tagData } },
+        }).toEqual(TagE2EExpected.UPDATE_IN_THE_SECOND_OF_THE_CREATION);
+        expect(changed).toEqual({ database: ['tag'] });
+      });
+
       it('should refuse the name of another tag with 409', async () => {
         const arrangedState = await this.ctx.readState();
 
@@ -218,6 +241,32 @@ export class TagE2E {
         } finally {
           await this.ctx.dataSource.query('DELETE FROM tag_subject WHERE tag_id = 391');
           await this.ctx.dataSource.query('DELETE FROM tag WHERE id = 391');
+        }
+      });
+
+      it('should answer the second of two simultaneous deletions with 404', async () => {
+        try {
+          await this.ctx.dataSource.query("INSERT INTO tag (id, name) VALUES (392, 'raced')");
+          const deleteTag = () =>
+            request(this.ctx.app.getHttpServer())
+              .delete('/api/tools/tags/392')
+              .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' });
+          const arrangedState = await this.ctx.readState();
+
+          const responses = await Promise.all([deleteTag(), deleteTag()]);
+
+          const changed = await this.ctx.changedSince(arrangedState);
+          const tagData = await this.ctx.dataSource.query('SELECT id FROM tag WHERE id = 392');
+
+          expect({
+            responses: responses
+              .toSorted((left, right) => left.status - right.status)
+              .map(({ status, body }) => ({ status, body })),
+            state: { database: { tag: tagData } },
+          }).toEqual(TagE2EExpected.DELETE_RACE);
+          expect(changed).toEqual({ database: ['tag'] });
+        } finally {
+          await this.ctx.dataSource.query('DELETE FROM tag WHERE id = 392');
         }
       });
 

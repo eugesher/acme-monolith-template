@@ -55,6 +55,18 @@ describe('CustomerAggregate', () => {
         createdAt: '2026-01-05T08:00:00.000Z',
       });
     });
+
+    it.each([
+      ['email', { email: 'eve@' }],
+      ['status', { status: 'Active' as never }],
+    ])('refuses a stored %s the rules refuse with a fault of the server', (field, change) => {
+      const reconstitute = () => CustomerAggregate.reconstitute({ ...record, ...change });
+
+      expect(reconstitute).toThrow(`Customer 105 is stored with an invalid ${field}`);
+      expect(reconstitute).not.toThrow(
+        expect.objectContaining({ code: expect.any(String) as string }) as Error,
+      );
+    });
   });
 
   describe('isActive', () => {

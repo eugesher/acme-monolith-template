@@ -40,6 +40,17 @@ describe('ProductCreateRequestDto', () => {
     expect(Object.keys(errors[0].constraints ?? {})).toEqual(['matches', 'isString']);
   });
 
+  it('counts the characters of a name, not its code units', () => {
+    const dto = plainToInstance(ProductCreateRequestDto, {
+      sku: 'SKU-1001',
+      name: '😀'.repeat(255),
+    });
+
+    const errors = validateSync(dto);
+
+    expect(errors).toEqual([]);
+  });
+
   it('trims a padded name', () => {
     const dto = plainToInstance(ProductCreateRequestDto, { sku: 'SKU-1001', name: '  Lamp ' });
 

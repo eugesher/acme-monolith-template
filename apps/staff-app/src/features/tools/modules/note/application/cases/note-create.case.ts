@@ -27,11 +27,9 @@ export class NoteCreateCase {
     return note;
   }
 
-  private async announce(note: INoteView): Promise<void> {
+  private announce(note: INoteView): void {
     const { id, subjectType, subjectId, authorId } = note;
 
     this.logger.info({ id, subjectType, subjectId, authorId }, 'Note created');
-
-    await Promise.resolve();
   }
 }

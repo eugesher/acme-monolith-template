@@ -44,9 +44,7 @@ export class UserDisableCase {
     return disabledUser;
   }
 
-  private async announce(user: IUserView): Promise<void> {
+  private announce(user: IUserView): void {
     this.logger.info({ id: user.id }, 'User disabled');
-
-    await Promise.resolve();
   }
 }

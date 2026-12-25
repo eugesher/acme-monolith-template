@@ -1,14 +1,14 @@
 import { QueueGetFailedJobsCase } from '../queue-get-failed-jobs.case';
 import type { IQueueRegistryPort } from '../../../outbound';
-import type { QueueAccessService } from '../../services/queue-access.service';
+import type { QueueLoadService } from '../../services/queue-load.service';
 
 describe('QueueGetFailedJobsCase', () => {
-  let accessService: jest.Mocked<Pick<QueueAccessService, 'assertExists'>>;
+  let loadService: jest.Mocked<Pick<QueueLoadService, 'assertExists'>>;
   let registry: jest.Mocked<IQueueRegistryPort>;
   let getFailedJobsCase: QueueGetFailedJobsCase;
 
   beforeEach(() => {
-    accessService = { assertExists: jest.fn() };
+    loadService = { assertExists: jest.fn() };
     registry = {
       has: jest.fn(),
       listJobCounts: jest.fn(),
@@ -19,7 +19,7 @@ describe('QueueGetFailedJobsCase', () => {
     };
     registry.findFailedJobs.mockResolvedValue([[], 0]);
     getFailedJobsCase = new QueueGetFailedJobsCase(
-      accessService as unknown as QueueAccessService,
+      loadService as unknown as QueueLoadService,
       registry,
     );
   });
@@ -91,7 +91,7 @@ describe('QueueGetFailedJobsCase', () => {
     });
 
     it('reads nothing when the check refuses the queue', async () => {
-      accessService.assertExists.mockImplementation(() => {
+      loadService.assertExists.mockImplementation(() => {
         throw new Error('not found');
       });
 
@@ -99,7 +99,7 @@ describe('QueueGetFailedJobsCase', () => {
         getFailedJobsCase.execute({ queueName: 'unknown', page: undefined, limit: undefined }),
       ).rejects.toThrow('not found');
 
-      expect(accessService.assertExists).toHaveBeenCalledWith({ queueName: 'unknown' });
+      expect(loadService.assertExists).toHaveBeenCalledWith({ queueName: 'unknown' });
       expect(registry.findFailedJobs).not.toHaveBeenCalled();
     });
   });

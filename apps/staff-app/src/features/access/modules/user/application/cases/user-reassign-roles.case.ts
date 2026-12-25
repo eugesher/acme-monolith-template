@@ -58,11 +58,9 @@ export class UserReassignRolesCase {
     return { data: roles };
   }
 
-  private async announce(user: IUserView): Promise<void> {
+  private announce(user: IUserView): void {
     const userRoles = UserReassignRolesCase.userRolesOf(user);
 
     this.logger.info({ id: user.id, userRoles }, 'User roles reassigned');
-
-    await Promise.resolve();
   }
 }

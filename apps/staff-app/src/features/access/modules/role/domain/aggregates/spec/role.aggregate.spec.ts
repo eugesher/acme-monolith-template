@@ -54,6 +54,29 @@ describe('RoleAggregate', () => {
 
       expect(init).toThrow(expect.objectContaining({ code: 'ROLE_NAME_INVALID' }) as Error);
     });
+
+    it('keeps a description of 255 characters outside the basic plane', () => {
+      const description = '🔑'.repeat(255);
+
+      const candidate = RoleAggregate.initCandidate({
+        name: 'auditor',
+        description,
+        permissionCodes: [],
+      });
+
+      expect(candidate.description).toBe(description);
+    });
+
+    it('refuses a description of 256 characters, which the request never lets through', () => {
+      const init = (): unknown =>
+        RoleAggregate.initCandidate({
+          name: 'auditor',
+          description: 'd'.repeat(256),
+          permissionCodes: [],
+        });
+
+      expect(init).toThrow('Role.description must be at most 255 characters');
+    });
   });
 
   describe('reconstitute', () => {
@@ -68,6 +91,24 @@ describe('RoleAggregate', () => {
         createdAt: '2026-01-01T00:00:00.000Z',
       });
       expect(role.pendingChanges).toEqual({ addedCodes: [], removedCodes: [] });
+    });
+
+    it('answers a role stored without a description', () => {
+      const role = RoleAggregate.reconstitute({ ...record, description: null });
+
+      expect(role.toSnapshot().description).toBeNull();
+    });
+
+    it.each([
+      ['name', { name: ' ' }],
+      ['description', { description: 'd'.repeat(256) }],
+    ])('refuses a stored %s the rules refuse with a fault of the server', (field, change) => {
+      const reconstitute = () => RoleAggregate.reconstitute({ ...record, ...change });
+
+      expect(reconstitute).toThrow(`Role 2 is stored with an invalid ${field}`);
+      expect(reconstitute).not.toThrow(
+        expect.objectContaining({ code: expect.any(String) as string }) as Error,
+      );
     });
   });
 

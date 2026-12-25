@@ -52,14 +52,19 @@ export class NoteAggregate extends VersionedEntity {
       createdAt,
       updatedAt,
     } = record;
+    const row = `Note ${id}`;
 
     super(id, NoteAggregate.validVersion(version));
 
-    this.subjectType = NoteAggregate.validSubjectType(subjectType);
-    this.subjectId = NoteAggregate.validSubjectId(subjectId);
+    this.subjectType = NoteAggregate.stored(
+      row,
+      'subjectType',
+      NoteAggregate.subjectTypeOf(subjectType),
+    );
+    this.subjectId = NoteAggregate.stored(row, 'subjectId', NoteAggregate.subjectIdOf(subjectId));
     this.authorId = authorId;
-    this.title = NoteAggregate.validTitle(title);
-    this.body = NoteAggregate.validBody(body);
+    this.title = NoteAggregate.stored(row, 'title', NoteAggregate.titleOf(title));
+    this.body = NoteAggregate.stored(row, 'body', NoteAggregate.bodyOf(body));
     this.resolved = resolved;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
@@ -74,7 +79,7 @@ export class NoteAggregate extends VersionedEntity {
     return {
       subjectType: validSubjectType,
       subjectId: validSubjectId,
-      title: NoteAggregate.givenTitle(title) ?? NoteAggregate.titleOf(validBody),
+      title: NoteAggregate.givenTitle(title) ?? NoteAggregate.titleFromBody(validBody),
       body: validBody,
       authorId,
       resolved: false,
@@ -136,8 +141,14 @@ export class NoteAggregate extends VersionedEntity {
     };
   }
 
-  private static validSubjectType(subjectType: string): string {
-    if (!NoteAggregate.SUBJECT_TYPE_PATTERN.test(subjectType)) {
+  private static subjectTypeOf(raw: string): Nullable<string> {
+    return NoteAggregate.SUBJECT_TYPE_PATTERN.test(raw) ? raw : null;
+  }
+
+  private static validSubjectType(raw: string): string {
+    const subjectType = NoteAggregate.subjectTypeOf(raw);
+
+    if (subjectType === null) {
       throw new NoteSubjectInvalidException(
         'subjectType',
         'be 2 to 64 lowercase letters and dashes, starting with a letter',
@@ -147,51 +158,71 @@ export class NoteAggregate extends VersionedEntity {
     return subjectType;
   }
 
-  private static validSubjectId(subjectId: string): string {
-    const trimmedSubjectId = subjectId.trim();
-    const { length } = Array.from(trimmedSubjectId);
+  private static subjectIdOf(raw: string): Nullable<string> {
+    const subjectId = raw.trim();
+    const { length } = Array.from(subjectId);
 
-    if (
-      length < NoteAggregate.SUBJECT_ID_MIN_LENGTH ||
-      length > NoteAggregate.SUBJECT_ID_MAX_LENGTH
-    ) {
+    return length >= NoteAggregate.SUBJECT_ID_MIN_LENGTH &&
+      length <= NoteAggregate.SUBJECT_ID_MAX_LENGTH
+      ? subjectId
+      : null;
+  }
+
+  private static validSubjectId(raw: string): string {
+    const subjectId = NoteAggregate.subjectIdOf(raw);
+
+    if (subjectId === null) {
       throw new NoteSubjectInvalidException(
         'subjectId',
         `be a non-empty string of at most ${NoteAggregate.SUBJECT_ID_MAX_LENGTH} characters`,
       );
     }
 
-    return trimmedSubjectId;
+    return subjectId;
   }
 
   private static givenTitle(title: INoteUpdate['title']): Nullable<string> {
     return title?.trim() ? NoteAggregate.validTitle(title) : null;
   }
 
-  private static titleOf(body: string): string {
+  private static titleFromBody(body: string): string {
     return Array.from(body).slice(0, NoteAggregate.TITLE_MAX_LENGTH).join('').trimEnd();
   }
 
-  private static validTitle(title: string): string {
-    const trimmedTitle = title.trim();
-    const { length } = Array.from(trimmedTitle);
+  private static titleOf(raw: string): Nullable<string> {
+    const title = raw.trim();
+    const { length } = Array.from(title);
 
-    if (length === 0 || length > NoteAggregate.TITLE_MAX_LENGTH) {
+    return length > 0 && length <= NoteAggregate.TITLE_MAX_LENGTH ? title : null;
+  }
+
+  private static validTitle(raw: string): string {
+    const title = NoteAggregate.titleOf(raw);
+
+    if (title === null) {
       throw new NoteTitleInvalidException(NoteAggregate.TITLE_MAX_LENGTH);
     }
 
-    return trimmedTitle;
+    return title;
   }
 
-  private static validBody(body: string): string {
-    const trimmedBody = body.trim();
-    const { length } = Array.from(trimmedBody);
+  private static bodyOf(raw: string): Nullable<string> {
+    const body = raw.trim();
+    const { length } = Array.from(body);
 
-    if (length < NoteAggregate.BODY_MIN_LENGTH || length > NoteAggregate.BODY_MAX_LENGTH) {
+    return length >= NoteAggregate.BODY_MIN_LENGTH && length <= NoteAggregate.BODY_MAX_LENGTH
+      ? body
+      : null;
+  }
+
+  private static validBody(raw: string): string {
+    const body = NoteAggregate.bodyOf(raw);
+
+    if (body === null) {
       throw new NoteBodyInvalidException(NoteAggregate.BODY_MAX_LENGTH);
     }
 
-    return trimmedBody;
+    return body;
   }
 
   private static validVersion(version: number): number {

@@ -42,15 +42,10 @@ export class TagCommonReplaceCase {
     return tags;
   }
 
-  private async announce(
-    command: ITagCommonReplaceCommand,
-    tags: ITagCommonTagView[],
-  ): Promise<void> {
+  private announce(command: ITagCommonReplaceCommand, tags: ITagCommonTagView[]): void {
     const { subjectType, subjectId } = command;
     const subjectTags = TagCommonReplaceCase.subjectTagsOf(tags);
 
     this.logger.info({ subjectType, subjectId, subjectTags }, 'Subject tags replaced');
-
-    await Promise.resolve();
   }
 }

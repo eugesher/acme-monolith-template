@@ -5,7 +5,6 @@ import {
   Index,
   OneToMany,
   PrimaryGeneratedColumn,
-  UpdateDateColumn,
 } from 'typeorm';
 
 import { AccountStatusEnum } from '@acme-core/domain/account';
@@ -30,7 +29,7 @@ export class StaffUser {
   @CreateDateColumn({ type: 'timestamp', precision: 3, default: () => 'CURRENT_TIMESTAMP(3)' })
   public readonly createdAt: Date;
 
-  @UpdateDateColumn({
+  @Column({
     type: 'timestamp',
     precision: 3,
     default: () => 'CURRENT_TIMESTAMP(3)',

@@ -33,9 +33,7 @@ export class NoteDeleteCase {
     this.transaction.afterCommit(() => this.announce(noteId));
   }
 
-  private async announce(noteId: string): Promise<void> {
+  private announce(noteId: string): void {
     this.logger.info({ id: noteId }, 'Note deleted');
-
-    await Promise.resolve();
   }
 }

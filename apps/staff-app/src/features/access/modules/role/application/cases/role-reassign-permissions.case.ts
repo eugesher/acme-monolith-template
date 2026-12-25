@@ -55,11 +55,9 @@ export class RoleReassignPermissionsCase {
     return reassignedRole;
   }
 
-  private async announce(role: IRoleView): Promise<void> {
+  private announce(role: IRoleView): void {
     const rolePermissions = RoleReassignPermissionsCase.rolePermissionsOf(role);
 
     this.logger.info({ id: role.id, rolePermissions }, 'Role permissions reassigned');
-
-    await Promise.resolve();
   }
 }

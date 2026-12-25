@@ -5,10 +5,10 @@ import { LOGGER_PORT } from '@acme-libs/contracts/observability';
 import { LedgerAppendQueue, ProductStockPostSubtractQueue } from '@acme-core/queues';
 
 import {
-  QueueAccessService,
   QueueDeleteFailedJobCase,
   QueueGetFailedJobsCase,
   QueueGetManyCase,
+  QueueLoadService,
   QueueRetryFailedJobCase,
 } from '../application';
 import { QueueRegistryAdapter } from '../infrastructure';
@@ -20,21 +20,21 @@ import { QueueController } from '../presentation';
   controllers: [QueueController],
   providers: [
     ApplicationProviderHelper.create(QueueDeleteFailedJobCase, [
-      QueueAccessService,
+      QueueLoadService,
       QUEUE_REGISTRY_PORT,
       LOGGER_PORT,
     ]),
     ApplicationProviderHelper.create(QueueGetFailedJobsCase, [
-      QueueAccessService,
+      QueueLoadService,
       QUEUE_REGISTRY_PORT,
     ]),
     ApplicationProviderHelper.create(QueueGetManyCase, [QUEUE_REGISTRY_PORT]),
     ApplicationProviderHelper.create(QueueRetryFailedJobCase, [
-      QueueAccessService,
+      QueueLoadService,
       QUEUE_REGISTRY_PORT,
       LOGGER_PORT,
     ]),
-    ApplicationProviderHelper.create(QueueAccessService, [QUEUE_REGISTRY_PORT]),
+    ApplicationProviderHelper.create(QueueLoadService, [QUEUE_REGISTRY_PORT]),
     QueueRegistryAdapter.PROVIDER,
   ],
 })

@@ -46,9 +46,7 @@ export class UserRegisterCase {
     return user;
   }
 
-  private async announce(user: IUserView): Promise<void> {
+  private announce(user: IUserView): void {
     this.logger.info({ id: user.id }, 'User registered');
-
-    await Promise.resolve();
   }
 }

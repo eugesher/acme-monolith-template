@@ -50,6 +50,18 @@ describe('TagAggregate', () => {
         updatedAt: '2026-01-02T00:00:00.000Z',
       });
     });
+
+    it.each([['name', { name: ' ' }]])(
+      'refuses a stored %s the rules refuse with a fault of the server',
+      (field, change) => {
+        const reconstitute = () => TagAggregate.reconstitute({ ...record, ...change });
+
+        expect(reconstitute).toThrow(`Tag 300 is stored with an invalid ${field}`);
+        expect(reconstitute).not.toThrow(
+          expect.objectContaining({ code: expect.any(String) as string }) as Error,
+        );
+      },
+    );
   });
 
   describe('update', () => {
