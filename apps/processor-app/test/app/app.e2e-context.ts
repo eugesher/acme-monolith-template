@@ -101,13 +101,14 @@ export class AppE2EContext extends E2EContext {
 
   public extractWarnings(): unknown[] {
     return this.extractRootLoggerWarnCalls().map(([details, message]) => {
-      const { err, attempt, attempts } = details as {
+      const { err, id, attempt, attempts } = details as {
         err: Error;
+        id?: string;
         attempt?: number;
         attempts?: number;
       };
 
-      return { message, error: err.message, attempt, attempts };
+      return { message, error: err.message, id, attempt, attempts };
     });
   }
 

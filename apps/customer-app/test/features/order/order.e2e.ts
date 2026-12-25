@@ -234,6 +234,29 @@ export class OrderE2E {
         );
       });
 
+      it('should refuse a placement without a key with 400', async () => {
+        const [{ lastId }] = await this.ctx.dataSource.query(
+          'SELECT MAX(id) AS lastId FROM `order`',
+        );
+        const arrangedState = await this.ctx.readState();
+
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/orders')
+          .auth(this.ctx.accessTokenAnn, { type: 'bearer' })
+          .send({ productIds: ['100'] });
+
+        const changed = await this.ctx.changedSince(arrangedState);
+        const orderData = await this.ctx.dataSource.query('SELECT id FROM `order` WHERE id > ?', [
+          lastId,
+        ]);
+
+        expect({
+          response: { status: response.status, body: response.body },
+          state: { database: { order: orderData } },
+        }).toEqual(OrderE2EExpected.PLACE_KEY_MISSING);
+        expect(changed).toEqual({});
+      });
+
       it('should refuse more units than in stock with 409 and the details, write nothing and release the key', async () => {
         const [{ lastId }] = await this.ctx.dataSource.query(
           'SELECT MAX(id) AS lastId FROM `order`',

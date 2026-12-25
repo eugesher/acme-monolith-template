@@ -6,7 +6,7 @@ import {
   ProductCoreSkuInvalidException,
   ProductCoreVersionInvalidException,
 } from '@acme-core/contracts/product';
-import type { Maybe } from '@acme-libs/toolkit';
+import type { Maybe, Nullable } from '@acme-libs/toolkit';
 
 import type {
   IProductCandidate,
@@ -31,8 +31,8 @@ export class ProductAggregate extends VersionedEntity {
 
     super(id, ProductAggregate.validVersion(version));
 
-    this.sku = ProductAggregate.validSku(sku);
-    this.name = ProductAggregate.validName(name);
+    this.sku = ProductAggregate.stored(id, 'sku', SkuValue.create(sku));
+    this.name = ProductAggregate.stored(id, 'name', ProductNameValue.create(name));
     this.status = status;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
@@ -102,6 +102,14 @@ export class ProductAggregate extends VersionedEntity {
       createdAt: this.createdAt.toISOString(),
       updatedAt: this.updatedAt.toISOString(),
     };
+  }
+
+  private static stored<T>(productId: string, field: string, value: Nullable<T>): T {
+    if (value === null) {
+      throw new Error(`Product ${productId} is stored with an invalid ${field}`);
+    }
+
+    return value;
   }
 
   private static validSku(sku: string): SkuValue {

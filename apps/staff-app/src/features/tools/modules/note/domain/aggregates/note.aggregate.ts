@@ -149,7 +149,7 @@ export class NoteAggregate extends VersionedEntity {
 
   private static validSubjectId(subjectId: string): string {
     const trimmedSubjectId = subjectId.trim();
-    const { length } = trimmedSubjectId;
+    const { length } = Array.from(trimmedSubjectId);
 
     if (
       length < NoteAggregate.SUBJECT_ID_MIN_LENGTH ||

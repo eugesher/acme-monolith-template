@@ -70,6 +70,15 @@ describe('ProductStockPostSubtractProcessor', () => {
       });
     });
 
+    it('listens to the failed attempts of its worker', () => {
+      const { prototype } = ProductStockPostSubtractProcessor;
+      const onWorkerFailed = Reflect.get(prototype, 'onWorkerFailed') as object;
+
+      expect(Reflect.getMetadata('bullmq:worker_events_metadata', onWorkerFailed)).toEqual({
+        eventName: 'failed',
+      });
+    });
+
     it('reports a failed attempt inside the correlation context of the subtraction', async () => {
       const error = new Error('deadlock');
 

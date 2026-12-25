@@ -64,14 +64,18 @@ describe('CacheTracerAdapter', () => {
   });
 
   it('marks the span as failed with the exception, ends it and passes the failure on', async () => {
+    const error = new Error('read failed');
     const span = tracer.span({
       name: 'cache.get',
       attributes: { 'cache.key': 'k' },
-      work: () => Promise.reject(new Error('read failed')),
+      work: () => Promise.reject(error),
     });
 
-    await expect(span).rejects.toThrow('read failed');
-    expect(spans[0].recordException).toHaveBeenCalledWith(new Error('read failed'));
+    await expect(span).rejects.toBe(error);
+
+    const [[recorded]] = spans[0].recordException.mock.calls as [[unknown]];
+
+    expect(recorded).toBe(error);
     expect(spans[0].setStatus).toHaveBeenCalledWith({ code: SpanStatusCode.ERROR });
     expect(spans[0].setAttributes).toHaveBeenCalledWith({ 'cache.key': 'k' });
     expect(spans[0].end).toHaveBeenCalledTimes(1);

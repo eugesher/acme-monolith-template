@@ -15,24 +15,47 @@ export class ProductCoreArchiveSoldOutCase {
   ) {}
 
   public async execute(command: IProductCoreArchiveSoldOutCommand): Promise<void> {
-    const { productIds, actorType, actorId } = command;
+    const { productIds } = command;
     const soldOutProductIds = await this.readRepository.findSoldOutIds({ productIds });
     const archivedProductIds: string[] = [];
+    const failures: unknown[] = [];
 
     for (const productId of soldOutProductIds) {
-      const { isChanged } = await this.archiveService.archive(
-        { productId, expectedVersion: undefined, actorType, actorId },
-        (product) => this.archiveSoldOut(product),
-      );
+      try {
+        const isArchived = await this.archiveOne(command, productId);
 
-      if (isChanged) {
-        archivedProductIds.push(productId);
+        if (isArchived) {
+          archivedProductIds.push(productId);
+        }
+      } catch (error) {
+        this.logger.warn(
+          { err: error, id: productId },
+          'Sold-out product archive failed, the others go on',
+        );
+        failures.push(error);
       }
     }
 
     if (archivedProductIds.length > 0) {
       this.logger.info({ productIds: archivedProductIds }, 'Sold-out products archived');
     }
+
+    if (failures.length > 0) {
+      throw failures[0];
+    }
+  }
+
+  private async archiveOne(
+    command: IProductCoreArchiveSoldOutCommand,
+    productId: string,
+  ): Promise<boolean> {
+    const { actorType, actorId } = command;
+    const { isChanged } = await this.archiveService.archive(
+      { productId, expectedVersion: undefined, actorType, actorId },
+      (product) => this.archiveSoldOut(product),
+    );
+
+    return isChanged;
   }
 
   private async archiveSoldOut(product: ProductAggregate): Promise<boolean> {

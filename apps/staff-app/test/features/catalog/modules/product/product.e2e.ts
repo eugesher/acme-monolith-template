@@ -274,6 +274,34 @@ export class ProductE2E {
         }).toEqual(ProductE2EExpected.UPDATE_CONCURRENT);
         expect(changed).toEqual({ database: ['product'] });
       });
+
+      it('should read the product again after another write got ahead and update it', async () => {
+        await this.withProduct({ id: '191', status: 'draft' }, async () => {
+          const arrangedState = await this.ctx.readState();
+
+          const response = await this.outrun(
+            '191',
+            4,
+            async () =>
+              await request(this.ctx.app.getHttpServer())
+                .patch('/api/catalog/products/191')
+                .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+                .send({ name: 'Renamed on the fifth attempt' }),
+          );
+
+          const changed = await this.ctx.changedSince(arrangedState);
+          const state = await this.stateOf('191');
+
+          expect({
+            response: {
+              status: response.status,
+              body: { name: response.body.name, version: response.body.version },
+            },
+            state,
+          }).toEqual(ProductE2EExpected.UPDATE_AFTER_CONFLICTS);
+          expect(changed).toEqual({ database: ['product'] });
+        });
+      });
     });
   }
 
@@ -721,6 +749,27 @@ export class ProductE2E {
       await this.ctx.dataSource.query('DELETE FROM product WHERE id = ?', [id]);
       await this.ctx.redis.del('acme:catalog:v2:page:1:limit:20');
     }
+  }
+
+  private async outrun<T>(productId: string, times: number, work: () => Promise<T>): Promise<T> {
+    let writes = 0;
+
+    return await E2EFaultHelper.beforeStatement(
+      {
+        dataSource: this.ctx.dataSource,
+        pattern: /^UPDATE `product`/,
+        action: async () => {
+          if (writes < times) {
+            writes += 1;
+            await this.ctx.dataSource.query(
+              'UPDATE product SET version = version + 1 WHERE id = ?',
+              [productId],
+            );
+          }
+        },
+      },
+      work,
+    );
   }
 
   private async stateOf(productId: string): Promise<object> {

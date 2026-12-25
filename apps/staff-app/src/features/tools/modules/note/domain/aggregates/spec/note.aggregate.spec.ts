@@ -58,7 +58,7 @@ describe('NoteAggregate', () => {
 
     it.each([
       ['a subject type of 64 characters', { subjectType: 's'.repeat(64) }],
-      ['a subject id of 64 characters', { subjectId: '6'.repeat(64) }],
+      ['a subject id of 64 characters', { subjectId: '🔑'.repeat(64) }],
       ['a title of 100 characters', { title: '🔑'.repeat(100) }],
       ['a body of 4000 characters', { body: '🔑'.repeat(4000) }],
     ])('accepts %s', (_case, change) => {

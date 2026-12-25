@@ -585,7 +585,7 @@ Before a suite, the database is recreated and filled with the [seed](#test-data)
 
 **[:arrow_up: Tests](#tests)**
 
-System suites live in `test/system/apps/<app>/`, for `staff-app` and `customer-app`. They're built the same way, but their contexts extend `SystemE2EContext` from `test/system/support`, which also brings up `processor-app` in the same process, so queue jobs really run. That way a test case checks the whole path: request → commit → queue → processor → ledger rows and product archiving.
+System suites live in `test/system/apps/<app>/`, for `staff-app` and `customer-app`. They're built the same way, but their contexts extend `SystemE2EContext` from `test/system/support`, which also brings up `processor-app` in the same process, so queue jobs really run. That way a test case checks the whole path: request → commit → queue → processor → ledger rows and product archiving. The [scheduled archiving](#scheduled-jobs) is stopped right after the start: otherwise its run every five minutes could archive the seed's products in the middle of a test case.
 
 The processor's result doesn't show up right away, and a test case waits for it with `pollUntil`: it rereads the database every 500 ms, up to 30 times. `changedOnceProcessed()` waits the same way until no queue differs from the snapshot, and then returns the names of what the request and the processor changed together. There are few test cases, one per path through a queue: creating, publishing and archiving a product, restocking, an order that archives a sold-out product, customer registration and retrying a failed job.
 
@@ -642,6 +642,8 @@ export class E2EContext {
       ? E2EContext.jwtServiceOf(moduleFixture, this.audience)
       : undefined;
     const rootLoggerWarn = jest.spyOn(PinoLogger.root, 'warn');
+
+    await E2EContext.connectRedis(moduleFixture);
 
     this._e2eContextState = { app, moduleFixture, dataSource, jwtService, rootLoggerWarn };
   }
@@ -884,7 +886,7 @@ export class E2EContext {
 }
 ```
 
-**Redis client.** Cache test cases need to read keys in the same Redis the app writes to. The context doesn't create its own client, it takes the app's: `moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN)`. It has the same address, password and TLS from the app's `.env.test`, and it closes together with the app in `ctx.close()`. A client of your own would need its own setup from the same variables and its own close, or the open connection would keep Jest from exiting. Here's the `staff-app` context, with the Redis client and the tokens: `init()` assigns private fields, and the getters check them with `assertInitialized()`:
+**Redis client.** Cache test cases need to read keys in the same Redis the app writes to. The context doesn't create its own client, it takes the app's: `moduleFixture.get<Redis>(CACHE_REDIS_CLIENT_TOKEN)`. It has the same address, password and TLS from the app's `.env.test`, and it closes together with the app in `ctx.close()`. `init()` waits until it's connected: with `enableOfflineQueue: false` a command sent earlier fails at once. A client of your own would need its own setup from the same variables and its own close, or the open connection would keep Jest from exiting. Here's the `staff-app` context, with the Redis client and the tokens: `init()` assigns private fields, and the getters check them with `assertInitialized()`:
 
 ```ts
 // apps/staff-app/test/app/app.e2e-context.ts
@@ -2477,7 +2479,7 @@ export class NoteAggregate extends VersionedEntity {
 
 `update` keeps the title and the text before and after in `pendingChanges`, and the repository writes them as a revision row. The aggregate never raises the version: the repository writes `WHERE id = ? AND version = ?`, and TypeORM adds one to it in the same `UPDATE`.
 
-**Where an object comes from.** `reconstitute(record)` builds an aggregate from the row a repository read. The checks run in the constructor, so an object with bad data can't exist, even if that data came from the database: a bad version in a product row is `PRODUCT_VERSION_INVALID` and a 500. A new product isn't in the database yet, so `ProductAggregate.initCandidate` returns a candidate (checked fields for the insert), and the product becomes an aggregate after the insert, once it has an id and a creation time.
+**Where an object comes from.** `reconstitute(record)` builds an aggregate from the row a repository read. The checks run in the constructor, so an object with bad data can't exist, even if that data came from the database: a bad version in a product row is `PRODUCT_VERSION_INVALID` and a 500, and a bad SKU or name in it is a 500 too, since the client isn't to blame. A new product isn't in the database yet, so `ProductAggregate.initCandidate` returns a candidate (checked fields for the insert), and the product becomes an aggregate after the insert, once it has an id and a creation time.
 
 **What an aggregate gives out.** An aggregate's fields are closed, and only its methods can change them. It gives out plain objects: `toSnapshot()` with its fields, and `pendingChanges` with the rows to insert or delete, which only the repository reads. The case and the adapters build the response, the log line and the ledger entry from the snapshot. The snapshot's type lives in `domain/types/snapshots`, and what an aggregate is built from lives in `domain/types/data`.
 
@@ -5673,23 +5675,29 @@ import type { ProductAggregate } from '../../domain';
 export class ProductCoreArchiveSoldOutCase {
   /*...*/
   public async execute(command: IProductCoreArchiveSoldOutCommand): Promise<void> {
-    const { productIds, actorType, actorId } = command;
+    const { productIds } = command;
     const soldOutProductIds = await this.readRepository.findSoldOutIds({ productIds });
     const archivedProductIds: string[] = [];
+    const failures: unknown[] = [];
 
     for (const productId of soldOutProductIds) {
-      const { isChanged } = await this.archiveService.archive(
-        { productId, expectedVersion: undefined, actorType, actorId },
-        (product) => this.archiveSoldOut(product),
-      );
+      try {
+        const isArchived = await this.archiveOne(command, productId);
 
-      if (isChanged) {
-        archivedProductIds.push(productId);
+        if (isArchived) {
+          archivedProductIds.push(productId);
+        }
+      } catch (error) {
+        this.logger.warn(
+          { err: error, id: productId },
+          'Sold-out product archive failed, the others go on',
+        );
+        failures.push(error);
       }
     }
     /*...*/
   }
-
+  /*...*/
   private async archiveSoldOut(product: ProductAggregate): Promise<boolean> {
     const isInStock = await this.productStock.lockIsInStock({ productId: product.id });
 
@@ -5698,7 +5706,7 @@ export class ProductCoreArchiveSoldOutCase {
 }
 ```
 
-The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. After each commit the module invalidates the catalog cache and sends `product-archived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a product whose check job was lost or failed. If a run fails, it logs a warning and completes anyway; products archived before the failure stay archived, and the rest wait for the next run.
+The search takes no locks, so the stock is summed again under the [row lock](#row-locks): a product restocked in the meantime stays on sale. After each commit the module invalidates the catalog cache and sends `product-archived` to the ledger with the `system` [actor](#ledger-entries). After an order the [stock check](#how-a-job-runs) usually gets there first, and the schedule picks up what it missed: a product whose check job was lost or failed. If a product can't be archived, the module logs a warning with its id and goes on with the others. Such a run logs one more warning at the end and completes anyway, and the next run tries that product again.
 
 ---
 

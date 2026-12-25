@@ -68,6 +68,18 @@ describe('ProductAggregate', () => {
         }) as Error,
       );
     });
+
+    it.each([
+      ['sku', { sku: 'sku' }],
+      ['name', { name: ' ' }],
+    ])('refuses a stored %s the rules refuse with a fault of the server', (field, change) => {
+      const reconstitute = () => ProductAggregate.reconstitute({ ...record, ...change });
+
+      expect(reconstitute).toThrow(`Product 12 is stored with an invalid ${field}`);
+      expect(reconstitute).not.toThrow(
+        expect.objectContaining({ code: expect.any(String) as string }) as Error,
+      );
+    });
   });
 
   describe('isOnSale', () => {

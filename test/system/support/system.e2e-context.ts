@@ -1,4 +1,6 @@
+import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
+import type { Queue } from 'bullmq';
 
 import { AppHttpAdapter } from '@acme-libs/app';
 import { AppNameEnum } from '@acme-libs/kernel';
@@ -25,6 +27,7 @@ export abstract class SystemE2EContext extends E2EContext {
 
     this._processor = processorFixture.createNestApplication(httpAdapter);
     await this.processor.init();
+    await this.stopProductSoldOutArchiveSchedule();
     await super.init();
   }
 
@@ -55,5 +58,13 @@ export abstract class SystemE2EContext extends E2EContext {
 
   private static async delay(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, SystemE2EContext.POLL_INTERVAL_MS));
+  }
+
+  private async stopProductSoldOutArchiveSchedule(): Promise<void> {
+    const queue = this.processor.get<Queue>(getQueueToken('product-sold-out-archive'), {
+      strict: false,
+    });
+
+    await queue.removeJobScheduler('product-sold-out-archive');
   }
 }
