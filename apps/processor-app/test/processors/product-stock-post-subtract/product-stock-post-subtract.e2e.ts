@@ -172,6 +172,7 @@ export class ProductStockPostSubtractE2E {
           expect({
             state,
             job: { failedReason: failedJob?.failedReason },
+            warnings: this.ctx.extractWarnings(),
           }).toEqual(ProductStockPostSubtractE2EExpected.PROCESS_FAILED_LAST_ATTEMPT);
           expect(changed).toEqual({ queues: ['product-stock-post-subtract'] });
         });

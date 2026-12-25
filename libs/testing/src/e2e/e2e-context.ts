@@ -105,6 +105,8 @@ export class E2EContext {
       : undefined;
     const rootLoggerWarn = jest.spyOn(PinoLogger.root, 'warn');
 
+    await E2EContext.connectRedis(moduleFixture);
+
     this._e2eContextState = { app, moduleFixture, dataSource, jwtService, rootLoggerWarn };
   }
 
@@ -272,6 +274,16 @@ export class E2EContext {
         .filter(([key]) => key.split(':')[0] === String(paramtype))
         .map(([, { index }]) => types[index].name),
     );
+  }
+
+  private static async connectRedis(moduleFixture: TestingModule): Promise<void> {
+    const redis = moduleFixture.get<IE2ERedis>(CACHE_REDIS_CLIENT_TOKEN);
+
+    if (redis.status !== 'ready') {
+      await new Promise<void>((resolve) => {
+        redis.once('ready', resolve);
+      });
+    }
   }
 
   private static jwtServiceOf(

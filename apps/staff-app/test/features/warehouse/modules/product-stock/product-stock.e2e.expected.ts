@@ -123,6 +123,17 @@ export class ProductStockE2EExpected {
       },
     },
   };
+  public static readonly ADD_KEY_MISSING = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'IDEMPOTENCY_KEY_REQUIRED',
+        details: null,
+        message: 'The Idempotency-Key header is required for this operation',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+  };
   public static readonly ADD_LARGEST = {
     response: { status: HttpStatus.OK, body: { productId: '192', onHand: 100000 } },
     state: {

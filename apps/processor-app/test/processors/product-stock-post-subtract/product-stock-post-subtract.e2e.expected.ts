@@ -51,6 +51,13 @@ export class ProductStockPostSubtractE2EExpected {
       failedCount: 1,
     },
     job: { failedReason: 'The write is refused' },
+    warnings: [
+      {
+        message: 'Sold-out product archive failed, the others go on',
+        error: 'The write is refused',
+        id: '194',
+      },
+    ],
   };
   public static readonly PROCESS_WITHOUT_PRODUCTS = { state: { failedCount: 0 } };
 }

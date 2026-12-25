@@ -147,5 +147,17 @@ describe('CacheWrapCase', () => {
       await expect(second).rejects.toThrow('compute failed');
       expect(compute).toHaveBeenCalledTimes(1);
     });
+
+    it('computes again after a failed computation', async () => {
+      const compute = jest
+        .fn()
+        .mockRejectedValueOnce(new Error('compute failed'))
+        .mockResolvedValue('30d');
+
+      const failed = wrapCase.execute({ key: 'k', ttlMs: 600_000, compute });
+
+      await expect(failed).rejects.toThrow('compute failed');
+      await expect(wrapCase.execute({ key: 'k', ttlMs: 600_000, compute })).resolves.toBe('30d');
+    });
   });
 });

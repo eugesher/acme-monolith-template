@@ -232,6 +232,22 @@ export class ProductStockE2E {
         expect(changed).toEqual({});
       });
 
+      it('should refuse a restock without a key with 400', async () => {
+        const arrangedState = await this.ctx.readState();
+
+        const response = await request(this.ctx.app.getHttpServer())
+          .post('/api/warehouse/product-stocks/100/add')
+          .auth(this.ctx.accessTokenAsEditor, { type: 'bearer' })
+          .send({ quantity: 5 });
+
+        const changed = await this.ctx.changedSince(arrangedState);
+
+        expect({
+          response: { status: response.status, body: response.body },
+        }).toEqual(ProductStockE2EExpected.ADD_KEY_MISSING);
+        expect(changed).toEqual({});
+      });
+
       it('should take the largest restock under the longest key', async () => {
         await this.withProduct(async () => {
           const arrangedState = await this.ctx.readState();

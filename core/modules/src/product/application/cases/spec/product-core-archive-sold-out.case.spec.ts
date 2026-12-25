@@ -135,11 +135,38 @@ describe('ProductCoreArchiveSoldOutCase', () => {
       expect(logger.info).not.toHaveBeenCalled();
     });
 
-    it('stops at the first archive that fails', async () => {
-      archiveService.archive.mockRejectedValue(new Error('deadlock'));
+    it('goes on past a product that fails, names it in a warning and fails in the end', async () => {
+      const error = new Error('deadlock');
 
-      await expect(archiveSoldOutCase.execute(command)).rejects.toThrow('deadlock');
-      expect(archiveService.archive).toHaveBeenCalledTimes(1);
+      archiveService.archive.mockRejectedValueOnce(error);
+
+      const execution = archiveSoldOutCase.execute(command);
+
+      await expect(execution).rejects.toBe(error);
+      expect(archiveService.archive.mock.calls.map(([{ productId }]) => productId)).toEqual([
+        '12',
+        '13',
+      ]);
+      expect(logger.warn.mock.calls).toEqual([
+        [{ err: error, id: '12' }, 'Sold-out product archive failed, the others go on'],
+      ]);
+      expect(logger.info).toHaveBeenCalledWith(
+        { productIds: ['13'] },
+        'Sold-out products archived',
+      );
+    });
+
+    it('fails with the first failure when every product fails and logs none as archived', async () => {
+      const error = new Error('deadlock');
+
+      archiveService.archive
+        .mockRejectedValueOnce(error)
+        .mockRejectedValueOnce(new Error('lock wait timeout'));
+
+      const execution = archiveSoldOutCase.execute(command);
+
+      await expect(execution).rejects.toBe(error);
+      expect(logger.warn).toHaveBeenCalledTimes(2);
       expect(logger.info).not.toHaveBeenCalled();
     });
   });

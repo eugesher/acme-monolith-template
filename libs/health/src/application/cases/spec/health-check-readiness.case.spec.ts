@@ -3,6 +3,9 @@ import { makePinoLoggerMock, type PinoLoggerMock } from '@acme-libs/testing';
 
 import { HealthCheckReadinessCase } from '../health-check-readiness.case';
 
+const ok = { status: HealthDependencyStatusEnum.OK, latencyMs: 2 };
+const failed = { status: HealthDependencyStatusEnum.ERROR, latencyMs: null };
+
 describe('HealthCheckReadinessCase', () => {
   let logger: PinoLoggerMock;
 
@@ -36,15 +39,13 @@ describe('HealthCheckReadinessCase', () => {
       expect(logger.warn).not.toHaveBeenCalled();
     });
 
-    it('is not ready when ANY dependency fails, and names the failures in the log', async () => {
+    it.each([
+      [['database'], failed, ok],
+      [['cache'], ok, failed],
+      [['database', 'cache'], failed, failed],
+    ])('is not ready when %j fails, and names it in the log', async (names, database, cache) => {
       const checkReadinessCase = new HealthCheckReadinessCase(
-        {
-          probeAll: () =>
-            Promise.resolve({
-              database: { status: HealthDependencyStatusEnum.OK, latencyMs: 2 },
-              cache: { status: HealthDependencyStatusEnum.ERROR, latencyMs: null },
-            }),
-        },
+        { probeAll: () => Promise.resolve({ database, cache }) },
         logger,
       );
 
@@ -53,12 +54,9 @@ describe('HealthCheckReadinessCase', () => {
       expect(view).toEqual({
         status: 'not-ready',
         app: 'customer-app',
-        dependencies: {
-          database: { status: 'ok', latencyMs: 2 },
-          cache: { status: 'error', latencyMs: null },
-        },
+        dependencies: { database, cache },
       });
-      expect(logger.warn).toHaveBeenCalledWith({ failed: ['cache'] }, 'Readiness check failed');
+      expect(logger.warn).toHaveBeenCalledWith({ failed: names }, 'Readiness check failed');
     });
   });
 });

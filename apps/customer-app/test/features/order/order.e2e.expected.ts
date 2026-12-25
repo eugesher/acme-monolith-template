@@ -220,6 +220,18 @@ export class OrderE2EExpected {
       },
     },
   };
+  public static readonly PLACE_KEY_MISSING = {
+    response: {
+      status: HttpStatus.BAD_REQUEST,
+      body: {
+        code: 'IDEMPOTENCY_KEY_REQUIRED',
+        details: null,
+        message: 'The Idempotency-Key header is required for this operation',
+        statusCode: HttpStatus.BAD_REQUEST,
+      },
+    },
+    state: { database: { order: [] } },
+  };
   public static readonly PLACE_STOCK_INSUFFICIENT = {
     response: {
       status: HttpStatus.CONFLICT,

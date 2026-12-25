@@ -306,6 +306,15 @@ export class ProductE2EExpected {
     ],
     state: { database: { product: [{ id: '104', version: 6 }] } },
   };
+  public static readonly UPDATE_AFTER_CONFLICTS = {
+    response: { status: HttpStatus.OK, body: { name: 'Renamed on the fifth attempt', version: 6 } },
+    state: {
+      database: {
+        product: [{ name: 'Renamed on the fifth attempt', status: 'draft', version: 6 }],
+      },
+      queues: { ledgerAppend: [] },
+    },
+  };
   public static readonly ARCHIVE_SUCCESS = {
     response: {
       status: HttpStatus.OK,
