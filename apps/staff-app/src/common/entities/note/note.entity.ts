@@ -57,6 +57,6 @@ export class Note {
   })
   public readonly updatedAt: Date;
 
-  @DeleteDateColumn({ type: 'timestamp', precision: 0, nullable: true })
+  @DeleteDateColumn({ type: 'timestamp', precision: 3, nullable: true })
   public readonly deletedAt: Date | null;
 }

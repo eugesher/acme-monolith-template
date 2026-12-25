@@ -39,6 +39,6 @@ export class ProductStock {
   })
   public readonly orderProduct: Relation<OrderProduct> | null;
 
-  @CreateDateColumn({ type: 'timestamp', precision: 0, default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn({ type: 'timestamp', precision: 3, default: () => 'CURRENT_TIMESTAMP(3)' })
   public readonly createdAt: Date;
 }

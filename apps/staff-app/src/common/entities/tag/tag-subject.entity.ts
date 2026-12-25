@@ -26,6 +26,6 @@ export class TagSubject {
   @JoinColumn({ name: 'tag_id', foreignKeyConstraintName: 'fk_tag_subject_tag' })
   public readonly tag: Relation<Tag>;
 
-  @CreateDateColumn({ type: 'timestamp', precision: 0, default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn({ type: 'timestamp', precision: 3, default: () => 'CURRENT_TIMESTAMP(3)' })
   public readonly createdAt: Date;
 }

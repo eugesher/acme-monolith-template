@@ -1,4 +1,5 @@
 import { Entity } from '@acme-libs/domain';
+import { IDEMPOTENCY_KEY_MAX_LENGTH } from '@acme-libs/kernel';
 import { IdempotencyStatusEnum } from '@acme-core/domain/idempotency';
 import type { Nullable } from '@acme-libs/toolkit';
 
@@ -10,8 +11,6 @@ import type {
 } from '../types';
 
 export class IdempotencyKeyAggregate extends Entity {
-  private static readonly KEY_MAX_LENGTH = 128;
-
   private status: IdempotencyStatusEnum;
   private responseBody: Nullable<string>;
   private readonly scope: string;
@@ -47,8 +46,10 @@ export class IdempotencyKeyAggregate extends Entity {
       throw new Error('IdempotencyKey.key is required');
     }
 
-    if (key.length > IdempotencyKeyAggregate.KEY_MAX_LENGTH) {
-      throw new Error('IdempotencyKey.key must be at most 128 characters');
+    if (key.length > IDEMPOTENCY_KEY_MAX_LENGTH) {
+      throw new Error(
+        `IdempotencyKey.key must be at most ${IDEMPOTENCY_KEY_MAX_LENGTH} characters`,
+      );
     }
 
     return {

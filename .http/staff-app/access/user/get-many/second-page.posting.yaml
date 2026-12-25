@@ -4,7 +4,12 @@ description: |-
 
   Expect: 200 OK, user 1 alone; page 2, limit 3, pageCount 2, total 4
   User: admin@example.com, token signed by scripts.py
-url: $STAFF_APP_BASE_URL/access/users?page=2&limit=3
+url: $STAFF_APP_BASE_URL/access/users
+params:
+  - name: page
+    value: '2'
+  - name: limit
+    value: '3'
 auth:
   type: bearer_token
   bearer_token:
